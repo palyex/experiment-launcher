@@ -43,7 +43,8 @@ jobs:
           $srv = Start-Process python -ArgumentList '-m','http.server','8123','--bind','127.0.0.1','--directory','dist9' -PassThru
           "Avant : $($exe.VersionInfo.ProductVersion)"; Start-Process $exe.FullName
           $ok = $false
-          foreach ($i in 1..60) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '9.9.9*' -and (Get-Process 'Experiment Launcher' -ErrorAction SilentlyContinue)) { $ok = $true; break } }
+          foreach ($i in 1..40) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '9.9.9*' -and (Get-Process 'Experiment Launcher' -ErrorAction SilentlyContinue)) { $ok = $true; break } }
+          Get-ChildItem $env:APPDATA -Recurse -Filter "maj.log*" -ErrorAction SilentlyContinue | ForEach-Object { "== $_"; Get-Content $_ -Tail 40 }; Get-ChildItem "$env:LOCALAPPDATA\experiment-launcher-updater" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.Length)" }; Get-Process | Where-Object { $_.Name -like "*xperiment*" } | ForEach-Object { "$($_.Name) $($_.MainWindowTitle)" }
           "Après : $v"; Stop-Process -Name 'Experiment Launcher' -Force -ErrorAction SilentlyContinue; Stop-Process -Id $srv.Id -Force
           if (-not $ok) { throw 'La mise à jour automatique ne marche pas' }
       - uses: actions/upload-artifact@v4

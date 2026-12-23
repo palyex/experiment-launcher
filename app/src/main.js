@@ -184,6 +184,10 @@ app.whenReady().then(async () => {
   setInterval(() => { if (!S.job && !S.pub) refreshCatalog() }, 5 * 60000)
   if (app.isPackaged && fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) {
     updater = require('electron-updater').autoUpdater
+    // Journal de la dernière session, utile si une mise à jour échoue chez un joueur.
+    const log = l => m => { try { fs.appendFileSync(U('maj.log'), `${new Date().toISOString()} ${l} ${m?.stack || m}\n`) } catch {} }
+    fs.rmSync(U('maj.log.ancien'), { force: true }); if (fs.existsSync(U('maj.log'))) fs.renameSync(U('maj.log'), U('maj.log.ancien'))
+    updater.logger = { info: log('info'), warn: log('attention'), error: log('erreur'), debug: () => {} }
     const lu = (v, x) => { S.launcherUpdate = { version: v, ...x }; push() }; let nv = ''
     updater.on('update-available', i => { nv = i.version; if (!S.launcherUpdate?.ready) lu(nv, { pct: 0 }) })
     updater.on('download-progress', p => { const n = Math.floor(p.percent); if (n !== S.launcherUpdate?.pct) lu(nv, { pct: n }) })
