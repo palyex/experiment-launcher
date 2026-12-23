@@ -34,6 +34,18 @@ jobs:
           if ($p.HasExited) { throw "Launcher fermé, code $($p.ExitCode)" }
           $p.Refresh(); "Fenêtre : $($p.MainWindowTitle)"; if (-not $p.MainWindowHandle) { throw 'Aucune fenêtre' }
           Stop-Process -Id $p.Id -Force
+      - name: Vraie mise à jour automatique du launcher
+        shell: pwsh
+        run: |
+          Push-Location app; npx electron-builder --win --publish never "-c.extraMetadata.version=9.9.9" "-c.directories.output=../dist9"; Pop-Location
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Experiment Launcher.exe' | Select-Object -First 1
+          "provider: generic`nurl: http://127.0.0.1:8123`nupdaterCacheDirName: experiment-launcher-updater" | Set-Content (Join-Path $exe.DirectoryName 'resources/app-update.yml')
+          $srv = Start-Process python -ArgumentList '-m','http.server','8123','--bind','127.0.0.1','--directory','dist9' -PassThru
+          "Avant : $($exe.VersionInfo.ProductVersion)"; Start-Process $exe.FullName
+          $ok = $false
+          foreach ($i in 1..60) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '9.9.9*' -and (Get-Process 'Experiment Launcher' -ErrorAction SilentlyContinue)) { $ok = $true; break } }
+          "Après : $v"; Stop-Process -Name 'Experiment Launcher' -Force -ErrorAction SilentlyContinue; Stop-Process -Id $srv.Id -Force
+          if (-not $ok) { throw 'La mise à jour automatique ne marche pas' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: captures, path: captures }

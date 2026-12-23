@@ -62,7 +62,7 @@ function library () {
   else if (sec === 'infos') mid = [h('h2', {}, 'Le jeu'), h('p', { className: 'desc' }, c.description), h('dl', { className: 'gap' }, [...c.facts, ['Prix', c.price], ...(r ? [['Taille du jeu', size(total())], ['Version', r.version]] : [])].filter(f => f[1]).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))]
   else if (sec === 'files') {
     const line = (t, d, b, f, off) => h('div', { className: 'line' }, h('div', {}, h('b', {}, t), h('span', {}, d)), cut(b, f, { disabled: off || !!S.job || S.running }))
-    mid = [h('h2', {}, 'Fichiers du jeu'), line('Dossier d’installation', S.dir, i ? 'Ouvrir le dossier' : 'Choisir le dossier', () => run(i ? 'openDir' : 'chooseDir')), line('Vérifier les fichiers', 'Répare le jeu s’il manque quelque chose.', 'Vérifier', () => run('install', true), !i || !r), line('Désinstaller', 'Tes sauvegardes sont gardées.', 'Désinstaller', () => run('uninstall'), !i)]
+    mid = [h('h2', {}, 'Fichiers du jeu'), line('Dossier d’installation', S.dir, i ? 'Ouvrir le dossier' : 'Choisir le dossier', () => run(i ? 'openDir' : 'chooseDir')), line('Mises à jour automatiques', S.auto ? 'Le jeu se met à jour tout seul.' : 'Tu lances toi-même les mises à jour du jeu.', S.auto ? 'Désactiver' : 'Activer', () => run('setAuto', !S.auto)), line('Vérifier les fichiers', 'Répare le jeu s’il manque quelque chose.', 'Vérifier', () => run('install', true), !i || !r), line('Désinstaller', 'Tes sauvegardes sont gardées.', 'Désinstaller', () => run('uninstall'), !i)]
   } else return [h('div', { className: 'body une' }, rail(LIB.map(l => [...l, false, l[0] === 'news' && updatable()]), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, neon(), h('p', { className: 'tag' }, c.tagline), h('aside', { className: 'side', id: 'act' }, panel())))]
   return [h('div', { className: 'body' }, rail(LIB.map(l => [...l, false, l[0] === 'news' && updatable()]), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, mid.flat ? mid.flat(3) : mid), h('aside', { className: 'side', id: 'act' }, panel()))]
 }
@@ -110,6 +110,16 @@ function account () {
   const n = h('input', { value: S.user.pseudo, maxLength: 20 })
   dlg.replaceChildren(h('h2', {}, 'Mon compte'), h('label', {}, 'Pseudo', n), h('div', { className: 'two' }, h('button', { className: 'buy', disabled: S.user.offline, onclick: async () => { try { await xl.call('rename', n.value.trim()); dlg.close(); toast('Pseudo enregistré.') } catch (e) { toast(e.message, true) } } }, 'Enregistrer'), h('button', { className: 'link', onclick: () => { dlg.close(); guest = false; view = 'lib'; run('signOut') } }, 'Se déconnecter'), h('button', { className: 'link', onclick: () => dlg.close() }, 'Fermer'))); dlg.showModal()
 }
+// Mise à jour du launcher : téléchargée toute seule, puis redémarrage après 10 s si rien n'est en cours.
+let wait = 10; let later = false
+const free = () => !S.job && !S.pub && !S.running && view !== 'admin' && !$('#dlg').open && ![...document.querySelectorAll('input')].some(i => i.value)
+function strip () {
+  const u = S.launcherUpdate; const b = $('#strip')
+  if (!u || later) return b.replaceChildren()
+  if (!u.ready) return b.replaceChildren(h('span', {}, `Mise à jour ${u.version} du launcher : téléchargement ${u.pct} %`), h('div', { className: 'pg' }, h('i', { style: `width:${u.pct}%` })))
+  b.replaceChildren(h('span', {}, `Mise à jour ${u.version} du launcher prête. ${free() ? `Redémarrage dans ${wait} s.` : 'Elle s’installera dès que tu auras fini.'}`), h('button', { className: 'link', disabled: !!S.job || !!S.pub, onclick: () => run('restartUpdate') }, 'Redémarrer maintenant'), h('button', { className: 'link', onclick: () => { later = true; strip() } }, 'Plus tard'))
+}
+setInterval(() => { if (!S?.launcherUpdate?.ready || later) return; if (!free()) wait = 10; else if (--wait <= 0) { wait = 10; run('restartUpdate') } strip() }, 1000)
 function go (v) { view = v; if (v !== 'admin') draft = null; render(true); main.scrollTop = 0 }
 function render (force) {
   if (!S) return
@@ -118,11 +128,11 @@ function render (force) {
   const needAuth = S.accounts && !S.user && !guest
   $('#nav').replaceChildren(...(needAuth ? [] : [['lib', 'Bibliothèque'], ['shop', 'Boutique'], ...(S.user?.admin ? [['admin', 'Administration']] : [])].map(([k, n]) => h('button', { 'aria-current': view === k ? 'page' : null, onclick: () => go(k) }, n))))
   $('#who').replaceChildren(...[(S.offline || S.user?.offline) && h('span', {}, 'Hors connexion'), S.user ? cut(S.user.pseudo, account) : S.accounts && !needAuth && cut('Se connecter', () => { guest = false; render(true) })].filter(Boolean))
-  $('#strip').replaceChildren(...(S.launcherUpdate ? ['Une nouvelle version du launcher est prête.', h('button', { className: 'buy', disabled: !!S.job || !!S.pub, onclick: () => run('restartUpdate') }, 'Redémarrer le launcher')] : []))
+  strip()
   const bgk = S.content.hero || 'img/hero.jpg'; document.body.dataset.sec = needAuth ? 'une' : view === 'lib' ? sec : view
   if (bgk !== render.bg) { render.bg = bgk; $('#fond').className = bgk ? 'img' : ''; $('#fond').replaceChildren(...(bgk ? [img(bgk)] : [])) }
   // On ne redessine la page que si elle change ; la progression ne met à jour que sa barre.
-  const sig = JSON.stringify([view, needAuth, mode, S.content, S.release?.version, S.user, S.offline, S.installed, S.dir, !!S.job, S.running])
+  const sig = JSON.stringify([view, needAuth, mode, S.content, S.release?.version, S.user, S.offline, S.installed, S.dir, !!S.job, S.running, S.auto])
   if (force || sig !== drawn) { if (force || !(view === 'admin' && drawn && !needAuth) && !(needAuth && main.querySelector('.auth'))) { const y = main.scrollTop; main.replaceChildren(...(needAuth ? auth() : view === 'shop' ? shop() : view === 'admin' ? admin() : library())); main.scrollTop = y } drawn = sig } else bar()
   const p = $('#pubp'); if (p) { p.textContent = S.pub ? `${S.pub.phase === 'verify' ? 'Lecture des fichiers' : 'Envoi'} : ${Math.floor(pct(S.pub) * 100)} % (${size(S.pub.done)} sur ${size(S.pub.total)})` : ''; $('#pubb').disabled = !!S.pub }
 }
@@ -133,5 +143,5 @@ function bar () {
   if (o.length === w.length && o.every((e, x) => e.tagName === w[x].tagName)) o.forEach((e, x) => { if (e.outerHTML !== w[x].outerHTML) e.replaceWith(w[x]) }); else a.replaceChildren(...w)
 }
 $('#winb').addEventListener('click', e => e.target.dataset.w && xl.call('win', e.target.dataset.w))
-xl.onState(s => { S = s; render() }); xl.onToast(t => toast(t.text, t.bad)); xl.call('state').then(s => { S = s; render() })
+xl.onState(s => { S = s; render() }); xl.onToast(t => toast(t.text, t.bad)); xl.call('state').then(s => { S = s; $('#bar span').textContent = 'Experiment Launcher ' + s.appVersion; render() })
 setInterval(() => { if (S && !S.job && !document.querySelector('#act :focus')) bar() }, 1000)

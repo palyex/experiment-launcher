@@ -27,7 +27,7 @@ const nf = (u, o) => net.fetch(u, { bypassCustomProtocolHandlers: true, ...o })
 const installer = new Installer({ fetch: nf, hosts: cfg.downloadHosts, allowHttp: !!TEST })
 const backend = new Backend({ cfg, fetch: nf, store: secret('session.bin') })
 const ghKey = secret('envoi.bin')
-const S = { user: null, booting: true, content: require('./default-content.json'), release: null, installed: null, dir: '', job: null, running: false, offline: false, accounts: backend.online, google: !!cfg.google, appVersion: app.getVersion(), launcherUpdate: false, speed: null, freeBytes: null }
+const S = { user: null, booting: true, content: require('./default-content.json'), release: null, installed: null, dir: '', job: null, running: false, offline: false, accounts: backend.online, google: !!cfg.google, appVersion: app.getVersion(), launcherUpdate: null, auto: true, speed: null, freeBytes: null }
 const push = () => { if (win && !win.isDestroyed()) win.webContents.send('state', S) }
 
 async function refreshInstall () {
@@ -43,7 +43,15 @@ async function refreshCatalog () {
     if (c) { S.content = { ...require('./default-content.json'), ...c.content }; S.release = c.release; writeJ(U('catalog.json'), c) }
     S.offline = false
   } catch { S.offline = true }
-  await refreshInstall(); push()
+  await refreshInstall(); push(); autoUpdateGame()
+}
+// Mise à jour du jeu sans rien demander : dès qu'une version sort, si le jeu est installé et fermé.
+let held = ''; const say = (text, bad) => { if (win && !win.isDestroyed()) win.webContents.send('toast', { text, bad }) }
+async function autoUpdateGame () {
+  const v = S.release?.version
+  if (!S.auto || !v || !S.installed || S.installed.version === v || held === v || S.job || S.pub || S.running || S.offline || installer.busy || (backend.online && !S.user)) return
+  say(`Mise à jour ${v} du jeu trouvée. Elle se télécharge toute seule.`)
+  try { const r = await install(); if (r.ok) say(`Le jeu est à jour, version ${v}.`) } catch (e) { held = v; say(e instanceof UserError ? e.message : 'La mise à jour du jeu a échoué. Touche « Mettre à jour » pour réessayer.', true) }
 }
 
 // Images et trailer : copiés une fois sur le PC, donc visibles aussi hors connexion.
@@ -95,7 +103,7 @@ async function play () {
   child = spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' })
   await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', () => reject(new UserError('Windows n’a pas pu lancer le jeu.'))) })
   child.unref(); S.running = true; push(); const t = Date.now()
-  child.once('exit', code => { child = null; S.running = false; push(); if (code && Date.now() - t < 20000 && !win.isDestroyed()) win.webContents.send('toast', { bad: true, text: 'Le jeu s’est fermé tout de suite. Essaie « Vérifier les fichiers » dans les options.' }) })
+  child.once('exit', code => { child = null; S.running = false; push(); refreshCatalog(); if (code && Date.now() - t < 20000 && !win.isDestroyed()) win.webContents.send('toast', { bad: true, text: 'Le jeu s’est fermé tout de suite. Essaie « Vérifier les fichiers » dans les options.' }) })
 }
 const needAdmin = () => { if (!S.user?.admin || S.offline) throw new UserError('Cette page est réservée à l’administrateur connecté.') }
 const gh = () => { const k = ghKey.load(); if (!k) throw new UserError('Ajoute d’abord ta clé d’envoi GitHub.'); return new GitHub({ repo: cfg.githubRepo, token: k.token, fetch: nf }) }
@@ -111,7 +119,8 @@ const api = {
   rename: async a => { S.user = await backend.rename(a); push() },
   install, play,
   pause: () => installer.pause(),
-  cancel: async () => { if (installer.busy) { installer.pause(); while (installer.busy) await new Promise(resolve => setTimeout(resolve, 50)) } await installer.recover(S.dir); await fsp.rm(path.join(S.dir, '.experiment-maj'), { recursive: true, force: true }); if (!S.installed) await fsp.rmdir(S.dir).catch(() => {}); S.job = null; await refreshInstall(); push() },
+  setAuto: v => { S.auto = settings.auto = !!v; writeJ(U('settings.json'), settings); held = ''; push(); autoUpdateGame() },
+  cancel: async () => { held = S.release?.version || ''; if (installer.busy) { installer.pause(); while (installer.busy) await new Promise(resolve => setTimeout(resolve, 50)) } await installer.recover(S.dir); await fsp.rm(path.join(S.dir, '.experiment-maj'), { recursive: true, force: true }); if (!S.installed) await fsp.rmdir(S.dir).catch(() => {}); S.job = null; await refreshInstall(); push() },
   chooseDir: async () => {
     if (S.installed || S.job) throw new UserError('Le dossier se choisit avant l’installation.')
     const r = await dialog.showOpenDialog(win, { title: 'Où installer EXPERIMENT 09 ?', properties: ['openDirectory', 'createDirectory'] })
@@ -127,7 +136,7 @@ const api = {
     await installer.uninstall(S.dir); await refreshInstall(); push(); return { ok: 'Le jeu est désinstallé.' }
   },
   media,
-  restartUpdate: () => updater?.quitAndInstall(),
+  restartUpdate: () => updater?.quitAndInstall(true, true), // sans assistant, puis relance
   win: a => { if (a === 'min') win.minimize(); else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize(); else win.close() },
   adminInfo: () => { needAdmin(); return { key: !!ghKey.load(), repo: cfg.githubRepo } },
   adminKey: async t => { needAdmin(); const token = String(t || '').trim(); await new GitHub({ repo: cfg.githubRepo, token, fetch: nf }).api(''); if (!safeStorage.isEncryptionAvailable()) throw new UserError('Ce PC ne permet pas de garder la clé en sécurité.'); ghKey.save({ token }); return { ok: 'Clé enregistrée sur ce PC.' } },
@@ -157,12 +166,14 @@ ipcMain.handle('api', async (e, name, arg) => {
 app.whenReady().then(async () => {
   if (TEST) safeStorage.setUsePlainTextEncryption?.(true)
   settings = { dir: path.join(process.env.LOCALAPPDATA || app.getPath('home'), 'Experiment Games', 'EXPERIMENT 09'), ...readJ(U('settings.json'), {}), ...(TEST?.settings || {}) }
-  S.speed = settings.speed || null
+  S.speed = settings.speed || null; S.auto = settings.auto !== false
+  const before = settings.version; if (before !== app.getVersion()) { settings.version = app.getVersion(); writeJ(U('settings.json'), settings) }
+  if (TEST) global.xlTest = { S, push }
   const c = readJ(U('catalog.json'), null); if (c) { S.content = { ...S.content, ...c.content }; S.release = c.release }
   protocol.handle('media', serveMedia)
   session.defaultSession.setPermissionRequestHandler((_wc, p, cb) => cb(p === 'fullscreen'))
   win = new BrowserWindow({ width: 1280, height: 760, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#050102', title: 'Experiment Launcher', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } })
-  win.once('ready-to-show', () => win.show())
+  win.once('ready-to-show', () => { win.show(); if (before && before !== app.getVersion()) setTimeout(() => say(`Launcher mis à jour, version ${app.getVersion()}.`), 1500) })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault())
   win.on('close', e => { if (installer.busy) installer.pause() })
   win.loadURL(pathToFileURL(path.join(__dirname, '../ui/index.html')).href)
@@ -173,8 +184,11 @@ app.whenReady().then(async () => {
   setInterval(() => { if (!S.job && !S.pub) refreshCatalog() }, 5 * 60000)
   if (app.isPackaged && fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) {
     updater = require('electron-updater').autoUpdater
-    updater.on('update-downloaded', () => { S.launcherUpdate = true; push() }); updater.on('error', () => {})
-    updater.checkForUpdates().catch(() => {}); setInterval(() => updater.checkForUpdates().catch(() => {}), 60 * 60000)
+    const lu = (v, x) => { S.launcherUpdate = { version: v, ...x }; push() }; let nv = ''
+    updater.on('update-available', i => { nv = i.version; if (!S.launcherUpdate?.ready) lu(nv, { pct: 0 }) })
+    updater.on('download-progress', p => { const n = Math.floor(p.percent); if (n !== S.launcherUpdate?.pct) lu(nv, { pct: n }) })
+    updater.on('update-downloaded', i => lu(i.version, { ready: true })); updater.on('error', () => { if (S.launcherUpdate && !S.launcherUpdate.ready) { S.launcherUpdate = null; push() } })
+    updater.checkForUpdates().catch(() => {}); setInterval(() => { if (!S.launcherUpdate) updater.checkForUpdates().catch(() => {}) }, 15 * 60000)
   }
 })
 app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus() })
