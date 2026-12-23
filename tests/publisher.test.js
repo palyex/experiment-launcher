@@ -24,3 +24,7 @@ test('publier : envoie tout la première fois, puis seulement ce qui change', as
   await assert.rejects(go('1.1.0'), UserError); refuse = true; w('EXPERIMENT09.pck', 'pck3'); await assert.rejects(go('1.2.0'), /clé/); assert.equal(rows.length, 2)
   fs.rmSync(path.join(d, 'EXPERIMENT09.exe')); await assert.rejects(go('1.3.0'), UserError)
 })
+test('clé : le droit d’envoyer est vraiment vérifié', async () => {
+  const { GitHub } = require('../app/src/publisher'); const avec = s => new GitHub({ repo: 'a/b', token: 't', fetch: async () => ({ status: s }) }).checkWrite()
+  await avec(422); await require('node:assert').rejects(avec(403), /n’a pas le droit/); await require('node:assert').rejects(avec(401), /ne reconnaît pas/)
+})

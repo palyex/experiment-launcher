@@ -139,7 +139,7 @@ const api = {
   restartUpdate: () => updater?.quitAndInstall(true, true), // sans assistant, puis relance
   win: a => { if (a === 'min') win.minimize(); else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize(); else win.close() },
   adminInfo: () => { needAdmin(); return { key: !!ghKey.load(), repo: cfg.githubRepo } },
-  adminKey: async t => { needAdmin(); const token = String(t || '').trim(); await new GitHub({ repo: cfg.githubRepo, token, fetch: nf }).api(''); if (!safeStorage.isEncryptionAvailable()) throw new UserError('Ce PC ne permet pas de garder la clé en sécurité.'); ghKey.save({ token }); return { ok: 'Clé enregistrée sur ce PC.' } },
+  adminKey: async t => { needAdmin(); const token = String(t || '').trim(); await new GitHub({ repo: cfg.githubRepo, token, fetch: nf }).checkWrite(); if (!safeStorage.isEncryptionAvailable()) throw new UserError('Ce PC ne permet pas de garder la clé en sécurité.'); ghKey.save({ token }); return { ok: 'Clé vérifiée et enregistrée. Tu peux envoyer le jeu.' } },
   adminMedia: async kind => {
     needAdmin(); const g = gh(); const video = kind === 'trailer'
     const r = await dialog.showOpenDialog(win, { properties: kind === 'shots' ? ['openFile', 'multiSelections'] : ['openFile'], filters: [video ? { name: 'Vidéo', extensions: ['mp4', 'webm'] } : { name: 'Image', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] })

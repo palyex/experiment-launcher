@@ -3,7 +3,15 @@ on:
   push: { branches: [main], paths-ignore: ['docs/**', '*.md'] }
   workflow_dispatch: # bouton « Run workflow » : publie la version de app/package.json
 permissions: { contents: write }
+concurrency: { group: "${{ github.event_name }}", cancel-in-progress: "${{ github.event_name == 'push' }}" }
 jobs:
+  cle: # le contrôle de clé du launcher, face au vrai GitHub : un droit de lecture seule doit être refusé
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - env: { T: "${{ github.token }}" }
+        run: node tests/cle.js refuse
   windows:
     runs-on: windows-latest
     timeout-minutes: 25
@@ -22,6 +30,10 @@ jobs:
         run: |
           mkdir -p captures && npm i --no-save --prefix tests playwright@1.56 
           node tests/e2e.js captures
+      - name: Clé avec droit d'envoi
+        shell: bash
+        env: { T: "${{ github.token }}" }
+        run: node tests/cle.js accepte
       - run: npm run dist
         working-directory: app
       - name: Installer puis ouvrir le vrai installateur
@@ -41,6 +53,8 @@ jobs:
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Experiment Launcher.exe' | Select-Object -First 1
           "provider: generic`nurl: http://127.0.0.1:8123`nupdaterCacheDirName: experiment-launcher-updater" | Set-Content (Join-Path $exe.DirectoryName 'resources/app-update.yml')
           $srv = Start-Process python -ArgumentList '-m','http.server','8123','--bind','127.0.0.1','--directory','dist9' -PassThru
+          foreach ($i in 1..40) { try { Invoke-WebRequest http://127.0.0.1:8123/latest.yml -UseBasicParsing | Out-Null; break } catch { Start-Sleep 1 } }
+          (Invoke-WebRequest http://127.0.0.1:8123/latest.yml -UseBasicParsing).StatusCode
           "Avant : $($exe.VersionInfo.ProductVersion)"; Start-Process $exe.FullName
           $ok = $false
           foreach ($i in 1..40) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '9.9.9*' -and (Get-Process 'Experiment Launcher' -ErrorAction SilentlyContinue)) { $ok = $true; break } }

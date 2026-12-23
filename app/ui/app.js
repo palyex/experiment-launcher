@@ -93,8 +93,11 @@ function admin () {
   const local = iso => { if (!iso) return ''; const t = new Date(iso); return new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 16) }
   const pick = kind => async e => { const b = e.target; const o = b.textContent; b.disabled = true; b.textContent = 'Envoi en cours…'; const u = await run('adminMedia', kind); b.disabled = false; b.textContent = o; if (u?.length) { if (kind === 'shots') d.shots = [...d.shots, ...u]; else d[kind] = u[0]; render(true); toast('Ajouté. Clique sur « Publier la page » pour le montrer aux joueurs.') } }
   const key = h('input', { type: 'password', autocomplete: 'off' }); const v = {}
-  const keyBox = h('div', { className: 'box', hidden: true }, h('h3', {}, 'Clé d’envoi GitHub'), h('p', {}, 'Elle permet d’envoyer les images et les fichiers du jeu. Elle est chiffrée et reste sur ce PC.'), h('label', {}, 'Clé', key), h('button', { className: 'buy', onclick: async () => { if (await run('adminKey', key.value)) keyBox.hidden = true } }, 'Enregistrer la clé'))
-  xl.call('adminInfo').then(i => { keyBox.hidden = i.key }).catch(() => {})
+  const keyForm = h('div', {}, h('p', {}, 'Elle permet d’envoyer les images et les fichiers du jeu. Elle est chiffrée et reste sur ce PC.'), h('label', {}, 'Clé', key), h('button', { className: 'buy', onclick: async e => { e.target.disabled = true; const r = await run('adminKey', key.value); e.target.disabled = false; if (r) { key.value = ''; shown(true) } } }, 'Enregistrer la clé'))
+  const keyOk = h('div', { className: 'two', hidden: true }, h('span', {}, 'Une clé est enregistrée sur ce PC.'), h('button', { className: 'cut', onclick: () => shown(false) }, 'Changer la clé'))
+  const shown = ok => { keyOk.hidden = !ok; keyForm.hidden = ok }
+  const keyBox = h('div', { className: 'box' }, h('h3', {}, 'Clé d’envoi GitHub'), keyOk, keyForm)
+  xl.call('adminInfo').then(i => shown(i.key)).catch(() => {})
   const fold = h('span', {}, 'Aucun dossier choisi')
   return [h('div', { className: 'body', style: 'grid-template-columns:minmax(0,900px);justify-content:center' }, h('div', { className: 'mid' }, h('p', { className: 'desc' }, 'Ce que tu publies ici est visible par tous les joueurs.'), keyBox,
     h('div', { className: 'box' }, h('h3', {}, 'Nouvelle version du jeu'), h('p', {}, 'Choisis le dossier des nouveaux fichiers décompressés. Seuls les fichiers modifiés sont envoyés, et les joueurs gardent leurs sauvegardes.'),
