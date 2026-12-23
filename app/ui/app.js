@@ -37,7 +37,7 @@ function panel () {
       j.paused ? [buy('Reprendre', () => run('install')), h('button', { className: 'link', onclick: () => run('cancel') }, 'Annuler')] : j.phase === 'apply' ? null : cut('Mettre en pause', () => run('pause'))]
   }
   const est = b => { const sp = S.speed || 6.25e6; return `${dur(b / sp)}${S.speed ? '' : ' en 50 Mb/s'}` }
-  const out = [countdown(), h('h2', {}, S.content.title)]
+  const out = [countdown(), (sec !== 'une' || view !== 'lib') && h('h2', {}, S.content.title)]
   if (S.content.price) out.push(h('p', { className: 'or' }, S.content.price))
   if (S.running) out.push(buy('Jeu en cours', null, { disabled: true }))
   else if (update) out.push(h('p', {}, `Version ${r.version} : ${size(S.toDownload)}, ${est(S.toDownload)}`), buy('Mettre à jour', () => run('install')), cut('Jouer sans mettre à jour', () => run('play')))
@@ -51,17 +51,19 @@ function trailerBox () {
   if (c.trailer) { const b = buy('Lire le trailer', async () => { b.disabled = true; b.textContent = 'Chargement…'; try { box.replaceChildren(h('video', { src: await xl.call('media', c.trailer), controls: true, autoplay: true })) } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Lire le trailer' } }); b.classList.add('lire'); box.append(b) }
   return box
 }
+// Titre néon de la miniature : le mot en blanc, le numéro en tube rouge.
+const neon = () => { const m = /^(.*?)\s*(\d+)$/.exec(S.content.title) || [0, S.content.title, '']; return h('h1', { className: 'neon', 'aria-label': S.content.title }, h('span', {}, m[1]), m[2] && h('i', {}, m[2])) }
 function library () {
   const c = S.content; const r = S.release; const i = S.installed; let mid
   if (sec === 'shots') {
     const n = Math.min(shot, c.shots.length); const items = [c.hero, ...c.shots]
     mid = [n === 0 ? trailerBox() : h('div', { className: 'stage' }, img(c.shots[n - 1], { alt: 'Capture du jeu' })), h('div', { className: 'grid shots gap' }, items.map((u, x) => (x || c.trailer) && h('button', { className: 'card', 'aria-label': x ? `Capture ${x}` : 'Trailer', 'aria-current': x === n ? 'true' : null, onclick: () => { shot = x; render(true) } }, u && img(u), !x && h('span', {}, 'Trailer'))))]
   } else if (sec === 'news') mid = [c.news && [h('h2', {}, 'Dernières nouvelles'), h('p', { className: 'desc' }, c.news)], r?.notes && [h('h2', { className: 'gap' }, `Version ${r.version}`), h('p', { className: 'desc' }, r.notes)], !c.news && !r?.notes && [h('h2', {}, 'Nouveautés'), h('p', { className: 'desc' }, 'Les nouveautés de chaque mise à jour s’afficheront ici.')]]
-  else if (sec === 'infos') mid = [h('h2', {}, 'Informations'), h('dl', {}, [...c.facts, ['Prix', c.price], ...(r ? [['Taille du jeu', size(total())], ['Version', r.version]] : [])].filter(f => f[1]).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))]
+  else if (sec === 'infos') mid = [h('h2', {}, 'Le jeu'), h('p', { className: 'desc' }, c.description), h('dl', { className: 'gap' }, [...c.facts, ['Prix', c.price], ...(r ? [['Taille du jeu', size(total())], ['Version', r.version]] : [])].filter(f => f[1]).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))]
   else if (sec === 'files') {
     const line = (t, d, b, f, off) => h('div', { className: 'line' }, h('div', {}, h('b', {}, t), h('span', {}, d)), cut(b, f, { disabled: off || !!S.job || S.running }))
     mid = [h('h2', {}, 'Fichiers du jeu'), line('Dossier d’installation', S.dir, i ? 'Ouvrir le dossier' : 'Choisir le dossier', () => run(i ? 'openDir' : 'chooseDir')), line('Vérifier les fichiers', 'Répare le jeu s’il manque quelque chose.', 'Vérifier', () => run('install', true), !i || !r), line('Désinstaller', 'Tes sauvegardes sont gardées.', 'Désinstaller', () => run('uninstall'), !i)]
-  } else mid = [h('div', { className: 'stage' }, c.hero && img(c.hero), h('div', { className: 'cap' }, h('b', {}, c.title), h('span', {}, c.tagline))), h('p', { className: 'desc gap' }, c.description)]
+  } else return [h('div', { className: 'body une' }, rail(LIB.map(l => [...l, false, l[0] === 'news' && updatable()]), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, neon(), h('p', { className: 'tag' }, c.tagline), h('aside', { className: 'side', id: 'act' }, panel())))]
   return [h('div', { className: 'body' }, rail(LIB.map(l => [...l, false, l[0] === 'news' && updatable()]), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, mid.flat ? mid.flat(3) : mid), h('aside', { className: 'side', id: 'act' }, panel()))]
 }
 function shop () {
@@ -78,7 +80,7 @@ function auth () {
   const field = (k, label, type, ac, hint) => h('label', {}, label, hint && h('small', {}, ' ' + hint), f[k] = h('input', { type, autocomplete: ac, required: true }))
   const act = async (b, name, arg) => { const old = b.textContent; b.disabled = true; b.textContent = name === 'google' ? 'Continue dans ton navigateur…' : 'Un instant…'; err.textContent = ''; try { const r = await xl.call(name, arg); if (r?.confirm) { mode = 'in'; render(true); toast('Compte créé. Ouvre l’e-mail reçu pour confirmer ton adresse.') } } catch (e) { err.textContent = e.message; b.disabled = false; b.textContent = old } }
   let sub
-  return [h('div', { className: 'auth' }, h('div', { className: 'l' }, h('b', {}, S.content.title), h('span', {}, S.content.tagline)),
+  return [h('div', { className: 'auth' }, h('div', { className: 'l' }, neon(), h('p', { className: 'tag' }, S.content.tagline)),
     h('form', { onsubmit: e => { e.preventDefault(); act(sub, up ? 'signUp' : 'signIn', { email: f.email.value.trim(), password: f.password.value, pseudo: f.pseudo?.value.trim() }) } }, h('h2', {}, up ? 'Créer un compte' : 'Se connecter'),
       S.google && [h('button', { type: 'button', className: 'cut', onclick: e => act(e.target, 'google') }, 'Continuer avec Google'), h('div', { className: 'ou' }, 'ou avec une adresse e-mail')],
       up && field('pseudo', 'Pseudo', 'text', 'username', '(visible des autres joueurs)'), field('email', 'Adresse e-mail', 'email', 'email'), field('password', 'Mot de passe', 'password', up ? 'new-password' : 'current-password', up ? '(8 caractères minimum)' : ''),
@@ -117,7 +119,7 @@ function render (force) {
   $('#nav').replaceChildren(...(needAuth ? [] : [['lib', 'Bibliothèque'], ['shop', 'Boutique'], ...(S.user?.admin ? [['admin', 'Administration']] : [])].map(([k, n]) => h('button', { 'aria-current': view === k ? 'page' : null, onclick: () => go(k) }, n))))
   $('#who').replaceChildren(...[(S.offline || S.user?.offline) && h('span', {}, 'Hors connexion'), S.user ? cut(S.user.pseudo, account) : S.accounts && !needAuth && cut('Se connecter', () => { guest = false; render(true) })].filter(Boolean))
   $('#strip').replaceChildren(...(S.launcherUpdate ? ['Une nouvelle version du launcher est prête.', h('button', { className: 'buy', disabled: !!S.job || !!S.pub, onclick: () => run('restartUpdate') }, 'Redémarrer le launcher')] : []))
-  const bgk = view === 'lib' || needAuth ? S.content.hero || '' : ''
+  const bgk = S.content.hero || 'img/hero.jpg'; document.body.dataset.sec = needAuth ? 'une' : view === 'lib' ? sec : view
   if (bgk !== render.bg) { render.bg = bgk; $('#fond').className = bgk ? 'img' : ''; $('#fond').replaceChildren(...(bgk ? [img(bgk)] : [])) }
   // On ne redessine la page que si elle change ; la progression ne met à jour que sa barre.
   const sig = JSON.stringify([view, needAuth, mode, S.content, S.release?.version, S.user, S.offline, S.installed, S.dir, !!S.job, S.running])

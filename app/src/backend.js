@@ -89,7 +89,7 @@ class Backend {
         if (u.pathname !== '/retour/' + nonce) { r.writeHead(404); return r.end() }
         const c = u.searchParams.get('code')
         r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' })
-        r.end(`<!doctype html><meta charset=utf-8><title>Experiment Launcher</title><body style="font:20px sans-serif;background:#020304;color:#edf5fa;display:grid;place-items:center;height:90vh"><p>${c ? 'Connexion réussie. Tu peux fermer cette page et revenir au launcher.' : 'La connexion a été annulée. Reviens au launcher pour réessayer.'}</p>`)
+        r.end(`<!doctype html><meta charset=utf-8><title>Experiment Launcher</title><body style="font:20px sans-serif;background:#050102;color:#edf5fa;display:grid;place-items:center;height:90vh"><p>${c ? 'Connexion réussie. Tu peux fermer cette page et revenir au launcher.' : 'La connexion a été annulée. Reviens au launcher pour réessayer.'}</p>`)
         end(c ? null : new UserError('La connexion Google a été annulée.'), c)
       })
       const timer = setTimeout(() => end(new UserError('La connexion Google a expiré. Réessaie.')), 300000)
