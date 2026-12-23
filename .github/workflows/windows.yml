@@ -1,0 +1,46 @@
+name: Launcher Windows
+on:
+  push: { branches: [main], tags: ['v*'], paths-ignore: ['docs/**', '*.md'] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+        working-directory: app
+      - run: node node_modules/electron/install.js
+        working-directory: app
+      - run: npm test
+        working-directory: app
+      - name: Essai complet du launcher
+        shell: bash
+        run: |
+          mkdir -p captures && npm i --no-save --prefix tests playwright@1.56 
+          node tests/e2e.js captures
+      - run: npm run dist
+        working-directory: app
+      - name: Installer puis ouvrir le vrai installateur
+        shell: pwsh
+        run: |
+          Start-Process dist/Experiment-Launcher-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Experiment Launcher.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'Launcher non installé' }
+          $p = Start-Process $exe.FullName -PassThru; Start-Sleep 12
+          if ($p.HasExited) { throw "Launcher fermé, code $($p.ExitCode)" }
+          $p.Refresh(); "Fenêtre : $($p.MainWindowTitle)"; if (-not $p.MainWindowHandle) { throw 'Aucune fenêtre' }
+          Stop-Process -Id $p.Id -Force
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures, path: captures }
+      - uses: actions/upload-artifact@v4
+        with: { name: installateur, path: "dist/*.exe" }
+      - name: Publier la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" dist/Experiment-Launcher-Setup.exe dist/Experiment-Launcher-Setup.exe.blockmap dist/latest.yml --title "Experiment Launcher ${GITHUB_REF_NAME#v}" --latest --notes "Installateur Windows du launcher."

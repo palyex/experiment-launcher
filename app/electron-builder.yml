@@ -1,0 +1,14 @@
+appId: com.experimentlauncher.app
+productName: Experiment Launcher
+directories: { output: ../dist, buildResources: build }
+files: ["src/**", "ui/**", "package.json", "!node_modules/@fontsource/**"]
+electronLanguages: [fr]
+win: { icon: build/icon.ico, target: [{ target: nsis, arch: [x64] }] }
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  artifactName: Experiment-Launcher-Setup.exe
+  deleteAppDataOnUninstall: false
+publish: { provider: github, owner: palyex, repo: experiment-launcher }
