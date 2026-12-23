@@ -26,5 +26,5 @@ test('publier : envoie tout la première fois, puis seulement ce qui change', as
 })
 test('clé : le droit d’envoyer est vraiment vérifié', async () => {
   const { GitHub } = require('../app/src/publisher'); const avec = s => new GitHub({ repo: 'a/b', token: 't', fetch: async () => ({ status: s }) }).checkWrite()
-  await avec(422); await require('node:assert').rejects(avec(403), /n’a pas le droit/); await require('node:assert').rejects(avec(401), /ne reconnaît pas/)
+  await avec(201); await require('node:assert').rejects(avec(403), /n’a pas le droit/); await require('node:assert').rejects(avec(401), /ne reconnaît pas/)
 })

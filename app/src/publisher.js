@@ -24,10 +24,10 @@ class GitHub {
     return r.status === 204 ? null : r.json()
   }
 
-  // Demande volontairement incomplète : GitHub vérifie le droit d'écriture (403) avant le contenu (422). Rien n'est créé.
+  // Vrai essai d'écriture : un petit objet Git isolé, relié à aucune branche ni fichier du dépôt.
   async checkWrite () {
-    const r = await this.fetch(`${this.base}/repos/${this.repo}/releases`, { method: 'POST', body: '{}', headers: { Authorization: 'Bearer ' + this.token, Accept: 'application/vnd.github+json', 'User-Agent': 'experiment-launcher', 'Content-Type': 'application/json' } })
-    if (r.status === 422) return
+    const r = await this.fetch(`${this.base}/repos/${this.repo}/git/blobs`, { method: 'POST', body: JSON.stringify({ content: 'essai de la clé', encoding: 'utf-8' }), headers: { Authorization: 'Bearer ' + this.token, Accept: 'application/vnd.github+json', 'User-Agent': 'experiment-launcher', 'Content-Type': 'application/json' } })
+    if (r.status === 201) return
     if (r.status === 401) throw new UserError('GitHub ne reconnaît pas cette clé. Copie-la en entier, ou crées-en une nouvelle.')
     if (r.status === 403 || r.status === 404) throw new UserError('Cette clé n’a pas le droit d’envoyer. Sur GitHub, mets « Contents » sur « Read and write » et choisis le dépôt experiment-launcher.')
     throw new UserError(`GitHub ne répond pas correctement (code ${r.status}). Réessaie dans un instant.`)
