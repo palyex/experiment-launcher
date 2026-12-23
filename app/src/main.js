@@ -161,7 +161,7 @@ app.whenReady().then(async () => {
   const c = readJ(U('catalog.json'), null); if (c) { S.content = { ...S.content, ...c.content }; S.release = c.release }
   protocol.handle('media', serveMedia)
   session.defaultSession.setPermissionRequestHandler((_wc, p, cb) => cb(p === 'fullscreen'))
-  win = new BrowserWindow({ width: 1240, height: 780, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#17302c', title: 'Experiment Launcher', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } })
+  win = new BrowserWindow({ width: 1280, height: 760, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#020304', title: 'Experiment Launcher', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } })
   win.once('ready-to-show', () => win.show())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault())
   win.on('close', e => { if (installer.busy) installer.pause() })
