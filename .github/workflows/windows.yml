@@ -1,7 +1,7 @@
 name: Launcher Windows
 on:
-  push: { branches: [main], tags: ['v*'], paths-ignore: ['docs/**', '*.md'] }
-  workflow_dispatch:
+  push: { branches: [main], paths-ignore: ['docs/**', '*.md'] }
+  workflow_dispatch: # bouton « Run workflow » : publie la version de app/package.json
 permissions: { contents: write }
 jobs:
   windows:
@@ -40,7 +40,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: installateur, path: "dist/*.exe" }
       - name: Publier la version
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" dist/Experiment-Launcher-Setup.exe dist/Experiment-Launcher-Setup.exe.blockmap dist/latest.yml --title "Experiment Launcher ${GITHUB_REF_NAME#v}" --latest --notes "Installateur Windows du launcher."
+        run: |
+          V=$(node -p "require('./app/package.json').version")
+          gh release create "v$V" dist/Experiment-Launcher-Setup.exe dist/Experiment-Launcher-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Experiment Launcher $V" --latest --notes "Installateur Windows du launcher."

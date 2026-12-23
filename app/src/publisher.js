@@ -1,6 +1,6 @@
 'use strict'
 // Espace admin : envoi des fichiers vers GitHub Releases (hébergement gratuit).
-const fs = require('node:fs'); const fsp = require('node:fs/promises'); const path = require('node:path'); const https = require('node:https')
+const fs = require('node:fs'); const fsp = require('node:fs/promises'); const path = require('node:path'); const https = require('node:https'); const http = require('node:http')
 const { hashFile, UserError, checkRelease } = require('./installer')
 
 async function listFiles (dir) {
@@ -15,9 +15,9 @@ async function listFiles (dir) {
   await walk(''); return out.sort((a, b) => a.path.localeCompare(b.path))
 }
 class GitHub {
-  constructor ({ repo, token, fetch }) { Object.assign(this, { repo, token, fetch }) }
+  constructor ({ repo, token, fetch, api = 'https://api.github.com', uploads = 'https://uploads.github.com' }) { Object.assign(this, { repo, token, fetch, base: api, uploads }) }
   async api (p, o = {}) {
-    const r = await this.fetch(`https://api.github.com/repos/${this.repo}${p}`, { ...o, headers: { Authorization: 'Bearer ' + this.token, Accept: 'application/vnd.github+json', 'User-Agent': 'experiment-launcher', ...(o.body ? { 'Content-Type': 'application/json' } : {}) } })
+    const r = await this.fetch(`${this.base}/repos/${this.repo}${p}`, { ...o, headers: { Authorization: 'Bearer ' + this.token, Accept: 'application/vnd.github+json', 'User-Agent': 'experiment-launcher', ...(o.body ? { 'Content-Type': 'application/json' } : {}) } })
     if (r.status === 404 && o.maybe) return null
     if (r.status === 401 || r.status === 403) throw new UserError('GitHub refuse la clé d’envoi. Vérifie qu’elle est valide et qu’elle autorise « Contents : Read and write ».')
     if (!r.ok) throw new UserError(`GitHub a refusé l’envoi (code ${r.status}).`)
@@ -33,7 +33,7 @@ class GitHub {
     if (old?.state === 'uploaded' && old.size === size) { onBytes?.(size); return old.browser_download_url }
     if (old) await this.api('/releases/assets/' + old.id, { method: 'DELETE' })
     return new Promise((resolve, reject) => {
-      const q = https.request(`https://uploads.github.com/repos/${this.repo}/releases/${rel.id}/assets?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { Authorization: 'Bearer ' + this.token, 'User-Agent': 'experiment-launcher', 'Content-Type': 'application/octet-stream', 'Content-Length': size } }, r => {
+      const q = (this.uploads.startsWith('https:') ? https : http).request(`${this.uploads}/repos/${this.repo}/releases/${rel.id}/assets?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { Authorization: 'Bearer ' + this.token, 'User-Agent': 'experiment-launcher', 'Content-Type': 'application/octet-stream', 'Content-Length': size } }, r => {
         let b = ''; r.on('data', d => { b += d }); r.on('end', () => r.statusCode === 201 ? resolve(JSON.parse(b).browser_download_url) : reject(new UserError(`GitHub a refusé un fichier (code ${r.statusCode}).`)))
       })
       const fail = () => reject(new UserError('L’envoi a été coupé. Relance-le : les fichiers déjà envoyés sont gardés.'))
