@@ -67,9 +67,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: installateur, path: "dist/*.exe" }
       - name: Publier la version
-        if: github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main' # automatique dès que le numéro de version change
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           V=$(node -p "require('./app/package.json').version")
+          if gh release view "v$V" >/dev/null 2>&1; then echo "Version $V déjà publiée"; exit 0; fi
           gh release create "v$V" dist/Experiment-Launcher-Setup.exe dist/Experiment-Launcher-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Experiment Launcher $V" --latest --notes "Installateur Windows du launcher."

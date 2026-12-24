@@ -1,0 +1,32 @@
+name: Publication du jeu
+# Se lance quand outils/envoyer-jeu.js a déposé une version complète sur une branche jeu-<version>.
+on:
+  push: { branches: ['jeu-*'], paths: ['envoi/version.json'] }
+permissions: { contents: write }
+concurrency: { group: jeu, cancel-in-progress: false }
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: main, path: principal }
+      - name: Vérifier et envoyer
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if grep -q '"essai": true' envoi/version.json; then rm -f principal/docs/jeu.json; fi
+          node outils/publier-jeu.js principal/docs/jeu.json "$RUNNER_TEMP/jeu.json"
+          node -e "for (const f of require(process.env.RUNNER_TEMP + '/jeu.json').files) console.log(f.url, f.size)" | while read -r u s; do t=$(curl -sL "$u" | wc -c); echo "$t $u"; [ "$t" = "$s" ]; done
+      - name: Montrer aux joueurs
+        run: |
+          V=$(node -p "require('./envoi/version.json').version")
+          if grep -q '"essai": true' envoi/version.json; then echo "Essai : rien n'est montré aux joueurs"; exit 0; fi
+          cd principal; git config user.name "Publication du jeu"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do git fetch -q origin main; git reset -q --hard origin/main; cp "$RUNNER_TEMP/jeu.json" docs/jeu.json; git add docs/jeu.json; git commit -qm "EXPERIMENT 09 $V dans le launcher"; git push -q origin HEAD:main && exit 0; sleep 3; done; exit 1
+      - name: Retirer le dépôt temporaire
+        if: success()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if grep -q '"essai": true' envoi/version.json; then gh release delete "essai-$(node -p "require('./envoi/version.json').version")" --yes --cleanup-tag; fi
+          git push -q origin --delete "$GITHUB_REF_NAME"

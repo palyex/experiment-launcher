@@ -16,7 +16,7 @@ const pct = j => j.total ? Math.min(1, j.done / j.total) : 0
 
 const cut = (t, f, a = {}) => h('button', { className: 'cut', onclick: f, ...a }, t)
 const buy = (t, f, a = {}) => h('button', { className: 'buy', onclick: f, ...a }, t)
-const LIB = [['une', 'À la une'], ['shots', 'Trailer et captures'], ['news', 'Nouveautés'], ['infos', 'Informations'], ['files', 'Fichiers du jeu']]
+const LIB = [['une', 'À la une'], ['jeu', 'Le jeu'], ['shots', 'Trailer et captures'], ['news', 'Nouveautés'], ['infos', 'Informations'], ['files', 'Fichiers du jeu']]
 let sec = 'une'; let cat = null; let item = null
 const rail = (list, cur, set) => h('nav', { className: 'rail' }, list.map(([k, n, g, dot]) => h('button', { className: g ? 'g' : '', 'aria-current': k === cur ? 'true' : null, onclick: () => { set(k); render(true) } }, n, dot && h('i'))))
 const total = () => S.release ? S.release.files.reduce((a, f) => a + f.size, 0) : 0
@@ -48,22 +48,23 @@ function panel () {
 }
 function trailerBox () {
   const c = S.content; const box = h('div', { className: 'stage' }, c.hero && img(c.hero))
-  if (c.trailer) { const b = buy('Lire le trailer', async () => { b.disabled = true; b.textContent = 'Chargement…'; try { box.replaceChildren(h('video', { src: await xl.call('media', c.trailer), controls: true, autoplay: true })) } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Lire le trailer' } }); b.classList.add('lire'); box.append(b) }
+  if (c.trailer) { const b = buy('Lire le trailer', async () => { b.disabled = true; b.textContent = 'Chargement…'; try { box.replaceChildren(h('video', { src: c.trailer.startsWith('https://palyex.github.io/') ? c.trailer : await xl.call('media', c.trailer), controls: true, autoplay: true, onerror: () => { toast('Le trailer ne se charge pas. Vérifie ta connexion Internet.', true); box.replaceWith(trailerBox()) } })) } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Lire le trailer' } }); b.classList.add('lire'); box.append(b) }
   return box
 }
 // Titre néon de la miniature : le mot en blanc, le numéro en tube rouge.
 const neon = () => { const m = /^(.*?)\s*(\d+)$/.exec(S.content.title) || [0, S.content.title, '']; return h('h1', { className: 'neon', 'aria-label': S.content.title }, h('span', {}, m[1]), m[2] && h('i', {}, m[2])) }
 function library () {
   const c = S.content; const r = S.release; const i = S.installed; let mid
-  if (sec === 'shots') {
+  if (sec === 'jeu') mid = [h('p', { className: 'desc' }, c.description), h('div', { className: 'chap gap' }, c.chapters.map(([u, t, d]) => h('div', {}, img(u), h('div', {}, h('h3', {}, t), h('p', {}, d)))))]
+  else if (sec === 'shots') {
     const n = Math.min(shot, c.shots.length); const items = [c.hero, ...c.shots]
     mid = [n === 0 ? trailerBox() : h('div', { className: 'stage' }, img(c.shots[n - 1], { alt: 'Capture du jeu' })), h('div', { className: 'grid shots gap' }, items.map((u, x) => (x || c.trailer) && h('button', { className: 'card', 'aria-label': x ? `Capture ${x}` : 'Trailer', 'aria-current': x === n ? 'true' : null, onclick: () => { shot = x; render(true) } }, u && img(u), !x && h('span', {}, 'Trailer'))))]
   } else if (sec === 'news') mid = [c.news && [h('h2', {}, 'Dernières nouvelles'), h('p', { className: 'desc' }, c.news)], r?.notes && [h('h2', { className: 'gap' }, `Version ${r.version}`), h('p', { className: 'desc' }, r.notes)], !c.news && !r?.notes && [h('h2', {}, 'Nouveautés'), h('p', { className: 'desc' }, 'Les nouveautés de chaque mise à jour s’afficheront ici.')]]
-  else if (sec === 'infos') mid = [h('h2', {}, 'Le jeu'), h('p', { className: 'desc' }, c.description), h('dl', { className: 'gap' }, [...c.facts, ['Prix', c.price], ...(r ? [['Taille du jeu', size(total())], ['Version', r.version]] : [])].filter(f => f[1]).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))]
+  else if (sec === 'infos') mid = [h('h2', {}, 'Informations'), h('dl', {}, [...c.facts, ['Prix', c.price], ...(r ? [['Taille du jeu', size(total())], ['Version', r.version]] : [])].filter(f => f[1]).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), h('p', { className: 'desc cred gap' }, c.credits)]
   else if (sec === 'files') {
     const line = (t, d, b, f, off) => h('div', { className: 'line' }, h('div', {}, h('b', {}, t), h('span', {}, d)), cut(b, f, { disabled: off || !!S.job || S.running }))
     mid = [h('h2', {}, 'Fichiers du jeu'), line('Dossier d’installation', S.dir, i ? 'Ouvrir le dossier' : 'Choisir le dossier', () => run(i ? 'openDir' : 'chooseDir')), line('Mises à jour automatiques', S.auto ? 'Le jeu se met à jour tout seul.' : 'Tu lances toi-même les mises à jour du jeu.', S.auto ? 'Désactiver' : 'Activer', () => run('setAuto', !S.auto)), line('Vérifier les fichiers', 'Répare le jeu s’il manque quelque chose.', 'Vérifier', () => run('install', true), !i || !r), line('Désinstaller', 'Tes sauvegardes sont gardées.', 'Désinstaller', () => run('uninstall'), !i)]
-  } else return [h('div', { className: 'body une' }, rail(LIB.map(l => [...l, false, l[0] === 'news' && updatable()]), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, neon(), h('p', { className: 'tag' }, c.tagline), h('aside', { className: 'side', id: 'act' }, panel())))]
+  } else return [h('div', { className: 'body une' }, rail(LIB.map(l => [...l, false, l[0] === 'news' && updatable()]), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, neon(), h('p', { className: 'tag' }, c.tagline), h('aside', { className: 'side', id: 'act' }, panel())), h('div', { className: 'bande' }, [c.shots[0], ...c.shots.slice(1, 4)].map((u, x) => h('button', { className: 'card', 'aria-label': x ? `Voir la capture ${x + 1}` : 'Voir le trailer', onclick: () => { sec = 'shots'; shot = x ? x + 1 : 0; render(true) } }, img(u), !x && h('span', {}, '▶ Trailer')))))]
   return [h('div', { className: 'body' }, rail(LIB.map(l => [...l, false, l[0] === 'news' && updatable()]), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, mid.flat ? mid.flat(3) : mid), h('aside', { className: 'side', id: 'act' }, panel()))]
 }
 function shop () {
@@ -148,3 +149,5 @@ function bar () {
 $('#winb').addEventListener('click', e => e.target.dataset.w && xl.call('win', e.target.dataset.w))
 xl.onState(s => { S = s; render() }); xl.onToast(t => toast(t.text, t.bad)); xl.call('state').then(s => { S = s; $('#bar span').textContent = 'Experiment Launcher ' + s.appVersion; render() })
 setInterval(() => { if (S && !S.job && !document.querySelector('#act :focus')) bar() }, 1000)
+// Flèches du clavier dans les captures.
+addEventListener('keydown', e => { if (view !== 'lib' || sec !== 'shots' || !/^Arrow(Left|Right)$/.test(e.key) || e.target.matches('input,textarea,video')) return; const n = S.content.shots.length + 1; shot = (shot + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; render(true) })

@@ -37,10 +37,17 @@ async function refreshInstall () {
   const s = await fsp.statfs(d).catch(() => null); S.freeBytes = s ? s.bavail * s.bsize : null
   if (S.release) { const p = await installer.plan(S.release, S.dir).catch(() => null); S.toDownload = p ? p.bytes : null }
 }
+// Le trailer et les images fournis avec le launcher restent en place tant que l'admin n'en choisit pas d'autres.
+const fill = c => { const d = require('./default-content.json'); const o = { ...d, ...c }; for (const k of ['hero', 'trailer', 'shots', 'chapters']) if (!o[k]?.length) o[k] = d[k]; return o }
+let soonT
 async function refreshCatalog () {
   try {
     const c = await backend.catalog()
-    if (c) { S.content = { ...require('./default-content.json'), ...c.content }; S.release = c.release; writeJ(U('catalog.json'), c) }
+    if (c) {
+      if (c.partial && S.release && !(c.release && Date.parse(c.release.available_at) > Date.parse(S.release.available_at))) c.release = S.release
+      S.content = fill(c.content); S.release = c.release; writeJ(U('catalog.json'), { content: c.content, release: c.release })
+      clearTimeout(soonT); const w = c.soon ? Date.parse(c.soon) - Date.now() : 0; if (w > 0 && w < 2 ** 31) soonT = setTimeout(refreshCatalog, w + 1500 + Math.random() * 15000)
+    }
     S.offline = false
   } catch { S.offline = true }
   await refreshInstall(); push(); autoUpdateGame()
@@ -169,7 +176,7 @@ app.whenReady().then(async () => {
   S.speed = settings.speed || null; S.auto = settings.auto !== false
   const before = settings.version; if (before !== app.getVersion()) { settings.version = app.getVersion(); writeJ(U('settings.json'), settings) }
   if (TEST) global.xlTest = { S, push }
-  const c = readJ(U('catalog.json'), null); if (c) { S.content = { ...S.content, ...c.content }; S.release = c.release }
+  const c = readJ(U('catalog.json'), null); if (c) { S.content = fill(c.content); S.release = c.release }
   protocol.handle('media', serveMedia)
   session.defaultSession.setPermissionRequestHandler((_wc, p, cb) => cb(p === 'fullscreen'))
   win = new BrowserWindow({ width: 1280, height: 760, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#050102', title: 'Experiment Launcher', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } })

@@ -13,6 +13,7 @@ const MSG = [
   [/valid.*email|email.*invalid/i, 'Cette adresse e-mail n’est pas valide.'],
   [/pseudo|duplicate|database error saving/i, 'Ce pseudo est déjà pris ou n’est pas autorisé.']
 ]
+const { checkRelease } = require('./installer')
 class Backend {
   constructor ({ cfg, fetch, store }) { Object.assign(this, { cfg, fetch, store, session: null, profile: null, refreshing: null }) }
   get online () { return !!(this.cfg.supabaseUrl && this.cfg.supabaseKey) }
@@ -121,7 +122,15 @@ class Backend {
     }
     const [c] = await this._req('/rest/v1/content?id=eq.1&select=data', { auth: !!this.session })
     const [release] = await this._req('/rest/v1/releases?published=is.true&select=version,exe,notes,files,available_at&order=available_at.desc,id.desc&limit=1&available_at=lte.' + encodeURIComponent(new Date().toISOString()), { auth: !!this.session })
-    return { content: c?.data || {}, release: release || null }
+    const g = await this.game(); const ok = g.row && !(Date.parse(g.row.available_at) > Date.now()) ? g.row : null
+    const best = !release || (ok && Date.parse(ok.available_at) > Date.parse(release.available_at)) ? ok : release
+    return { content: c?.data || {}, release: best || null, partial: g.failed, soon: g.row && !ok ? g.row.available_at : null }
+  }
+
+  // Version déposée automatiquement par la session du jeu (docs/jeu.json).
+  async game () {
+    if (!this.cfg.gameUrl) return { row: null, failed: false }
+    try { const r = await this.fetch(this.cfg.gameUrl, { signal: AbortSignal.timeout(15000), cache: 'no-store' }); if (r.status === 404) return { row: null, failed: false }; if (!r.ok) throw new Error(); return { row: checkRelease(await r.json(), this.cfg.releaseRules), failed: false } } catch { return { row: null, failed: true } }
   }
 
   async saveContent (data) {

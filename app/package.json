@@ -1,14 +1,14 @@
 {
   "name": "experiment-launcher",
   "productName": "Experiment Launcher",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Launcher officiel du jeu EXPERIMENT 09",
   "author": "Experiment Launcher",
   "main": "src/main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test ../tests/installer.test.js ../tests/publisher.test.js",
+    "test": "node --test ../tests/installer.test.js ../tests/publisher.test.js ../tests/publier-jeu.test.js",
     "dist": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
