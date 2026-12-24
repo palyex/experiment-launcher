@@ -29,4 +29,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           if grep -q '"essai": true' envoi/version.json; then gh release delete "essai-$(node -p "require('./envoi/version.json').version")" --yes --cleanup-tag; fi
-          git push -q origin --delete "$GITHUB_REF_NAME"
+          git push -q origin --delete "$GITHUB_REF"
