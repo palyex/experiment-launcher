@@ -1,0 +1,14 @@
+name: Vérification du jeu publié
+on:
+  push: { branches: ['verif-*'] }
+permissions: { contents: read }
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tests/verif-jeu.js "$env:RUNNER_TEMP\EXPERIMENT 09"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ecran, path: ecran.png, if-no-files-found: ignore }
