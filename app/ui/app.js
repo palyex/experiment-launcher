@@ -48,7 +48,7 @@ function panel () {
 }
 function trailerBox () {
   const c = S.content; const box = h('div', { className: 'stage' }, c.hero && img(c.hero))
-  if (c.trailer) { const b = buy('Lire le trailer', async () => { b.disabled = true; b.textContent = 'Chargement…'; try { box.replaceChildren(h('video', { src: c.trailer.startsWith('https://palyex.github.io/') ? c.trailer : await xl.call('media', c.trailer), controls: true, autoplay: true, onerror: () => { toast('Le trailer ne se charge pas. Vérifie ta connexion Internet.', true); box.replaceWith(trailerBox()) } })) } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Lire le trailer' } }); b.classList.add('lire'); box.append(b) }
+  if (c.trailer) { const b = buy('Lire le trailer', async () => { b.disabled = true; b.textContent = 'Chargement…'; try { box.replaceChildren(h('video', { src: /^https:\/\/(palyex\.github\.io|github\.com)\//.test(c.trailer) ? c.trailer : await xl.call('media', c.trailer), controls: true, autoplay: true, onerror: () => { toast('Le trailer ne se charge pas. Vérifie ta connexion Internet.', true); box.replaceWith(trailerBox()) } })) } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Lire le trailer' } }); b.classList.add('lire'); box.append(b) }
   return box
 }
 // Titre néon de la miniature : le mot en blanc, le numéro en tube rouge.
