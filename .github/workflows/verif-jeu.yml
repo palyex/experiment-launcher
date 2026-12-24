@@ -11,4 +11,4 @@ jobs:
       - run: node tests/verif-jeu.js "$env:RUNNER_TEMP\EXPERIMENT 09"
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: ecran, path: ecran.png, if-no-files-found: ignore }
+        with: { name: ecran, path: ecran.jpg, if-no-files-found: ignore }

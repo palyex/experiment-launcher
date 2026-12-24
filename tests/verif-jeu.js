@@ -10,7 +10,7 @@ const { Installer } = require('../app/src/installer'); const URLJ = require('../
   for (const args of [['--headless', '--quit-after', '900'], ['--rendering-driver', 'opengl3']]) {
     let out = ''; const p = spawn(path.join(dir, rel.exe), args, { cwd: dir }); p.stdout.on('data', d => { out += d }); p.stderr.on('data', d => { out += d }); let code = 'encore ouvert'; p.on('exit', c => { code = c })
     await new Promise(resolve => setTimeout(resolve, 45000))
-    if (args.length === 2) try { execFileSync('powershell', ['-Command', "Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('ecran.png')"]) } catch {}
+    if (args.length === 2) try { execFileSync('powershell', ['-Command', "Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $j=New-Object Drawing.Bitmap $i,800,600; $j.Save('ecran.jpg',[Drawing.Imaging.ImageFormat]::Jpeg)"]); console.log('IMG' + fs.readFileSync('ecran.jpg').toString('base64').replace(/.{2000}/g, '$&\nIMG')) } catch {}
     console.log('LANCÉ', args.join(' '), '->', code); console.log(out.split('\n').slice(0, 25).join('\n').slice(0, 3000)); if (code === 'encore ouvert') try { execFileSync('taskkill', ['/F', '/T', '/PID', String(p.pid)]) } catch {}
   }
   process.exit(0)
