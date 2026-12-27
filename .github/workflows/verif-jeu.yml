@@ -1,14 +1,14 @@
-name: Vérification du jeu publié
-on:
-  push: { branches: ['verif-*'] }
+name: Vérification du démarrage
+on: { push: { branches: ['verif-demarrage'] } }
 permissions: { contents: read }
 jobs:
-  installer:
+  diag:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: node tests/verif-jeu.js "$env:RUNNER_TEMP\EXPERIMENT 09"
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: ecran, path: ecran.jpg, if-no-files-found: ignore }
+      - shell: powershell
+        run: |
+          Invoke-WebRequest https://github.com/palyex/experiment-launcher/releases/latest/download/VYRA-Setup.exe -OutFile v.exe -UseBasicParsing; Start-Process ./v.exe -ArgumentList '/S /D=C:\Mes Jeux\VYRA' -Wait
+          & ./diag.ps1 *>&1 | ForEach-Object { "RES $_" }
+          Remove-Item 'C:\Mes Jeux\VYRA\VYRA.exe'; & ./diag.ps1 *>&1 | Select-Object -First 3 | ForEach-Object { "RES $_" }
