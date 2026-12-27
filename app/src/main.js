@@ -8,7 +8,8 @@ const { hashFile } = require('./installer')
 
 const TEST = !app.isPackaged && process.env.XL_TEST ? JSON.parse(process.env.XL_TEST) : null
 const cfg = { ...require('./config.json'), ...(TEST?.cfg || {}) }
-if (TEST?.userData) app.setPath('userData', TEST.userData)
+// Le launcher s'appelait Experiment Launcher : on garde son dossier, donc la session, les réglages et les jeux de chacun.
+app.setPath('userData', TEST?.userData || path.join(app.getPath('appData'), 'Experiment Launcher'))
 app.setAppUserModelId('com.experimentlauncher.app')
 protocol.registerSchemesAsPrivileged([{ scheme: 'media', privileges: { standard: true, secure: true, stream: true } }])
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -205,7 +206,7 @@ app.whenReady().then(async () => {
   for (const g of tous) { const c = readJ(U(g.cache), null); if (c) { g.S.content = fill(g, c.content); g.S.release = c.release } }
   protocol.handle('media', serveMedia)
   session.defaultSession.setPermissionRequestHandler((_wc, p, cb) => cb(p === 'fullscreen'))
-  win = new BrowserWindow({ width: 1280, height: 760, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#050102', title: 'Experiment Launcher', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } })
+  win = new BrowserWindow({ width: 1280, height: 760, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#050102', title: 'VYRA', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } })
   win.once('ready-to-show', () => { win.show(); if (before && before !== app.getVersion()) setTimeout(() => say(`Launcher mis à jour, version ${app.getVersion()}.`), 1500) })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault())
   win.on('close', () => { for (const g of tous) if (g.installer.busy) g.installer.pause() })

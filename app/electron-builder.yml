@@ -1,5 +1,6 @@
+# appId et le nom du paquet (package.json) ne changent pas : c'est ce qui permet à VYRA de remplacer Experiment Launcher sur place.
 appId: com.experimentlauncher.app
-productName: Experiment Launcher
+productName: VYRA
 directories: { output: ../dist, buildResources: build }
 files: ["src/**", "ui/**", "package.json", "!node_modules/@fontsource/**"]
 electronLanguages: [fr]
@@ -9,6 +10,6 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
-  artifactName: Experiment-Launcher-Setup.exe
+  artifactName: VYRA-Setup.exe
   deleteAppDataOnUninstall: false
 publish: { provider: github, owner: palyex, repo: experiment-launcher }

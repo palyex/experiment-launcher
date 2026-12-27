@@ -1,4 +1,4 @@
-# Publier une version dans Experiment Launcher
+# Publier une version dans VYRA
 
 1. Changer `bundleVersion` (Project Settings, Player, Version). Le numéro doit toujours augmenter.
 2. Mettre à jour `page.json` : c'est le texte de l'espace AI INDUSTRY du launcher.

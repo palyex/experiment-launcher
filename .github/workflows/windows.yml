@@ -36,11 +36,31 @@ jobs:
         run: node tests/cle.js accepte
       - run: npm run dist
         working-directory: app
+      - name: Experiment Launcher 1.0.4 devient VYRA chez un joueur déjà installé
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/palyex/experiment-launcher/releases/download/v1.0.4/Experiment-Launcher-Setup.exe -OutFile ancien.exe -UseBasicParsing
+          Start-Process ./ancien.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Experiment Launcher.exe' | Select-Object -First 1; $dir = $exe.DirectoryName
+          $data = "$env:APPDATA\Experiment Launcher"; New-Item -ItemType Directory -Force $data | Out-Null
+          '{"dir":"C:\\Jeux\\EXPERIMENT 09","auto":false,"version":"1.0.4"}' | Set-Content "$data\settings.json" -NoNewline
+          "provider: generic`nurl: http://127.0.0.1:8124`nupdaterCacheDirName: experiment-launcher-updater" | Set-Content (Join-Path $dir 'resources/app-update.yml')
+          $srv = Start-Process python -ArgumentList '-m','http.server','8124','--bind','127.0.0.1','--directory','dist' -PassThru; Start-Sleep 4
+          Start-Process $exe.FullName; $ok = $false
+          foreach ($i in 1..50) { Start-Sleep 3; if ((Get-Process 'VYRA' -ErrorAction SilentlyContinue) -and (Select-String -Path "$data\settings.json" -Pattern '"ai-industry"|"version":"1\.[1-9]' -Quiet)) { $ok = $true; break } }
+          Start-Sleep 3; Get-Content "$data\maj.log*" -Tail 30 -ErrorAction SilentlyContinue; $s = Get-Content "$data\settings.json" -Raw; $s
+          $new = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'VYRA.exe'; $old = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Experiment Launcher.exe'
+          $links = Get-ChildItem ([Environment]::GetFolderPath('Desktop')), ([Environment]::GetFolderPath('Programs')) -Recurse -Include 'VYRA*.lnk','Experiment Launcher*.lnk' | ForEach-Object FullName; "Installé : $($new.FullName)"; "Ancien : $($old.FullName)"; "Raccourcis :"; $links
+          Stop-Process -Name 'VYRA','Experiment Launcher' -Force -ErrorAction SilentlyContinue; Stop-Process -Id $srv.Id -Force; Start-Sleep 2
+          if (-not $ok) { throw 'VYRA ne remplace pas l’ancien launcher' }
+          if ($old) { throw 'Ancien programme laissé' }
+          if (-not ($s -match 'EXPERIMENT 09') -or -not ($s -match '"auto":false')) { throw 'Réglages perdus' }
+          if (-not ($links -match 'VYRA') -or ($links -match 'Experiment Launcher')) { throw 'Raccourcis incorrects' }
       - name: Installer puis ouvrir le vrai installateur
         shell: pwsh
         run: |
-          Start-Process dist/Experiment-Launcher-Setup.exe -ArgumentList '/S' -Wait
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Experiment Launcher.exe' | Select-Object -First 1
+          Start-Process dist/VYRA-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'VYRA.exe' | Select-Object -First 1
           if (-not $exe) { throw 'Launcher non installé' }
           $p = Start-Process $exe.FullName -PassThru; Start-Sleep 12
           if ($p.HasExited) { throw "Launcher fermé, code $($p.ExitCode)" }
@@ -50,16 +70,16 @@ jobs:
         shell: pwsh
         run: |
           Push-Location app; npx electron-builder --win --publish never "-c.extraMetadata.version=9.9.9" "-c.directories.output=../dist9"; Pop-Location
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Experiment Launcher.exe' | Select-Object -First 1
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'VYRA.exe' | Select-Object -First 1
           "provider: generic`nurl: http://127.0.0.1:8123`nupdaterCacheDirName: experiment-launcher-updater" | Set-Content (Join-Path $exe.DirectoryName 'resources/app-update.yml')
           $srv = Start-Process python -ArgumentList '-m','http.server','8123','--bind','127.0.0.1','--directory','dist9' -PassThru
           foreach ($i in 1..40) { try { Invoke-WebRequest http://127.0.0.1:8123/latest.yml -UseBasicParsing | Out-Null; break } catch { Start-Sleep 1 } }
           (Invoke-WebRequest http://127.0.0.1:8123/latest.yml -UseBasicParsing).StatusCode
           "Avant : $($exe.VersionInfo.ProductVersion)"; Start-Process $exe.FullName
           $ok = $false
-          foreach ($i in 1..40) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '9.9.9*' -and (Get-Process 'Experiment Launcher' -ErrorAction SilentlyContinue)) { $ok = $true; break } }
-          Get-ChildItem $env:APPDATA -Recurse -Filter "maj.log*" -ErrorAction SilentlyContinue | ForEach-Object { "== $_"; Get-Content $_ -Tail 40 }; Get-ChildItem "$env:LOCALAPPDATA\experiment-launcher-updater" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.Length)" }; Get-Process | Where-Object { $_.Name -like "*xperiment*" } | ForEach-Object { "$($_.Name) $($_.MainWindowTitle)" }
-          "Après : $v"; Stop-Process -Name 'Experiment Launcher' -Force -ErrorAction SilentlyContinue; Stop-Process -Id $srv.Id -Force
+          foreach ($i in 1..40) { Start-Sleep 3; $v = (Get-Item $exe.FullName -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '9.9.9*' -and (Get-Process 'VYRA' -ErrorAction SilentlyContinue)) { $ok = $true; break } }
+          Get-ChildItem $env:APPDATA -Recurse -Filter "maj.log*" -ErrorAction SilentlyContinue | ForEach-Object { "== $_"; Get-Content $_ -Tail 40 }; Get-ChildItem "$env:LOCALAPPDATA\experiment-launcher-updater" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.Length)" }; Get-Process | Where-Object { $_.Name -like "*VYRA*" } | ForEach-Object { "$($_.Name) $($_.MainWindowTitle)" }
+          "Après : $v"; Stop-Process -Name 'VYRA' -Force -ErrorAction SilentlyContinue; Stop-Process -Id $srv.Id -Force
           if (-not $ok) { throw 'La mise à jour automatique ne marche pas' }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -73,4 +93,5 @@ jobs:
         run: |
           V=$(node -p "require('./app/package.json').version")
           if gh release view "v$V" >/dev/null 2>&1; then echo "Version $V déjà publiée"; exit 0; fi
-          gh release create "v$V" dist/Experiment-Launcher-Setup.exe dist/Experiment-Launcher-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Experiment Launcher $V" --latest --notes "Installateur Windows du launcher."
+          cp dist/VYRA-Setup.exe dist/Experiment-Launcher-Setup.exe # les anciens liens de téléchargement restent valables
+          gh release create "v$V" dist/VYRA-Setup.exe dist/Experiment-Launcher-Setup.exe dist/VYRA-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "VYRA $V" --latest --notes "Installateur Windows du launcher."

@@ -1,6 +1,6 @@
-# Experiment Launcher
+# VYRA
 
-Launcher Windows des jeux EXPERIMENT 09 et AI INDUSTRY. Au démarrage, on choisit son jeu ; chacun a son espace, son dossier et ses mises à jour, avec un seul compte.
+VYRA (anciennement Experiment Launcher) est le launcher Windows des jeux EXPERIMENT 09 et AI INDUSTRY. Au démarrage, on choisit son jeu ; chacun a son espace, son dossier et ses mises à jour, avec un seul compte.
 
 - `app/` : le launcher (Electron)
 - `AI-Industry/` : le projet Unity d'AI INDUSTRY, publié avec `outils/envoyer-jeu.js` (voir `AI-Industry/Publication/LISEZMOI.md`)

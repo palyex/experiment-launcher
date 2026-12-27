@@ -1,4 +1,4 @@
--- Experiment Launcher : comptes, contenu du launcher, versions du jeu.
+-- VYRA (anciennement Experiment Launcher) : comptes, contenu du launcher, versions du jeu.
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   pseudo text not null check (char_length(pseudo) between 3 and 20 and pseudo ~ '^[[:alnum:]_-]+$'),

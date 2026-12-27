@@ -86,11 +86,13 @@ function situation (g) {
   if (g.installed) return g.release && g.release.version !== g.installed.version ? `Mise à jour ${g.release.version} disponible` : `Installé, version ${g.installed.version}`
   return g.release ? `Pas encore installé, ${size(g.toDownload ?? g.release.files.reduce((a, f) => a + f.size, 0))}` : tout.booting ? '' : g.offline ? 'Connexion impossible' : 'Bientôt disponible'
 }
+// L'image de la porte suit celle publiée pour le jeu ; à défaut, celle fournie avec le launcher.
+function vue (url, fond) { const i = h('img', { src: fond, alt: '' }); if (url && !/^img\//.test(url)) xl.call('media', url).then(u => { i.onerror = () => { i.onerror = null; i.src = fond }; i.src = u }).catch(() => {}); return i }
 function choix () {
   let c = main.querySelector('.choix')
   if (!c) {
     c = h('div', { className: 'choix', role: 'group', 'aria-label': 'Choisis ton jeu' }, PORTES.map(([id, fond]) => { const g = tout.jeux[id]; const m = /^(.*?)\s*(\d+)$/.exec(g.nom)
-      return h('button', { className: 'porte', id: 'porte-' + id, 'aria-label': g.nom, onclick: e => entrer(id, e.currentTarget) }, h('img', { src: fond, alt: '' }), h('span', { className: 'nom' }, m ? h('span', { className: 'neon' }, h('span', {}, m[1]), h('i', {}, m[2])) : h('span', { className: 'titre' }, g.nom), h('span', { className: 'etat' }))) }))
+      return h('button', { className: 'porte', id: 'porte-' + id, 'aria-label': g.nom, onclick: e => entrer(id, e.currentTarget) }, vue(g.content.hero, fond), h('span', { className: 'nom' }, m ? h('span', { className: 'neon' }, h('span', {}, m[1]), h('i', {}, m[2])) : h('span', { className: 'titre' }, g.nom), h('span', { className: 'etat' }))) }))
     main.replaceChildren(c)
   }
   for (const [id] of PORTES) c.querySelector(`#porte-${id} .etat`).textContent = situation(tout.jeux[id])
@@ -119,7 +121,7 @@ function auth () {
   const field = (k, label, type, ac, hint) => h('label', {}, label, hint && h('small', {}, ' ' + hint), f[k] = h('input', { type, autocomplete: ac, required: true }))
   const act = async (b, name, arg) => { const old = b.textContent; b.disabled = true; b.textContent = name === 'google' ? 'Continue dans ton navigateur…' : 'Un instant…'; err.textContent = ''; try { const r = await call(name, arg); if (r?.confirm) { mode = 'in'; render(true); toast('Compte créé. Ouvre l’e-mail reçu pour confirmer ton adresse.') } } catch (e) { err.textContent = e.message; b.disabled = false; b.textContent = old } }
   let sub
-  return [h('div', { className: 'auth' }, h('div', { className: 'l' }, neon(), h('p', { className: 'tag' }, S.content.tagline), ai() && h('p', { className: 'tag' }, 'Ton compte Experiment Launcher marche aussi ici.')),
+  return [h('div', { className: 'auth' }, h('div', { className: 'l' }, neon(), h('p', { className: 'tag' }, S.content.tagline), ai() && h('p', { className: 'tag' }, 'Le même compte VYRA sert pour tes deux jeux.')),
     h('form', { onsubmit: e => { e.preventDefault(); act(sub, up ? 'signUp' : 'signIn', { email: f.email.value.trim(), password: f.password.value, pseudo: f.pseudo?.value.trim() }) } }, h('h2', {}, up ? 'Créer un compte' : 'Se connecter'),
       S.google && [h('button', { type: 'button', className: 'cut', onclick: e => act(e.target, 'google') }, 'Continuer avec Google'), h('div', { className: 'ou' }, 'ou avec une adresse e-mail')],
       up && field('pseudo', 'Pseudo', 'text', 'username', '(visible des autres joueurs)'), field('email', 'Adresse e-mail', 'email', 'email'), field('password', 'Mot de passe', 'password', up ? 'new-password' : 'current-password', up ? '(8 caractères minimum)' : ''),
@@ -168,7 +170,7 @@ function render (force) {
   if (!S) return
   document.body.dataset.jeu = jeu || 'choix'; $('#retour').hidden = !jeu
   if (!jeu) {
-    document.body.dataset.sec = 'choix'; $('#nav').replaceChildren(); $('#fond').className = ''; $('#fond').replaceChildren(); render.bg = null
+    document.body.dataset.sec = 'choix'; if (!$('#nav .vyra')) $('#nav').replaceChildren(h('img', { className: 'vyra', src: 'img/vyra.png', alt: 'VYRA' })); $('#fond').className = ''; $('#fond').replaceChildren(); render.bg = null
     $('#who').replaceChildren(...[S.user?.offline && h('span', {}, 'Hors connexion'), S.user && cut(S.user.pseudo, account)].filter(Boolean))
     strip(); choix(); return
   }
@@ -194,7 +196,7 @@ function bar () {
 $('#winb').addEventListener('click', e => e.target.dataset.w && xl.call('win', e.target.dataset.w))
 $('#retour').addEventListener('click', () => ouvrir(null))
 const recu = s => { tout = s; reunir(); render() }
-xl.onState(recu); xl.onToast(t => toast(t.text, t.bad)); xl.call('state').then(s => { $('#bar span').textContent = 'Experiment Launcher ' + s.appVersion; recu(s) })
+xl.onState(recu); xl.onToast(t => toast(t.text, t.bad)); xl.call('state').then(s => { $('#bar span').textContent = 'VYRA ' + s.appVersion; recu(s) })
 setInterval(() => { if (jeu && S && !S.job && !document.querySelector('#act :focus')) bar() }, 1000)
 // Flèches du clavier dans les captures.
 addEventListener('keydown', e => { if (!jeu || view !== 'lib' || sec !== 'shots' || !/^Arrow(Left|Right)$/.test(e.key) || e.target.matches('input,textarea,video')) return; const n = S.content.shots.length + 1; shot = (shot + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; render(true) })
