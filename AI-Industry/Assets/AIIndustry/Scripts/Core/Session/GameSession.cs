@@ -19,16 +19,22 @@ namespace AIIndustry.Core
         public event Action<LabChanged> LabChanged;
         public event Action<ProgressChanged> ProgressChanged;
         public event Action<EnergyChanged> EnergyChanged;
+        public event Action<PremisesChanged> PremisesChanged;
 
         public bool AllowDebugCommands { get; }
 
+        /// <summary>Joueur qui n'a qu'un local, sa chambre.</summary>
         /// <param name="layout">Dimensions et prises du local, ou null pour une chambre sans prise.</param>
+        public PlayerProfile AddPlayer(PlayerId id, Money startingMoney, IEnumerable<DeviceDefinition> devices, PlayerSave save = null, SpaceLayout layout = null) =>
+            AddPlayer(id, startingMoney, new[] { new PremisesSite(Premises.Bedroom, new List<DeviceDefinition>(devices), layout ?? SpaceLayout.Default) }, save);
+
+        /// <param name="sites">Locaux que le joueur pourra occuper, au moins un.</param>
         /// <param name="save">Progression à reprendre, ou null pour une nouvelle partie.</param>
-        public PlayerProfile AddPlayer(PlayerId id, Money startingMoney, IEnumerable<DeviceDefinition> devices, PlayerSave save = null, SpaceLayout layout = null)
+        public PlayerProfile AddPlayer(PlayerId id, Money startingMoney, IReadOnlyList<PremisesSite> sites, PlayerSave save)
         {
             if (_players.ContainsKey(id)) throw new InvalidOperationException($"{id} est déjà dans la partie.");
 
-            var profile = new PlayerProfile(id, devices, layout);
+            var profile = new PlayerProfile(id, sites, save != null ? (Premises)save.premises : Premises.Bedroom);
             if (save != null) profile.Restore(save);
             else if (startingMoney.IsPositive) profile.Wallet.Credit(startingMoney, TransactionReason.StartingCapital);
             _players.Add(id, profile);
@@ -39,6 +45,7 @@ namespace AIIndustry.Core
             profile.Hardware.Changed += (change, item) => HardwareChanged?.Invoke(new HardwareChanged(id, change, item));
             profile.Lab.Changed += (change, model) => LabChanged?.Invoke(new LabChanged(id, change, model));
             profile.Progress.Changed += levelUp => ProgressChanged?.Invoke(new ProgressChanged(id, levelUp));
+            profile.Moved += premises => PremisesChanged?.Invoke(new PremisesChanged(id, premises));
             profile.Energy.Changed += change => EnergyChanged?.Invoke(new EnergyChanged(id, change));
             return profile;
         }

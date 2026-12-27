@@ -1,0 +1,39 @@
+namespace AIIndustry.Core
+{
+    public interface IReadOnlyComputer
+    {
+        /// <summary>Numéro donné à la pose du boîtier. Il ne change pas tant que le PC existe.</summary>
+        int Id { get; }
+        IReadOnlyComputerBuild Build { get; }
+
+        /// <summary>Où il est posé. Sans intérêt tant qu'il est porté.</summary>
+        Placement Placement { get; }
+        bool IsCarried { get; }
+
+        double Temperature { get; }
+
+        /// <summary>1 à pleine vitesse, moins s'il est trop chaud.</summary>
+        double Speed { get; }
+    }
+
+    /// <summary>Un PC du joueur : son montage, sa place dans le local et sa température.</summary>
+    public sealed class Computer : IReadOnlyComputer
+    {
+        internal Computer(int id, Placement placement)
+        {
+            Id = id;
+            Placement = placement;
+        }
+
+        public int Id { get; }
+        public ComputerBuild Build { get; } = new ComputerBuild();
+        IReadOnlyComputerBuild IReadOnlyComputer.Build => Build;
+        public Placement Placement { get; internal set; }
+        public bool IsCarried { get; internal set; }
+        public double Temperature { get; internal set; } = EnergyCatalog.OutsideTemperature;
+        public double Speed => EnergyCatalog.SpeedAt(Temperature);
+
+        /// <summary>Vrai entre l'annonce « trop chaud » et le retour à la normale.</summary>
+        internal bool IsSlowed { get; set; }
+    }
+}

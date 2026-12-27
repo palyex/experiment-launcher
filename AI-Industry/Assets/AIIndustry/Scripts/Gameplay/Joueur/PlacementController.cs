@@ -85,7 +85,8 @@ namespace AIIndustry.Gameplay
                     _size = AddCarton().Show(hardware.EmptyBoxes.First(box => box.IsCarried).Content, CartonState.Open, null);
                     break;
                 case HandsContent.Computer:
-                    _size = models.Create(hardware.Computer.Installed(ComponentCategory.Case).Product, _preview.transform).Rest(!_space.Machine.IsClosed);
+                    IReadOnlyComputer carried = hardware.Computers.First(computer => computer.IsCarried);
+                    _size = models.Create(carried.Build.Installed(ComponentCategory.Case).Product, _preview.transform).Rest(!_space.Machines.Find(carried.Id).IsClosed);
                     break;
                 default:
                     ProductModel model = models.Create(hardware.Held.Product, _preview.transform);

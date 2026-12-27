@@ -33,7 +33,6 @@ namespace AIIndustry.Gameplay
             interactor.Initialize(input, gateway);
             heldItem.Initialize(gateway.LocalPlayer, gateway);
             placement.Initialize(input, gateway, space, interactor);
-            space.Machine.SetCarrier(heldItem.CarryPoint);
             motor.Teleport(space.SpawnPoint.position, space.SpawnPoint.eulerAngles.y);
             footsteps.Initialize(sounds);
             SetLocalComponents(true);

@@ -45,7 +45,7 @@ namespace AIIndustry.Core
     }
 
     /// <summary>
-    /// La machine du joueur : ce qui est monté, ce qui est branché, et les règles de compatibilité.
+    /// Le montage d'un PC : ce qui est monté, ce qui est branché, et les règles de compatibilité.
     /// </summary>
     public sealed class ComputerBuild : IReadOnlyComputerBuild
     {
@@ -56,6 +56,8 @@ namespace AIIndustry.Core
             ComponentCategory.Memory, ComponentCategory.Storage, ComponentCategory.Cooler, ComponentCategory.GraphicsCard, ComponentCategory.Cables,
             ComponentCategory.PowerCord, ComponentCategory.NetworkCable
         };
+
+        public static readonly IReadOnlyList<CableKind> AllCables = new[] { CableKind.Motherboard, CableKind.Processor, CableKind.GraphicsCard };
 
         private readonly Dictionary<ComponentCategory, HardwareItem> _parts = new Dictionary<ComponentCategory, HardwareItem>();
         private readonly HashSet<CableKind> _cables = new HashSet<CableKind>();
@@ -87,7 +89,7 @@ namespace AIIndustry.Core
             get
             {
                 if (!Has(ComponentCategory.PowerSupply)) return null;
-                foreach (CableKind cable in new[] { CableKind.Motherboard, CableKind.Processor, CableKind.GraphicsCard })
+                foreach (CableKind cable in AllCables)
                     if (IsNeeded(cable) && !_cables.Contains(cable)) return cable;
                 return null;
             }

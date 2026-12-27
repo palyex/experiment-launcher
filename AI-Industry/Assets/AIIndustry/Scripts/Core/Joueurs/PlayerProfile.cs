@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AIIndustry.Core
 {
@@ -12,14 +13,17 @@ namespace AIIndustry.Core
         IReadOnlyAiLab Lab { get; }
         IReadOnlyPlayerEnergy Energy { get; }
 
-        /// <summary>Puissance de calcul de toutes les machines allumées, réduite si le PC est trop chaud.</summary>
+        /// <summary>Puissance de calcul de toutes les machines allumées, réduite pour les PC trop chauds.</summary>
         int Compute { get; }
 
-        /// <summary>Mémoire pour l'IA de la meilleure machine allumée, en Go.</summary>
+        /// <summary>Mémoire pour l'IA de tous les PC allumés, en Go. Le vieil ordinateur ne compte que s'il est seul.</summary>
         int AiMemory { get; }
 
         /// <summary>Raison qui empêche d'acheter ce produit (niveau ou local), ou « None ».</summary>
         RejectionReason CheckUnlocked(ProductDefinition product);
+
+        /// <summary>Dit si le joueur peut acheter le local suivant.</summary>
+        CommandResult CanMove();
     }
 
     /// <summary>Toutes les données d'un joueur. Chaque joueur a le sien : rien n'est partagé.</summary>
@@ -30,17 +34,26 @@ namespace AIIndustry.Core
         public const int PersonalCompute = 1, PersonalAiMemory = 2, FirstBuildExperience = 60;
         private const double MaxStep = 1;
 
-        public PlayerProfile(PlayerId id, IEnumerable<DeviceDefinition> devices, SpaceLayout layout = null)
+        private readonly IReadOnlyList<PremisesSite> _sites;
+
+        /// <param name="sites">Tous les locaux que le joueur pourra occuper.</param>
+        /// <param name="premises">Celui où il se trouve.</param>
+        public PlayerProfile(PlayerId id, IReadOnlyList<PremisesSite> sites, Premises premises = Premises.Bedroom)
         {
             Id = id;
+            _sites = sites;
+            PremisesSite site = FindSite(premises) ?? sites[0];
             Wallet = new Wallet();
-            Space = new PlayerSpace(devices);
-            Progress = new PlayerProgress();
-            Hardware = new PlayerHardware(Wallet, CheckUnlocked, layout ?? SpaceLayout.Default);
+            Space = new PlayerSpace(site.Devices);
+            Progress = new PlayerProgress { Premises = site.Premises };
+            Hardware = new PlayerHardware(Wallet, CheckUnlocked, site.Layout, () => Energy.ExtraSockets);
             Lab = new AiLab(Wallet, Progress, () => ExactCompute, () => AiMemory);
-            Energy = new PlayerEnergy(Wallet, Space, Hardware, () => Lab.IsWorking);
+            Energy = new PlayerEnergy(Wallet, Space, Hardware, Progress, site.Layout, () => Lab.IsWorking);
             Space.DeviceChanged += (_, __) => StopWithoutPower();
         }
+
+        /// <summary>Le joueur vient d'emménager dans un nouveau local.</summary>
+        public event System.Action<Premises> Moved;
 
         public PlayerId Id { get; }
         public Wallet Wallet { get; }
@@ -51,7 +64,7 @@ namespace AIIndustry.Core
         public PlayerEnergy Energy { get; }
 
         public int Compute => ExactCompute > 0 ? System.Math.Max(1, (int)System.Math.Round(ExactCompute)) : 0;
-        public int AiMemory => System.Math.Max(IsPersonalComputerRunning ? PersonalAiMemory : 0, Hardware.Computer.IsRunning ? Hardware.Computer.AiMemory : 0);
+        public int AiMemory => System.Math.Max(IsPersonalComputerRunning ? PersonalAiMemory : 0, Running.Sum(computer => computer.Build.AiMemory));
 
         IReadOnlyWallet IReadOnlyPlayerProfile.Wallet => Wallet;
         IReadOnlyPlayerSpace IReadOnlyPlayerProfile.Space => Space;
@@ -60,7 +73,8 @@ namespace AIIndustry.Core
         IReadOnlyAiLab IReadOnlyPlayerProfile.Lab => Lab;
         IReadOnlyPlayerEnergy IReadOnlyPlayerProfile.Energy => Energy;
 
-        private double ExactCompute => (IsPersonalComputerRunning ? PersonalCompute : 0) + (Hardware.Computer.IsRunning ? Hardware.Computer.Compute * Energy.ComputerSpeed : 0);
+        private double ExactCompute => (IsPersonalComputerRunning ? PersonalCompute : 0) + Running.Sum(computer => computer.Build.Compute * computer.Speed);
+        private IEnumerable<Computer> Running => Hardware.All.Where(computer => computer.Build.IsRunning);
         private bool IsPersonalComputerRunning => Space.TryGetDevice(PersonalComputerId, out DeviceState state) && state.IsRunning;
 
         public RejectionReason CheckUnlocked(ProductDefinition product) =>
@@ -87,14 +101,41 @@ namespace AIIndustry.Core
             if (!Energy.HasPower) Hardware.CutPower();
         }
 
-        internal CommandResult ToggleComputer()
+        internal CommandResult ToggleComputer(int computerId)
         {
-            if (!Hardware.Computer.IsRunning && !Energy.HasPower) return CommandResult.Rejected(RejectionReason.NoPower);
+            IReadOnlyComputer computer = Hardware.FindComputer(computerId);
+            if (computer != null && !computer.Build.IsRunning && !Energy.HasPower) return CommandResult.Rejected(RejectionReason.NoPower);
             bool first = !Hardware.HasBuiltComputer;
-            CommandResult result = Hardware.ToggleComputer();
+            CommandResult result = Hardware.ToggleComputer(computerId);
             if (first && Hardware.HasBuiltComputer) Progress.Add(FirstBuildExperience);
             return result;
         }
+
+        public CommandResult CanMove()
+        {
+            PremisesDefinition next = PremisesCatalog.Next(Progress.Premises);
+            if (next == null || FindSite(next.Premises) == null) return CommandResult.Rejected(RejectionReason.LargestPremises);
+            return next.Price > Wallet.Balance ? CommandResult.Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
+        }
+
+        /// <summary>Achète le local suivant et y emmène tout le matériel. L'IA et l'argent suivent ; l'installation électrique et les climatiseurs restent.</summary>
+        internal CommandResult Move()
+        {
+            CommandResult result = CanMove();
+            if (!result.IsAccepted) return result;
+            PremisesDefinition next = PremisesCatalog.Next(Progress.Premises);
+            result = Wallet.Debit(next.Price, TransactionReason.Premises);
+            if (!result.IsAccepted) return result;
+            PremisesSite site = FindSite(next.Premises);
+            Progress.Premises = next.Premises;
+            Space.Load(site.Devices);
+            Energy.MoveTo(site.Layout); // avant le matériel : les prises ajoutées ne suivent pas
+            Hardware.MoveTo(site.Layout);
+            Moved?.Invoke(next.Premises);
+            return result;
+        }
+
+        private PremisesSite FindSite(Premises premises) => _sites.FirstOrDefault(site => site.Premises == premises);
 
         public PlayerSave CreateSave() => new PlayerSave
         {
@@ -103,7 +144,8 @@ namespace AIIndustry.Core
             hardware = Hardware.CreateSave(),
             experience = Progress.Experience,
             lab = Lab.CreateSave(),
-            energy = Energy.CreateSave()
+            energy = Energy.CreateSave(),
+            premises = (int)Progress.Premises
         };
 
         internal void Restore(PlayerSave save)
@@ -111,9 +153,9 @@ namespace AIIndustry.Core
             Wallet.Restore(Money.FromCents(save.moneyCents));
             Space.Restore(save.devices);
             Progress.Restore(save.experience);
+            Energy.Restore(save.energy); // avant le matériel : il peut être branché sur une prise ajoutée
             Hardware.Restore(save.hardware);
             Lab.Restore(save.lab);
-            Energy.Restore(save.energy);
             StopWithoutPower();
         }
     }

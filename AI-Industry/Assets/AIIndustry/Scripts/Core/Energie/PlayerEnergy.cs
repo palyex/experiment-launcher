@@ -17,8 +17,13 @@ namespace AIIndustry.Core
         Billed,
         /// <summary>La facture n'a pas pu être payée en entier : le reste s'ajoute à la suivante.</summary>
         Unpaid,
+        /// <summary>L'électricien a installé plus de puissance.</summary>
         Upgraded,
-        Installed
+        Installed,
+        /// <summary>L'électricien est en route.</summary>
+        ElectricianCalled,
+        /// <summary>L'électricien a ajouté une prise.</summary>
+        SocketAdded
     }
 
     public interface IReadOnlyPlayerEnergy
@@ -33,17 +38,22 @@ namespace AIIndustry.Core
         /// <summary>Watts consommés en ce moment par tout le local.</summary>
         int WattsUsed { get; }
 
-        /// <summary>Watts consommés en ce moment par le PC monté.</summary>
+        /// <summary>Watts consommés en ce moment par tous les PC montés.</summary>
         int ComputerWatts { get; }
+
+        /// <summary>Watts que ce PC consomme en ce moment.</summary>
+        int WattsOf(IReadOnlyComputer computer);
 
         /// <summary>Watts que demanderaient les appareils allumés pendant un entraînement.</summary>
         int WattsWhileTraining { get; }
         bool IsOverloaded { get; }
 
         double RoomTemperature { get; }
+
+        /// <summary>Température du PC le plus chaud, ou celle du local s'il n'y en a pas.</summary>
         double ComputerTemperature { get; }
 
-        /// <summary>1 à pleine vitesse, moins si le PC est trop chaud.</summary>
+        /// <summary>Vitesse du PC allumé le plus ralenti par la chaleur : 1 si tout va bien.</summary>
         double ComputerSpeed { get; }
 
         Money CostPerMinute { get; }
@@ -52,8 +62,18 @@ namespace AIIndustry.Core
         Money Due { get; }
         double SecondsToBill { get; }
 
+        /// <summary>Travaux en cours, ou None.</summary>
+        ElectricianJob Job { get; }
+        double JobSecondsLeft { get; }
+
+        /// <summary>Prises déjà ajoutées par l'électricien dans ce local, et combien il peut en ajouter en tout.</summary>
+        int ExtraSockets { get; }
+        int MaxExtraSockets { get; }
+        Money SocketPrice { get; }
+
         bool Owns(Equipment equipment);
         CommandResult CanUpgrade();
+        CommandResult CanAddSocket();
         CommandResult CanBuy(Equipment equipment);
     }
 
@@ -66,20 +86,23 @@ namespace AIIndustry.Core
         private readonly Wallet _wallet;
         private readonly PlayerSpace _space;
         private readonly PlayerHardware _hardware;
+        private readonly PlayerProgress _progress;
+        private SpaceLayout _layout;
         private readonly Func<bool> _isTraining;
         private readonly HashSet<Equipment> _equipment = new HashSet<Equipment>();
         private double _overload;
         private double _dueCents;
         private double _sinceBill;
-        private bool _isSlowed;
 
-        public PlayerEnergy(Wallet wallet, PlayerSpace space, PlayerHardware hardware, Func<bool> isTraining)
+        public PlayerEnergy(Wallet wallet, PlayerSpace space, PlayerHardware hardware, PlayerProgress progress, SpaceLayout layout, Func<bool> isTraining)
         {
             _wallet = wallet;
             _space = space;
             _hardware = hardware;
             _isTraining = isTraining;
-            RoomTemperature = ComputerTemperature = EnergyCatalog.OutsideTemperature;
+            _progress = progress;
+            _layout = layout;
+            RoomTemperature = EnergyCatalog.OutsideTemperature;
         }
 
         public event Action<EnergyChange> Changed;
@@ -87,22 +110,40 @@ namespace AIIndustry.Core
         // Un local sans tableau électrique est toujours alimenté.
         public bool HasPower => !_space.TryGetDevice(EnergyCatalog.BreakerId, out DeviceState breaker) || breaker.IsRunning;
         public int Plan { get; private set; }
-        public int Capacity => EnergyCatalog.Capacity(Plan);
+        public int Capacity => Site.Capacities[Plan];
         public int WattsUsed => _space.WattsUsed + ComputerWatts;
         public int ComputerWatts => Load(_isTraining());
         public int WattsWhileTraining => _space.WattsUsed + Load(true);
+        public int WattsOf(IReadOnlyComputer computer) => Load(computer, _isTraining());
         public bool IsOverloaded => WattsUsed > Capacity;
         public double RoomTemperature { get; private set; }
-        public double ComputerTemperature { get; private set; }
+
+        public double ComputerTemperature
+        {
+            get
+            {
+                double hottest = RoomTemperature;
+                foreach (Computer computer in _hardware.All) hottest = Math.Max(hottest, computer.Temperature);
+                return hottest;
+            }
+        }
 
         public double ComputerSpeed
         {
             get
             {
-                double excess = (ComputerTemperature - EnergyCatalog.SlowTemperature) / (EnergyCatalog.StopTemperature - EnergyCatalog.SlowTemperature);
-                return 1 - (1 - EnergyCatalog.SlowestSpeed) * Math.Max(0, Math.Min(1, excess));
+                double slowest = 1;
+                foreach (Computer computer in _hardware.All) if (computer.Build.IsRunning) slowest = Math.Min(slowest, computer.Speed);
+                return slowest;
             }
         }
+
+        public ElectricianJob Job { get; private set; }
+        public double JobSecondsLeft { get; private set; }
+        public int ExtraSockets { get; private set; }
+        public int MaxExtraSockets => _layout.MaxExtraSockets;
+        public Money SocketPrice => Money.FromCents(Site.SocketPrice.Cents * (ExtraSockets + 1));
+        private PremisesDefinition Site => PremisesCatalog.Get(_progress.Premises);
 
         public Money CostPerMinute => Money.FromCents((long)Math.Round(WattsUsed * EnergyCatalog.CentsPerWattMinute));
         public Money Due => Money.FromCents((long)Math.Floor(_dueCents + 1e-6));
@@ -112,30 +153,39 @@ namespace AIIndustry.Core
 
         public CommandResult CanUpgrade()
         {
-            if (Plan + 1 >= EnergyCatalog.PlanCount) return CommandResult.Rejected(RejectionReason.HighestPlan);
-            return CanPay(EnergyCatalog.PlanPrice(Plan + 1));
+            if (Plan + 1 >= Site.Capacities.Count) return Rejected(RejectionReason.HighestPlan);
+            return Job != ElectricianJob.None ? Rejected(RejectionReason.ElectricianBusy) : CanPay(Site.PlanPrices[Plan + 1]);
+        }
+
+        public CommandResult CanAddSocket()
+        {
+            if (ExtraSockets >= MaxExtraSockets) return Rejected(RejectionReason.NoRoomForSocket);
+            return Job != ElectricianJob.None ? Rejected(RejectionReason.ElectricianBusy) : CanPay(SocketPrice);
         }
 
         public CommandResult CanBuy(Equipment equipment)
         {
-            if (!Enum.IsDefined(typeof(Equipment), equipment)) return CommandResult.Rejected(RejectionReason.UnknownProduct);
-            return Owns(equipment) ? CommandResult.Rejected(RejectionReason.AlreadyOwned) : CanPay(EnergyCatalog.Price(equipment));
+            if (!EnergyCatalog.IsAvailable(_progress.Premises, equipment)) return Rejected(RejectionReason.UnknownProduct);
+            return Owns(equipment) ? Rejected(RejectionReason.AlreadyOwned) : CanPay(EnergyCatalog.Price(_progress.Premises, equipment));
         }
 
-        public CommandResult Upgrade()
+        /// <summary>Fait venir l'électricien, payé d'avance. Les travaux sont finis quelques secondes plus tard.</summary>
+        public CommandResult CallElectrician(ElectricianJob job)
         {
-            CommandResult result = CanUpgrade();
-            if (result.IsAccepted) result = _wallet.Debit(EnergyCatalog.PlanPrice(Plan + 1), TransactionReason.PowerPlan);
+            if (job != ElectricianJob.Power && job != ElectricianJob.Socket) return Rejected(RejectionReason.UnknownProduct);
+            CommandResult result = job == ElectricianJob.Power ? CanUpgrade() : CanAddSocket();
+            if (result.IsAccepted) result = _wallet.Debit(job == ElectricianJob.Power ? Site.PlanPrices[Plan + 1] : SocketPrice, TransactionReason.PowerPlan);
             if (!result.IsAccepted) return result;
-            Plan++;
-            Changed?.Invoke(EnergyChange.Upgraded);
+            Job = job;
+            JobSecondsLeft = EnergyCatalog.ElectricianSeconds;
+            Changed?.Invoke(EnergyChange.ElectricianCalled);
             return result;
         }
 
         public CommandResult Buy(Equipment equipment)
         {
             CommandResult result = CanBuy(equipment);
-            if (result.IsAccepted) result = _wallet.Debit(EnergyCatalog.Price(equipment), TransactionReason.Equipment);
+            if (result.IsAccepted) result = _wallet.Debit(EnergyCatalog.Price(_progress.Premises, equipment), TransactionReason.Equipment);
             if (!result.IsAccepted) return result;
             _equipment.Add(equipment);
             Changed?.Invoke(EnergyChange.Installed);
@@ -145,7 +195,7 @@ namespace AIIndustry.Core
         /// <summary>Vrai si cet appareil existe dans le décor mais n'a pas encore été acheté.</summary>
         internal bool IsMissing(string deviceId)
         {
-            foreach (Equipment equipment in new[] { Equipment.Fan, Equipment.AirConditioner })
+            foreach (Equipment equipment in EnergyCatalog.AllEquipment)
                 if (EnergyCatalog.DeviceId(equipment) == deviceId) return !Owns(equipment);
             return false;
         }
@@ -155,6 +205,35 @@ namespace AIIndustry.Core
             AdvanceBill(seconds);
             AdvanceHeat(seconds);
             AdvanceBreaker(seconds);
+            AdvanceJob(seconds);
+        }
+
+        private void AdvanceJob(double seconds)
+        {
+            if (Job == ElectricianJob.None) return;
+            JobSecondsLeft = Math.Max(0, JobSecondsLeft - seconds);
+            if (JobSecondsLeft > 0) return;
+            ElectricianJob done = Job;
+            Job = ElectricianJob.None;
+            if (done == ElectricianJob.Power) Plan++;
+            else ExtraSockets++;
+            Changed?.Invoke(done == ElectricianJob.Power ? EnergyChange.Upgraded : EnergyChange.SocketAdded);
+        }
+
+        /// <summary>Nouveau local, nouvelle installation : tout ce qui était fixé aux murs reste dans l'ancien.</summary>
+        internal void MoveTo(SpaceLayout layout)
+        {
+            _layout = layout;
+            _equipment.Clear();
+            Plan = ExtraSockets = 0;
+            Job = ElectricianJob.None;
+            JobSecondsLeft = _overload = 0;
+            RoomTemperature = EnergyCatalog.OutsideTemperature;
+            foreach (Computer computer in _hardware.All)
+            {
+                computer.Temperature = EnergyCatalog.OutsideTemperature;
+                computer.IsSlowed = false;
+            }
         }
 
         private void AdvanceBreaker(double seconds)
@@ -177,37 +256,42 @@ namespace AIIndustry.Core
 
         private void AdvanceHeat(double seconds)
         {
-            // Toute l'électricité consommée finit en chaleur, sauf celle du climatiseur, qui la rejette dehors.
+            // Toute l'électricité consommée finit en chaleur, sauf celle des climatiseurs, qui la rejettent dehors.
             double heat = WattsUsed;
-            if (IsRunning(Equipment.AirConditioner)) heat -= EnergyCatalog.Watts(Equipment.AirConditioner) + EnergyCatalog.AirConditionerWatts;
-            double degrees = Math.Max(0, heat) * EnergyCatalog.DegreesPerWatt;
+            foreach (Equipment equipment in _equipment)
+                if (equipment != Equipment.Fan && IsRunning(equipment)) heat -= Site.AirConditionerWatts + Site.AirConditionerCooling;
+            double degrees = Math.Max(0, heat) * Site.DegreesPerWatt;
             if (_space.TryGetDevice(EnergyCatalog.DoorId, out DeviceState door) && door.IsOn) degrees *= EnergyCatalog.DoorFactor;
             if (IsRunning(Equipment.Fan)) degrees *= EnergyCatalog.FanFactor;
             RoomTemperature = Approach(RoomTemperature, EnergyCatalog.OutsideTemperature + degrees, seconds / EnergyCatalog.RoomSeconds);
-            ComputerTemperature = Approach(ComputerTemperature, RoomTemperature + ComputerHeat(), seconds / EnergyCatalog.ComputerSeconds);
+            for (int i = _hardware.All.Count - 1; i >= 0; i--) AdvanceHeat(_hardware.All[i], seconds);
+        }
 
-            if (_hardware.Computer.IsRunning && ComputerTemperature >= EnergyCatalog.StopTemperature)
+        private void AdvanceHeat(Computer computer, double seconds)
+        {
+            computer.Temperature = Approach(computer.Temperature, RoomTemperature + Heat(computer.Build), seconds / EnergyCatalog.ComputerSeconds);
+            bool running = computer.Build.IsRunning;
+            if (running && computer.Temperature >= EnergyCatalog.StopTemperature)
             {
-                _isSlowed = false;
-                _hardware.CutPower();
+                computer.IsSlowed = false;
+                _hardware.CutPower(computer);
                 Changed?.Invoke(EnergyChange.Overheated);
             }
-            else if (!_isSlowed && _hardware.Computer.IsRunning && ComputerTemperature > EnergyCatalog.SlowTemperature)
+            else if (!computer.IsSlowed && running && computer.Temperature > EnergyCatalog.SlowTemperature)
             {
-                _isSlowed = true;
+                computer.IsSlowed = true;
                 Changed?.Invoke(EnergyChange.Slowed);
             }
-            else if (_isSlowed && ComputerTemperature < EnergyCatalog.SlowTemperature - 2)
+            else if (computer.IsSlowed && computer.Temperature < EnergyCatalog.SlowTemperature - 2)
             {
-                _isSlowed = false;
+                computer.IsSlowed = false;
                 Changed?.Invoke(EnergyChange.Recovered);
             }
         }
 
         /// <summary>Degrés de plus que la pièce : un refroidisseur généreux et une carte sobre gardent le PC au frais.</summary>
-        private double ComputerHeat()
+        private double Heat(ComputerBuild computer)
         {
-            IReadOnlyComputerBuild computer = _hardware.Computer;
             if (!computer.IsRunning) return 0;
             if (!_isTraining()) return 12;
             ProductDefinition processor = computer.Installed(ComponentCategory.Processor).Product, cooler = computer.Installed(ComponentCategory.Cooler).Product;
@@ -229,29 +313,41 @@ namespace AIIndustry.Core
         internal EnergySave CreateSave() => new EnergySave
         {
             plan = Plan, fan = Owns(Equipment.Fan), airConditioner = Owns(Equipment.AirConditioner),
-            room = RoomTemperature, computer = ComputerTemperature, dueCents = _dueCents, sinceBill = _sinceBill
+            secondAirConditioner = Owns(Equipment.SecondAirConditioner), thirdAirConditioner = Owns(Equipment.ThirdAirConditioner),
+            extraSockets = ExtraSockets, job = (int)Job, jobSeconds = JobSecondsLeft, room = RoomTemperature, dueCents = _dueCents, sinceBill = _sinceBill
         };
 
         internal void Restore(EnergySave save)
         {
             if (save == null) return;
-            Plan = Math.Max(0, Math.Min(EnergyCatalog.PlanCount - 1, save.plan));
-            if (save.fan) _equipment.Add(Equipment.Fan);
-            if (save.airConditioner) _equipment.Add(Equipment.AirConditioner);
+            Plan = Math.Max(0, Math.Min(Site.Capacities.Count - 1, save.plan));
+            ExtraSockets = Math.Max(0, Math.Min(MaxExtraSockets, save.extraSockets));
+            foreach ((Equipment equipment, bool isOwned) in new[] { (Equipment.Fan, save.fan), (Equipment.AirConditioner, save.airConditioner), (Equipment.SecondAirConditioner, save.secondAirConditioner), (Equipment.ThirdAirConditioner, save.thirdAirConditioner) })
+                if (isOwned && EnergyCatalog.IsAvailable(_progress.Premises, equipment)) _equipment.Add(equipment);
+            bool isPossible = save.job == (int)ElectricianJob.Power && Plan + 1 < Site.Capacities.Count || save.job == (int)ElectricianJob.Socket && ExtraSockets < MaxExtraSockets;
+            Job = isPossible ? (ElectricianJob)save.job : ElectricianJob.None;
+            JobSecondsLeft = isPossible ? Clamp(save.jobSeconds, 0, EnergyCatalog.ElectricianSeconds) : 0;
             RoomTemperature = Clamp(save.room, EnergyCatalog.OutsideTemperature, EnergyCatalog.StopTemperature);
-            ComputerTemperature = Clamp(save.computer, EnergyCatalog.OutsideTemperature, EnergyCatalog.StopTemperature);
             _dueCents = Clamp(save.dueCents, 0, 1e9);
             _sinceBill = Clamp(save.sinceBill, 0, EnergyCatalog.BillSeconds);
         }
 
-        private int Load(bool training) => _hardware.Computer.IsRunning
-            ? (int)Math.Round(_hardware.Computer.WattsUsed * (training ? 1 : EnergyCatalog.IdleLoad)) : 0;
+        private int Load(bool training)
+        {
+            int watts = 0;
+            foreach (Computer computer in _hardware.All) watts += Load(computer, training);
+            return watts;
+        }
+
+        private static int Load(IReadOnlyComputer computer, bool training) =>
+            computer.Build.IsRunning ? (int)Math.Round(computer.Build.WattsUsed * (training ? 1 : EnergyCatalog.IdleLoad)) : 0;
 
         private bool IsRunning(Equipment equipment) =>
             Owns(equipment) && _space.TryGetDevice(EnergyCatalog.DeviceId(equipment), out DeviceState state) && state.IsRunning;
 
-        private CommandResult CanPay(Money price) => price > _wallet.Balance ? CommandResult.Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
+        private CommandResult CanPay(Money price) => price > _wallet.Balance ? Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
+        private static CommandResult Rejected(RejectionReason reason) => CommandResult.Rejected(reason);
         private static double Approach(double value, double target, double time) => target + (value - target) * Math.Exp(-time);
-        private static double Clamp(double value, double min, double max) => double.IsNaN(value) ? min : Math.Max(min, Math.Min(max, value));
+        private static double Clamp(double value, double min, double max) => EnergyCatalog.Clamp(value, min, max);
     }
 }

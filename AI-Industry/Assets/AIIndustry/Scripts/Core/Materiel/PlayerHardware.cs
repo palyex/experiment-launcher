@@ -29,7 +29,9 @@ namespace AIIndustry.Core
         ComputerLifted,
         ComputerPlaced,
         /// <summary>Câble du PC branché au mur ou à la box.</summary>
-        Plugged
+        Plugged,
+        /// <summary>Tout le matériel vient d'arriver dans un nouveau local.</summary>
+        Moved
     }
 
     /// <summary>Ce que le joueur tient : une seule sorte de chose à la fois.</summary>
@@ -59,39 +61,56 @@ namespace AIIndustry.Core
         IReadOnlyHardwareItem Held { get; }
         IReadOnlyList<IReadOnlyEmptyBox> EmptyBoxes { get; }
 
-        /// <summary>Où est posé le PC. Sans intérêt s'il n'a pas de boîtier ou s'il est porté.</summary>
-        Placement ComputerPlacement { get; }
+        /// <summary>Les PC du joueur, du plus ancien au plus récent. Un boîtier posé suffit pour en commencer un.</summary>
+        IReadOnlyList<IReadOnlyComputer> Computers { get; }
+
+        /// <summary>PC en cours de montage, sinon le dernier posé, ou null s'il n'y en a aucun.</summary>
+        IReadOnlyComputer Current { get; }
+
+        /// <summary>Nombre de PC que ce local peut accueillir, une fois toutes ses prises installées.</summary>
+        int MaxComputers { get; }
 
         /// <summary>Vrai dès qu'une machine a démarré une fois.</summary>
         bool HasBuiltComputer { get; }
-        IReadOnlyComputerBuild Computer { get; }
+
+        IReadOnlyComputer FindComputer(int computerId);
+
+        /// <summary>Vrai si la prise est installée et qu'aucun PC ne l'occupe. Une box internet accepte tous les PC.</summary>
+        bool IsFree(SocketDefinition socket);
+
+        /// <summary>Prise libre la plus proche que ce câble peut atteindre depuis ce PC, ou null.</summary>
+        SocketDefinition SocketFor(IReadOnlyComputer computer, ProductDefinition cord, string wanted = null);
     }
 
     /// <summary>
-    /// Tout le matériel d'un joueur : commandes, cartons, pièces en main, posées ou rangées, et sa machine.
+    /// Tout le matériel d'un joueur : commandes, cartons, pièces en main, posées ou rangées, et ses PC.
     /// </summary>
     public sealed class PlayerHardware : IReadOnlyPlayerHardware
     {
         public const int ParcelSlots = 12;
         public const int StorageSlots = 40;
         public const double DeliverySeconds = 8;
-        private const int SaveFormat = 1, MaxRestoredBoxes = 60;
+        private const int SaveFormat = 2, MaxRestoredBoxes = 60;
+        private static readonly ComponentCategory[] Cords = { ComponentCategory.PowerCord, ComponentCategory.NetworkCable };
         private static readonly Placement FormerBench = new Placement(1.3, 0, 1.35, 0);
 
         private readonly Wallet _wallet;
         private readonly List<HardwareItem> _items = new List<HardwareItem>();
-        private readonly ComputerBuild _computer = new ComputerBuild();
+        private readonly List<Computer> _computers = new List<Computer>();
         private readonly List<EmptyBox> _emptyBoxes = new List<EmptyBox>();
-        private readonly SpaceLayout _layout;
-        private bool _isComputerCarried;
+        private readonly Func<int> _extraSockets;
+        private SpaceLayout _layout;
         private int _nextId = 1;
+        private int _nextComputerId = 1;
 
         private readonly Func<ProductDefinition, RejectionReason> _checkUnlocked;
 
         /// <param name="checkUnlocked">Dit si le joueur a le niveau et le local demandés par un produit.</param>
-        public PlayerHardware(Wallet wallet, Func<ProductDefinition, RejectionReason> checkUnlocked, SpaceLayout layout)
+        /// <param name="extraSockets">Nombre de prises que l'électricien a ajoutées.</param>
+        public PlayerHardware(Wallet wallet, Func<ProductDefinition, RejectionReason> checkUnlocked, SpaceLayout layout, Func<int> extraSockets)
         {
             _layout = layout;
+            _extraSockets = extraSockets;
             _wallet = wallet;
             _checkUnlocked = checkUnlocked;
         }
@@ -103,14 +122,26 @@ namespace AIIndustry.Core
         public int CarriedCount => _items.Count(item => item.Place == ItemPlace.Carried);
         public IReadOnlyHardwareItem Held => HeldItem;
         public IReadOnlyList<IReadOnlyEmptyBox> EmptyBoxes => _emptyBoxes;
-        public Placement ComputerPlacement { get; private set; }
-        public HandsContent Hands => _isComputerCarried ? HandsContent.Computer
+        public IReadOnlyList<IReadOnlyComputer> Computers => _computers;
+        public IReadOnlyComputer Current => _computers.LastOrDefault(computer => !computer.Build.IsRunning && computer.Build.FindFaults().Count > 0) ?? _computers.LastOrDefault();
+        public int MaxComputers => Math.Max(1, _layout.Sockets.Count(socket => socket.Kind == SocketKind.Power));
+        internal IReadOnlyList<Computer> All => _computers;
+        private Computer CarriedComputer => _computers.Find(computer => computer.IsCarried);
+
+        public HandsContent Hands => CarriedComputer != null ? HandsContent.Computer
             : HeldItem != null ? HandsContent.Part
             : CarriedCount > 0 ? HandsContent.Parcels
             : _emptyBoxes.Exists(box => box.IsCarried) ? HandsContent.EmptyBoxes : HandsContent.Empty;
 
         public bool HasBuiltComputer { get; private set; }
-        public IReadOnlyComputerBuild Computer => _computer;
+
+        public IReadOnlyComputer FindComputer(int computerId) => Get(computerId);
+
+        public bool IsFree(SocketDefinition socket) => _layout.IsInstalled(socket, _extraSockets())
+            && (socket.Kind == SocketKind.Network || !_computers.Exists(computer => computer.Build.PluggedInto(ComponentCategory.PowerCord) == socket.Id));
+
+        public SocketDefinition SocketFor(IReadOnlyComputer computer, ProductDefinition cord, string wanted = null) =>
+            _layout.Reach(cord.Category == ComponentCategory.PowerCord ? SocketKind.Power : SocketKind.Network, computer.Placement, cord.LengthMm, IsFree, wanted);
 
         /// <summary>Commande tout un panier, ou rien : un achat refusé ne laisse jamais une commande à moitié passée.</summary>
         public CommandResult Order(IReadOnlyList<string> productIds)
@@ -163,7 +194,7 @@ namespace AIIndustry.Core
             return Done(HardwareChange.PickedUp, null);
         }
 
-        /// <summary>Pose ce que le joueur tient. Un boîtier posé devient la machine, s'il n'y en a pas déjà une.</summary>
+        /// <summary>Pose ce que le joueur tient. Un boîtier posé devient un nouveau PC à monter.</summary>
         public CommandResult PlaceHeld(Placement placement)
         {
             HandsContent hands = Hands;
@@ -172,8 +203,9 @@ namespace AIIndustry.Core
             switch (hands)
             {
                 case HandsContent.Computer:
-                    _isComputerCarried = false;
-                    ComputerPlacement = placement;
+                    Computer carried = CarriedComputer;
+                    carried.IsCarried = false;
+                    carried.Placement = placement;
                     return Done(HardwareChange.ComputerPlaced, null);
                 case HandsContent.Parcels: return Put(_items.Find(item => item.Place == ItemPlace.Carried), ItemPlace.Boxed, placement);
                 case HandsContent.EmptyBoxes:
@@ -183,9 +215,9 @@ namespace AIIndustry.Core
                     return Done(HardwareChange.Placed, null);
             }
             HardwareItem held = HeldItem;
-            if (held.Product.Category != ComponentCategory.Case || !_computer.CanInstall(held.Product).IsAccepted) return Put(held, ItemPlace.Loose, placement);
-            _computer.Install(held);
-            ComputerPlacement = placement;
+            if (held.Product.Category != ComponentCategory.Case) return Put(held, ItemPlace.Loose, placement);
+            if (_computers.Count >= MaxComputers) return Rejected(RejectionReason.TooManyComputers);
+            AddComputer(placement).Build.Install(held);
             return Done(HardwareChange.Installed, held);
         }
 
@@ -256,92 +288,137 @@ namespace AIIndustry.Core
             return Done(HardwareChange.Returned, item);
         }
 
-        /// <summary>Monte la pièce tenue dans la machine. Un câble se branche aussi à une prise assez proche.</summary>
+        /// <summary>Monte la pièce tenue dans un PC. Un câble se branche aussi à une prise assez proche.</summary>
         /// <param name="socketId">Prise choisie, ou null pour la plus proche.</param>
-        public CommandResult InstallHeld(string socketId)
+        public CommandResult InstallHeld(int computerId, string socketId)
         {
             HardwareItem held = HeldItem;
             if (held == null) return Rejected(RejectionReason.HandsEmpty);
+            Computer computer = Get(computerId);
+            if (computer == null) return Rejected(RejectionReason.MissingCase);
             // Un boîtier se pose : il lui faut un endroit.
             if (held.Product.Category == ComponentCategory.Case) return Rejected(RejectionReason.SlotTaken);
-            CommandResult result = _computer.CanInstall(held.Product);
+            CommandResult result = computer.Build.CanInstall(held.Product);
             if (!result.IsAccepted) return result;
             SocketDefinition socket = null;
             if (ComputerBuild.IsCord(held.Product.Category))
             {
-                socket = SocketFor(held.Product, socketId);
+                socket = SocketFor(computer, held.Product, socketId);
                 if (socket == null) return Rejected(RejectionReason.NoSocketInReach);
             }
-            _computer.Install(held);
-            if (socket != null) _computer.Plug(held.Product.Category, socket.Id);
+            computer.Build.Install(held);
+            if (socket != null) computer.Build.Plug(held.Product.Category, socket.Id);
             return Done(HardwareChange.Installed, held);
         }
 
-        public CommandResult PlugNextCord()
+        public CommandResult PlugNextCord(int computerId)
         {
-            if (_isComputerCarried) return Rejected(RejectionReason.HandsFull);
-            if (!(_computer.NextPlug is ComponentCategory cord)) return Rejected(RejectionReason.NothingToConnect);
-            SocketDefinition socket = SocketFor(_computer.Installed(cord).Product, null);
+            if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
+            if (!(computer.Build.NextPlug is ComponentCategory cord)) return Rejected(RejectionReason.NothingToConnect);
+            SocketDefinition socket = SocketFor(computer, computer.Build.Installed(cord).Product);
             if (socket == null) return Rejected(RejectionReason.NoSocketInReach);
-            _computer.Plug(cord, socket.Id);
+            computer.Build.Plug(cord, socket.Id);
             return Done(HardwareChange.Plugged, null);
         }
 
-        public CommandResult LiftComputer()
+        public CommandResult LiftComputer(int computerId)
         {
-            if (_computer.Installed(ComponentCategory.Case) == null) return Rejected(RejectionReason.MissingCase);
-            if (_computer.IsRunning) return Rejected(RejectionReason.ComputerRunning);
+            if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
+            if (computer.Build.IsRunning) return Rejected(RejectionReason.ComputerRunning);
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
-            _computer.UnplugAll();
-            _isComputerCarried = true;
+            computer.Build.UnplugAll();
+            computer.IsCarried = true;
             return Done(HardwareChange.ComputerLifted, null);
         }
 
-        /// <summary>Démonte une pièce, qui passe dans la main.</summary>
-        public CommandResult RemoveComponent(ComponentCategory category)
+        /// <summary>Démonte une pièce, qui passe dans la main. Sans son boîtier, le PC n'existe plus.</summary>
+        public CommandResult RemoveComponent(int computerId, ComponentCategory category)
         {
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
-            CommandResult result = _computer.Remove(category, out HardwareItem item);
+            if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
+            CommandResult result = computer.Build.Remove(category, out HardwareItem item);
             if (!result.IsAccepted) return result;
+            if (category == ComponentCategory.Case) _computers.Remove(computer);
             item.Place = ItemPlace.Held;
             return Done(HardwareChange.Removed, item);
         }
 
-        public CommandResult ConnectCable()
+        public CommandResult ConnectCable(int computerId)
         {
-            if (_isComputerCarried) return Rejected(RejectionReason.HandsFull);
-            CommandResult result = _computer.ConnectNextCable();
+            if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
+            CommandResult result = computer.Build.ConnectNextCable();
             return result.IsAccepted ? Done(HardwareChange.CableConnected, null) : result;
         }
 
-        public CommandResult ToggleComputer()
+        public CommandResult ToggleComputer(int computerId)
         {
-            if (_isComputerCarried) return Rejected(RejectionReason.HandsFull);
-            CommandResult result = _computer.Toggle();
-            if (_computer.IsRunning) HasBuiltComputer = true;
-            return result.IsAccepted ? Done(_computer.IsRunning ? HardwareChange.Started : HardwareChange.Stopped, null) : result;
+            if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
+            CommandResult result = computer.Build.Toggle();
+            if (computer.Build.IsRunning) HasBuiltComputer = true;
+            return result.IsAccepted ? Done(computer.Build.IsRunning ? HardwareChange.Started : HardwareChange.Stopped, null) : result;
         }
 
-        /// <summary>Arrêt brutal : plus de courant, ou machine trop chaude.</summary>
+        /// <summary>Arrêt brutal de tous les PC : plus de courant.</summary>
         internal void CutPower()
         {
-            if (_computer.IsRunning) ToggleComputer();
+            foreach (Computer computer in _computers.ToArray()) CutPower(computer);
+        }
+
+        /// <summary>Arrêt brutal d'un PC trop chaud.</summary>
+        internal void CutPower(Computer computer)
+        {
+            if (computer.Build.IsRunning) ToggleComputer(computer.Id);
+        }
+
+        /// <summary>
+        /// Déménagement : les PC arrivent montés, alignés et branchés aux prises à leur portée ; tout ce qui traînait
+        /// ou que le joueur portait est rangé dans l'armoire, et les cartons vides restent derrière.
+        /// </summary>
+        internal void MoveTo(SpaceLayout layout)
+        {
+            CutPower();
+            foreach (Computer computer in _computers) computer.Build.UnplugAll();
+            _layout = layout;
+            _emptyBoxes.Clear();
+            foreach (HardwareItem item in _items)
+                if (item.Place == ItemPlace.Held || item.Place == ItemPlace.Boxed || item.Place == ItemPlace.Loose || item.Place == ItemPlace.Carried || item.Place == ItemPlace.Parcel) item.Place = ItemPlace.Stored;
+            for (int i = 0; i < _computers.Count; i++)
+            {
+                Computer computer = _computers[i];
+                computer.IsCarried = false;
+                computer.Placement = _layout.ComputerSpot(i);
+                PlugAll(computer);
+            }
+            Done(HardwareChange.Moved, null);
+        }
+
+        private void PlugAll(Computer computer)
+        {
+            foreach (ComponentCategory cord in Cords)
+            {
+                IReadOnlyHardwareItem cable = computer.Build.Installed(cord);
+                SocketDefinition socket = cable != null ? SocketFor(computer, cable.Product) : null;
+                if (socket != null) computer.Build.Plug(cord, socket.Id);
+            }
         }
 
         internal HardwareSave CreateSave()
         {
             var save = new HardwareSave();
             foreach (HardwareItem item in _items)
-                save.items.Add(new ItemSave { product = item.Product.Id, place = (int)item.Place, slot = item.ParcelSlot, secondsLeft = item.SecondsLeft, at = Save(item.Placement) });
-            foreach (CableKind cable in new[] { CableKind.Motherboard, CableKind.Processor, CableKind.GraphicsCard })
-                if (_computer.IsConnected(cable)) save.cables++;
-            save.running = _computer.IsRunning;
+                save.items.Add(new ItemSave
+                {
+                    product = item.Product.Id, place = (int)item.Place, slot = item.ParcelSlot, secondsLeft = item.SecondsLeft, at = Save(item.Placement),
+                    computer = Math.Max(0, _computers.FindIndex(computer => computer.Build.Installed(item.Product.Category) == item))
+                });
+            foreach (Computer computer in _computers)
+                save.computers.Add(new ComputerSave
+                {
+                    cables = ComputerBuild.AllCables.Count(computer.Build.IsConnected), running = computer.Build.IsRunning, carried = computer.IsCarried, at = Save(computer.Placement),
+                    powerSocket = computer.Build.PluggedInto(ComponentCategory.PowerCord), networkSocket = computer.Build.PluggedInto(ComponentCategory.NetworkCable), temperature = computer.Temperature
+                });
             save.hasBuilt = HasBuiltComputer;
             save.format = SaveFormat;
-            save.computer = Save(ComputerPlacement);
-            save.computerCarried = _isComputerCarried;
-            save.powerSocket = _computer.PluggedInto(ComponentCategory.PowerCord);
-            save.networkSocket = _computer.PluggedInto(ComponentCategory.NetworkCable);
             foreach (EmptyBox box in _emptyBoxes) save.emptyBoxes.Add(new EmptyBoxSave { content = (int)box.Content, carried = box.IsCarried, at = Save(box.Placement) });
             return save;
         }
@@ -353,7 +430,8 @@ namespace AIIndustry.Core
         internal void Restore(HardwareSave save)
         {
             if (save?.items == null) return;
-            var installed = new List<HardwareItem>();
+            List<ComputerSave> computers = ReadComputers(save);
+            var installed = new List<(HardwareItem Item, int Computer)>();
             foreach (ItemSave entry in save.items)
             {
                 if (entry == null || !ProductCatalog.TryGet(entry.product, out ProductDefinition product)) continue;
@@ -369,46 +447,69 @@ namespace AIIndustry.Core
                 item.ParcelSlot = slot;
                 item.Placement = Read(entry.at);
                 item.SecondsLeft = place == ItemPlace.InTransit ? Math.Max(0, Math.Min(DeliverySeconds, entry.secondsLeft)) : 0;
-                if (place == ItemPlace.Installed) installed.Add(item);
+                if (place == ItemPlace.Installed) installed.Add((item, entry.computer));
             }
-            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
-                foreach (HardwareItem item in installed.Where(item => item.Product.Category == category)) _computer.Install(item);
-            RestoreComputerPlace(save);
+            for (int i = 0; i < computers.Count && _computers.Count < MaxComputers; i++)
+                RestoreComputer(computers[i], installed.Where(entry => entry.Computer == i).Select(entry => entry.Item).ToArray(), save.format);
             foreach (EmptyBoxSave box in save.emptyBoxes ?? new List<EmptyBoxSave>())
                 if (box != null && Enum.IsDefined(typeof(ComponentCategory), box.content) && _emptyBoxes.Count < MaxRestoredBoxes)
                     _emptyBoxes.Add(new EmptyBox(_nextId++, (ComponentCategory)box.content, _layout.Contains(Read(box.at)) ? Read(box.at) : FormerBench)
                         { IsCarried = box.carried && (Hands == HandsContent.Empty || Hands == HandsContent.EmptyBoxes) });
-            for (int i = 0; i < save.cables; i++) if (!_computer.ConnectNextCable().IsAccepted) break;
-            if (save.running) _computer.Toggle();
-            HasBuiltComputer = save.hasBuilt || _computer.IsRunning;
+            HasBuiltComputer = save.hasBuilt || _computers.Exists(computer => computer.Build.IsRunning);
         }
+
+        /// <summary>Avant la version 0.6.0 il n'y avait qu'un PC, écrit directement dans la sauvegarde.</summary>
+        private static List<ComputerSave> ReadComputers(HardwareSave save) => save.format >= 2 ? save.computers ?? new List<ComputerSave>() : new List<ComputerSave>
+        {
+            new ComputerSave { cables = save.cables, running = save.running, carried = save.computerCarried, at = save.computer, powerSocket = save.powerSocket, networkSocket = save.networkSocket, temperature = EnergyCatalog.OutsideTemperature }
+        };
 
         /// <summary>
         /// Une partie d'avant la version 0.5.0 a son PC sur l'établi, qui n'existe plus : il est posé au même endroit,
         /// par terre, et les deux câbles qu'il faut maintenant sont offerts.
         /// </summary>
-        private void RestoreComputerPlace(HardwareSave save)
+        private void RestoreComputer(ComputerSave save, IReadOnlyList<HardwareItem> parts, int format)
         {
-            ComputerPlacement = _layout.Contains(Read(save.computer)) ? Read(save.computer) : FormerBench;
-            if (_computer.Installed(ComponentCategory.Case) == null) return;
-            if (save.format < 1)
-            {
-                ComputerPlacement = FormerBench;
+            if (save == null || !parts.Any(part => part.Product.Category == ComponentCategory.Case)) return;
+            bool isFromBench = format < 1;
+            Computer computer = AddComputer(!isFromBench && _layout.Contains(Read(save.at)) ? Read(save.at) : FormerBench);
+            computer.Temperature = EnergyCatalog.Clamp(save.temperature, EnergyCatalog.OutsideTemperature, EnergyCatalog.StopTemperature);
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+                foreach (HardwareItem part in parts.Where(part => part.Product.Category == category)) computer.Build.Install(part);
+            if (isFromBench)
                 foreach (string id in new[] { "cordon-3", "reseau-5" })
-                    if (ProductCatalog.TryGet(id, out ProductDefinition product) && _computer.CanInstall(product).IsAccepted) _computer.Install(Add(product, ItemPlace.Stored));
-            }
-            _isComputerCarried = save.computerCarried && !save.running && Hands == HandsContent.Empty;
-            if (_isComputerCarried) return;
+                    if (ProductCatalog.TryGet(id, out ProductDefinition product) && computer.Build.CanInstall(product).IsAccepted) computer.Build.Install(Add(product, ItemPlace.Stored));
+            for (int i = 0; i < save.cables; i++) if (!computer.Build.ConnectNextCable().IsAccepted) break;
+
+            computer.IsCarried = save.carried && !save.running && Hands == HandsContent.Empty;
+            if (computer.IsCarried) return;
             foreach ((ComponentCategory cord, string wanted) in new[] { (ComponentCategory.PowerCord, save.powerSocket), (ComponentCategory.NetworkCable, save.networkSocket) })
             {
-                if (_computer.Installed(cord) == null || save.format >= 1 && string.IsNullOrEmpty(wanted)) continue;
-                SocketDefinition socket = SocketFor(_computer.Installed(cord).Product, save.format < 1 ? null : wanted);
-                if (socket != null) _computer.Plug(cord, socket.Id);
+                if (computer.Build.Installed(cord) == null || !isFromBench && string.IsNullOrEmpty(wanted)) continue;
+                ProductDefinition cable = computer.Build.Installed(cord).Product;
+                // Si la prise n'est plus là (local réaménagé), une autre prise à portée fait l'affaire.
+                SocketDefinition socket = (isFromBench ? null : SocketFor(computer, cable, wanted)) ?? SocketFor(computer, cable);
+                if (socket != null) computer.Build.Plug(cord, socket.Id);
             }
+            if (save.running) computer.Build.Toggle();
         }
 
-        private SocketDefinition SocketFor(ProductDefinition cord, string wanted) =>
-            _layout.Reach(cord.Category == ComponentCategory.PowerCord ? SocketKind.Power : SocketKind.Network, ComputerPlacement, cord.LengthMm, wanted);
+        private Computer AddComputer(Placement placement)
+        {
+            var computer = new Computer(_nextComputerId++, placement);
+            _computers.Add(computer);
+            return computer;
+        }
+
+        private Computer Get(int computerId) => _computers.Find(computer => computer.Id == computerId);
+
+        /// <summary>Trouve un PC posé. Dans les bras du joueur, on ne peut rien lui faire.</summary>
+        private bool TryGetPlaced(int computerId, out Computer computer, out CommandResult refusal)
+        {
+            computer = Get(computerId);
+            refusal = Rejected(computer == null ? RejectionReason.MissingCase : RejectionReason.HandsFull);
+            return computer != null && !computer.IsCarried;
+        }
 
         private HardwareItem HeldItem => _items.Find(item => item.Place == ItemPlace.Held);
 

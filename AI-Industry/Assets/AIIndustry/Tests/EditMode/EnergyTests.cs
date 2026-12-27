@@ -33,11 +33,14 @@ namespace AIIndustry.Tests
                 new DeviceDefinition(Oven, Breaker, watts: 2000),
                 new DeviceDefinition(PlayerProfile.PersonalComputerId, Breaker, restartsWithPower: false, watts: 120),
                 new DeviceDefinition(EnergyCatalog.DoorId),
-                new DeviceDefinition(EnergyCatalog.DeviceId(Equipment.Fan), Breaker, watts: EnergyCatalog.Watts(Equipment.Fan)),
-                new DeviceDefinition(EnergyCatalog.DeviceId(Equipment.AirConditioner), Breaker, watts: EnergyCatalog.Watts(Equipment.AirConditioner))
+                new DeviceDefinition(EnergyCatalog.DeviceId(Equipment.Fan), Breaker, watts: EnergyCatalog.Watts(Premises.Bedroom, Equipment.Fan)),
+                new DeviceDefinition(EnergyCatalog.DeviceId(Equipment.AirConditioner), Breaker, watts: EnergyCatalog.Watts(Premises.Bedroom, Equipment.AirConditioner))
             }, save, new SpaceLayout(4.4, 3.8, new[] { new SocketDefinition("mur", SocketKind.Power, 1.5, 0.3, 1.5), new SocketDefinition("box", SocketKind.Network, 1.5, 0.8, 1) }));
         }
 
+        /// <summary>Le PC en cours de montage, ou un montage vide s'il n'y en a pas.</summary>
+        private IReadOnlyComputerBuild Pc => _alice.Hardware.Current?.Build ?? new ComputerBuild();
+        private int PcId => _alice.Hardware.Current?.Id ?? 0;
         private RejectionReason Do(IGameCommand command) => _session.Execute(Alice, command).Reason;
         private void Ok(IGameCommand command) => Assert.AreEqual(RejectionReason.None, Do(command), command.GetType().Name);
         private RejectionReason Toggle(string device) => Do(new ToggleDeviceCommand(Alice, device));
@@ -49,8 +52,8 @@ namespace AIIndustry.Tests
             var save = new PlayerSave { moneyCents = euros * 100, experience = 100000, energy = new EnergySave { plan = plan } };
             foreach (string part in parts) save.hardware.items.Add(new ItemSave { product = part, place = (int)ItemPlace.Installed });
             Start(euros, save);
-            while (_alice.Hardware.Computer.NextCable != null) Ok(new ConnectCableCommand());
-            CollectionAssert.IsEmpty(_alice.Hardware.Computer.FindFaults());
+            while (Pc.NextCable != null) Ok(new ConnectCableCommand(PcId));
+            CollectionAssert.IsEmpty(Pc.FindFaults());
         }
 
         /// <summary>Met une IA en service : le PC travaille ensuite pour elle à pleine charge.</summary>
@@ -99,30 +102,30 @@ namespace AIIndustry.Tests
         public void Sans_courant_le_PC_seteint_et_refuse_de_demarrer()
         {
             StartWithComputer(500, 2, Titan);
-            Ok(new ToggleComputerCommand());
+            Ok(new ToggleComputerCommand(PcId));
             Toggle(Breaker);
-            Assert.IsFalse(_alice.Hardware.Computer.IsRunning);
-            Assert.AreEqual(RejectionReason.NoPower, Do(new ToggleComputerCommand()));
+            Assert.IsFalse(Pc.IsRunning);
+            Assert.AreEqual(RejectionReason.NoPower, Do(new ToggleComputerCommand(PcId)));
             Toggle(Breaker);
-            Assert.IsFalse(_alice.Hardware.Computer.IsRunning, "Un PC ne se rallume pas tout seul.");
-            Ok(new ToggleComputerCommand());
+            Assert.IsFalse(Pc.IsRunning, "Un PC ne se rallume pas tout seul.");
+            Ok(new ToggleComputerCommand(PcId));
         }
 
         [Test]
         public void Un_gros_PC_demande_plus_de_puissance()
         {
             StartWithComputer(1000, 0, Titan);
-            Ok(new ToggleComputerCommand());
+            Ok(new ToggleComputerCommand(PcId));
             Assert.IsFalse(_alice.Energy.IsOverloaded, "Au repos, il passe.");
             Assert.Greater(_alice.Energy.WattsWhileTraining, _alice.Energy.Capacity);
-            PutModelToWork();
-            Assert.IsTrue(_alice.Energy.IsOverloaded);
-            Ok(new UpgradePowerCommand());
+            Ok(new CallElectricianCommand(ElectricianJob.Power));
+            _session.Advance(EnergyCatalog.ElectricianSeconds);
             Assert.AreEqual(1200, _alice.Energy.Capacity);
             Assert.AreEqual(Money.FromEuros(750), _alice.Wallet.Balance);
-            Assert.AreEqual(RejectionReason.NotEnoughMoney, Do(new UpgradePowerCommand()));
-            _session.Advance(30);
-            Assert.IsTrue(_alice.Hardware.Computer.IsRunning);
+            Assert.AreEqual(RejectionReason.NotEnoughMoney, Do(new CallElectricianCommand(ElectricianJob.Power)));
+            PutModelToWork();
+            Assert.IsFalse(_alice.Energy.IsOverloaded);
+            Assert.IsTrue(Pc.IsRunning);
         }
 
         [Test]
@@ -185,7 +188,7 @@ namespace AIIndustry.Tests
                 Ok(new BuyEquipmentCommand(item));
                 Toggle(EnergyCatalog.DeviceId(item));
             }
-            Ok(new ToggleComputerCommand());
+            Ok(new ToggleComputerCommand(PcId));
             PutModelToWork();
             double hottest = 0;
             for (int i = 0; i < 600; i++)
@@ -200,25 +203,25 @@ namespace AIIndustry.Tests
         public void Un_PC_trop_chaud_ralentit_puis_se_protege()
         {
             StartWithComputer(20000, 2, Monster);
-            Ok(new ToggleComputerCommand());
+            Ok(new ToggleComputerCommand(PcId));
             int full = _alice.Compute;
             PutModelToWork();
             for (int i = 0; i < 300 && !_changes.Contains(EnergyChange.Slowed); i++) _session.Advance(1);
             for (int i = 0; i < 300 && _alice.Compute == full; i++) _session.Advance(1);
             Assert.Less(_alice.Compute, full);
             Assert.Greater(_alice.Compute, 0);
-            for (int i = 0; i < 300 && _alice.Hardware.Computer.IsRunning; i++) _session.Advance(1);
+            for (int i = 0; i < 300 && Pc.IsRunning; i++) _session.Advance(1);
             CollectionAssert.AreEqual(new[] { EnergyChange.Slowed, EnergyChange.Overheated }, _changes.Where(change => change != EnergyChange.Billed));
             _session.Advance(120);
             Assert.Less(_alice.Energy.ComputerTemperature, 40);
-            Ok(new ToggleComputerCommand());
+            Ok(new ToggleComputerCommand(PcId));
         }
 
         [Test]
         public void Ouvrir_la_porte_rafraichit_la_piece()
         {
             StartWithComputer(500, 2, Titan);
-            Ok(new ToggleComputerCommand());
+            Ok(new ToggleComputerCommand(PcId));
             _session.Advance(400);
             double closed = _alice.Energy.RoomTemperature;
             Toggle(EnergyCatalog.DoorId);
@@ -230,14 +233,15 @@ namespace AIIndustry.Tests
         public void Lenergie_est_enregistree_et_une_ancienne_partie_souvre_toujours()
         {
             Ok(new BuyEquipmentCommand(Equipment.Fan));
-            Ok(new UpgradePowerCommand());
+            Ok(new CallElectricianCommand(ElectricianJob.Power));
+            _session.Advance(EnergyCatalog.ElectricianSeconds);
             Toggle(Lamp);
             _session.Advance(50);
             PlayerSave save = _alice.CreateSave();
             Start(500, JsonUtility.FromJson<PlayerSave>(JsonUtility.ToJson(save)));
             Assert.IsTrue(_alice.Energy.Owns(Equipment.Fan));
             Assert.AreEqual(1, _alice.Energy.Plan);
-            Assert.AreEqual(EnergyCatalog.BillSeconds - 50, _alice.Energy.SecondsToBill, 0.01);
+            Assert.AreEqual(EnergyCatalog.BillSeconds - 50 - EnergyCatalog.ElectricianSeconds, _alice.Energy.SecondsToBill, 0.01);
             Assert.AreEqual(40, _alice.Energy.Due.Cents, 1);
 
             // Fichier de la version 0.3.0 : rien sur l'énergie.
@@ -246,10 +250,10 @@ namespace AIIndustry.Tests
             Assert.IsTrue(_alice.Energy.HasPower);
             Assert.AreEqual(EnergyCatalog.OutsideTemperature, _alice.Energy.RoomTemperature);
 
-            Start(500, new PlayerSave { energy = new EnergySave { plan = 99, room = double.NaN, computer = 1e9, dueCents = -5, sinceBill = 1e9 } });
-            Assert.AreEqual(EnergyCatalog.PlanCount - 1, _alice.Energy.Plan);
+            Start(500, new PlayerSave { energy = new EnergySave { plan = 99, room = double.NaN, extraSockets = 99, job = 7, dueCents = -5, sinceBill = 1e9 } });
+            Assert.AreEqual(2, _alice.Energy.Plan);
             Assert.AreEqual(Money.Zero, _alice.Energy.Due);
-            Assert.AreEqual(RejectionReason.HighestPlan, Do(new UpgradePowerCommand()));
+            Assert.AreEqual(RejectionReason.HighestPlan, Do(new CallElectricianCommand(ElectricianJob.Power)));
         }
     }
 }

@@ -52,6 +52,18 @@ namespace AIIndustry.Core
         public bool LevelUp { get; }
     }
 
+    public readonly struct PremisesChanged
+    {
+        public PremisesChanged(PlayerId owner, Premises premises)
+        {
+            Owner = owner;
+            Premises = premises;
+        }
+
+        public PlayerId Owner { get; }
+        public Premises Premises { get; }
+    }
+
     public readonly struct EnergyChanged
     {
         public EnergyChanged(PlayerId owner, EnergyChange change)
@@ -76,7 +88,7 @@ namespace AIIndustry.Core
         public PlayerId Owner { get; }
         public HardwareChange Change { get; }
 
-        /// <summary>Objet concerné, ou null (câble, mise en marche).</summary>
+        /// <summary>Objet concerné, ou null (câble, mise en marche, déménagement).</summary>
         public IReadOnlyHardwareItem Item { get; }
     }
 }

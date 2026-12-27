@@ -18,7 +18,7 @@ namespace AIIndustry.Core
     }
 
     /// <summary>
-    /// Poser ce que le joueur tient : un carton, une pièce ou le PC. Un boîtier posé devient la machine à monter.
+    /// Poser ce que le joueur tient : un carton, une pièce ou le PC. Un boîtier posé devient un nouveau PC à monter.
     /// Le joueur propose un endroit, la partie vérifie qu'il est bien dans son local.
     /// </summary>
     public sealed class PlaceHeldCommand : IGameCommand
@@ -75,40 +75,60 @@ namespace AIIndustry.Core
     /// <summary>Monter la pièce tenue. Un câble se branche à la prise voulue, ou à la plus proche.</summary>
     public sealed class InstallHeldCommand : IGameCommand
     {
-        public InstallHeldCommand(string socketId = null) => SocketId = socketId;
+        public InstallHeldCommand(int computerId, string socketId = null)
+        {
+            ComputerId = computerId;
+            SocketId = socketId;
+        }
+
+        public int ComputerId { get; }
         public string SocketId { get; }
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.InstallHeld(SocketId);
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.InstallHeld(ComputerId, SocketId);
     }
 
     /// <summary>Rebrancher au mur ou à la box les câbles du PC, débranchés en le déplaçant.</summary>
     public sealed class PlugComputerCommand : IGameCommand
     {
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.PlugNextCord();
+        public PlugComputerCommand(int computerId) => ComputerId = computerId;
+        public int ComputerId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.PlugNextCord(ComputerId);
     }
 
     /// <summary>Soulever le PC pour le poser ailleurs. Ses câbles se débranchent.</summary>
     public sealed class LiftComputerCommand : IGameCommand
     {
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.LiftComputer();
+        public LiftComputerCommand(int computerId) => ComputerId = computerId;
+        public int ComputerId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.LiftComputer(ComputerId);
     }
 
     /// <summary>Démonter une pièce : elle passe dans la main.</summary>
     public sealed class RemoveComponentCommand : IGameCommand
     {
-        public RemoveComponentCommand(ComponentCategory category) => Category = category;
+        public RemoveComponentCommand(int computerId, ComponentCategory category)
+        {
+            ComputerId = computerId;
+            Category = category;
+        }
+
+        public int ComputerId { get; }
         public ComponentCategory Category { get; }
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.RemoveComponent(Category);
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.RemoveComponent(ComputerId, Category);
     }
 
     /// <summary>Brancher le prochain câble de l'alimentation.</summary>
     public sealed class ConnectCableCommand : IGameCommand
     {
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.ConnectCable();
+        public ConnectCableCommand(int computerId) => ComputerId = computerId;
+        public int ComputerId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.ConnectCable(ComputerId);
     }
 
     /// <summary>Démarrer ou arrêter le PC.</summary>
     public sealed class ToggleComputerCommand : IGameCommand
     {
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.ToggleComputer();
+        public ToggleComputerCommand(int computerId) => ComputerId = computerId;
+        public int ComputerId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.ToggleComputer(ComputerId);
     }
 }

@@ -36,6 +36,9 @@ namespace AIIndustry.Gameplay
             Unsubscribe();
         }
 
+        /// <summary>Enregistre tout de suite, avant de changer de local.</summary>
+        public void SaveNow() => Save();
+
         private void Update()
         {
             if (!_pending) return;

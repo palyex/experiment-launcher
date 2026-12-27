@@ -13,7 +13,7 @@ namespace AIIndustry.Gameplay
         /// <summary>Pièces rangées d'une catégorie : d'abord celles qui se montent maintenant, puis les plus chères.</summary>
         public static IReadOnlyList<IReadOnlyHardwareItem> Stock(this IReadOnlyPlayerHardware hardware, ComponentCategory category) =>
             hardware.Items.Where(item => item.Place == ItemPlace.Stored && item.Product.Category == category)
-                .OrderBy(item => hardware.Computer.CheckFit(item.Product) == RejectionReason.None ? 0 : 1)
+                .OrderBy(item => (hardware.Current?.Build.CheckFit(item.Product) ?? RejectionReason.None) == RejectionReason.None ? 0 : 1)
                 .ThenByDescending(item => item.Product.Price.Cents).ToArray();
 
         /// <summary>Une machine démarre sans carte graphique (selon le processeur) et sans gaines de couleur.</summary>

@@ -20,6 +20,7 @@ namespace AIIndustry.Core
         HandsFull,
         NothingToThrow,
         OutsideSpace,
+        TooManyComputers,
 
         // Montage impossible
         ComputerRunning,
@@ -53,6 +54,7 @@ namespace AIIndustry.Core
         // Progression
         LevelTooLow,
         PremisesMissing,
+        LargestPremises,
 
         // Atelier IA
         InvalidName,
@@ -65,6 +67,8 @@ namespace AIIndustry.Core
 
         // Énergie
         HighestPlan,
+        ElectricianBusy,
+        NoRoomForSocket,
         AlreadyOwned
     }
 

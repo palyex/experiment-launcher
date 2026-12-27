@@ -1,21 +1,39 @@
+using System;
+using System.Collections.Generic;
+
 namespace AIIndustry.Core
 {
-    /// <summary>Appareil qui rafraîchit la pièce, acheté dans l'application Énergie et installé aussitôt.</summary>
+    /// <summary>Appareil qui rafraîchit le local, acheté dans l'application Énergie et installé aussitôt.</summary>
     public enum Equipment
     {
         Fan = 0,
-        AirConditioner
+        AirConditioner,
+        SecondAirConditioner,
+        ThirdAirConditioner
     }
 
-    /// <summary>Chiffres de l'électricité et de la chaleur. Tout l'équilibrage est ici.</summary>
+    /// <summary>Ce que l'électricien vient faire.</summary>
+    public enum ElectricianJob
+    {
+        None = 0,
+        /// <summary>Installation plus puissante.</summary>
+        Power,
+        /// <summary>Une prise de plus.</summary>
+        Socket
+    }
+
+    /// <summary>Chiffres de l'électricité et de la chaleur communs à tous les locaux. Le reste est dans PremisesCatalog.</summary>
     public static class EnergyCatalog
     {
-        /// <summary>Appareils de la chambre que les règles connaissent par leur nom.</summary>
+        /// <summary>Appareils du local que les règles connaissent par leur nom.</summary>
         public const string BreakerId = "disjoncteur", DoorId = "porte";
 
         /// <summary>Le disjoncteur tolère une surcharge quelques secondes : le temps d'éteindre quelque chose.</summary>
         public const double OverloadSeconds = 6;
         public const double BillSeconds = 180;
+
+        /// <summary>Temps que met l'électricien à venir et à faire les travaux.</summary>
+        public const double ElectricianSeconds = 15;
 
         /// <summary>Prix de l'électricité, en centimes par watt et par minute de jeu.</summary>
         public const double CentsPerWattMinute = 0.8;
@@ -24,29 +42,42 @@ namespace AIIndustry.Core
         public const double IdleLoad = 0.35;
 
         public const double OutsideTemperature = 21;
-
-        /// <summary>Degrés gagnés par watt dégagé, porte fermée, une fois la température stabilisée.</summary>
-        public const double DegreesPerWatt = 0.03;
         public const double DoorFactor = 0.75, FanFactor = 0.65;
-
-        /// <summary>Chaleur que le climatiseur rejette dehors, en watts.</summary>
-        public const double AirConditionerWatts = 900;
         public const double RoomSeconds = 45, ComputerSeconds = 10;
 
         /// <summary>Au-delà, le PC ralentit ; à la seconde limite, il s'arrête pour se protéger.</summary>
         public const double SlowTemperature = 85, StopTemperature = 100, SlowestSpeed = 0.5;
 
-        private static readonly int[] Capacities = { 600, 1200, 2400 };
-        private static readonly int[] PlanPrices = { 0, 250, 900 };
+        public static readonly IReadOnlyList<Equipment> AllEquipment = new[] { Equipment.Fan, Equipment.AirConditioner, Equipment.SecondAirConditioner, Equipment.ThirdAirConditioner };
 
-        public static int PlanCount => Capacities.Length;
+        /// <summary>Vitesse d'un PC à cette température, de SlowestSpeed à 1.</summary>
+        public static double SpeedAt(double temperature)
+        {
+            double excess = (temperature - SlowTemperature) / (StopTemperature - SlowTemperature);
+            return 1 - (1 - SlowestSpeed) * Math.Max(0, Math.Min(1, excess));
+        }
 
-        /// <summary>Puissance disponible, en watts, avant que le disjoncteur ne saute.</summary>
-        public static int Capacity(int plan) => Capacities[plan];
-        public static Money PlanPrice(int plan) => Money.FromEuros(PlanPrices[plan]);
+        public static string DeviceId(Equipment equipment)
+        {
+            switch (equipment)
+            {
+                case Equipment.Fan: return "ventilateur";
+                case Equipment.AirConditioner: return "climatiseur";
+                case Equipment.SecondAirConditioner: return "climatiseur-2";
+                default: return "climatiseur-3";
+            }
+        }
 
-        public static string DeviceId(Equipment equipment) => equipment == Equipment.Fan ? "ventilateur" : "climatiseur";
-        public static int Watts(Equipment equipment) => equipment == Equipment.Fan ? 45 : 450;
-        public static Money Price(Equipment equipment) => Money.FromEuros(equipment == Equipment.Fan ? 45 : 390);
+        /// <summary>Vrai si ce local a la place pour cet appareil.</summary>
+        public static bool IsAvailable(Premises premises, Equipment equipment) =>
+            Enum.IsDefined(typeof(Equipment), equipment) && (int)equipment <= PremisesCatalog.Get(premises).AirConditioners;
+
+        public static int Watts(Premises premises, Equipment equipment) =>
+            equipment == Equipment.Fan ? PremisesCatalog.Get(premises).FanWatts : PremisesCatalog.Get(premises).AirConditionerWatts;
+
+        public static Money Price(Premises premises, Equipment equipment) =>
+            equipment == Equipment.Fan ? PremisesCatalog.Get(premises).FanPrice : PremisesCatalog.Get(premises).AirConditionerPrice;
+
+        internal static double Clamp(double value, double min, double max) => double.IsNaN(value) ? min : Math.Max(min, Math.Min(max, value));
     }
 }

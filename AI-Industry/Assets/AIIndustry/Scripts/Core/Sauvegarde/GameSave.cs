@@ -10,7 +10,7 @@ namespace AIIndustry.Core
     [Serializable]
     public sealed class PlayerSave
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public int version = CurrentVersion;
         public long moneyCents;
@@ -19,6 +19,7 @@ namespace AIIndustry.Core
         public long experience;
         public LabSave lab = new LabSave();
         public EnergySave energy = new EnergySave();
+        public int premises;
     }
 
     [Serializable]
@@ -32,16 +33,31 @@ namespace AIIndustry.Core
     public sealed class HardwareSave
     {
         public List<ItemSave> items = new List<ItemSave>();
+        public List<ComputerSave> computers = new List<ComputerSave>();
+        public bool hasBuilt;
+        /// <summary>0 : avant la version 0.5.0, PC sur un établi. 1 : avant la 0.6.0, un seul PC.</summary>
+        public int format;
+        public List<EmptyBoxSave> emptyBoxes = new List<EmptyBoxSave>();
+
+        // Lus seulement dans les parties d'avant la 0.6.0, où l'on n'avait qu'un PC.
         public int cables;
         public bool running;
-        public bool hasBuilt;
-        /// <summary>0 : avant la version 0.5.0, quand le PC se montait sur un établi.</summary>
-        public int format;
         public PlacementSave computer = new PlacementSave();
         public bool computerCarried;
         public string powerSocket;
         public string networkSocket;
-        public List<EmptyBoxSave> emptyBoxes = new List<EmptyBoxSave>();
+    }
+
+    [Serializable]
+    public sealed class ComputerSave
+    {
+        public int cables;
+        public bool running;
+        public bool carried;
+        public PlacementSave at = new PlacementSave();
+        public string powerSocket;
+        public string networkSocket;
+        public double temperature;
     }
 
     [Serializable]
@@ -51,6 +67,8 @@ namespace AIIndustry.Core
         public int place;
         public int slot;
         public double secondsLeft;
+        /// <summary>Rang du PC où la pièce est montée.</summary>
+        public int computer;
         public PlacementSave at = new PlacementSave();
     }
 
@@ -77,8 +95,13 @@ namespace AIIndustry.Core
         public int plan;
         public bool fan;
         public bool airConditioner;
+        public bool secondAirConditioner;
+        public bool thirdAirConditioner;
+        public int extraSockets;
+        /// <summary>Travaux en cours : 0 aucun, 1 puissance, 2 prise.</summary>
+        public int job;
+        public double jobSeconds;
         public double room;
-        public double computer;
         public double dueCents;
         public double sinceBill;
     }

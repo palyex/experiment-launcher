@@ -6,8 +6,9 @@ using UnityEngine;
 namespace AIIndustry.Gameplay
 {
     /// <summary>
-    /// Le PC du joueur, posé où il veut chez lui. Pendant le montage il est couché, ouvert vers le plafond ;
-    /// une fois complet, son panneau se referme et il se relève. Elle montre l'état de la partie et ne décide de rien.
+    /// Un PC du joueur, posé où il veut chez lui. Créé par MachinesView quand un boîtier est posé.
+    /// Pendant le montage il est couché, ouvert vers le plafond ;
+    /// une fois complet, son panneau se referme et il se relève. Cette vue montre l'état de la partie et ne décide de rien.
     /// Repère du châssis : X de l'arrière vers la façade, Y vers le haut, côté ouvert vers -Z.
     /// </summary>
     public sealed class MachineView : HardwareInteractable
@@ -42,6 +43,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Material networkSleeve;
 
         private Transform _carrier;
+        private bool _isComplete;
+        private bool _isChanging;
         private float _upright;
         private float _shownUpright = -1f;
         private bool _isCarried;
@@ -59,7 +62,23 @@ namespace AIIndustry.Gameplay
         /// <summary>Sons des gestes, émis au moment du contact.</summary>
         public event Action<SoundId, Vector3> SoundEmitted;
 
-        private IReadOnlyComputerBuild Computer => Hardware.Computer;
+        /// <summary>PC de la partie que cet objet représente.</summary>
+        public IReadOnlyComputer Data { get; private set; }
+
+        private IReadOnlyComputerBuild Computer => Data.Build;
+
+        /// <param name="isNew">Vrai si le joueur vient de poser le boîtier : la suite s'anime dès maintenant.</param>
+        public void Attach(SpaceContext context, IReadOnlyComputer data, Transform carrier, bool isNew)
+        {
+            Data = data;
+            _ready = isNew;
+            _carrier = carrier;
+            foreach (PartSlot slot in slots) slot.SetHand(carrier);
+            Bind(context);
+        }
+
+        /// <summary>Volume du souffle : plusieurs PC ne doivent pas couvrir tout le reste.</summary>
+        public void SetFanLevel(float level) => fan.Level = level;
 
         public override string DisplayName => Hardware.Hands == HandsContent.Part ? HardwareTexts.WithArticle(Hardware.Held.Product.Category)
             : Computer.IsRunning ? "votre PC"
@@ -83,30 +102,30 @@ namespace AIIndustry.Gameplay
 
         public PartSlot Slot(ComponentCategory category) => Array.Find(slots, slot => slot.Category == category);
 
-        /// <summary>Mains du joueur : les pièces en partent, et le PC s'y accroche quand on le déplace.</summary>
-        public void SetCarrier(Transform carrier)
-        {
-            _carrier = carrier;
-            foreach (PartSlot slot in slots) slot.SetHand(carrier);
-            if (Context != null) Refresh();
-        }
-
         public override void Interact(IGameGateway gateway)
         {
-            if (Hardware.Hands == HandsContent.Part) gateway.Send(new InstallHeldCommand());
-            else if (Computer.IsRunning) Context.Screens.Open(GameScreen.BuiltDesktop);
-            else if (Computer.NextCable != null) gateway.Send(new ConnectCableCommand());
-            else if (Computer.NextPlug != null) gateway.Send(new PlugComputerCommand());
-            else if (Computer.FindFaults().Count == 0) gateway.Send(new ToggleComputerCommand());
+            if (Hardware.Hands == HandsContent.Part) gateway.Send(new InstallHeldCommand(Data.Id));
+            else if (Computer.IsRunning) Open(GameScreen.BuiltDesktop);
+            else if (Computer.NextCable != null) gateway.Send(new ConnectCableCommand(Data.Id));
+            else if (Computer.NextPlug != null) gateway.Send(new PlugComputerCommand(Data.Id));
+            else if (Computer.FindFaults().Count == 0) gateway.Send(new ToggleComputerCommand(Data.Id));
             else InteractSecondary(gateway);
         }
 
-        public override void InteractSecondary(IGameGateway gateway) => Context.Screens.Open(GameScreen.ComputerSheet);
+        public override void InteractSecondary(IGameGateway gateway) => Open(GameScreen.ComputerSheet);
+
+        private void Open(GameScreen screen)
+        {
+            Context.Space.Machines.Active = this;
+            Context.Screens.Open(screen);
+        }
 
         public override void Refresh()
         {
             Place();
             ProductDefinition held = Hardware.Held?.Product;
+            _isComplete = Computer.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged);
+            _isChanging = held != null && !ComputerBuild.IsCord(held.Category) && Computer.CanInstall(held).IsAccepted;
             foreach (PartSlot slot in slots)
             {
                 IReadOnlyHardwareItem part = Computer.Installed(slot.Category);
@@ -146,7 +165,7 @@ namespace AIIndustry.Gameplay
         /// <summary>Suit la partie : posé dans le local, ou dans les bras du joueur.</summary>
         private void Place()
         {
-            bool carried = Hardware.Hands == HandsContent.Computer && _carrier != null;
+            bool carried = Data.IsCarried && _carrier != null;
             if (carried != _isCarried)
             {
                 place.SetParent(carried ? _carrier : transform, false);
@@ -154,16 +173,13 @@ namespace AIIndustry.Gameplay
                 foreach (Collider item in chassis.GetComponentsInChildren<Collider>(true)) item.enabled = !carried;
             }
             if (carried) place.SetLocalPositionAndRotation(new Vector3(0f, IsClosed ? -0.42f : -0.25f, 0.24f), Quaternion.Euler(0f, IsClosed ? 24f : 0f, 0f));
-            else Context.Space.Apply(Hardware.ComputerPlacement, place);
+            else Context.Space.Apply(Data.Placement, place);
         }
 
         /// <summary>Fermée quand il ne manque rien à l'intérieur, sauf si le joueur s'apprête à y monter une pièce.</summary>
         private void UpdateClosed(bool instant)
         {
-            bool complete = Computer.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged);
-            bool isChanging = Hardware.Held != null && !ComputerBuild.IsCord(Hardware.Held.Product.Category) && Computer.CanInstall(Hardware.Held.Product).IsAccepted
-                || assemblyCamera.IsOpen && Hardware.Hands != HandsContent.Computer;
-            IsClosed = Computer.IsRunning || complete && !isChanging;
+            IsClosed = Computer.IsRunning || _isComplete && !_isChanging && !(assemblyCamera.IsOpen && !Data.IsCarried);
             if (Slot(ComponentCategory.Case).Model is ProductModel box && (IsClosed != _wasClosed || instant)) box.SetClosed(IsClosed && (instant || _upright > 0f || !IsMoving), !instant);
             else if (IsClosed && !IsMoving && Slot(ComponentCategory.Case).Model is ProductModel ready) ready.SetClosed(true, true);
             _wasClosed = IsClosed;

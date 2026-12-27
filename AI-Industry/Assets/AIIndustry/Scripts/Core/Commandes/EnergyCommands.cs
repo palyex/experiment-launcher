@@ -1,9 +1,11 @@
 namespace AIIndustry.Core
 {
-    /// <summary>Passer à la puissance électrique supérieure.</summary>
-    public sealed class UpgradePowerCommand : IGameCommand
+    /// <summary>Appeler l'électricien, pour plus de puissance ou une prise de plus.</summary>
+    public sealed class CallElectricianCommand : IGameCommand
     {
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Energy.Upgrade();
+        public CallElectricianCommand(ElectricianJob job) => Job = job;
+        public ElectricianJob Job { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Energy.CallElectrician(Job);
     }
 
     /// <summary>Acheter un ventilateur ou un climatiseur, installé aussitôt.</summary>

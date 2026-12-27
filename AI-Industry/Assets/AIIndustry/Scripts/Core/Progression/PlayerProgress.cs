@@ -2,14 +2,6 @@ using System;
 
 namespace AIIndustry.Core
 {
-    /// <summary>Locaux du jeu, du plus petit au plus grand.</summary>
-    public enum Premises
-    {
-        Bedroom = 0,
-        Garage,
-        Warehouse
-    }
-
     public interface IReadOnlyPlayerProgress
     {
         long Experience { get; }
@@ -34,8 +26,7 @@ namespace AIIndustry.Core
         public long ExperienceForLevel => Threshold(Level);
         public long ExperienceForNextLevel => Threshold(Level + 1);
 
-        /// <summary>Les autres locaux arrivent avec les déménagements.</summary>
-        public Premises Premises => Premises.Bedroom;
+        public Premises Premises { get; internal set; }
 
         internal void Add(long amount)
         {

@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Linq;
 using AIIndustry.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -30,19 +32,25 @@ namespace AIIndustry.Gameplay
     }
 
     /// <summary>
-    /// Démarre la partie : crée la session, le joueur, puis relie la chambre.
+    /// Démarre la partie : crée la session, le joueur, puis relie le local où il habite.
     /// C'est le seul endroit qui assemble les systèmes ; en Phase 6 il choisira la passerelle réseau.
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
+        /// <summary>Durée de l'écran de déménagement.</summary>
+        public const float MovingSeconds = 3.2f;
+
         [SerializeField] private GameConfig config;
         [SerializeField] private PlayerRig playerPrefab;
-        [SerializeField] private PlayerSpaceView space;
+        [Tooltip("Tous les locaux, du plus petit au plus grand.")]
+        [SerializeField] private PlayerSpaceView[] spaces = Array.Empty<PlayerSpaceView>();
         [SerializeField] private GameSounds sounds;
         [SerializeField] private OutdoorAmbience ambience;
 
         private GameSession _session;
         private AutoSave _autoSave;
+        private static bool s_hasJustMoved;
+        private bool _isMoving;
 
         /// <summary>Panneau F1 : présent dans l'éditeur et les versions d'essai (OUTILS_DE_TEST), absent de la version finale.</summary>
         private static bool TestToolsEnabled =>
@@ -65,7 +73,9 @@ namespace AIIndustry.Gameplay
             var localPlayer = new PlayerId(0);
             var store = new SaveStore(SaveDirectory ?? Application.persistentDataPath);
             _session = new GameSession(allowDebugCommands: TestToolsEnabled);
-            PlayerProfile profile = _session.AddPlayer(localPlayer, config.StartingMoney, space.CreateDeviceDefinitions(), store.Load(), space.CreateLayout());
+            PlayerProfile profile = _session.AddPlayer(localPlayer, config.StartingMoney, spaces.Select(item => item.CreateSite()).ToArray(), store.Load());
+            PlayerSpaceView space = spaces.First(item => item.Premises == profile.Progress.Premises);
+            foreach (PlayerSpaceView item in spaces) item.SetOccupied(item == space);
 
             var gateway = new LocalGameGateway(_session, localPlayer);
             var notifications = new NotificationChannel();
@@ -74,19 +84,41 @@ namespace AIIndustry.Gameplay
             _autoSave = gameObject.AddComponent<AutoSave>();
             _autoSave.Initialize(store, profile.CreateSave, gateway, notifications);
 
-            space.Bind(localPlayer, gateway, notifications, screens);
             SoundPlayer soundPlayer = sounds.GetComponent<SoundPlayer>();
             PlayerRig player = Instantiate(playerPrefab);
             player.name = "Joueur local";
+            space.Bind(localPlayer, gateway, notifications, screens, player.HeldItem.CarryPoint);
             player.InitializeLocal(gateway, preferences, space, soundPlayer);
 
             Game = new LocalGame(gateway, player, space, preferences, notifications, screens, soundPlayer);
             sounds.Initialize(Game);
             ambience.Initialize(Game);
+            foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
+            gateway.PremisesChanged += OnPremisesChanged;
             Ready?.Invoke(Game);
+            if (s_hasJustMoved) notifications.Post($"Bienvenue chez vous : {HardwareTexts.Name(space.Premises).ToLowerInvariant()}. Vos PC sont déjà branchés, il reste à les démarrer.");
+            s_hasJustMoved = false;
         }
 
-        private void Update() => _session.Advance(Time.deltaTime);
+        /// <summary>La partie est déjà dans le nouveau local : on l'enregistre, puis on recharge la scène pour l'y montrer.</summary>
+        private void OnPremisesChanged(PremisesChanged change)
+        {
+            if (change.Owner != Game.Gateway.LocalPlayer) return;
+            _autoSave.SaveNow();
+            _isMoving = s_hasJustMoved = true;
+            StartCoroutine(ReloadScene());
+        }
+
+        private IEnumerator ReloadScene()
+        {
+            yield return new WaitForSecondsRealtime(MovingSeconds);
+            SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        private void Update()
+        {
+            if (!_isMoving) _session.Advance(Time.deltaTime);
+        }
 
         /// <summary>Efface la sauvegarde et recommence avec le capital de départ.</summary>
         public void RestartFromZero()

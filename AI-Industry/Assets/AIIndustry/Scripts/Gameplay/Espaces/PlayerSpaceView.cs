@@ -6,16 +6,24 @@ using UnityEngine;
 namespace AIIndustry.Gameplay
 {
     /// <summary>
-    /// Racine d'un espace (la chambre). Elle recense les appareils placés dans la scène
+    /// Racine d'un local (la chambre, le garage...). Elle recense les appareils placés dans la scène
     /// et les relie aux données de leur propriétaire.
     /// </summary>
     public sealed class PlayerSpaceView : MonoBehaviour
     {
+        [SerializeField] private Premises premises;
         [Tooltip("Nom affiché à l'écran.")]
         [SerializeField] private string displayName = "Chambre";
         [SerializeField] private Transform spawnPoint;
         [Tooltip("Dimensions intérieures, centrées sur cet objet au sol.")]
         [SerializeField] private Vector3 interiorSize = new Vector3(4.4f, 2.5f, 3.8f);
+
+        [Tooltip("Où les déménageurs posent les PC, dans l'ordre.")]
+        [SerializeField] private Transform[] computerSpots = System.Array.Empty<Transform>();
+        [Tooltip("Ce qui n'existe que si le joueur habite ici : intérieur, livraisons, camionnettes.")]
+        [SerializeField] private GameObject occupied;
+        [Tooltip("Bâtiment fermé, vu de la rue, quand personne n'y habite.")]
+        [SerializeField] private GameObject vacant;
 
         private readonly Dictionary<string, DeviceView> _devices = new Dictionary<string, DeviceView>();
         private IGameGateway _gateway;
@@ -24,8 +32,9 @@ namespace AIIndustry.Gameplay
 
         public string DisplayName => displayName;
         public Transform SpawnPoint => spawnPoint;
-        /// <summary>PC monté par le joueur, posé où il veut.</summary>
-        public MachineView Machine { get; private set; }
+        public Premises Premises => premises;
+        /// <summary>PC montés par le joueur, posés où il veut.</summary>
+        public MachinesView Machines { get; private set; }
 
         /// <summary>Limites et prises, telles que la partie les connaît.</summary>
         public SpaceLayout Layout { get; private set; }
@@ -41,13 +50,21 @@ namespace AIIndustry.Gameplay
 
         public SocketView Socket(string socketId) => System.Array.Find(GetComponentsInChildren<SocketView>(true), socket => socket.SocketId == socketId);
 
-        public DeviceDefinition[] CreateDeviceDefinitions() =>
-            GetComponentsInChildren<DeviceView>(true).Select(device => device.CreateDefinition()).ToArray();
+        /// <summary>Montre le local habité, ou le bâtiment fermé.</summary>
+        public void SetOccupied(bool isOccupied)
+        {
+            occupied.SetActive(isOccupied);
+            vacant.SetActive(!isOccupied);
+        }
 
-        public SpaceLayout CreateLayout()
+        /// <summary>Décrit ce local à la partie : ses appareils, ses dimensions et ses prises.</summary>
+        public PremisesSite CreateSite() =>
+            new PremisesSite(premises, GetComponentsInChildren<DeviceView>(true).Select(device => device.CreateDefinition()).ToArray(), CreateLayout());
+
+        private SpaceLayout CreateLayout()
         {
             SocketDefinition[] sockets = GetComponentsInChildren<SocketView>(true).Select(socket => socket.CreateDefinition(transform)).ToArray();
-            return Layout = new SpaceLayout(interiorSize.x, interiorSize.z, sockets);
+            return Layout = new SpaceLayout(interiorSize.x, interiorSize.z, sockets, computerSpots.Select(spot => ToPlacement(spot.position, spot.eulerAngles.y)).ToArray());
         }
 
         /// <summary>Convertit un endroit de la scène dans le repère du local.</summary>
@@ -60,7 +77,8 @@ namespace AIIndustry.Gameplay
         public void Apply(Placement placement, Transform target) => target.SetPositionAndRotation(
             transform.TransformPoint(new Vector3((float)placement.X, (float)placement.Y, (float)placement.Z)), transform.rotation * Quaternion.Euler(0f, (float)placement.Yaw, 0f));
 
-        public void Bind(PlayerId owner, IGameGateway gateway, NotificationChannel notifications, ScreenChannel screens)
+        /// <param name="hands">Mains du joueur, où s'accrochent les PC portés.</param>
+        public void Bind(PlayerId owner, IGameGateway gateway, NotificationChannel notifications, ScreenChannel screens, Transform hands)
         {
             Unbind();
             if (!gateway.TryGetProfile(owner, out IReadOnlyPlayerProfile profile))
@@ -78,12 +96,14 @@ namespace AIIndustry.Gameplay
             }
             foreach (InfoInteractable info in GetComponentsInChildren<InfoInteractable>(true)) info.Initialize(notifications);
             _hardware = GetComponentsInChildren<HardwareInteractable>(true);
-            Machine = GetComponentInChildren<MachineView>(true);
+            Machines = GetComponentInChildren<MachinesView>(true);
+            Machines.SetCarrier(hands);
             var context = new SpaceContext(owner, profile, gateway, notifications, screens, this);
             foreach (HardwareInteractable item in _hardware) item.Bind(context);
             foreach (EnergyView item in GetComponentsInChildren<EnergyView>(true)) item.Bind(context);
             _gateway.DeviceChanged += OnDeviceChanged;
             _gateway.HardwareChanged += OnHardwareChanged;
+            _gateway.EnergyChanged += OnEnergyChanged;
         }
 
         private void OnDestroy() => Unbind();
@@ -94,6 +114,7 @@ namespace AIIndustry.Gameplay
             {
                 _gateway.DeviceChanged -= OnDeviceChanged;
                 _gateway.HardwareChanged -= OnHardwareChanged;
+                _gateway.EnergyChanged -= OnEnergyChanged;
             }
             _gateway = null;
             _devices.Clear();
@@ -107,7 +128,17 @@ namespace AIIndustry.Gameplay
 
         private void OnHardwareChanged(HardwareChanged change)
         {
-            if (change.Owner != _owner) return;
+            // Après un déménagement, le matériel n'est plus ici : cette vue va être remplacée par celle du nouveau local.
+            if (change.Owner == _owner && change.Change != HardwareChange.Moved) RefreshHardware();
+        }
+
+        private void OnEnergyChanged(EnergyChanged change)
+        {
+            if (change.Owner == _owner && change.Change == EnergyChange.SocketAdded) RefreshHardware();
+        }
+
+        private void RefreshHardware()
+        {
             foreach (HardwareInteractable item in _hardware) item.Refresh();
         }
     }

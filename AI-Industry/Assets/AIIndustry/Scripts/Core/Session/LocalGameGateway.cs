@@ -20,6 +20,7 @@ namespace AIIndustry.Core
             _session.LabChanged += change => LabChanged?.Invoke(change);
             _session.ProgressChanged += change => ProgressChanged?.Invoke(change);
             _session.EnergyChanged += change => EnergyChanged?.Invoke(change);
+            _session.PremisesChanged += change => PremisesChanged?.Invoke(change);
         }
 
         public event Action<MoneyChanged> MoneyChanged;
@@ -28,6 +29,7 @@ namespace AIIndustry.Core
         public event Action<LabChanged> LabChanged;
         public event Action<ProgressChanged> ProgressChanged;
         public event Action<EnergyChanged> EnergyChanged;
+        public event Action<PremisesChanged> PremisesChanged;
         public event Action<RejectionReason> CommandRejected;
 
         public PlayerId LocalPlayer { get; }

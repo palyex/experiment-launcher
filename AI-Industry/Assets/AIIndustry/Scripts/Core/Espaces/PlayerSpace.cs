@@ -14,7 +14,7 @@ namespace AIIndustry.Core
     }
 
     /// <summary>
-    /// Espace d'un joueur (la chambre pour l'instant) : ses appareils, ce qui les alimente et ce qu'ils consomment.
+    /// Espace d'un joueur (sa chambre, son garage...) : ses appareils, ce qui les alimente et ce qu'ils consomment.
     /// </summary>
     public sealed class PlayerSpace : IReadOnlyPlayerSpace
     {
@@ -35,8 +35,12 @@ namespace AIIndustry.Core
         /// <summary>Déclenché une fois par appareil dont l'état a réellement changé.</summary>
         public event Action<string, DeviceState> DeviceChanged;
 
-        public PlayerSpace(IEnumerable<DeviceDefinition> definitions)
+        public PlayerSpace(IEnumerable<DeviceDefinition> definitions) => Load(definitions);
+
+        /// <summary>Remplace tous les appareils : c'est ce qui change quand on déménage.</summary>
+        internal void Load(IEnumerable<DeviceDefinition> definitions)
         {
+            _devices.Clear();
             foreach (DeviceDefinition definition in definitions)
             {
                 if (_devices.ContainsKey(definition.Id))

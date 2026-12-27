@@ -59,6 +59,7 @@ namespace AIIndustry.Gameplay
             {
                 case Premises.Garage: return "Garage";
                 case Premises.Warehouse: return "Entrepôt";
+                case Premises.DataCenter: return "Centre de données";
                 default: return "Chambre";
             }
         }

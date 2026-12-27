@@ -19,7 +19,9 @@ namespace AIIndustry.Gameplay
             game.Gateway.LabChanged += OnLabChanged;
             game.Gateway.ProgressChanged += OnProgressChanged;
             game.Gateway.CommandRejected += OnRejected;
-            if (game.Space.Machine != null) game.Space.Machine.SoundEmitted += OnMachineSound;
+            game.Gateway.EnergyChanged += OnEnergyChanged;
+            game.Gateway.PremisesChanged += OnPremisesChanged;
+            game.Space.Machines.SoundEmitted += OnMachineSound;
             game.Screens.Requested += OnScreenRequested;
         }
 
@@ -31,7 +33,9 @@ namespace AIIndustry.Gameplay
             _game.Gateway.LabChanged -= OnLabChanged;
             _game.Gateway.ProgressChanged -= OnProgressChanged;
             _game.Gateway.CommandRejected -= OnRejected;
-            if (_game.Space.Machine != null) _game.Space.Machine.SoundEmitted -= OnMachineSound;
+            _game.Gateway.EnergyChanged -= OnEnergyChanged;
+            _game.Gateway.PremisesChanged -= OnPremisesChanged;
+            if (_game.Space.Machines != null) _game.Space.Machines.SoundEmitted -= OnMachineSound;
             _game.Screens.Requested -= OnScreenRequested;
         }
 
@@ -78,6 +82,18 @@ namespace AIIndustry.Gameplay
         private void OnProgressChanged(ProgressChanged change)
         {
             if (change.Owner == _game.Gateway.LocalPlayer && change.LevelUp) _player.Play(SoundId.Niveau);
+        }
+
+        private void OnEnergyChanged(EnergyChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            if (change.Change == EnergyChange.ElectricianCalled || change.Change == EnergyChange.Installed) _player.Play(SoundId.Achat);
+            else if (change.Change == EnergyChange.Upgraded || change.Change == EnergyChange.SocketAdded) _player.Play(SoundId.Livraison);
+        }
+
+        private void OnPremisesChanged(PremisesChanged change)
+        {
+            if (change.Owner == _game.Gateway.LocalPlayer) _player.Play(SoundId.Reussite);
         }
 
         private void OnRejected(RejectionReason reason) => _player.Play(SoundId.Refus);

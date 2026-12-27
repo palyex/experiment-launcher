@@ -13,9 +13,22 @@ namespace AIIndustry.Gameplay
 
         private AudioSource _source;
         private float _level;
+        private float _share = 1f;
         private bool _active;
 
         public bool IsActive => _active;
+
+        /// <summary>Part du volume prévu, de 0 à 1.</summary>
+        public float Level
+        {
+            get => _share;
+            set
+            {
+                if (Mathf.Approximately(_share, value)) return;
+                _share = value;
+                enabled = true;
+            }
+        }
 
         public void SetActive(bool active)
         {
@@ -38,7 +51,7 @@ namespace AIIndustry.Gameplay
 
         private void Apply()
         {
-            _source.volume = volume * _level;
+            _source.volume = volume * _level * _share;
             _source.pitch = Mathf.Lerp(startPitch, 1f, _level);
             if (_level > 0f && !_source.isPlaying) _source.Play();
             else if (_level <= 0f && _source.isPlaying) _source.Stop();

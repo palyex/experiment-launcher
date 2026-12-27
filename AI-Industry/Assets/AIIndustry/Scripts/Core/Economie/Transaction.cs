@@ -12,10 +12,12 @@ namespace AIIndustry.Core
         /// <summary>Revenus des IA, en entraînement ou publiées.</summary>
         AiRevenue = 5,
         ElectricityBill = 6,
-        /// <summary>Augmentation de la puissance électrique.</summary>
+        /// <summary>Travaux de l'électricien.</summary>
         PowerPlan = 7,
         /// <summary>Ventilateur, climatiseur.</summary>
-        Equipment = 8
+        Equipment = 8,
+        /// <summary>Achat d'un local.</summary>
+        Premises = 9
     }
 
     /// <summary>Un mouvement d'argent, avec le solde qui en résulte.</summary>
