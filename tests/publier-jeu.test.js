@@ -20,3 +20,14 @@ test('catalogue : version déposée, attente de l’heure de sortie, panne', asy
   rep = j(row('2999-01-01T00:00:00Z')); let c = await b.catalog(); assert.equal(c.release, null); assert.equal(c.soon, '2999-01-01T00:00:00Z')
   rep = () => new Response('', { status: 404 }); c = await b.catalog(); assert.ok(!c.partial && !c.release); rep = () => { throw new Error('coupé') }; assert.equal((await b.catalog()).partial, true)
 })
+test('AI INDUSTRY : petits fichiers en un seul lot, repris tels quels à la version suivante', async () => {
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-')); const envoi = T + '/envoi'; fs.mkdirSync(envoi + '/parts', { recursive: true }); const sent = {}
+  const gh = { release: async t => ({ t }), upload: async (r, f, n) => { sent[n] = fs.readFileSync(f); return `https://github.com/a/b/releases/download/${r.t}/${n}` } }
+  const put = (version, m) => fs.writeFileSync(envoi + '/version.json', JSON.stringify({ jeu: 'ai-industry', version, exe: 'AI INDUSTRY.exe', page: { news: 'x' }, fichiers: Object.entries(m).map(([p, b]) => { fs.writeFileSync(`${envoi}/parts/${sha(b)}.000`, b); return { path: p, size: b.length, sha256: sha(b), parts: 1 } }) }))
+  const go = () => main({ envoi, ancien: T + '/ai.json', sortie: T + '/ai.json', gh, tmp: T + '/t' }); const lire = f => { const b = sent[f.url.split('/').pop()]; return f.offset === undefined ? b : b.subarray(f.offset, f.offset + f.size) }
+  const m = { 'AI INDUSTRY.exe': crypto.randomBytes(900), 'AI INDUSTRY_Data/globalgamemanagers': crypto.randomBytes(500), 'AI INDUSTRY_Data/a.dll': Buffer.from('même'), 'AI INDUSTRY_Data/b.dll': Buffer.from('même'), 'UnityPlayer.dll': crypto.randomBytes(4.5e6) }
+  put('0.1.0', m); let r = await go(); assert.equal(Object.keys(sent).length, 2); assert.equal(r.page.news, 'x'); for (const f of r.files) assert.deepEqual(lire(f), m[f.path])
+  m['AI INDUSTRY_Data/globalgamemanagers'] = crypto.randomBytes(501); put('0.2.0', m); r = await go(); assert.equal(Object.keys(sent).length, 3); for (const f of r.files) assert.deepEqual(lire(f), m[f.path])
+  assert.equal(r.files.filter(f => f.url.includes('ai-industry-0.2.0')).length, 1)
+  delete m['AI INDUSTRY_Data/globalgamemanagers']; put('0.3.0', m); await assert.rejects(go(), /Data/)
+})

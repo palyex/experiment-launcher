@@ -9,6 +9,7 @@ async function listFiles (dir) {
     for (const e of await fsp.readdir(path.join(dir, rel), { withFileTypes: true })) {
       const r = rel ? rel + '/' + e.name : e.name
       if (e.name.startsWith('.') || /\.(zip|rar|7z|pdb|log|tmp|part)$/i.test(e.name) || e.name === 'experiment-launcher.json') continue
+      if (e.isDirectory() && /_(DoNotShip|ButDontShipItWithYourGame)$/.test(e.name)) continue // aide au débogage d'Unity
       if (e.isDirectory()) await walk(r); else if (e.isFile()) out.push({ path: r, size: (await fsp.stat(path.join(dir, r))).size })
     }
   }

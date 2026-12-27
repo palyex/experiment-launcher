@@ -62,7 +62,7 @@ namespace AIIndustry.Editor
             Debug.Log("[AI Industry] Chambre reconstruite.");
         }
 
-        [MenuItem("AI Industry/Créer le jeu pour Windows (version de test)", priority = 40)]
+        [MenuItem("AI Industry/Créer le jeu pour Windows (version d'essai)", priority = 40)]
         public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/AI INDUSTRY.exe");
 
         /// <summary>Utilisé pour les tests automatiques sous Linux.</summary>
@@ -77,7 +77,8 @@ namespace AIIndustry.Editor
                 target = target,
                 targetGroup = BuildTargetGroup.Standalone,
                 locationPathName = path,
-                options = BuildOptions.Development // donne accès au panneau de test F1
+                options = BuildOptions.CleanBuildCache,
+                extraScriptingDefines = new[] { "OUTILS_DE_TEST" } // panneau F1, à retirer pour la version finale
             });
             Debug.Log($"[BUILD] {target} : {report.summary.result}, {report.summary.totalErrors} erreur(s)");
             if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);

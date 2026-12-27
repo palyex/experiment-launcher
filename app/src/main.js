@@ -22,43 +22,61 @@ const secret = name => ({
   clear () { fs.rmSync(U(name), { force: true }) }
 })
 
-let win; let child = null; let settings; let updater = null
+let win; let settings; let updater = null
 const nf = (u, o) => net.fetch(u, { bypassCustomProtocolHandlers: true, ...o })
-const installer = new Installer({ fetch: nf, hosts: cfg.downloadHosts, allowHttp: !!TEST })
 const backend = new Backend({ cfg, fetch: nf, store: secret('session.bin') })
 const ghKey = secret('envoi.bin')
-const S = { user: null, booting: true, content: require('./default-content.json'), release: null, installed: null, dir: '', job: null, running: false, offline: false, accounts: backend.online, google: !!cfg.google, appVersion: app.getVersion(), launcherUpdate: null, auto: true, speed: null, freeBytes: null }
-const push = () => { if (win && !win.isDestroyed()) win.webContents.send('state', S) }
+// État commun aux deux jeux : le compte et le launcher lui-même.
+const S = { user: null, booting: true, accounts: backend.online, google: !!cfg.google, appVersion: app.getVersion(), launcherUpdate: null, pub: null }
+// Chaque jeu a son contenu, son dossier, son installateur et ses réglages. Rien n'est partagé entre eux.
+class Jeu {
+  constructor (id, { nom, cache, defauts, catalogue }) {
+    Object.assign(this, { id, nom, cache, defauts, catalogue, child: null, held: '', soonT: null })
+    this.installer = new Installer({ fetch: nf, hosts: cfg.downloadHosts, allowHttp: !!TEST })
+    this.S = { nom, content: defauts, release: null, installed: null, dir: '', job: null, running: false, offline: false, auto: true, speed: null, freeBytes: null }
+    this.installer.on('progress', p => { this.S.job = { ...this.S.job, ...p, paused: false }; if (p.speed) this.S.speed = p.speed; push() })
+  }
 
-async function refreshInstall () {
-  S.dir = settings.dir; const st = await readState(S.dir)
-  S.installed = st ? { version: st.version, size: st.files.reduce((a, f) => a + f.size, 0), exe: st.exe } : null
-  let d = S.dir; while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d)
-  const s = await fsp.statfs(d).catch(() => null); S.freeBytes = s ? s.bavail * s.bsize : null
-  if (S.release) { const p = await installer.plan(S.release, S.dir).catch(() => null); S.toDownload = p ? p.bytes : null }
+  // EXPERIMENT 09 garde ses réglages à leur place d'origine : rien ne change pour les joueurs déjà installés.
+  get reglages () { return this.id === 'experiment09' ? settings : (settings[this.id] ??= {}) }
+  regler (v) { Object.assign(this.reglages, v); writeJ(U('settings.json'), settings) }
 }
-// Le trailer et les images fournis avec le launcher restent en place tant que l'admin n'en choisit pas d'autres.
-const fill = c => { const d = require('./default-content.json'); const o = { ...d, ...c }; for (const k of ['hero', 'trailer', 'shots', 'chapters']) if (!o[k]?.length) o[k] = d[k]; return o }
-let soonT
-async function refreshCatalog () {
+const JEUX = {
+  experiment09: new Jeu('experiment09', { nom: 'EXPERIMENT 09', cache: 'catalog.json', defauts: require('./default-content.json'), catalogue: () => backend.catalog() }),
+  'ai-industry': new Jeu('ai-industry', { nom: 'AI INDUSTRY', cache: 'catalog-ai-industry.json', defauts: require('./ai-industry.json'), catalogue: () => backend.catalogFile(cfg.aiIndustryUrl) })
+}
+const tous = Object.values(JEUX); const etat = () => ({ ...S, jeux: Object.fromEntries(tous.map(g => [g.id, g.S])) })
+const push = () => { if (win && !win.isDestroyed()) win.webContents.send('state', etat()) }
+
+async function refreshInstall (g) {
+  const s = g.S; s.dir = g.reglages.dir; const st = await readState(s.dir)
+  s.installed = st ? { version: st.version, size: st.files.reduce((a, f) => a + f.size, 0), exe: st.exe } : null
+  let d = s.dir; while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d)
+  const x = await fsp.statfs(d).catch(() => null); s.freeBytes = x ? x.bavail * x.bsize : null
+  if (s.release) { const p = await g.installer.plan(s.release, s.dir).catch(() => null); s.toDownload = p ? p.bytes : null }
+}
+// Le trailer et les images fournis avec le launcher restent en place tant qu'on n'en publie pas d'autres.
+const fill = (g, c) => { const d = g.defauts; const o = { ...d, ...c }; for (const k of ['hero', 'trailer', 'shots', 'chapters']) if (!o[k]?.length) o[k] = d[k]; return o }
+async function refreshGame (g) {
   try {
-    const c = await backend.catalog()
+    const c = await g.catalogue()
     if (c) {
-      if (c.partial && S.release && !(c.release && Date.parse(c.release.available_at) > Date.parse(S.release.available_at))) c.release = S.release
-      S.content = fill(c.content); S.release = c.release; writeJ(U('catalog.json'), { content: c.content, release: c.release })
-      clearTimeout(soonT); const w = c.soon ? Date.parse(c.soon) - Date.now() : 0; if (w > 0 && w < 2 ** 31) soonT = setTimeout(refreshCatalog, w + 1500 + Math.random() * 15000)
+      if (c.partial && g.S.release && !(c.release && Date.parse(c.release.available_at) > Date.parse(g.S.release.available_at))) c.release = g.S.release
+      g.S.content = fill(g, c.content); g.S.release = c.release; writeJ(U(g.cache), { content: c.content, release: c.release })
+      clearTimeout(g.soonT); const w = c.soon ? Date.parse(c.soon) - Date.now() : 0; if (w > 0 && w < 2 ** 31) g.soonT = setTimeout(() => refreshGame(g), w + 1500 + Math.random() * 15000)
     }
-    S.offline = false
-  } catch { S.offline = true }
-  await refreshInstall(); push(); autoUpdateGame()
+    g.S.offline = false
+  } catch { g.S.offline = true }
+  await refreshInstall(g); push(); autoUpdateGame(g)
 }
-// Mise à jour du jeu sans rien demander : dès qu'une version sort, si le jeu est installé et fermé.
-let held = ''; const say = (text, bad) => { if (win && !win.isDestroyed()) win.webContents.send('toast', { text, bad }) }
-async function autoUpdateGame () {
-  const v = S.release?.version
-  if (!S.auto || !v || !S.installed || S.installed.version === v || held === v || S.job || S.pub || S.running || S.offline || installer.busy || (backend.online && !S.user)) return
-  say(`Mise à jour ${v} du jeu trouvée. Elle se télécharge toute seule.`)
-  try { const r = await install(); if (r.ok) say(`Le jeu est à jour, version ${v}.`) } catch (e) { held = v; say(e instanceof UserError ? e.message : 'La mise à jour du jeu a échoué. Touche « Mettre à jour » pour réessayer.', true) }
+const refreshCatalog = () => Promise.all(tous.map(refreshGame)).then(() => {})
+// Mise à jour d'un jeu sans rien demander : dès qu'une version sort, s'il est installé et fermé.
+const say = (text, bad) => { if (win && !win.isDestroyed()) win.webContents.send('toast', { text, bad }) }
+async function autoUpdateGame (g) {
+  const s = g.S; const v = s.release?.version
+  if (!s.auto || !v || !s.installed || s.installed.version === v || g.held === v || s.job || S.pub || s.running || s.offline || g.installer.busy || (backend.online && !S.user)) return
+  say(`Mise à jour ${v} de ${g.nom} trouvée. Elle se télécharge toute seule.`)
+  try { const r = await install(g); if (r.ok) say(`${g.nom} est à jour, version ${v}.`) } catch (e) { g.held = v; say(e instanceof UserError ? e.message : `La mise à jour de ${g.nom} a échoué. Touche « Mettre à jour » pour réessayer.`, true) }
 }
 
 // Images et trailer : copiés une fois sur le PC, donc visibles aussi hors connexion.
@@ -86,63 +104,70 @@ function serveMedia (req) {
   return new Response(Readable.toWeb(fs.createReadStream(file, { start: a, end: b })), { status: m ? 206 : 200, headers: { 'Content-Type': EXT[path.extname(name)], 'Content-Length': String(b - a + 1), 'Accept-Ranges': 'bytes', ...(m ? { 'Content-Range': `bytes ${a}-${b}/${size}` } : {}) } })
 }
 
-installer.on('progress', p => { S.job = { ...S.job, ...p, paused: false }; if (p.speed) S.speed = p.speed; push() })
-async function install (verify) {
-  if (S.running) throw new UserError('Ferme le jeu avant de le mettre à jour.')
-  if (!S.release) throw new UserError('Aucune version n’est encore disponible.')
+async function install (g, verify) {
+  const s = g.S
+  if (s.running) throw new UserError('Ferme le jeu avant de le mettre à jour.')
+  if (!s.release) throw new UserError('Aucune version n’est encore disponible.')
   if (backend.online && !S.user) throw new UserError('Connecte-toi pour installer le jeu.')
-  S.job = { phase: 'prepare', done: 0, total: 0 }; push()
+  if (g.installer.busy) throw new UserError('Une installation est déjà en cours.')
+  s.job = { phase: 'prepare', done: 0, total: 0 }; push()
   try {
-    const r = await installer.install(S.release, S.dir, { verify: !!verify }); S.job = null
-    if (S.speed) { settings.speed = S.speed; writeJ(U('settings.json'), settings) }
-    return { ok: verify ? (r.downloaded ? 'Le jeu est réparé.' : 'Tous les fichiers sont en bon état.') : 'Le jeu est prêt.' }
+    const r = await g.installer.install(s.release, s.dir, { verify: !!verify }); s.job = null
+    if (s.speed) { settings.speed = s.speed; writeJ(U('settings.json'), settings) }
+    return { ok: verify ? (r.downloaded ? `${g.nom} est réparé.` : 'Tous les fichiers sont en bon état.') : `${g.nom} est prêt.` }
   } catch (e) {
-    if (e instanceof Paused) { S.job = { ...S.job, paused: true }; return {} }
-    S.job = null; throw e
-  } finally { await refreshInstall(); push() }
+    if (e instanceof Paused) { s.job = { ...s.job, paused: true }; return {} }
+    s.job = null; throw e
+  } finally { await refreshInstall(g); push() }
 }
-async function play () {
-  if (S.running) return
-  if (installer.busy) throw new UserError('Attends la fin de l’installation.')
-  const st = await readState(S.dir); if (!st) throw new UserError('Installe d’abord le jeu.')
-  const exe = path.join(S.dir, ...st.exe.split('/'))
+async function play (g) {
+  const s = g.S; if (s.running) return
+  if (g.installer.busy) throw new UserError('Attends la fin de l’installation.')
+  const st = await readState(s.dir); if (!st) throw new UserError('Installe d’abord le jeu.')
+  const exe = path.join(s.dir, ...st.exe.split('/'))
   if (!fs.existsSync(exe)) throw new UserError('Le fichier du jeu a disparu, peut-être bloqué par l’antivirus. Lance « Vérifier les fichiers ».')
-  child = spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' })
+  const child = g.child = spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' })
   await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', () => reject(new UserError('Windows n’a pas pu lancer le jeu.'))) })
-  child.unref(); S.running = true; push(); const t = Date.now()
-  child.once('exit', code => { child = null; S.running = false; push(); refreshCatalog(); if (code && Date.now() - t < 20000 && !win.isDestroyed()) win.webContents.send('toast', { bad: true, text: 'Le jeu s’est fermé tout de suite. Essaie « Vérifier les fichiers » dans les options.' }) })
+  child.unref(); s.running = true; push(); const t = Date.now()
+  child.once('exit', code => { g.child = null; s.running = false; push(); refreshGame(g); if (code && Date.now() - t < 20000) say(`${g.nom} s’est fermé tout de suite. Essaie « Vérifier les fichiers » dans les fichiers du jeu.`, true) })
 }
-const needAdmin = () => { if (!S.user?.admin || S.offline) throw new UserError('Cette page est réservée à l’administrateur connecté.') }
+const needAdmin = () => { if (!S.user?.admin || JEUX.experiment09.S.offline) throw new UserError('Cette page est réservée à l’administrateur connecté.') }
 const gh = () => { const k = ghKey.load(); if (!k) throw new UserError('Ajoute d’abord ta clé d’envoi GitHub.'); return new GitHub({ repo: cfg.githubRepo, token: k.token, fetch: nf }) }
 const setUser = async p => { if (p && !p.confirm) { S.user = p; await refreshCatalog() } return p?.confirm ? { confirm: true } : {} }
 
+// `g` : le jeu dont la page est ouverte. L'espace admin ne concerne qu'EXPERIMENT 09.
 const api = {
-  state: () => S,
-  refresh: refreshCatalog,
+  state: () => etat(),
+  refresh: () => refreshCatalog(),
   signIn: a => backend.signIn(a).then(setUser),
   signUp: a => backend.signUp(a).then(setUser),
   google: () => backend.signInGoogle(u => shell.openExternal(u)).then(async p => { win.focus(); return setUser(p) }),
   signOut: async () => { await backend.signOut(); S.user = null; push() },
   rename: async a => { S.user = await backend.rename(a); push() },
-  install, play,
-  pause: () => installer.pause(),
-  setAuto: v => { S.auto = settings.auto = !!v; writeJ(U('settings.json'), settings); held = ''; push(); autoUpdateGame() },
-  cancel: async () => { held = S.release?.version || ''; if (installer.busy) { installer.pause(); while (installer.busy) await new Promise(resolve => setTimeout(resolve, 50)) } await installer.recover(S.dir); await fsp.rm(path.join(S.dir, '.experiment-maj'), { recursive: true, force: true }); if (!S.installed) await fsp.rmdir(S.dir).catch(() => {}); S.job = null; await refreshInstall(); push() },
-  chooseDir: async () => {
-    if (S.installed || S.job) throw new UserError('Le dossier se choisit avant l’installation.')
-    const r = await dialog.showOpenDialog(win, { title: 'Où installer EXPERIMENT 09 ?', properties: ['openDirectory', 'createDirectory'] })
+  install: (v, g) => install(g, v),
+  play: (_v, g) => play(g),
+  pause: (_v, g) => g.installer.pause(),
+  setAuto: (v, g) => { g.S.auto = !!v; g.regler({ auto: !!v }); g.held = ''; push(); autoUpdateGame(g) },
+  cancel: async (_v, g) => {
+    const s = g.S; const i = g.installer; g.held = s.release?.version || ''
+    if (i.busy) { i.pause(); while (i.busy) await new Promise(resolve => setTimeout(resolve, 50)) }
+    await i.recover(s.dir); await fsp.rm(path.join(s.dir, '.experiment-maj'), { recursive: true, force: true }); if (!s.installed) await fsp.rmdir(s.dir).catch(() => {})
+    s.job = null; await refreshInstall(g); push()
+  },
+  chooseDir: async (_v, g) => {
+    if (g.S.installed || g.S.job) throw new UserError('Le dossier se choisit avant l’installation.')
+    const r = await dialog.showOpenDialog(win, { title: `Où installer ${g.nom} ?`, properties: ['openDirectory', 'createDirectory'] })
     if (r.canceled) return
-    const d = r.filePaths[0]; settings.dir = path.basename(d) === 'EXPERIMENT 09' ? d : path.join(d, 'EXPERIMENT 09')
-    writeJ(U('settings.json'), settings); await refreshInstall(); push()
+    const d = r.filePaths[0]; g.regler({ dir: path.basename(d) === g.nom ? d : path.join(d, g.nom) }); await refreshInstall(g); push()
   },
-  openDir: () => shell.openPath(S.dir),
-  uninstall: async () => {
-    if (S.running || installer.busy) throw new UserError('Ferme le jeu d’abord.')
-    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Annuler', 'Désinstaller'], cancelId: 0, defaultId: 0, message: 'Désinstaller EXPERIMENT 09 ?', detail: 'Les fichiers du jeu seront retirés. Tes sauvegardes sont gardées.' })
+  openDir: (_v, g) => shell.openPath(g.S.dir),
+  uninstall: async (_v, g) => {
+    if (g.S.running || g.installer.busy) throw new UserError('Ferme le jeu d’abord.')
+    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Annuler', 'Désinstaller'], cancelId: 0, defaultId: 0, message: `Désinstaller ${g.nom} ?`, detail: 'Les fichiers du jeu seront retirés.' + (g.id === 'experiment09' ? ' Tes sauvegardes sont gardées.' : '') })
     if (r.response !== 1) return
-    await installer.uninstall(S.dir); await refreshInstall(); push(); return { ok: 'Le jeu est désinstallé.' }
+    await g.installer.uninstall(g.S.dir); await refreshInstall(g); push(); return { ok: `${g.nom} est désinstallé.` }
   },
-  media,
+  media: url => media(url),
   restartUpdate: () => updater?.quitAndInstall(true, true), // sans assistant, puis relance
   win: a => { if (a === 'min') win.minimize(); else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize(); else win.close() },
   adminInfo: () => { needAdmin(); return { key: !!ghKey.load(), repo: cfg.githubRepo } },
@@ -162,9 +187,9 @@ const api = {
     try { await publish({ gh: gh(), backend, ...a, onProgress: p => { if (Date.now() - (S.pubT || 0) > 200) { S.pubT = Date.now(); S.pub = p; push() } } }); await refreshCatalog(); return { ok: `Version ${a.version} publiée.` } } finally { S.pub = null; push() }
   }
 }
-ipcMain.handle('api', async (e, name, arg) => {
-  if (e.senderFrame !== win?.webContents.mainFrame || !Object.hasOwn(api, name)) return { error: 'Action inconnue.' }
-  try { return { value: await api[name](arg) } } catch (err) {
+ipcMain.handle('api', async (e, name, arg, jeu = 'experiment09') => {
+  if (e.senderFrame !== win?.webContents.mainFrame || !Object.hasOwn(api, name) || !Object.hasOwn(JEUX, jeu)) return { error: 'Action inconnue.' }
+  try { return { value: await api[name](arg, JEUX[jeu]) } } catch (err) {
     if (!(err instanceof UserError)) console.error(name, err)
     return { error: err instanceof UserError ? err.message : 'Une erreur inattendue est survenue. Réessaie.' }
   }
@@ -172,23 +197,23 @@ ipcMain.handle('api', async (e, name, arg) => {
 
 app.whenReady().then(async () => {
   if (TEST) safeStorage.setUsePlainTextEncryption?.(true)
-  settings = { dir: path.join(process.env.LOCALAPPDATA || app.getPath('home'), 'Experiment Games', 'EXPERIMENT 09'), ...readJ(U('settings.json'), {}), ...(TEST?.settings || {}) }
-  S.speed = settings.speed || null; S.auto = settings.auto !== false
+  const base = path.join(process.env.LOCALAPPDATA || app.getPath('home'), 'Experiment Games')
+  settings = { ...readJ(U('settings.json'), {}), ...(TEST?.settings || {}) }
+  for (const g of tous) { const r = g.reglages; r.dir ||= path.join(base, g.nom); g.S.speed = settings.speed || null; g.S.auto = r.auto !== false }
   const before = settings.version; if (before !== app.getVersion()) { settings.version = app.getVersion(); writeJ(U('settings.json'), settings) }
-  if (TEST) global.xlTest = { S, push }
-  const c = readJ(U('catalog.json'), null); if (c) { S.content = fill(c.content); S.release = c.release }
+  if (TEST) global.xlTest = { S, JEUX, push }
+  for (const g of tous) { const c = readJ(U(g.cache), null); if (c) { g.S.content = fill(g, c.content); g.S.release = c.release } }
   protocol.handle('media', serveMedia)
   session.defaultSession.setPermissionRequestHandler((_wc, p, cb) => cb(p === 'fullscreen'))
   win = new BrowserWindow({ width: 1280, height: 760, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#050102', title: 'Experiment Launcher', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } })
   win.once('ready-to-show', () => { win.show(); if (before && before !== app.getVersion()) setTimeout(() => say(`Launcher mis à jour, version ${app.getVersion()}.`), 1500) })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault())
-  win.on('close', e => { if (installer.busy) installer.pause() })
+  win.on('close', () => { for (const g of tous) if (g.installer.busy) g.installer.pause() })
   win.loadURL(pathToFileURL(path.join(__dirname, '../ui/index.html')).href)
-  await installer.recover(settings.dir).catch(() => {})
-  await refreshInstall(); if (S.installed) push()
+  await Promise.all(tous.map(async g => { await g.installer.recover(g.reglages.dir).catch(() => {}); await refreshInstall(g) })); push()
   if (backend.online) S.user = await backend.restore().catch(() => null)
   S.booting = false; await refreshCatalog()
-  setInterval(() => { if (!S.job && !S.pub) refreshCatalog() }, 5 * 60000)
+  setInterval(() => { if (!S.pub) for (const g of tous) if (!g.S.job) refreshGame(g) }, 5 * 60000)
   if (app.isPackaged && fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) {
     updater = require('electron-updater').autoUpdater
     // Journal de la dernière session, utile si une mise à jour échoue chez un joueur.

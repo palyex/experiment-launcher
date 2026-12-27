@@ -70,3 +70,49 @@ body:not([data-sec=une]) #fond.img img{filter:brightness(.34) blur(5px);transfor
 .bande{position:absolute;right:36px;bottom:24px;display:grid;grid-template-columns:repeat(2,168px);gap:8px}.bande .card{aspect-ratio:16/9;border-color:#ffffff26}.bande .card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.bande .card span{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;font-size:24px;background:#0008}.bande .card:hover{border-color:#ff5a50}
 @media(max-width:1120px){.bande{grid-template-columns:150px}.bande .card:not(:first-child){display:none}}
 .chap{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.chap>div{position:relative;aspect-ratio:16/10;overflow:hidden}.chap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.chap div div{position:absolute;inset:auto 0 0;padding:44px 14px 12px;background:linear-gradient(#0000,#050102f2 60%)}.chap p{color:#e6d3d2;font-size:19px}.cred{font-size:18px;color:var(--gris)}
+
+/* Écran de démarrage : deux pièces voisines, un mur entre elles. Chacune garde sa propre enseigne. */
+@font-face{font-family:Manrope;font-weight:500;src:url(fonts/Manrope_500Medium.ttf)}
+@font-face{font-family:Manrope;font-weight:700;src:url(fonts/Manrope_700Bold.ttf)}
+#retour{margin-left:14px;padding:3px 12px 4px;color:var(--givre);background:#ffffff1a;-webkit-app-region:no-drag}#retour:hover{background:#ffffff33}
+[data-jeu=choix]{--or:#fff}[data-jeu=choix] #fond{background:#000}[data-jeu=choix] #top{position:absolute;top:46px;right:0;z-index:2;padding-bottom:0}
+[data-jeu=choix] .cut{clip-path:none;background:#0009;padding:7px 20px 9px}[data-jeu=choix] .cut::before{display:none}[data-jeu=choix] .cut:hover{background:#000d}
+.choix{display:flex;gap:12px;height:100%;background:#000}
+.porte{position:relative;flex:1 1 0;min-width:0;overflow:hidden;transition:flex-grow .4s cubic-bezier(.3,.8,.3,1),opacity .25s}
+.porte img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:74% center;transition:filter .3s}#porte-ai-industry img{object-position:70% center}
+.porte::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 45%,#000000e0)}
+.porte:focus-visible{outline:0}.porte:focus-visible::before{content:"";position:absolute;inset:0;z-index:2;border:4px solid #fff}
+.choix:has(.porte:hover) .porte:not(:hover) img,.choix:has(.porte:focus-visible) .porte:not(:focus-visible) img{filter:brightness(.45) saturate(.7)}
+.porte:hover,.porte:focus-visible{flex-grow:1.35}.choix .porte.ouverte{flex-grow:40}.choix:has(.ouverte){gap:0;pointer-events:none}.choix:has(.ouverte) .porte:not(.ouverte){opacity:0}
+.porte .nom{position:absolute;z-index:1;left:40px;bottom:36px;width:max-content;color:#fff}.porte .neon{display:block}.porte .neon span{font-size:64px}.porte .neon i{font-size:104px}
+.porte .titre{display:block;font:700 62px/1 Manrope,sans-serif;letter-spacing:-.035em}
+.porte .etat{display:block;margin-top:16px;min-height:1.32em;font-size:23px;font-weight:500}#porte-ai-industry .etat{font:500 18px/1.5 Manrope,sans-serif}
+
+/* Espace AI INDUSTRY : repris du menu du jeu (Interface.uss) : colonne charbon, ambre de la lampe, Manrope. */
+[data-jeu=ai-industry]{--or:#ffc454;--givre:#f3f1ec;--gris:#b9b8b5;--terne:#8d8e8f;--noir:#181a1e;--rouge:#ff8c78;--fer2:#2b2e34;--trait:#f3f1ec29;font:500 16px/1.45 Manrope,sans-serif}
+[data-jeu=ai-industry] #bar{font-size:14px;background:var(--noir)}[data-jeu=ai-industry] #retour{border-radius:6px}
+[data-jeu=ai-industry] #fond{background:#181a1e}[data-jeu=ai-industry] #fond.img{left:384px;top:34px}[data-jeu=ai-industry] #fond.img img{object-position:62% center}[data-jeu=ai-industry] #fond.img::after{background:linear-gradient(#0000 60%,#0009)}
+[data-jeu=ai-industry]:not([data-sec=une]) #fond.img img{filter:brightness(.2) saturate(.7);transform:none}
+[data-jeu=ai-industry] #top{position:absolute;top:50px;right:0;z-index:2;padding-bottom:0}
+[data-jeu=ai-industry] #strip{padding:12px 40px;background:var(--noir)}[data-jeu=ai-industry] #strip span{color:var(--or)}
+[data-jeu=ai-industry] *{scrollbar-color:#5a5d63 #0000}
+.titre{font-weight:700;font-size:44px;line-height:1.05;letter-spacing:-.035em}
+.bureau{height:100%;display:grid;grid-template-columns:384px minmax(0,1fr)}
+.colonne{min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:26px 36px 32px 40px;background:var(--noir)}.colonne .side{flex:none;margin-top:auto;padding-top:20px;overflow:visible;text-shadow:none}
+[data-jeu=ai-industry] .tag{font-size:17px;margin:14px 0 24px;color:var(--gris);text-shadow:none;max-width:none}
+[data-jeu=ai-industry] .rail button{font-size:16px;padding:9px 14px;margin:0 0 2px -14px;width:calc(100% + 14px);border:0;border-radius:6px;color:var(--gris)}[data-jeu=ai-industry] .rail button:hover{color:var(--givre)}
+[data-jeu=ai-industry] .rail [aria-current]{background:var(--trait);color:var(--givre);font-weight:700}
+[data-jeu=ai-industry] .side p{font-size:15px}[data-jeu=ai-industry] .side .path{font-size:13px}
+[data-jeu=ai-industry] h2{font-size:26px;letter-spacing:-.02em;font-weight:700;line-height:1.2}
+[data-jeu=ai-industry] .buy{background:var(--or);color:#181a1e;font-size:18px;font-weight:700;padding:13px 16px;border-radius:6px;box-shadow:none}[data-jeu=ai-industry] .buy:hover{background:#ffd480}[data-jeu=ai-industry] .buy:disabled{background:#34373d;color:#a5a6a7}
+[data-jeu=ai-industry] .cut{clip-path:none;background:#f3f1ec14;border:1px solid var(--trait);border-radius:6px;font-size:16px;padding:9px 18px}[data-jeu=ai-industry] .cut::before{display:none}[data-jeu=ai-industry] .cut:hover:not(:disabled){background:#f3f1ec2e}[data-jeu=ai-industry] .cut:focus-visible{outline:2px solid var(--or)}
+[data-jeu=ai-industry] #who .cut{background:#181a1ee0}[data-jeu=ai-industry] .pg{background:#3a3d43;border-radius:4px;overflow:hidden}
+.bureau .mid{padding:96px 48px 40px}[data-jeu=ai-industry] .desc{font-size:17px;line-height:1.6;color:#dcdad5}[data-jeu=ai-industry] .cred{font-size:14px;color:var(--gris)}
+[data-jeu=ai-industry] dl div,[data-jeu=ai-industry] .line{background:#0000;padding:14px 0;margin:0;border-bottom:1px solid var(--trait)}[data-jeu=ai-industry] .line b{font-size:17px;font-weight:700}
+[data-jeu=ai-industry] .card{border-radius:6px;background:#23262b}[data-jeu=ai-industry] .card[aria-current]{border-color:var(--or)}[data-jeu=ai-industry] .stage{border-radius:6px;background:#101114}
+.vitrine{align-self:end;justify-self:end;display:grid;grid-template-columns:repeat(4,132px);gap:10px;padding:0 36px 32px}.vitrine .card{aspect-ratio:16/9;border-color:#fff5}.vitrine .card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.vitrine .card:hover{border-color:var(--or)}
+[data-jeu=ai-industry] .auth{grid-template-columns:384px 1fr;padding:0;gap:0;align-items:stretch}[data-jeu=ai-industry] .auth form{align-self:stretch;border:0;background:var(--noir);padding:26px 40px;display:flex;flex-direction:column;justify-content:center;overflow-y:auto}[data-jeu=ai-industry] .auth .l{align-self:end;padding:0 48px 40px;text-shadow:0 1px 12px #000}[data-jeu=ai-industry] .auth .tag{color:#fff;margin:12px 0 0}
+[data-jeu=ai-industry] .auth label{font-size:15px}[data-jeu=ai-industry] input{background:#101114;border-color:#4a4d53;border-radius:6px}[data-jeu=ai-industry] label small{font-size:14px}
+[data-jeu=ai-industry] dialog{background:var(--noir);border-color:#4a4d53;border-radius:10px}[data-jeu=ai-industry] #toast{border-radius:6px;font-size:16px;font-weight:700}
+@media(max-width:1090px){.vitrine{grid-template-columns:repeat(2,132px)}.porte .neon span,.porte .titre{font-size:50px}.porte .neon i{font-size:84px}}
+@media(prefers-reduced-motion:reduce){.porte,.porte img{transition:none}}

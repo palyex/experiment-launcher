@@ -1,6 +1,7 @@
 'use strict'
 const $ = s => document.querySelector(s); const main = $('#main'); const dlg = $('#dlg')
-let S = null; let view = 'lib'; let mode = 'in'; let guest = false; let shot = 0; let draft = null; let drawn = ''
+// `jeu` : l'espace ouvert, ou null sur l'écran de choix. `S` réunit l'état commun (compte, launcher) et celui de ce jeu.
+let tout = null; let jeu = null; let S = null; let view = 'lib'; let mode = 'in'; let guest = false; let shot = 0; let draft = null; let drawn = ''
 // Tout texte passe par textContent : rien de ce que publie l'admin n'est interprété comme du code.
 const h = (tag, a = {}, ...kids) => {
   const e = document.createElement(tag)
@@ -8,7 +9,8 @@ const h = (tag, a = {}, ...kids) => {
   e.append(...kids.flat(9).filter(k => k != null && k !== false)); return e
 }
 const toast = (text, bad) => { const t = $('#toast'); t.textContent = text; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = '' }, bad ? 7000 : 4000) }
-const run = async (name, arg) => { try { const r = await xl.call(name, arg); if (r?.ok) toast(r.ok); return r } catch (e) { toast(e.message.replace(/^Error: /, ''), true) } }
+const call = (name, arg) => xl.call(name, arg, jeu || undefined)
+const run = async (name, arg) => { try { const r = await call(name, arg); if (r?.ok) toast(r.ok); return r } catch (e) { toast(e.message.replace(/^Error: /, ''), true) } }
 const size = b => b == null ? '–' : b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' Go' : b >= 1e6 ? Math.round(b / 1e6) + ' Mo' : Math.max(1, Math.round(b / 1e3)) + ' Ko'
 const dur = s => s == null || !isFinite(s) ? '' : s < 50 ? 'moins d’une minute' : s < 3600 ? `environ ${Math.max(1, Math.round(s / 60))} min` : `environ ${Math.floor(s / 3600)} h ${String(Math.round(s % 3600 / 60)).padStart(2, '0')}`
 const img = (url, a = {}) => { const i = h('img', { alt: '', ...a }); i.hidden = true; (/^img\//.test(url) ? Promise.resolve(url) : xl.call('media', url)).then(u => { i.src = u; i.hidden = false }).catch(() => {}); return i }
@@ -16,7 +18,8 @@ const pct = j => j.total ? Math.min(1, j.done / j.total) : 0
 
 const cut = (t, f, a = {}) => h('button', { className: 'cut', onclick: f, ...a }, t)
 const buy = (t, f, a = {}) => h('button', { className: 'buy', onclick: f, ...a }, t)
-const LIB = [['une', 'À la une'], ['jeu', 'Le jeu'], ['shots', 'Trailer et captures'], ['news', 'Nouveautés'], ['infos', 'Informations'], ['files', 'Fichiers du jeu']]
+const ai = () => jeu === 'ai-industry'
+const LIB = () => [['une', 'À la une'], ['jeu', 'Le jeu'], ['shots', S.content.trailer ? 'Trailer et captures' : 'Captures'], ['news', 'Nouveautés'], ['infos', 'Informations'], ['files', 'Fichiers du jeu']].map(l => [...l, false, l[0] === 'news' && updatable()])
 let sec = 'une'; let cat = null; let item = null
 const rail = (list, cur, set) => h('nav', { className: 'rail' }, list.map(([k, n, g, dot]) => h('button', { className: g ? 'g' : '', 'aria-current': k === cur ? 'true' : null, onclick: () => { set(k); render(true) } }, n, dot && h('i'))))
 const total = () => S.release ? S.release.files.reduce((a, f) => a + f.size, 0) : 0
@@ -37,7 +40,7 @@ function panel () {
       j.paused ? [buy('Reprendre', () => run('install')), h('button', { className: 'link', onclick: () => run('cancel') }, 'Annuler')] : j.phase === 'apply' ? null : cut('Mettre en pause', () => run('pause'))]
   }
   const est = b => { const sp = S.speed || 6.25e6; return `${dur(b / sp)}${S.speed ? '' : ' en 50 Mb/s'}` }
-  const out = [countdown(), (sec !== 'une' || view !== 'lib') && h('h2', {}, S.content.title)]
+  const out = [countdown(), !ai() && (sec !== 'une' || view !== 'lib') && h('h2', {}, S.content.title)]
   if (S.content.price) out.push(h('p', { className: 'or' }, S.content.price))
   if (S.running) out.push(buy('Jeu en cours', null, { disabled: true }))
   else if (update) out.push(h('p', {}, `Version ${r.version} : ${size(S.toDownload)}, ${est(S.toDownload)}`), buy('Mettre à jour', () => run('install')), cut('Jouer sans mettre à jour', () => run('play')))
@@ -52,21 +55,56 @@ function trailerBox () {
   return box
 }
 // Titre néon de la miniature : le mot en blanc, le numéro en tube rouge.
-const neon = () => { const m = /^(.*?)\s*(\d+)$/.exec(S.content.title) || [0, S.content.title, '']; return h('h1', { className: 'neon', 'aria-label': S.content.title }, h('span', {}, m[1]), m[2] && h('i', {}, m[2])) }
+const neon = () => { if (ai()) return h('h1', { className: 'titre' }, S.content.title); const m = /^(.*?)\s*(\d+)$/.exec(S.content.title) || [0, S.content.title, '']; return h('h1', { className: 'neon', 'aria-label': S.content.title }, h('span', {}, m[1]), m[2] && h('i', {}, m[2])) }
 function library () {
+  if (ai() && sec === 'une') return bureau(null)
   const c = S.content; const r = S.release; const i = S.installed; let mid
-  if (sec === 'jeu') mid = [h('p', { className: 'desc' }, c.description), h('div', { className: 'chap gap' }, c.chapters.map(([u, t, d]) => h('div', {}, img(u), h('div', {}, h('h3', {}, t), h('p', {}, d)))))]
+  if (sec === 'jeu') mid = [h('p', { className: 'desc' }, c.description), c.chapters?.length > 0 && h('div', { className: 'chap gap' }, c.chapters.map(([u, t, d]) => h('div', {}, img(u), h('div', {}, h('h3', {}, t), h('p', {}, d)))))]
   else if (sec === 'shots') {
     const n = Math.min(shot, c.shots.length); const items = [c.hero, ...c.shots]
-    mid = [n === 0 ? trailerBox() : h('div', { className: 'stage' }, img(c.shots[n - 1], { alt: 'Capture du jeu' })), h('div', { className: 'grid shots gap' }, items.map((u, x) => (x || c.trailer) && h('button', { className: 'card', 'aria-label': x ? `Capture ${x}` : 'Trailer', 'aria-current': x === n ? 'true' : null, onclick: () => { shot = x; render(true) } }, u && img(u), !x && h('span', {}, 'Trailer'))))]
+    mid = [n === 0 ? trailerBox() : h('div', { className: 'stage' }, img(c.shots[n - 1], { alt: 'Capture du jeu' })), h('div', { className: 'grid shots gap' }, items.map((u, x) => h('button', { className: 'card', 'aria-label': x ? `Capture ${x}` : c.trailer ? 'Trailer' : 'Image principale', 'aria-current': x === n ? 'true' : null, onclick: () => { shot = x; render(true) } }, u && img(u), !x && c.trailer && h('span', {}, 'Trailer'))))]
   } else if (sec === 'news') mid = [c.news && [h('h2', {}, 'Dernières nouvelles'), h('p', { className: 'desc' }, c.news)], r?.notes && [h('h2', { className: 'gap' }, `Version ${r.version}`), h('p', { className: 'desc' }, r.notes)], !c.news && !r?.notes && [h('h2', {}, 'Nouveautés'), h('p', { className: 'desc' }, 'Les nouveautés de chaque mise à jour s’afficheront ici.')]]
   else if (sec === 'infos') mid = [h('h2', {}, 'Informations'), h('dl', {}, [...c.facts, ['Prix', c.price], ...(r ? [['Taille du jeu', size(total())], ['Version', r.version]] : [])].filter(f => f[1]).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), h('p', { className: 'desc cred gap' }, c.credits)]
   else if (sec === 'files') {
     const line = (t, d, b, f, off) => h('div', { className: 'line' }, h('div', {}, h('b', {}, t), h('span', {}, d)), cut(b, f, { disabled: off || !!S.job || S.running }))
-    mid = [h('h2', {}, 'Fichiers du jeu'), line('Dossier d’installation', S.dir, i ? 'Ouvrir le dossier' : 'Choisir le dossier', () => run(i ? 'openDir' : 'chooseDir')), line('Mises à jour automatiques', S.auto ? 'Le jeu se met à jour tout seul.' : 'Tu lances toi-même les mises à jour du jeu.', S.auto ? 'Désactiver' : 'Activer', () => run('setAuto', !S.auto)), line('Vérifier les fichiers', 'Répare le jeu s’il manque quelque chose.', 'Vérifier', () => run('install', true), !i || !r), line('Désinstaller', 'Tes sauvegardes sont gardées.', 'Désinstaller', () => run('uninstall'), !i)]
-  } else return [h('div', { className: 'body une' }, rail(LIB.map(l => [...l, false, l[0] === 'news' && updatable()]), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, neon(), h('p', { className: 'tag' }, c.tagline), h('aside', { className: 'side', id: 'act' }, panel())), h('div', { className: 'bande' }, [c.shots[0], ...c.shots.slice(1, 4)].map((u, x) => h('button', { className: 'card', 'aria-label': x ? `Voir la capture ${x + 1}` : 'Voir le trailer', onclick: () => { sec = 'shots'; shot = x ? x + 1 : 0; render(true) } }, img(u), !x && h('span', {}, '▶ Trailer')))))]
-  return [h('div', { className: 'body' }, rail(LIB.map(l => [...l, false, l[0] === 'news' && updatable()]), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, mid.flat ? mid.flat(3) : mid), h('aside', { className: 'side', id: 'act' }, panel()))]
+    mid = [h('h2', {}, 'Fichiers du jeu'), line('Dossier d’installation', S.dir, i ? 'Ouvrir le dossier' : 'Choisir le dossier', () => run(i ? 'openDir' : 'chooseDir')), line('Mises à jour automatiques', S.auto ? 'Le jeu se met à jour tout seul.' : 'Tu lances toi-même les mises à jour du jeu.', S.auto ? 'Désactiver' : 'Activer', () => run('setAuto', !S.auto)), line('Vérifier les fichiers', 'Répare le jeu s’il manque quelque chose.', 'Vérifier', () => run('install', true), !i || !r), line('Désinstaller', ai() ? 'Retire le jeu de ce PC.' : 'Tes sauvegardes sont gardées.', 'Désinstaller', () => run('uninstall'), !i)]
+  } else return [h('div', { className: 'body une' }, rail(LIB(), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, neon(), h('p', { className: 'tag' }, c.tagline), h('aside', { className: 'side', id: 'act' }, panel())), h('div', { className: 'bande' }, [c.shots[0], ...c.shots.slice(1, 4)].map((u, x) => h('button', { className: 'card', 'aria-label': x ? `Voir la capture ${x + 1}` : 'Voir le trailer', onclick: () => { sec = 'shots'; shot = x ? x + 1 : 0; render(true) } }, img(u), !x && h('span', {}, '▶ Trailer')))))]
+  if (ai()) return bureau(mid)
+  return [h('div', { className: 'body' }, rail(LIB(), sec, k => { sec = k; shot = 0 }), h('div', { className: 'mid' }, mid.flat ? mid.flat(3) : mid), h('aside', { className: 'side', id: 'act' }, panel()))]
 }
+// Espace AI INDUSTRY : la même colonne que le menu du jeu, la chambre à côté.
+function bureau (mid) {
+  const c = S.content
+  return [h('div', { className: 'bureau' }, h('div', { className: 'colonne' }, neon(), h('p', { className: 'tag' }, c.tagline), rail(LIB(), sec, k => { sec = k; shot = 0 }), h('aside', { className: 'side', id: 'act' }, panel())),
+    mid ? h('div', { className: 'mid' }, mid.flat(3)) : h('div', { className: 'vitrine' }, c.shots.slice(0, 4).map((u, x) => h('button', { className: 'card', 'aria-label': `Voir la capture ${x + 1}`, onclick: () => { sec = 'shots'; shot = x + 1; render(true) } }, img(u)))))]
+}
+// Écran de démarrage : deux portes, une par jeu.
+const PORTES = [['experiment09', 'img/hero.jpg'], ['ai-industry', 'img/ai-industry/hero.jpg']]
+function situation (g) {
+  if (g.job) return g.job.paused ? 'Installation en pause' : `Installation, ${Math.floor(pct(g.job) * 100)} %`
+  if (g.running) return 'Jeu en cours'
+  if (g.installed) return g.release && g.release.version !== g.installed.version ? `Mise à jour ${g.release.version} disponible` : `Installé, version ${g.installed.version}`
+  return g.release ? `Pas encore installé, ${size(g.toDownload ?? g.release.files.reduce((a, f) => a + f.size, 0))}` : tout.booting ? '' : g.offline ? 'Connexion impossible' : 'Bientôt disponible'
+}
+function choix () {
+  let c = main.querySelector('.choix')
+  if (!c) {
+    c = h('div', { className: 'choix', role: 'group', 'aria-label': 'Choisis ton jeu' }, PORTES.map(([id, fond]) => { const g = tout.jeux[id]; const m = /^(.*?)\s*(\d+)$/.exec(g.nom)
+      return h('button', { className: 'porte', id: 'porte-' + id, 'aria-label': g.nom, onclick: e => entrer(id, e.currentTarget) }, h('img', { src: fond, alt: '' }), h('span', { className: 'nom' }, m ? h('span', { className: 'neon' }, h('span', {}, m[1]), h('i', {}, m[2])) : h('span', { className: 'titre' }, g.nom), h('span', { className: 'etat' }))) }))
+    main.replaceChildren(c)
+  }
+  for (const [id] of PORTES) c.querySelector(`#porte-${id} .etat`).textContent = situation(tout.jeux[id])
+}
+// La porte choisie s'ouvre sur toute la fenêtre, puis son launcher apparaît.
+function entrer (id, porte) {
+  if (main.querySelector('.ouverte')) return
+  porte.classList.add('ouverte'); setTimeout(() => ouvrir(id), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420)
+}
+function ouvrir (id) {
+  const avant = jeu; jeu = id; view = 'lib'; sec = 'une'; shot = 0; draft = null; guest = false; mode = 'in'; drawn = ''; dlg.close(); reunir(); render(true); main.scrollTop = 0
+  if (!id) $('#porte-' + avant)?.focus({ focusVisible: false })
+}
+const reunir = () => { S = tout && { ...tout, ...(jeu ? tout.jeux[jeu] : {}) } }
 function shop () {
   const B = window.BOUTIQUE
   if (!B) return [h('div', { className: 'body' }, h('div'), h('div', { className: 'mid' }, h('h2', {}, 'Boutique'), h('p', { className: 'desc' }, 'Les articles s’afficheront ici. En attendant, la boutique est ouverte dans le menu principal du jeu.')), h('div'))]
@@ -79,9 +117,9 @@ function shop () {
 function auth () {
   const err = h('div', { className: 'err', role: 'alert' }); const up = mode === 'up'; const f = {}
   const field = (k, label, type, ac, hint) => h('label', {}, label, hint && h('small', {}, ' ' + hint), f[k] = h('input', { type, autocomplete: ac, required: true }))
-  const act = async (b, name, arg) => { const old = b.textContent; b.disabled = true; b.textContent = name === 'google' ? 'Continue dans ton navigateur…' : 'Un instant…'; err.textContent = ''; try { const r = await xl.call(name, arg); if (r?.confirm) { mode = 'in'; render(true); toast('Compte créé. Ouvre l’e-mail reçu pour confirmer ton adresse.') } } catch (e) { err.textContent = e.message; b.disabled = false; b.textContent = old } }
+  const act = async (b, name, arg) => { const old = b.textContent; b.disabled = true; b.textContent = name === 'google' ? 'Continue dans ton navigateur…' : 'Un instant…'; err.textContent = ''; try { const r = await call(name, arg); if (r?.confirm) { mode = 'in'; render(true); toast('Compte créé. Ouvre l’e-mail reçu pour confirmer ton adresse.') } } catch (e) { err.textContent = e.message; b.disabled = false; b.textContent = old } }
   let sub
-  return [h('div', { className: 'auth' }, h('div', { className: 'l' }, neon(), h('p', { className: 'tag' }, S.content.tagline)),
+  return [h('div', { className: 'auth' }, h('div', { className: 'l' }, neon(), h('p', { className: 'tag' }, S.content.tagline), ai() && h('p', { className: 'tag' }, 'Ton compte Experiment Launcher marche aussi ici.')),
     h('form', { onsubmit: e => { e.preventDefault(); act(sub, up ? 'signUp' : 'signIn', { email: f.email.value.trim(), password: f.password.value, pseudo: f.pseudo?.value.trim() }) } }, h('h2', {}, up ? 'Créer un compte' : 'Se connecter'),
       S.google && [h('button', { type: 'button', className: 'cut', onclick: e => act(e.target, 'google') }, 'Continuer avec Google'), h('div', { className: 'ou' }, 'ou avec une adresse e-mail')],
       up && field('pseudo', 'Pseudo', 'text', 'username', '(visible des autres joueurs)'), field('email', 'Adresse e-mail', 'email', 'email'), field('password', 'Mot de passe', 'password', up ? 'new-password' : 'current-password', up ? '(8 caractères minimum)' : ''),
@@ -116,21 +154,28 @@ function account () {
 }
 // Mise à jour du launcher : téléchargée toute seule, puis redémarrage après 10 s si rien n'est en cours.
 let wait = 10; let later = false
-const free = () => !S.job && !S.pub && !S.running && view !== 'admin' && !$('#dlg').open && ![...document.querySelectorAll('input')].some(i => i.value)
+const occupe = () => !!S.pub || Object.values(tout.jeux).some(g => g.job)
+const free = () => !occupe() && !Object.values(tout.jeux).some(g => g.running) && view !== 'admin' && !$('#dlg').open && ![...document.querySelectorAll('input')].some(i => i.value)
 function strip () {
   const u = S.launcherUpdate; const b = $('#strip')
   if (!u || later) return b.replaceChildren()
   if (!u.ready) return b.replaceChildren(h('span', {}, `Mise à jour ${u.version} du launcher : téléchargement ${u.pct} %`), h('div', { className: 'pg' }, h('i', { style: `width:${u.pct}%` })))
-  b.replaceChildren(h('span', {}, `Mise à jour ${u.version} du launcher prête. ${free() ? `Redémarrage dans ${wait} s.` : 'Elle s’installera dès que tu auras fini.'}`), h('button', { className: 'link', disabled: !!S.job || !!S.pub, onclick: () => run('restartUpdate') }, 'Redémarrer maintenant'), h('button', { className: 'link', onclick: () => { later = true; strip() } }, 'Plus tard'))
+  b.replaceChildren(h('span', {}, `Mise à jour ${u.version} du launcher prête. ${free() ? `Redémarrage dans ${wait} s.` : 'Elle s’installera dès que tu auras fini.'}`), h('button', { className: 'link', disabled: occupe(), onclick: () => run('restartUpdate') }, 'Redémarrer maintenant'), h('button', { className: 'link', onclick: () => { later = true; strip() } }, 'Plus tard'))
 }
 setInterval(() => { if (!S?.launcherUpdate?.ready || later) return; if (!free()) wait = 10; else if (--wait <= 0) { wait = 10; run('restartUpdate') } strip() }, 1000)
 function go (v) { view = v; if (v !== 'admin') draft = null; render(true); main.scrollTop = 0 }
 function render (force) {
   if (!S) return
+  document.body.dataset.jeu = jeu || 'choix'; $('#retour').hidden = !jeu
+  if (!jeu) {
+    document.body.dataset.sec = 'choix'; $('#nav').replaceChildren(); $('#fond').className = ''; $('#fond').replaceChildren(); render.bg = null
+    $('#who').replaceChildren(...[S.user?.offline && h('span', {}, 'Hors connexion'), S.user && cut(S.user.pseudo, account)].filter(Boolean))
+    strip(); choix(); return
+  }
   if (S.booting && !S.installed) { main.replaceChildren(); return }
   if (view === 'admin' && !S.user?.admin) view = 'lib'
   const needAuth = S.accounts && !S.user && !guest
-  $('#nav').replaceChildren(...(needAuth ? [] : [['lib', 'Bibliothèque'], ['shop', 'Boutique'], ...(S.user?.admin ? [['admin', 'Administration']] : [])].map(([k, n]) => h('button', { 'aria-current': view === k ? 'page' : null, onclick: () => go(k) }, n))))
+  $('#nav').replaceChildren(...(needAuth || ai() ? [] : [['lib', 'Bibliothèque'], ['shop', 'Boutique'], ...(S.user?.admin ? [['admin', 'Administration']] : [])].map(([k, n]) => h('button', { 'aria-current': view === k ? 'page' : null, onclick: () => go(k) }, n))))
   $('#who').replaceChildren(...[(S.offline || S.user?.offline) && h('span', {}, 'Hors connexion'), S.user ? cut(S.user.pseudo, account) : S.accounts && !needAuth && cut('Se connecter', () => { guest = false; render(true) })].filter(Boolean))
   strip()
   const bgk = S.content.hero || 'img/hero.jpg'; document.body.dataset.sec = needAuth ? 'une' : view === 'lib' ? sec : view
@@ -147,7 +192,9 @@ function bar () {
   if (o.length === w.length && o.every((e, x) => e.tagName === w[x].tagName)) o.forEach((e, x) => { if (e.outerHTML !== w[x].outerHTML) e.replaceWith(w[x]) }); else a.replaceChildren(...w)
 }
 $('#winb').addEventListener('click', e => e.target.dataset.w && xl.call('win', e.target.dataset.w))
-xl.onState(s => { S = s; render() }); xl.onToast(t => toast(t.text, t.bad)); xl.call('state').then(s => { S = s; $('#bar span').textContent = 'Experiment Launcher ' + s.appVersion; render() })
-setInterval(() => { if (S && !S.job && !document.querySelector('#act :focus')) bar() }, 1000)
+$('#retour').addEventListener('click', () => ouvrir(null))
+const recu = s => { tout = s; reunir(); render() }
+xl.onState(recu); xl.onToast(t => toast(t.text, t.bad)); xl.call('state').then(s => { $('#bar span').textContent = 'Experiment Launcher ' + s.appVersion; recu(s) })
+setInterval(() => { if (jeu && S && !S.job && !document.querySelector('#act :focus')) bar() }, 1000)
 // Flèches du clavier dans les captures.
-addEventListener('keydown', e => { if (view !== 'lib' || sec !== 'shots' || !/^Arrow(Left|Right)$/.test(e.key) || e.target.matches('input,textarea,video')) return; const n = S.content.shots.length + 1; shot = (shot + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; render(true) })
+addEventListener('keydown', e => { if (!jeu || view !== 'lib' || sec !== 'shots' || !/^Arrow(Left|Right)$/.test(e.key) || e.target.matches('input,textarea,video')) return; const n = S.content.shots.length + 1; shot = (shot + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; render(true) })

@@ -128,9 +128,15 @@ class Backend {
   }
 
   // Version déposée automatiquement par la session du jeu (docs/jeu.json).
-  async game () {
-    if (!this.cfg.gameUrl) return { row: null, failed: false }
-    try { const r = await this.fetch(this.cfg.gameUrl, { signal: AbortSignal.timeout(15000), cache: 'no-store' }); if (r.status === 404) return { row: null, failed: false }; if (!r.ok) throw new Error(); return { row: checkRelease(await r.json(), this.cfg.releaseRules), failed: false } } catch { return { row: null, failed: true } }
+  async game (url = this.cfg.gameUrl) {
+    if (!url) return { row: null, failed: false }
+    try { const r = await this.fetch(url, { signal: AbortSignal.timeout(15000), cache: 'no-store' }); if (r.status === 404) return { row: null, failed: false }; if (!r.ok) throw new Error(); return { row: checkRelease(await r.json(), this.cfg.releaseRules), failed: false } } catch { return { row: null, failed: true } }
+  }
+
+  // Jeu publié uniquement par son fichier (docs/ai-industry.json) : version et textes de sa page.
+  async catalogFile (url) {
+    const g = await this.game(url); if (g.failed) throw new Error('catalogue')
+    return { content: g.row?.page || {}, release: g.row, partial: false, soon: null }
   }
 
   async saveContent (data) {

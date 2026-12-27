@@ -34,6 +34,14 @@ namespace AIIndustry.Gameplay
         [SerializeField] private PlayerRig playerPrefab;
         [SerializeField] private PlayerSpaceView space;
 
+        /// <summary>Panneau F1 : présent dans l'éditeur et les versions d'essai (OUTILS_DE_TEST), absent de la version finale.</summary>
+        private static bool TestToolsEnabled =>
+#if OUTILS_DE_TEST
+            true;
+#else
+            Debug.isDebugBuild;
+#endif
+
         /// <summary>Déclenché une fois la partie prête.</summary>
         public event Action<LocalGame> Ready;
 
@@ -42,8 +50,7 @@ namespace AIIndustry.Gameplay
         private void Start()
         {
             var localPlayer = new PlayerId(0);
-            // Debug.isDebugBuild est vrai dans l'éditeur et les versions de test, faux dans la version finale.
-            var session = new GameSession(allowDebugCommands: Debug.isDebugBuild);
+            var session = new GameSession(allowDebugCommands: TestToolsEnabled);
             session.AddPlayer(localPlayer, config.StartingMoney, space.CreateDeviceDefinitions());
 
             var gateway = new LocalGameGateway(session, localPlayer);

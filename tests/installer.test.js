@@ -59,6 +59,20 @@ test('échec ou coupure pendant le remplacement : ancienne version remise', asyn
   fs.writeFileSync(path.join(w, 'journal.json'), JSON.stringify({ ops: [{ path: 'JEU.exe', put: true, had: true }, { path: 'b.pck', put: true, had: true }] }))
   assert(await i.recover(d)); assert.deepEqual(fs.readFileSync(path.join(d, 'JEU.exe')), a); assert.deepEqual(fs.readFileSync(path.join(d, 'b.pck')), b)
 })
+test('lot : beaucoup de petits fichiers rangés dans un seul, chacun ne demande que son morceau', async t => {
+  const small = Array.from({ length: 40 }, (_, i) => R(300 + i)); const gros = R(5e6); const lot = Buffer.concat(small); const d = tmp(); const seen = []
+  const srv = http.createServer((q, r) => { const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''); const b = q.url === '/lot' ? lot : gros; seen.push(q.url); const x = m ? b.subarray(+m[1], m[2] ? +m[2] + 1 : undefined) : b; r.writeHead(m ? 206 : 200); if (seen.length === 5) { r.write(x.subarray(0, 50)); return setTimeout(() => r.destroy(), 20) } r.end(x) })
+  await new Promise(x => srv.listen(0, x)); t.after(() => { srv.closeAllConnections(); srv.close() }); const u = 'http://localhost:' + srv.address().port; let o = 0
+  const files = [{ path: 'JEU.exe', size: gros.length, sha256: sha(gros), url: u + '/gros' }, ...small.map((b, i) => { const f = { path: `Data/a/b/${i}.dll`, size: b.length, sha256: sha(b), url: u + '/lot', offset: o }; o += b.length; return f })]
+  const i = mk(); let last; i.on('progress', p => { if (p.phase === 'download') { assert(p.done <= p.total); last = p.done } }); await i.install({ version: '1', exe: 'JEU.exe', files }, d)
+  small.forEach((b, k) => assert.deepEqual(fs.readFileSync(path.join(d, `Data/a/b/${k}.dll`)), b)); assert.equal(last, gros.length + lot.length)
+  assert.throws(() => checkRelease({ version: '1', exe: 'JEU.exe', files: [{ ...files[1], path: 'JEU.exe', offset: -1 }] }, { allowHttp: true }))
+  await i.uninstall(d); assert(!fs.existsSync(d), 'aucun dossier vide laissé')
+})
+test('un petit fichier introuvable : tout s’arrête, rien d’installé, le reste est gardé pour la reprise', async t => {
+  const s = await server(t); const d = tmp(); const rel = s.rel('1', { 'JEU.exe': R(4000), ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`f${i}`, R(100)])) }); const b = s.files['/1/f7']; delete s.files['/1/f7']
+  await assert.rejects(mk().install(rel, d), UserError); assert(!fs.existsSync(path.join(d, 'JEU.exe'))); s.files['/1/f7'] = b; await mk().install(rel, d); assert.equal((await readState(d)).version, '1')
+})
 test('réparer : un fichier abîmé de même taille est détecté', async t => {
   const s = await server(t); const d = tmp(); const i = mk(); const b = R(500); const rel = s.rel('1.0', { 'JEU.exe': b })
   await i.install(rel, d); fs.writeFileSync(path.join(d, 'JEU.exe'), R(500))

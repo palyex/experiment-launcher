@@ -10,6 +10,7 @@ const { EventEmitter } = require('node:events')
 
 const STATE = 'experiment-launcher.json'
 const WORK = '.experiment-maj'
+const SMALL = 4e6
 const exists = p => fsp.access(p).then(() => true, () => false)
 
 class UserError extends Error {}
@@ -32,6 +33,7 @@ function checkRelease (rel, { hosts = ['github.com'], allowHttp = false } = {}) 
     if (seen.has(k)) throw new UserError('La version publiée contient deux fois le même fichier.')
     seen.add(k)
     if (!Number.isSafeInteger(f.size) || f.size < 0 || !/^[a-f0-9]{64}$/.test(f.sha256 || '')) throw new UserError('La version publiée est incomplète.')
+    if (f.offset !== undefined && (!Number.isSafeInteger(f.offset) || f.offset < 0 || !f.size)) throw new UserError('La version publiée est incomplète.')
     let u; try { u = new URL(f.url) } catch { throw new UserError('La version publiée contient un lien invalide.') }
     if (!allowHttp && (u.protocol !== 'https:' || !hosts.includes(u.hostname))) throw new UserError('La version publiée renvoie vers un site non autorisé.')
   }
@@ -125,7 +127,7 @@ class Installer extends EventEmitter {
       if (missing > 0) throw new UserError(`Il manque ${Math.ceil(missing / 1e6)} Mo sur ce disque. Libère de la place ou choisis un autre dossier.`)
 
       const meter = { done: 0, total, t0: Date.now(), win: [] }
-      for (const f of need) await this._get(f, path.join(newDir, ...f.path.split('/')), meter, signal)
+      await this._getAll(need, newDir, meter, signal)
 
       this.emit('progress', { phase: 'apply', done: total, total })
       const gone = (state?.files || []).map(f => f.path).filter(p => !rel.files.some(f => f.path === p))
@@ -141,18 +143,36 @@ class Installer extends EventEmitter {
     } finally { this.ctrl = null }
   }
 
+  // Les gros fichiers un par un, les petits à plusieurs en même temps : un jeu peut en contenir des centaines.
+  async _getAll (need, newDir, meter, signal) {
+    const big = need.filter(f => f.size >= SMALL); const small = need.filter(f => f.size < SMALL)
+    const stop = new AbortController(); const relay = () => stop.abort(); let failed = null
+    if (signal.aborted) throw new Paused()
+    signal.addEventListener('abort', relay, { once: true })
+    const lane = async list => {
+      try { while (list.length && !stop.signal.aborted) { const f = list.shift(); await this._get(f, path.join(newDir, ...f.path.split('/')), meter, stop.signal) } } catch (e) { if (!stop.signal.aborted) failed = e; stop.abort() }
+    }
+    await Promise.all([lane(big), ...Array.from({ length: 6 }, () => lane(small))])
+    signal.removeEventListener('abort', relay)
+    if (signal.aborted) throw new Paused()
+    if (failed) throw failed
+  }
+
   async _get (f, dest, meter, signal) {
     await fsp.mkdir(path.dirname(dest), { recursive: true })
-    const base = meter.done
+    let counted = 0; const count = n => { meter.done += n - counted; counted = n }
+    // `offset` : le fichier est rangé dans un lot, on ne demande que son morceau.
+    const packed = f.offset !== undefined
     for (let attempt = 0; ; attempt++) {
       try {
         let have = (await fsp.stat(dest).catch(() => null))?.size || 0
         if (have > f.size) { await fsp.rm(dest); have = 0 }
         const h = crypto.createHash('sha256')
         if (have) for await (const c of fs.createReadStream(dest, { highWaterMark: 1 << 20 })) { if (signal.aborted) throw new Paused(); h.update(c) }
-        meter.done = base + have
+        count(have)
         if (have < f.size) {
-          const r = await this.fetch(f.url, { headers: have ? { Range: `bytes=${have}-` } : {}, signal, redirect: 'follow' })
+          const r = await this.fetch(f.url, { headers: packed ? { Range: `bytes=${f.offset + have}-${f.offset + f.size - 1}` } : have ? { Range: `bytes=${have}-` } : {}, signal, redirect: 'follow' })
+          if (packed && r.status === 200) { await r.body?.cancel(); throw new Error('lot non découpé') }
           if (have && r.status === 200) { await fsp.rm(dest); await r.body?.cancel(); throw new Error('reprise impossible') }
           if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status })
           const out = await fsp.open(dest, 'a')
@@ -169,14 +189,14 @@ class Installer extends EventEmitter {
                 have += value.length
                 if (have > f.size) throw new Error('fichier trop grand')
                 h.update(value); await out.write(value)
-                meter.done += value.length; this._tick(meter)
+                count(have); this._tick(meter)
               }
             } finally { clearTimeout(idle.t); reader.cancel().catch(() => {}) }
           } finally { await out.close() }
         }
         if (have !== f.size) throw new Error('fichier incomplet')
         if (h.digest('hex') !== f.sha256) { await fsp.rm(dest, { force: true }); throw new Error('empreinte différente') }
-        meter.done = base + f.size
+        count(f.size)
         return
       } catch (e) {
         if (signal.aborted || e instanceof Paused) throw new Paused()
@@ -218,10 +238,11 @@ class Installer extends EventEmitter {
     const st = await readState(dir)
     if (!st) throw new UserError('Le jeu n’est pas installé dans ce dossier.')
     for (const f of st.files) await fsp.rm(safeJoin(dir, f.path), { force: true })
-    for (const d of new Set(st.files.map(f => path.dirname(f.path)).filter(d => d !== '.'))) await fsp.rmdir(path.join(dir, d)).catch(() => {})
+    const dirs = new Set(); for (const f of st.files) for (let d = path.posix.dirname(f.path); d !== '.'; d = path.posix.dirname(d)) dirs.add(d)
+    for (const d of [...dirs].sort((a, b) => b.length - a.length)) await fsp.rmdir(path.join(dir, d)).catch(() => {})
     await fsp.rm(path.join(dir, WORK), { recursive: true, force: true })
     await fsp.rm(path.join(dir, STATE), { force: true })
     await fsp.rmdir(dir).catch(() => {}) // reste en place s'il contient autre chose
   }
 }
-module.exports = { Installer, UserError, Paused, readState, checkRelease, hashFile, safeJoin, STATE, WORK }
+module.exports = { Installer, UserError, Paused, readState, checkRelease, hashFile, safeJoin, STATE, WORK, SMALL }

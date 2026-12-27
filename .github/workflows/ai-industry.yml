@@ -1,0 +1,52 @@
+name: Publication d'AI INDUSTRY
+# Se lance quand outils/envoyer-jeu.js (JEU=ai-industry) a déposé une version complète sur une branche ai-industry-<version>.
+on:
+  push: { branches: ['ai-industry-*'], paths: ['envoi/version.json'] }
+permissions: { contents: read }
+concurrency: { group: ai-industry, cancel-in-progress: true }
+jobs:
+  envoyer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: main, path: principal }
+      - name: Vérifier et envoyer les fichiers
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: node outils/publier-jeu.js principal/docs/ai-industry.json "$RUNNER_TEMP/ai-industry.json"
+      - uses: actions/upload-artifact@v4
+        with: { name: manifeste, path: "${{ runner.temp }}/ai-industry.json" }
+  essai:
+    needs: envoyer
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: manifeste, path: manifeste }
+      - run: node tests/verif-ai-industry.js manifeste/ai-industry.json "$env:RUNNER_TEMP\AI INDUSTRY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: essai-windows
+          if-no-files-found: ignore
+          path: |
+            ecran.jpg
+            joueur.log
+  montrer: # seulement si le jeu s'est installé et lancé sous Windows
+    needs: essai
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/download-artifact@v4
+        with: { name: manifeste, path: "${{ runner.temp }}/m" }
+      - run: |
+          V=$(node -p "require('$RUNNER_TEMP/m/ai-industry.json').version")
+          git config user.name "Publication du jeu"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ok=; for i in 1 2 3 4 5; do git fetch -q origin main; git reset -q --hard origin/main; cp "$RUNNER_TEMP/m/ai-industry.json" docs/ai-industry.json; git add docs/ai-industry.json; git commit -qm "AI INDUSTRY $V dans le launcher"; if git push -q origin HEAD:main; then ok=1; break; fi; sleep 3; done; [ "$ok" ]
+          git push -q origin --delete "$GITHUB_REF"
