@@ -9,14 +9,35 @@ const { hashFile } = require('./installer')
 const TEST = !app.isPackaged && process.env.XL_TEST ? JSON.parse(process.env.XL_TEST) : null
 const cfg = { ...require('./config.json'), ...(TEST?.cfg || {}) }
 // Le launcher s'appelait Experiment Launcher : on garde son dossier, donc la session, les réglages et les jeux de chacun.
-app.setPath('userData', TEST?.userData || path.join(app.getPath('appData'), 'Experiment Launcher'))
+// Sur un PC neuf ce dossier n'existe pas encore : sans lui, le verrou d'ouverture échoue et le launcher se fermait aussitôt.
+const donnees = TEST?.userData || path.join(app.getPath('appData'), 'Experiment Launcher')
+fs.mkdirSync(donnees, { recursive: true }); app.setPath('userData', donnees)
 app.setAppUserModelId('com.experimentlauncher.app')
 protocol.registerSchemesAsPrivileged([{ scheme: 'media', privileges: { standard: true, secure: true, stream: true } }])
-if (!app.requestSingleInstanceLock()) app.quit()
+const seul = process.argv.includes('--sans-verrou') || app.requestSingleInstanceLock({ t: Date.now() }); const premier = seul
 
 const U = (...p) => path.join(app.getPath('userData'), ...p)
 const readJ = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return d } }
 const writeJ = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(v)); fs.renameSync(f + '.tmp', f) }
+// Démarrage : si la dernière ouverture n'a jamais montré la fenêtre, on recommence sans la carte graphique.
+const journal = m => { try { fs.mkdirSync(U(), { recursive: true }); const f = U('demarrage.log'); if (fs.existsSync(f) && fs.statSync(f).size > 200000) fs.rmSync(f); fs.appendFileSync(f, `${new Date().toISOString()} ${app.getVersion()} ${m?.stack || m}\n`) } catch {} }
+const avant = readJ(U('demarrage.json'), null); const memeVersion = avant?.version === app.getVersion()
+const sansGpu = !!memeVersion && (avant.sansGpu || avant.etat === 'essai')
+const demarrage = etat => { try { writeJ(U('demarrage.json'), { version: app.getVersion(), etat, sansGpu }) } catch (e) { journal(e) } }
+if (premier) { if (sansGpu) app.disableHardwareAcceleration(); demarrage('essai'); journal(`ouverture ${process.platform} ${require('node:os').release()}${sansGpu ? ', sans carte graphique' : ''}`) }
+// Un VYRA (ou un ancien Experiment Launcher) tourne déjà. S'il répond, il montre sa fenêtre ; sinon on propose de le débloquer. Jamais de fermeture muette.
+async function dejaOuvert () {
+  const t = Date.now(); journal('déjà ouvert ailleurs')
+  while (Date.now() - t < 5000) { await new Promise(resolve => setTimeout(resolve, 250)); if ((fs.statSync(U('reponse'), { throwIfNoEntry: false })?.mtimeMs || 0) > t - 3000) return app.exit(0) }
+  journal('aucune réponse de l’autre launcher')
+  const r = TEST ? { response: 0 } : await dialog.showMessageBox({ type: 'warning', title: 'VYRA', buttons: ['Débloquer et ouvrir', 'Annuler'], defaultId: 0, cancelId: 1, message: 'VYRA est resté bloqué en arrière-plan', detail: 'Une ancienne fenêtre du launcher ne répond plus. VYRA peut la fermer et se rouvrir.' })
+  if (r.response === 0) {
+    if (process.platform === 'win32') for (const n of ['Experiment Launcher.exe', 'VYRA.exe']) await new Promise(resolve => spawn('taskkill', ['/F', '/IM', n, '/FI', `PID ne ${process.pid}`, '/FI', `USERNAME eq ${process.env.USERNAME}`], { windowsHide: true, stdio: 'ignore' }).once('exit', resolve).once('error', resolve))
+    app.relaunch({ args: process.argv.slice(1).filter(a => a !== '--sans-verrou').concat('--sans-verrou') })
+  }
+  app.exit(0)
+}
+app.on('child-process-gone', (_e, d) => journal(`processus ${d.type} arrêté : ${d.reason} ${d.exitCode}`))
 const secret = name => ({
   load () { try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(U(name)))) } catch { return null } },
   save (v) { if (safeStorage.isEncryptionAvailable()) { fs.mkdirSync(U(), { recursive: true }); fs.writeFileSync(U(name), safeStorage.encryptString(JSON.stringify(v))) } },
@@ -197,6 +218,7 @@ ipcMain.handle('api', async (e, name, arg, jeu = 'experiment09') => {
 })
 
 app.whenReady().then(async () => {
+  if (!premier) return dejaOuvert()
   if (TEST) safeStorage.setUsePlainTextEncryption?.(true)
   const base = path.join(process.env.LOCALAPPDATA || app.getPath('home'), 'Experiment Games')
   settings = { ...readJ(U('settings.json'), {}), ...(TEST?.settings || {}) }
@@ -207,7 +229,11 @@ app.whenReady().then(async () => {
   protocol.handle('media', serveMedia)
   session.defaultSession.setPermissionRequestHandler((_wc, p, cb) => cb(p === 'fullscreen'))
   win = new BrowserWindow({ width: 1280, height: 760, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#050102', title: 'VYRA', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } })
-  win.once('ready-to-show', () => { win.show(); if (before && before !== app.getVersion()) setTimeout(() => say(`Launcher mis à jour, version ${app.getVersion()}.`), 1500) })
+  let vue = false; const montrer = raison => { if (vue || win.isDestroyed()) return; vue = true; win.show(); journal(`fenêtre affichée (${raison})`) }
+  const secours = setTimeout(() => montrer('sans attendre la page'), 6000) // jamais de launcher ouvert mais invisible
+  let relances = 0; win.webContents.on('render-process-gone', (_e, d) => { journal(`page arrêtée : ${d.reason} ${d.exitCode}`); if (relances++ < 2 && !win.isDestroyed()) win.reload() })
+  win.webContents.on('did-fail-load', (_e, c, t) => journal(`page non chargée : ${c} ${t}`))
+  win.once('ready-to-show', () => { clearTimeout(secours); montrer('prête'); demarrage('ok'); if (before && before !== app.getVersion()) setTimeout(() => say(`Launcher mis à jour, version ${app.getVersion()}.`), 1500) })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault())
   win.on('close', () => { for (const g of tous) if (g.installer.busy) g.installer.pause() })
   win.loadURL(pathToFileURL(path.join(__dirname, '../ui/index.html')).href)
@@ -227,6 +253,9 @@ app.whenReady().then(async () => {
     updater.on('update-downloaded', i => lu(i.version, { ready: true })); updater.on('error', () => { if (S.launcherUpdate && !S.launcherUpdate.ready) { S.launcherUpdate = null; push() } })
     updater.checkForUpdates().catch(() => {}); setInterval(() => { if (!S.launcherUpdate) updater.checkForUpdates().catch(() => {}) }, 15 * 60000)
   }
+}).catch(e => {
+  journal(e); if (win && !win.isDestroyed() && win.isVisible()) return
+  dialog.showErrorBox('VYRA n’a pas pu démarrer', `${e?.message || e}\n\nEnvoie une photo de ce message. Détails : ${U('demarrage.log')}`); app.exit(1)
 })
-app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus() })
+app.on('second-instance', () => { try { fs.writeFileSync(U('reponse'), '') } catch {} if (!win) return; if (win.isDestroyed()) { app.relaunch(); app.exit(0); return } if (win.isMinimized()) win.restore(); win.show(); win.focus() })
 app.on('window-all-closed', () => app.quit())
