@@ -53,8 +53,15 @@ namespace AIIndustry.Core
         {
             Balance += amount;
             var transaction = new Transaction(amount, Balance, reason);
-            if (_history.Count == MaxHistory) _history.RemoveAt(0);
-            _history.Add(transaction);
+            // Les IA paient chaque seconde : leurs gains à la suite ne font qu'une ligne.
+            int last = _history.Count - 1;
+            if (reason == TransactionReason.AiRevenue && last >= 0 && _history[last].Reason == reason)
+                _history[last] = new Transaction(_history[last].Amount + amount, Balance, reason);
+            else
+            {
+                if (_history.Count == MaxHistory) _history.RemoveAt(0);
+                _history.Add(transaction);
+            }
             Changed?.Invoke(transaction);
         }
     }

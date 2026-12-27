@@ -9,7 +9,7 @@ namespace AIIndustry.Core
         Refund = 3,
         /// <summary>Données d'entraînement.</summary>
         TrainingData = 4,
-        /// <summary>Revenus des IA publiées.</summary>
+        /// <summary>Revenus des IA, en entraînement ou publiées.</summary>
         AiRevenue = 5,
         ElectricityBill = 6,
         /// <summary>Augmentation de la puissance électrique.</summary>

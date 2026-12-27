@@ -10,6 +10,12 @@ namespace AIIndustry.Tests
         private static readonly PlayerId Alice = new PlayerId(1);
         private static readonly PlayerId Bob = new PlayerId(2);
         private static readonly string[] Starter = { "boitier-compact", "alimentation-400", "carte-mere-a4", "processeur-4", "refroidisseur-s", "memoire-ddr4-8", "stockage-256" };
+        private static readonly string[] Cords = { "cordon-3", "reseau-5" };
+        private static readonly Placement Corner = new Placement(1, 0, 1, 30), Far = new Placement(-2, 0, -1.8, 0);
+        private static readonly SpaceLayout Room = new SpaceLayout(4.4, 3.8, new[]
+        {
+            new SocketDefinition("mur", SocketKind.Power, 2.2, 0.3, 1), new SocketDefinition("mur-2", SocketKind.Power, 0, 0.3, 1.9), new SocketDefinition("box", SocketKind.Network, 1.8, 0.8, 0.4)
+        });
 
         private GameSession _session;
         private PlayerProfile _alice;
@@ -21,26 +27,43 @@ namespace AIIndustry.Tests
         private void Start(long euros, PlayerSave save = null, int level = 13)
         {
             _session = new GameSession(false);
-            _alice = _session.AddPlayer(Alice, Money.FromEuros(euros), new DeviceDefinition[0], save ?? new PlayerSave { moneyCents = euros * 100, experience = 60L * level * (level - 1) });
+            _alice = _session.AddPlayer(Alice, Money.FromEuros(euros), new DeviceDefinition[0], save ?? new PlayerSave { moneyCents = euros * 100, experience = 60L * level * (level - 1) }, Room);
             _session.AddPlayer(Bob, Money.FromEuros(500), new DeviceDefinition[0]);
         }
 
         private RejectionReason Do(IGameCommand command) => _session.Execute(Alice, command).Reason;
         private void Ok(IGameCommand command) => Assert.AreEqual(RejectionReason.None, Do(command), command.GetType().Name);
 
-        /// <summary>Achète des produits, attend la livraison et range le contenu des cartons.</summary>
+        /// <summary>Achète des produits, les fait livrer, les déballe, jette les cartons et range tout dans l'armoire.</summary>
         private void Buy(params string[] products)
         {
             Ok(new OrderCommand(products));
             _session.Advance(PlayerHardware.DeliverySeconds);
             Ok(new PickUpParcelsCommand());
-            Ok(new UnpackCarriedCommand());
+            Unpack();
         }
 
+        private void Unpack()
+        {
+            while (_alice.Hardware.CarriedCount > 0) Ok(new PlaceHeldCommand(Corner));
+            foreach (IReadOnlyHardwareItem item in _alice.Hardware.Items.Where(item => item.Place == ItemPlace.Boxed).ToArray())
+            {
+                Ok(new OpenBoxCommand(item.Id));
+                Ok(new StoreHeldCommand());
+            }
+            foreach (IReadOnlyEmptyBox box in _alice.Hardware.EmptyBoxes.ToArray()) Ok(new TakeEmptyBoxCommand(box.Id));
+            Ok(new ThrowBoxesCommand());
+        }
+
+        /// <summary>Prend la pièce et la monte. Refusée, elle retourne dans l'armoire.</summary>
         private RejectionReason TryInstall(string product)
         {
             if (Stored(product) == null) Buy(product);
-            return Do(new InstallItemCommand(Stored(product).Id));
+            Ok(new TakeItemCommand(Stored(product).Id));
+            bool isCase = _alice.Hardware.Held.Product.Category == ComponentCategory.Case && _alice.Hardware.Computer.Installed(ComponentCategory.Case) == null;
+            RejectionReason reason = Do(isCase ? new PlaceHeldCommand(Corner) : (IGameCommand)new InstallHeldCommand());
+            if (reason != RejectionReason.None) Ok(new StoreHeldCommand());
+            return reason;
         }
 
         private IReadOnlyHardwareItem Stored(string product) => _alice.Hardware.Items.FirstOrDefault(item => item.Place == ItemPlace.Stored && item.Product.Id == product);
@@ -64,9 +87,13 @@ namespace AIIndustry.Tests
             ProductKit kit = ProductKit.All[0];
             Assert.AreEqual(Money.FromEuros(100), kit.Price);
             Build(kit.ProductIds.ToArray());
+            Assert.AreEqual(RejectionReason.MissingPowerCord, Do(new ToggleComputerCommand()), "Sans câble d'alimentation, rien ne s'allume.");
+            Build("cordon-3");
+            Assert.AreEqual(RejectionReason.MissingNetworkCable, Do(new ToggleComputerCommand()));
+            Build("reseau-5");
             Ok(new ToggleComputerCommand());
             Assert.IsTrue(_alice.Hardware.HasBuiltComputer);
-            Assert.AreEqual(Money.FromEuros(400), _alice.Wallet.Balance);
+            Assert.AreEqual(Money.FromEuros(380), _alice.Wallet.Balance);
 
             Buy("graphique-2");
             Assert.AreEqual(RejectionReason.ComputerRunning, TryInstall("graphique-2"), "On ne monte rien dans une machine allumée.");
@@ -84,8 +111,8 @@ namespace AIIndustry.Tests
             {
                 Start(20000);
                 Assert.AreEqual(kit.ProductIds.Count, kit.Products.Count(), $"{kit.Name} : un produit n'existe pas.");
-                Assert.LessOrEqual(kit.ProductIds.Count, PlayerHardware.ParcelSlots);
-                Build(kit.ProductIds.ToArray());
+                Assert.LessOrEqual(kit.ProductIds.Count + Cords.Length, PlayerHardware.ParcelSlots, "Un kit et ses câbles tiennent dans une livraison.");
+                Build(kit.ProductIds.Concat(Cords).ToArray());
                 CollectionAssert.IsEmpty(_alice.Hardware.Computer.FindFaults(), kit.Name);
                 Ok(new ToggleComputerCommand());
             }
@@ -136,30 +163,119 @@ namespace AIIndustry.Tests
         }
 
         [Test]
-        public void On_ramasse_et_on_deballe_tout_dun_coup()
+        public void On_porte_plusieurs_cartons_puis_on_les_ouvre_un_par_un()
         {
             Assert.AreEqual(RejectionReason.UnknownItem, Do(new PickUpParcelsCommand()));
-            Assert.AreEqual(RejectionReason.HandsEmpty, Do(new UnpackCarriedCommand()));
+            Assert.AreEqual(RejectionReason.HandsEmpty, Do(new PlaceHeldCommand(Corner)));
             Ok(new OrderCommand("stockage-256", "memoire-ddr4-8", "processeur-4"));
             _session.Advance(PlayerHardware.DeliverySeconds);
-            Assert.AreEqual(RejectionReason.UnknownItem, Do(new InstallItemCommand(_alice.Hardware.Items[0].Id)), "Une pièce encore dans son carton ne se monte pas.");
             Ok(new PickUpParcelsCommand());
             Assert.AreEqual(3, _alice.Hardware.CarriedCount);
-            Ok(new UnpackCarriedCommand());
-            Assert.AreEqual(3, _alice.Hardware.Items.Count(item => item.Place == ItemPlace.Stored));
+            Assert.AreEqual(RejectionReason.HandsEmpty, Do(new InstallHeldCommand()), "Une pièce encore dans son carton ne se monte pas.");
+            Ok(new PlaceHeldCommand(Corner));
+            IReadOnlyHardwareItem first = _alice.Hardware.Items[0];
+            Assert.AreEqual(ItemPlace.Boxed, first.Place);
+            Assert.AreEqual(RejectionReason.HandsFull, Do(new OpenBoxCommand(first.Id)), "On n'ouvre pas un carton les bras chargés.");
+            Ok(new PlaceHeldCommand(Corner));
+            Ok(new PlaceHeldCommand(Corner));
+            Ok(new OpenBoxCommand(first.Id));
+            Assert.AreSame(first, _alice.Hardware.Held);
+            Assert.AreEqual(RejectionReason.HandsFull, Do(new OpenBoxCommand(_alice.Hardware.Items[1].Id)));
+            Ok(new PlaceHeldCommand(Corner));
+            Assert.AreEqual(ItemPlace.Loose, first.Place);
+            Ok(new TakeItemCommand(first.Id));
+            Assert.AreEqual(HandsContent.Part, _alice.Hardware.Hands);
         }
 
         [Test]
-        public void Une_armoire_pleine_laisse_le_reste_dans_les_bras()
+        public void Les_cartons_vides_restent_la_jusqua_la_poubelle()
         {
-            while (_alice.Hardware.Items.Count < PlayerHardware.StorageSlots - 4) Buy(Enumerable.Repeat("refroidisseur-xs", PlayerHardware.ParcelSlots).ToArray());
-            Ok(new OrderCommand(Enumerable.Repeat("refroidisseur-xs", PlayerHardware.ParcelSlots).ToArray()));
+            Ok(new OrderCommand("stockage-256", "memoire-ddr4-8"));
             _session.Advance(PlayerHardware.DeliverySeconds);
             Ok(new PickUpParcelsCommand());
-            Ok(new UnpackCarriedCommand());
-            Assert.AreEqual(PlayerHardware.StorageSlots, _alice.Hardware.Items.Count(item => item.Place == ItemPlace.Stored));
-            Assert.AreEqual(5, _alice.Hardware.CarriedCount);
-            Assert.AreEqual(RejectionReason.StorageFull, Do(new UnpackCarriedCommand()));
+            Ok(new PlaceHeldCommand(Corner));
+            Ok(new PlaceHeldCommand(Corner));
+            foreach (IReadOnlyHardwareItem item in _alice.Hardware.Items.ToArray())
+            {
+                Ok(new OpenBoxCommand(item.Id));
+                Ok(new StoreHeldCommand());
+            }
+            Assert.AreEqual(2, _alice.Hardware.EmptyBoxes.Count);
+            Assert.AreEqual(RejectionReason.NothingToThrow, Do(new ThrowBoxesCommand()));
+            foreach (IReadOnlyEmptyBox box in _alice.Hardware.EmptyBoxes) Ok(new TakeEmptyBoxCommand(box.Id));
+            Assert.AreEqual(RejectionReason.HandsFull, Do(new TakeItemCommand(_alice.Hardware.Items[0].Id)));
+            Ok(new ThrowBoxesCommand());
+            Assert.AreEqual(0, _alice.Hardware.EmptyBoxes.Count);
+            Assert.AreEqual(HandsContent.Empty, _alice.Hardware.Hands);
+        }
+
+        [Test]
+        public void Rien_ne_se_pose_hors_de_chez_soi()
+        {
+            Buy("boitier-compact");
+            Ok(new TakeItemCommand(Stored("boitier-compact").Id));
+            foreach (Placement place in new[] { new Placement(3, 0, 0, 0), new Placement(0, 0, -5, 0), new Placement(0, 2.2, 0, 0), new Placement(double.NaN, 0, 0, 0), new Placement(0, 0, 0, double.PositiveInfinity) })
+                Assert.AreEqual(RejectionReason.OutsideSpace, Do(new PlaceHeldCommand(place)));
+            Ok(new PlaceHeldCommand(Far));
+            Assert.AreEqual(Far.X, _alice.Hardware.ComputerPlacement.X);
+            Assert.IsNotNull(_alice.Hardware.Computer.Installed(ComponentCategory.Case), "Un boîtier posé devient la machine.");
+        }
+
+        [Test]
+        public void Les_cables_demandent_une_prise_assez_proche()
+        {
+            Build(Starter);
+            Buy("cordon-2", "reseau-2");
+            Ok(new LiftComputerCommand());
+            Assert.AreEqual(RejectionReason.HandsFull, Do(new ToggleComputerCommand()), "On n'allume pas un PC que l'on porte.");
+            Ok(new PlaceHeldCommand(Far));
+            Assert.AreEqual(RejectionReason.NoSocketInReach, TryInstall("cordon-2"));
+            Assert.AreEqual(RejectionReason.NoSocketInReach, TryInstall("reseau-2"));
+            Ok(new LiftComputerCommand());
+            Ok(new PlaceHeldCommand(Corner));
+            Assert.AreEqual(RejectionReason.None, TryInstall("cordon-2"));
+            Assert.AreEqual("mur", _alice.Hardware.Computer.PluggedInto(ComponentCategory.PowerCord), "La prise la plus proche est choisie.");
+            Assert.AreEqual(RejectionReason.None, TryInstall("reseau-2"));
+            Ok(new ToggleComputerCommand());
+            Assert.AreEqual(RejectionReason.ComputerRunning, Do(new LiftComputerCommand()));
+            Ok(new ToggleComputerCommand());
+        }
+
+        [Test]
+        public void Deplacer_le_PC_debranche_ses_cables()
+        {
+            Build(Starter.Concat(Cords).ToArray());
+            Ok(new LiftComputerCommand());
+            Ok(new PlaceHeldCommand(new Placement(0.5, 0, 0.5, 0)));
+            Assert.AreEqual(RejectionReason.CordUnplugged, Do(new ToggleComputerCommand()));
+            Ok(new PlugComputerCommand());
+            Ok(new PlugComputerCommand());
+            Assert.AreEqual(RejectionReason.NothingToConnect, Do(new PlugComputerCommand()));
+            Ok(new ToggleComputerCommand());
+        }
+
+        [Test]
+        public void On_choisit_sa_prise()
+        {
+            Build(Starter);
+            Buy("cordon-3");
+            Ok(new TakeItemCommand(Stored("cordon-3").Id));
+            Assert.AreEqual(RejectionReason.NoSocketInReach, Do(new InstallHeldCommand("box")), "Un câble électrique n'entre pas dans la box.");
+            Ok(new InstallHeldCommand("mur-2"));
+            Assert.AreEqual("mur-2", _alice.Hardware.Computer.PluggedInto(ComponentCategory.PowerCord));
+        }
+
+        [Test]
+        public void Une_armoire_pleine_refuse_la_piece()
+        {
+            while (_alice.Hardware.Items.Count < PlayerHardware.StorageSlots) Buy(Enumerable.Repeat("refroidisseur-xs", 10).ToArray());
+            Ok(new OrderCommand("refroidisseur-xs"));
+            _session.Advance(PlayerHardware.DeliverySeconds);
+            Ok(new PickUpParcelsCommand());
+            Ok(new PlaceHeldCommand(Corner));
+            Ok(new OpenBoxCommand(_alice.Hardware.Items.Last().Id));
+            Assert.AreEqual(RejectionReason.StorageFull, Do(new StoreHeldCommand()));
+            Assert.IsNotNull(_alice.Hardware.Held);
         }
 
         [Test]
@@ -170,7 +286,7 @@ namespace AIIndustry.Tests
             Assert.AreEqual(RejectionReason.UnknownItem, Do(new ReturnProductCommand(id)), "Il faut d'abord le déballer.");
             _session.Advance(PlayerHardware.DeliverySeconds);
             Ok(new PickUpParcelsCommand());
-            Ok(new UnpackCarriedCommand());
+            Unpack();
             Ok(new ReturnProductCommand(id));
             Assert.AreEqual(Money.FromEuros(5000), _alice.Wallet.Balance);
             Assert.AreEqual(RejectionReason.UnknownItem, Do(new ReturnProductCommand(id)));
@@ -182,7 +298,7 @@ namespace AIIndustry.Tests
         {
             Buy("boitier-compact");
             int id = _alice.Hardware.Items[0].Id;
-            Assert.AreEqual(RejectionReason.UnknownItem, _session.Execute(Bob, new InstallItemCommand(id)).Reason);
+            Assert.AreEqual(RejectionReason.UnknownItem, _session.Execute(Bob, new TakeItemCommand(id)).Reason);
             Assert.AreEqual(RejectionReason.UnknownItem, _session.Execute(Bob, new ReturnProductCommand(id)).Reason);
         }
 
@@ -217,7 +333,7 @@ namespace AIIndustry.Tests
                 Assert.AreEqual(RejectionReason.None, TryInstall(step.Key));
                 Assert.AreEqual(step.Value, Do(new ToggleComputerCommand()), step.Key);
             }
-            Build("graphique-24");
+            Build("graphique-24", "cordon-3", "reseau-5");
             CollectionAssert.AreEqual(new[] { RejectionReason.CoolerTooWeak, RejectionReason.PowerSupplyTooWeak }, _alice.Hardware.Computer.FindFaults());
         }
 
@@ -230,7 +346,9 @@ namespace AIIndustry.Tests
             Assert.AreEqual(RejectionReason.BlockedByAnotherPart, Do(new RemoveComponentCommand(ComponentCategory.Processor)));
             Ok(new RemoveComponentCommand(ComponentCategory.PowerSupply));
             Assert.IsFalse(_alice.Hardware.Computer.IsConnected(CableKind.Motherboard));
-            Assert.AreEqual(ItemPlace.Stored, _alice.Hardware.Items.Single(item => item.Product.Category == ComponentCategory.PowerSupply).Place);
+            Assert.AreEqual(ComponentCategory.PowerSupply, _alice.Hardware.Held.Product.Category, "La pièce démontée passe dans la main.");
+            Assert.AreEqual(RejectionReason.HandsFull, Do(new RemoveComponentCommand(ComponentCategory.Memory)));
+            Ok(new StoreHeldCommand());
             Assert.AreEqual(RejectionReason.None, TryInstall("alimentation-400"));
             Assert.AreEqual(RejectionReason.CableMissing, Do(new ToggleComputerCommand()));
         }
@@ -238,9 +356,16 @@ namespace AIIndustry.Tests
         [Test]
         public void La_sauvegarde_redonne_exactement_la_meme_partie()
         {
-            Build(Starter);
+            Build(Starter.Concat(Cords).ToArray());
             Ok(new ToggleComputerCommand());
             Buy("graphique-4");
+            Ok(new OrderCommand("memoire-ddr4-8", "memoire-ddr4-8"));
+            _session.Advance(PlayerHardware.DeliverySeconds);
+            Ok(new PickUpParcelsCommand());
+            Ok(new PlaceHeldCommand(Far));
+            Ok(new PlaceHeldCommand(Corner));
+            Ok(new OpenBoxCommand(_alice.Hardware.Items.Last().Id));
+            Ok(new PlaceHeldCommand(Far));
             Ok(new OrderCommand("stockage-1000"));
             _session.Advance(PlayerHardware.DeliverySeconds);
             Ok(new PickUpParcelsCommand());
@@ -253,9 +378,26 @@ namespace AIIndustry.Tests
             Assert.AreEqual(balance, _alice.Wallet.Balance);
             Assert.IsTrue(_alice.Hardware.Computer.IsRunning);
             Assert.IsTrue(_alice.Hardware.HasBuiltComputer);
+            Assert.AreEqual(Corner.X, _alice.Hardware.ComputerPlacement.X);
+            Assert.AreEqual("mur", _alice.Hardware.Computer.PluggedInto(ComponentCategory.PowerCord));
+            Assert.AreEqual(Far.X, _alice.Hardware.Items.Single(item => item.Place == ItemPlace.Boxed).Placement.X);
+            Assert.AreEqual(Far.Z, _alice.Hardware.Items.Single(item => item.Place == ItemPlace.Loose).Placement.Z);
+            Assert.AreEqual(Corner.X, _alice.Hardware.EmptyBoxes.Single().Placement.X);
             Assert.AreEqual("stockage-1000", _alice.Hardware.Items.Single(item => item.Place == ItemPlace.Carried).Product.Id);
             Assert.AreEqual("graphique-4", _alice.Hardware.Items.Single(item => item.Place == ItemPlace.Stored).Product.Id);
             Assert.AreEqual(PlayerHardware.DeliverySeconds - 3, _alice.Hardware.Items.Single(item => item.Place == ItemPlace.InTransit).SecondsLeft, 0.001);
+        }
+
+        /// <summary>Avant la 0.5.0, le PC était sur un établi et n'avait besoin ni de câble d'alimentation ni d'internet.</summary>
+        [Test]
+        public void Une_partie_dune_version_precedente_garde_son_PC_et_recoit_ses_cables()
+        {
+            var save = new PlayerSave { moneyCents = 1000, hardware = new HardwareSave { cables = 2, running = true, hasBuilt = true } };
+            foreach (string id in Starter) save.hardware.items.Add(new ItemSave { product = id, place = (int)ItemPlace.Installed });
+            Start(10, save);
+            Assert.IsTrue(_alice.Hardware.Computer.IsRunning);
+            Assert.IsNotNull(_alice.Hardware.Computer.Installed(ComponentCategory.NetworkCable));
+            Assert.AreEqual(Money.FromEuros(10), _alice.Wallet.Balance);
         }
 
         [Test]
@@ -267,12 +409,18 @@ namespace AIIndustry.Tests
             save.hardware.items.Add(null);
             save.hardware.items.Add(new ItemSave { product = "stockage-256", place = 42 });
             for (int i = 0; i < 2; i++) save.hardware.items.Add(new ItemSave { product = "stockage-256", place = (int)ItemPlace.Carried });
-            for (int i = 0; i < 12; i++) save.hardware.items.Add(new ItemSave { product = "stockage-256", place = (int)ItemPlace.Parcel, slot = 3 });
+            for (int i = 0; i < 15; i++) save.hardware.items.Add(new ItemSave { product = "stockage-256", place = (int)ItemPlace.Parcel, slot = 3 });
+            for (int i = 0; i < 3; i++) save.hardware.items.Add(new ItemSave { product = "stockage-256", place = (int)ItemPlace.Held });
+            save.hardware.items.Add(new ItemSave { product = "stockage-256", place = (int)ItemPlace.Loose, at = new PlacementSave { x = 500 } });
+            save.hardware.emptyBoxes.Add(null);
+            save.hardware.emptyBoxes.Add(new EmptyBoxSave { content = 999 });
 
             Start(500, save);
             Assert.AreEqual(Money.Zero, _alice.Wallet.Balance);
             Assert.IsFalse(_alice.Hardware.Computer.IsRunning);
             Assert.IsNull(_alice.Hardware.Computer.Installed(ComponentCategory.Processor));
+            Assert.LessOrEqual(_alice.Hardware.Items.Count(item => item.Place == ItemPlace.Held), 1);
+            Assert.IsFalse(_alice.Hardware.Items.Any(item => item.Place == ItemPlace.Loose));
             Assert.LessOrEqual(_alice.Hardware.CarriedCount, PlayerHardware.ParcelSlots);
             CollectionAssert.AllItemsAreUnique(_alice.Hardware.Items.Where(item => item.Place == ItemPlace.Parcel).Select(item => item.ParcelSlot));
         }
@@ -283,7 +431,7 @@ namespace AIIndustry.Tests
             CollectionAssert.AllItemsAreUnique(ProductCatalog.All.Select(product => product.Id));
             foreach (ComponentCategory category in System.Enum.GetValues(typeof(ComponentCategory)))
                 Assert.IsTrue(ProductCatalog.All.Any(product => product.Category == category), category.ToString());
-            Build("boitier-standard", "alimentation-1000", "carte-mere-b5", "processeur-12", "refroidisseur-l", "memoire-ddr5-32", "stockage-1000", "graphique-24");
+            Build("boitier-standard", "alimentation-1000", "carte-mere-b5", "processeur-12", "refroidisseur-l", "memoire-ddr5-32", "stockage-1000", "graphique-24", "cordon-2", "reseau-2");
             Ok(new ToggleComputerCommand());
         }
     }

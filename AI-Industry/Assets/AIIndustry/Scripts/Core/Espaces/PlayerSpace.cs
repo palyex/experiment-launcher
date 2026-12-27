@@ -9,7 +9,7 @@ namespace AIIndustry.Core
 
         IEnumerable<DeviceDefinition> Devices { get; }
 
-        /// <summary>Watts consommés par les appareils en marche, sans compter le PC de l'établi.</summary>
+        /// <summary>Watts consommés par les appareils en marche, sans compter le PC.</summary>
         int WattsUsed { get; }
     }
 

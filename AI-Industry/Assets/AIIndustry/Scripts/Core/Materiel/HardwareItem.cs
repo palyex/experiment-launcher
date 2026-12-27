@@ -8,10 +8,16 @@ namespace AIIndustry.Core
         Parcel,
         /// <summary>Encore emballé, dans les bras du joueur : il porte tous ses cartons en une fois.</summary>
         Carried,
-        /// <summary>Déballé et rangé : prêt à être monté.</summary>
+        /// <summary>Déballé et rangé dans l'armoire.</summary>
         Stored,
-        /// <summary>Monté dans la machine de l'établi.</summary>
-        Installed
+        /// <summary>Monté dans la machine.</summary>
+        Installed,
+        /// <summary>Déballé, dans la main du joueur.</summary>
+        Held,
+        /// <summary>Dans son carton fermé, posé dans le local.</summary>
+        Boxed,
+        /// <summary>Déballé, posé dans le local.</summary>
+        Loose
     }
 
     public interface IReadOnlyHardwareItem
@@ -23,6 +29,9 @@ namespace AIIndustry.Core
         /// <summary>Emplacement du carton devant la maison, réservé dès la commande.</summary>
         int ParcelSlot { get; }
         double SecondsLeft { get; }
+
+        /// <summary>Endroit où il est posé dans le local, s'il l'est.</summary>
+        Placement Placement { get; }
     }
 
     /// <summary>Un composant possédé par un joueur. Il existe toujours à un seul endroit.</summary>
@@ -40,5 +49,32 @@ namespace AIIndustry.Core
         public ItemPlace Place { get; internal set; }
         public int ParcelSlot { get; internal set; }
         public double SecondsLeft { get; internal set; }
+        public Placement Placement { get; internal set; }
+    }
+
+    public interface IReadOnlyEmptyBox
+    {
+        int Id { get; }
+
+        /// <summary>Ce que le carton contenait : il en garde la taille.</summary>
+        ComponentCategory Content { get; }
+        bool IsCarried { get; }
+        Placement Placement { get; }
+    }
+
+    /// <summary>Carton vide : il encombre le local tant que le joueur ne l'a pas jeté.</summary>
+    public sealed class EmptyBox : IReadOnlyEmptyBox
+    {
+        internal EmptyBox(int id, ComponentCategory content, Placement placement)
+        {
+            Id = id;
+            Content = content;
+            Placement = placement;
+        }
+
+        public int Id { get; }
+        public ComponentCategory Content { get; }
+        public bool IsCarried { get; internal set; }
+        public Placement Placement { get; internal set; }
     }
 }

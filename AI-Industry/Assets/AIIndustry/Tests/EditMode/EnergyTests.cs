@@ -36,7 +36,7 @@ namespace AIIndustry.Tests
                 new DeviceDefinition(EnergyCatalog.DoorId),
                 new DeviceDefinition(EnergyCatalog.DeviceId(Equipment.Fan), Breaker, watts: EnergyCatalog.Watts(Equipment.Fan)),
                 new DeviceDefinition(EnergyCatalog.DeviceId(Equipment.AirConditioner), Breaker, watts: EnergyCatalog.Watts(Equipment.AirConditioner))
-            }, save);
+            }, save, new SpaceLayout(4.4, 3.8, new[] { new SocketDefinition("mur", SocketKind.Power, 1.5, 0.3, 1.5), new SocketDefinition("box", SocketKind.Network, 1.5, 0.8, 1) }));
         }
 
         private RejectionReason Do(IGameCommand command) => _session.Execute(Alice, command).Reason;
@@ -114,9 +114,9 @@ namespace AIIndustry.Tests
             Ok(new UpgradePowerCommand());
             Assert.AreEqual(1200, _alice.Energy.Capacity);
             Assert.AreEqual(Money.FromEuros(750), _alice.Wallet.Balance);
+            Assert.AreEqual(RejectionReason.NotEnoughMoney, Do(new UpgradePowerCommand()));
             _session.Advance(30);
             Assert.IsTrue(_alice.Hardware.Computer.IsRunning);
-            Assert.AreEqual(RejectionReason.NotEnoughMoney, Do(new UpgradePowerCommand()));
         }
 
         [Test]

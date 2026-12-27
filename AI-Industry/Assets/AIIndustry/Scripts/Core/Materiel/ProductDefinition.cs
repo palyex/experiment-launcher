@@ -11,7 +11,11 @@ namespace AIIndustry.Core
         PowerSupply,
         GraphicsCard,
         /// <summary>Gaines de couleur, facultatives : l'alimentation est livrée avec des câbles noirs.</summary>
-        Cables
+        Cables,
+        /// <summary>Câble d'alimentation, du PC à une prise murale.</summary>
+        PowerCord,
+        /// <summary>Câble internet, du PC à la box.</summary>
+        NetworkCable
     }
 
     /// <summary>Taille d'une carte mère : une grande ne rentre pas dans un boîtier compact.</summary>
@@ -40,7 +44,7 @@ namespace AIIndustry.Core
         /// <summary>Carte mère : sa taille. Boîtier : la plus grande qu'il accepte.</summary>
         public BoardFormat Format { get; internal set; }
 
-        /// <summary>Carte graphique : sa longueur. Boîtier : la place disponible.</summary>
+        /// <summary>Carte graphique et câble : sa longueur. Boîtier : la place disponible.</summary>
         public int LengthMm { get; internal set; }
 
         /// <summary>Consommation, en watts.</summary>

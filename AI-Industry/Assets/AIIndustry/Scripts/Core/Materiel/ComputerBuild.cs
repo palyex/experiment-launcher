@@ -23,6 +23,12 @@ namespace AIIndustry.Core
         /// <summary>Tout ce qui empêche la machine de démarrer, dans l'ordre où le joueur peut le régler.</summary>
         IReadOnlyList<RejectionReason> FindFaults();
 
+        /// <summary>Prise où ce câble (alimentation ou internet) est branché, ou null.</summary>
+        string PluggedInto(ComponentCategory cable);
+
+        /// <summary>Premier câble monté mais débranché du mur, ou null.</summary>
+        ComponentCategory? NextPlug { get; }
+
         int WattsUsed { get; }
 
         /// <summary>Puissance de calcul des pièces montées.</summary>
@@ -39,7 +45,7 @@ namespace AIIndustry.Core
     }
 
     /// <summary>
-    /// La machine posée sur l'établi : ce qui est monté, ce qui est branché, et les règles de compatibilité.
+    /// La machine du joueur : ce qui est monté, ce qui est branché, et les règles de compatibilité.
     /// </summary>
     public sealed class ComputerBuild : IReadOnlyComputerBuild
     {
@@ -47,13 +53,30 @@ namespace AIIndustry.Core
         public static readonly IReadOnlyList<ComponentCategory> BuildOrder = new[]
         {
             ComponentCategory.Case, ComponentCategory.PowerSupply, ComponentCategory.Motherboard, ComponentCategory.Processor,
-            ComponentCategory.Memory, ComponentCategory.Storage, ComponentCategory.Cooler, ComponentCategory.GraphicsCard, ComponentCategory.Cables
+            ComponentCategory.Memory, ComponentCategory.Storage, ComponentCategory.Cooler, ComponentCategory.GraphicsCard, ComponentCategory.Cables,
+            ComponentCategory.PowerCord, ComponentCategory.NetworkCable
         };
 
         private readonly Dictionary<ComponentCategory, HardwareItem> _parts = new Dictionary<ComponentCategory, HardwareItem>();
         private readonly HashSet<CableKind> _cables = new HashSet<CableKind>();
 
+        private readonly Dictionary<ComponentCategory, string> _plugs = new Dictionary<ComponentCategory, string>();
+
         public bool IsRunning { get; private set; }
+
+        public static bool IsCord(ComponentCategory category) => category == ComponentCategory.PowerCord || category == ComponentCategory.NetworkCable;
+
+        public string PluggedInto(ComponentCategory cable) => _plugs.TryGetValue(cable, out string socket) ? socket : null;
+
+        public ComponentCategory? NextPlug
+        {
+            get
+            {
+                foreach (ComponentCategory cord in new[] { ComponentCategory.PowerCord, ComponentCategory.NetworkCable })
+                    if (Has(cord) && !_plugs.ContainsKey(cord)) return cord;
+                return null;
+            }
+        }
 
         public IReadOnlyHardwareItem Installed(ComponentCategory category) => Part(category);
 
@@ -104,9 +127,11 @@ namespace AIIndustry.Core
                 case ComponentCategory.Memory:
                 case ComponentCategory.Storage:
                 case ComponentCategory.GraphicsCard:
+                case ComponentCategory.NetworkCable:
                     if (!Has(ComponentCategory.Motherboard)) return Rejected(RejectionReason.MissingMotherboard);
                     break;
                 case ComponentCategory.Cables:
+                case ComponentCategory.PowerCord:
                     if (!Has(ComponentCategory.PowerSupply)) return Rejected(RejectionReason.MissingPowerSupply);
                     break;
                 case ComponentCategory.Cooler:
@@ -160,6 +185,9 @@ namespace AIIndustry.Core
             }
             if (Has(ComponentCategory.PowerSupply) && Part(ComponentCategory.PowerSupply).Product.Capacity < WattsUsed) faults.Add(RejectionReason.PowerSupplyTooWeak);
             if (NextCable != null) faults.Add(RejectionReason.CableMissing);
+            Need(ComponentCategory.PowerCord, RejectionReason.MissingPowerCord);
+            Need(ComponentCategory.NetworkCable, RejectionReason.MissingNetworkCable);
+            if (NextPlug != null) faults.Add(RejectionReason.CordUnplugged);
             return faults;
         }
 
@@ -181,10 +209,12 @@ namespace AIIndustry.Core
 
             bool blocked = category == ComponentCategory.Case && _parts.Count > 1
                 || category == ComponentCategory.Processor && Has(ComponentCategory.Cooler)
-                || category == ComponentCategory.Motherboard && (Has(ComponentCategory.Processor) || Has(ComponentCategory.Memory) || Has(ComponentCategory.Storage) || Has(ComponentCategory.GraphicsCard));
+                || category == ComponentCategory.Motherboard && (Has(ComponentCategory.Processor) || Has(ComponentCategory.Memory) || Has(ComponentCategory.Storage) || Has(ComponentCategory.GraphicsCard) || Has(ComponentCategory.NetworkCable))
+                || category == ComponentCategory.PowerSupply && Has(ComponentCategory.PowerCord);
             if (blocked) return Rejected(RejectionReason.BlockedByAnotherPart);
 
             _parts.Remove(category);
+            _plugs.Remove(category);
             if (!Has(ComponentCategory.PowerSupply)) _cables.Clear();
             _cables.RemoveWhere(cable => !IsNeeded(cable));
             return CommandResult.Accepted;
@@ -198,6 +228,10 @@ namespace AIIndustry.Core
             _cables.Add(next.Value);
             return CommandResult.Accepted;
         }
+
+        internal void Plug(ComponentCategory cord, string socketId) => _plugs[cord] = socketId;
+
+        internal void UnplugAll() => _plugs.Clear();
 
         internal CommandResult Toggle()
         {

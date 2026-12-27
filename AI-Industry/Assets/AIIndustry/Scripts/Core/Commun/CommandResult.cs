@@ -17,6 +17,9 @@ namespace AIIndustry.Core
         TooManyParcels,
         HandsEmpty,
         StorageFull,
+        HandsFull,
+        NothingToThrow,
+        OutsideSpace,
 
         // Montage impossible
         ComputerRunning,
@@ -42,6 +45,10 @@ namespace AIIndustry.Core
         CoolerTooWeak,
         PowerSupplyTooWeak,
         CableMissing,
+        MissingPowerCord,
+        MissingNetworkCable,
+        CordUnplugged,
+        NoSocketInReach,
 
         // Progression
         LevelTooLow,

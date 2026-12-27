@@ -35,6 +35,13 @@ namespace AIIndustry.Core
         public int cables;
         public bool running;
         public bool hasBuilt;
+        /// <summary>0 : avant la version 0.5.0, quand le PC se montait sur un établi.</summary>
+        public int format;
+        public PlacementSave computer = new PlacementSave();
+        public bool computerCarried;
+        public string powerSocket;
+        public string networkSocket;
+        public List<EmptyBoxSave> emptyBoxes = new List<EmptyBoxSave>();
     }
 
     [Serializable]
@@ -44,6 +51,24 @@ namespace AIIndustry.Core
         public int place;
         public int slot;
         public double secondsLeft;
+        public PlacementSave at = new PlacementSave();
+    }
+
+    [Serializable]
+    public sealed class EmptyBoxSave
+    {
+        public int content;
+        public bool carried;
+        public PlacementSave at = new PlacementSave();
+    }
+
+    [Serializable]
+    public sealed class PlacementSave
+    {
+        public double x;
+        public double y;
+        public double z;
+        public double yaw;
     }
 
     [Serializable]
@@ -65,6 +90,8 @@ namespace AIIndustry.Core
         public bool isTraining;
         public ModelSave training = new ModelSave();
         public double workDone;
+        /// <summary>IA terminée qui continue d'apprendre, ou vide.</summary>
+        public string refining;
     }
 
     [Serializable]
@@ -75,6 +102,7 @@ namespace AIIndustry.Core
         public int size;
         public int data;
         public int quality;
+        public int version;
         public bool published;
         public double age;
         public long earnedCents;

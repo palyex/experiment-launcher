@@ -48,7 +48,6 @@ namespace AIIndustry.Tests
             ToggleComputer();
             _session.Advance(91);
             Assert.AreEqual("Pixel", _alice.Lab.Models.Single().Name);
-            Assert.AreEqual(Money.FromEuros(500), _alice.Wallet.Balance);
             Assert.Greater(_alice.Progress.Experience, 0);
         }
 
@@ -70,17 +69,64 @@ namespace AIIndustry.Tests
         {
             ToggleComputer();
             Finish(Small("Pixel"));
+            Ok(new CancelTrainingCommand()); // on arrête de la perfectionner
             Money before = _alice.Wallet.Balance;
             _session.Advance(60);
             Assert.AreEqual(before, _alice.Wallet.Balance, "Hors ligne, elle ne rapporte rien.");
             Ok(new PublishModelCommand("pixel", true));
             Money first = _alice.Lab.IncomePerMinute;
             Assert.IsTrue(first.IsPositive);
-            _session.Advance(AiLab.PaySeconds + 0.01);
+            _session.Advance(5);
             Assert.Greater(_alice.Wallet.Balance.Cents, before.Cents);
             for (int i = 0; i < 60; i++) _session.Advance(60);
             Assert.Less(_alice.Lab.IncomePerMinute.Cents, first.Cents);
             Assert.Greater(_alice.Lab.IncomePerMinute.Cents, 0);
+        }
+
+        [Test]
+        public void Une_IA_qui_apprend_rapporte_chaque_seconde()
+        {
+            ToggleComputer();
+            Ok(Small("Pixel"));
+            int quality = _alice.Lab.Training.Quality;
+            Assert.AreEqual((long)AiCatalog.TrainingIncome(PlayerProfile.PersonalCompute, quality), _alice.Lab.TrainingIncomePerMinute.Cents);
+            var payments = 0;
+            _session.MoneyChanged += _ => payments++;
+            _session.Advance(60);
+            Assert.AreEqual(60, payments, "Un versement par seconde.");
+            Assert.AreEqual(50000 + _alice.Lab.TrainingIncomePerMinute.Cents, _alice.Wallet.Balance.Cents, 1);
+            Assert.AreEqual(1, _alice.Wallet.History.Count(entry => entry.Reason == TransactionReason.AiRevenue), "La banque n'en fait qu'une ligne.");
+            ToggleComputer();
+            Assert.AreEqual(Money.Zero, _alice.Lab.IncomePerMinute, "Ordinateur éteint, plus de revenu.");
+        }
+
+        [Test]
+        public void Un_gros_PC_et_une_meilleure_IA_rapportent_plus()
+        {
+            Assert.Greater(AiCatalog.TrainingIncome(100, 50), AiCatalog.TrainingIncome(10, 50));
+            Assert.Greater(AiCatalog.TrainingIncome(100, 80), AiCatalog.TrainingIncome(100, 50));
+        }
+
+        [Test]
+        public void Une_IA_terminee_se_perfectionne_et_continue_de_rapporter()
+        {
+            ToggleComputer();
+            Finish(Small("Pixel"));
+            int quality = _alice.Lab.Models[0].Quality;
+            Assert.AreEqual("Pixel", _alice.Lab.Refining.Name);
+            Assert.IsTrue(_alice.Lab.IncomePerMinute.IsPositive);
+            _session.Advance(AiCatalog.Work(AiSize.Small) + 1);
+            Assert.AreEqual(2, _alice.Lab.Models[0].Version);
+            Assert.Greater(_alice.Lab.Models[0].Quality, quality);
+            PlayerSave save = _alice.CreateSave();
+            Start(save);
+            Assert.AreEqual(2, _alice.Lab.Refining.Version);
+            for (int i = 0; i < 100; i++) _session.Advance(60);
+            Assert.AreEqual(AiCatalog.MaxVersion, _alice.Lab.Models[0].Version);
+            Assert.AreEqual(1, _alice.Lab.TrainingProgress);
+            Assert.IsTrue(_alice.Lab.TrainingIncomePerMinute.IsPositive, "Au maximum, elle rapporte toujours.");
+            Ok(Small("Nova"));
+            Assert.IsNull(_alice.Lab.Refining);
         }
 
         [Test]

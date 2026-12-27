@@ -22,12 +22,13 @@ namespace AIIndustry.Core
 
         public bool AllowDebugCommands { get; }
 
+        /// <param name="layout">Dimensions et prises du local, ou null pour une chambre sans prise.</param>
         /// <param name="save">Progression à reprendre, ou null pour une nouvelle partie.</param>
-        public PlayerProfile AddPlayer(PlayerId id, Money startingMoney, IEnumerable<DeviceDefinition> devices, PlayerSave save = null)
+        public PlayerProfile AddPlayer(PlayerId id, Money startingMoney, IEnumerable<DeviceDefinition> devices, PlayerSave save = null, SpaceLayout layout = null)
         {
             if (_players.ContainsKey(id)) throw new InvalidOperationException($"{id} est déjà dans la partie.");
 
-            var profile = new PlayerProfile(id, devices);
+            var profile = new PlayerProfile(id, devices, layout);
             if (save != null) profile.Restore(save);
             else if (startingMoney.IsPositive) profile.Wallet.Credit(startingMoney, TransactionReason.StartingCapital);
             _players.Add(id, profile);

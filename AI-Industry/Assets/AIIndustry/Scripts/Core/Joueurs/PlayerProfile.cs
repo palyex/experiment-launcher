@@ -30,15 +30,15 @@ namespace AIIndustry.Core
         public const int PersonalCompute = 1, PersonalAiMemory = 2, FirstBuildExperience = 60;
         private const double MaxStep = 1;
 
-        public PlayerProfile(PlayerId id, IEnumerable<DeviceDefinition> devices)
+        public PlayerProfile(PlayerId id, IEnumerable<DeviceDefinition> devices, SpaceLayout layout = null)
         {
             Id = id;
             Wallet = new Wallet();
             Space = new PlayerSpace(devices);
             Progress = new PlayerProgress();
-            Hardware = new PlayerHardware(Wallet, CheckUnlocked);
+            Hardware = new PlayerHardware(Wallet, CheckUnlocked, layout ?? SpaceLayout.Default);
             Lab = new AiLab(Wallet, Progress, () => ExactCompute, () => AiMemory);
-            Energy = new PlayerEnergy(Wallet, Space, Hardware, () => Lab.Training != null);
+            Energy = new PlayerEnergy(Wallet, Space, Hardware, () => Lab.IsWorking);
             Space.DeviceChanged += (_, __) => StopWithoutPower();
         }
 
