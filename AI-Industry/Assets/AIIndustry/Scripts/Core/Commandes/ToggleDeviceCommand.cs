@@ -15,7 +15,7 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender)
         {
             return SpaceOwner == sender.Id
-                ? sender.Space.Toggle(DeviceId)
+                ? sender.ToggleDevice(DeviceId)
                 : CommandResult.Rejected(RejectionReason.NotAllowed);
         }
     }

@@ -51,7 +51,7 @@ namespace AIIndustry.Tests
             // Sans courant : refus expliqué au joueur
             yield return Use("ordinateur", NearDesk);
             Assert.AreEqual("Ecran_Eteint", MaterialOf(screen));
-            CollectionAssert.Contains(Notifications, "Pas de courant. Allumez d'abord la multiprise.");
+            CollectionAssert.Contains(Notifications, "Pas de courant. Vérifiez la multiprise et le tableau électrique.");
 
             // Le courant revient : l'ordinateur attend qu'on le rallume
             yield return Use("multiprise", NearDesk);

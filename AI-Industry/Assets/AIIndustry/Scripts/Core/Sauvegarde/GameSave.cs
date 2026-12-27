@@ -18,6 +18,7 @@ namespace AIIndustry.Core
         public HardwareSave hardware = new HardwareSave();
         public long experience;
         public LabSave lab = new LabSave();
+        public EnergySave energy = new EnergySave();
     }
 
     [Serializable]
@@ -43,6 +44,18 @@ namespace AIIndustry.Core
         public int place;
         public int slot;
         public double secondsLeft;
+    }
+
+    [Serializable]
+    public sealed class EnergySave
+    {
+        public int plan;
+        public bool fan;
+        public bool airConditioner;
+        public double room;
+        public double computer;
+        public double dueCents;
+        public double sinceBill;
     }
 
     [Serializable]

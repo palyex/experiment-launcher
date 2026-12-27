@@ -6,11 +6,15 @@ namespace AIIndustry.Core
     public interface IReadOnlyPlayerSpace
     {
         bool TryGetDevice(string deviceId, out DeviceState state);
+
+        IEnumerable<DeviceDefinition> Devices { get; }
+
+        /// <summary>Watts consommés par les appareils en marche, sans compter le PC de l'établi.</summary>
+        int WattsUsed { get; }
     }
 
     /// <summary>
-    /// Espace d'un joueur (la chambre pour l'instant) et l'état de ses appareils.
-    /// La Phase 3 y ajoutera les watts ; ici on ne gère que « alimenté ou non ».
+    /// Espace d'un joueur (la chambre pour l'instant) : ses appareils, ce qui les alimente et ce qu'ils consomment.
     /// </summary>
     public sealed class PlayerSpace : IReadOnlyPlayerSpace
     {
@@ -63,6 +67,30 @@ namespace AIIndustry.Core
             }
             state = default;
             return false;
+        }
+
+        public IEnumerable<DeviceDefinition> Devices
+        {
+            get
+            {
+                foreach (Device device in _devices.Values) yield return device.Definition;
+            }
+        }
+
+        public int WattsUsed
+        {
+            get
+            {
+                int watts = 0;
+                foreach (Device device in _devices.Values) if (device.IsRunning) watts += device.Definition.Watts;
+                return watts;
+            }
+        }
+
+        /// <summary>Coupe un appareil sans que le joueur l'ait demandé.</summary>
+        internal void SwitchOff(string deviceId)
+        {
+            if (_devices.TryGetValue(deviceId, out Device device) && device.IsOn) Toggle(deviceId);
         }
 
         public CommandResult Toggle(string deviceId)

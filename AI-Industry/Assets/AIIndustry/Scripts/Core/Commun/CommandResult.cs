@@ -53,7 +53,11 @@ namespace AIIndustry.Core
         NothingToCancel,
         NoComputerRunning,
         NotEnoughAiMemory,
-        UnknownModel
+        UnknownModel,
+
+        // Énergie
+        HighestPlan,
+        AlreadyOwned
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

@@ -25,10 +25,13 @@ namespace AIIndustry.UI
         private readonly Label _machine;
         private readonly Label _compute;
         private readonly Label _money;
+        private readonly Button _energy;
+        private readonly Label _watts;
+        private readonly Action _close;
         private readonly Label _clock;
         private readonly List<DesktopApp> _apps = new List<DesktopApp>
         {
-            new ShopApp(), new LabApp(), new TerminalApp(), new MonitorApp(), new BankApp(), new GuideApp(), new SettingsApp()
+            new ShopApp(), new LabApp(), new EnergyApp(), new TerminalApp(), new MonitorApp(), new BankApp(), new GuideApp(), new SettingsApp()
         };
         private readonly Dictionary<string, Button> _icons = new Dictionary<string, Button>();
         private readonly Dictionary<string, Button> _taskButtons = new Dictionary<string, Button>();
@@ -38,6 +41,7 @@ namespace AIIndustry.UI
         public DesktopView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, InterfaceArt art, Action close)
         {
             _game = game;
+            _close = close;
             _profile = profile;
             _context = new DesktopContext(game, profile, art, OpenApp, ShowWallpaper);
             _panel = root.Q("bureau");
@@ -54,6 +58,8 @@ namespace AIIndustry.UI
             VisualElement status = bar.Box("taches__etat");
             _machine = status.Text("", "taches__machine");
             _compute = status.Text("", "taches__puce").Named("bureau-puissance");
+            _energy = status.IconButton("zap", " ", "taches__energie", () => OpenApp("energie")).Named("bureau-energie");
+            _watts = _energy.Q<Label>();
             _money = status.Text("", "taches__argent").Named("bureau-argent");
             _clock = status.Text("", "taches__heure");
             bar.IconButton("log-out", "Quitter", "taches__quitter", close).Named("bureau-quitter");
@@ -63,6 +69,7 @@ namespace AIIndustry.UI
             game.Gateway.DeviceChanged += OnDeviceChanged;
             game.Gateway.HardwareChanged += OnHardwareChanged;
             game.Gateway.LabChanged += OnLabChanged;
+            game.Gateway.EnergyChanged += OnEnergyChanged;
             game.Gateway.ProgressChanged += OnProgressChanged;
             _panel.schedule.Execute(Tick).Every(TickMs);
         }
@@ -75,6 +82,7 @@ namespace AIIndustry.UI
             _game.Gateway.DeviceChanged -= OnDeviceChanged;
             _game.Gateway.HardwareChanged -= OnHardwareChanged;
             _game.Gateway.LabChanged -= OnLabChanged;
+            _game.Gateway.EnergyChanged -= OnEnergyChanged;
             _game.Gateway.ProgressChanged -= OnProgressChanged;
         }
 
@@ -137,6 +145,9 @@ namespace AIIndustry.UI
             else OpenApp(id);
         }
 
+        private bool IsMachineRunning => _isWorkbench ? _profile.Hardware.Computer.IsRunning
+            : _profile.Space.TryGetDevice(PlayerProfile.PersonalComputerId, out DeviceState state) && state.IsRunning;
+
         private AppWindow Front => _windows.FindLast(window => window.IsVisible);
 
         /// <summary>Au centre, un peu décalée si d'autres fenêtres sont ouvertes.</summary>
@@ -191,13 +202,18 @@ namespace AIIndustry.UI
         private void OnDeviceChanged(DeviceChanged change) => Refresh();
         private void OnHardwareChanged(HardwareChanged change) => Refresh();
         private void OnLabChanged(LabChanged change) => Refresh();
+        private void OnEnergyChanged(EnergyChanged change) => Refresh();
         private void OnProgressChanged(ProgressChanged change) => Refresh();
 
         private void Refresh()
         {
             if (!IsOpen) return;
+            if (!IsMachineRunning) // coupure de courant ou surchauffe : l'écran s'éteint devant le joueur
+            {
+                _close();
+                return;
+            }
             _machine.text = _isWorkbench ? "Votre PC" : "Vieil ordinateur";
-            _compute.text = HardwareTexts.Compute(_profile.Compute);
             _money.text = _profile.Wallet.Balance.ToString();
             foreach (AppWindow window in _windows.ToArray()) if (window.IsVisible) window.App.Refresh();
             Tick();
@@ -206,6 +222,9 @@ namespace AIIndustry.UI
         private void Tick()
         {
             if (!IsOpen) return;
+            _compute.text = HardwareTexts.Compute(_profile.Compute);
+            _watts.text = EnergyTexts.Watts(_profile.Energy.WattsUsed);
+            _energy.EnableInClassList("taches__energie--alerte", _profile.Energy.IsOverloaded || _profile.Energy.ComputerSpeed < 1);
             _clock.text = DateTime.Now.ToString("HH:mm");
             foreach (AppWindow window in _windows) if (window.IsVisible) window.App.Tick();
         }

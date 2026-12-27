@@ -14,6 +14,13 @@
 .jauge--hud { width: 96px; height: 6px; margin: 1px 14px 0 10px; background-color: rgb(62, 72, 104); }
 .jauge--hud .jauge__plein { background-color: var(--ambre); }
 
+.solde__mesures { flex-direction: row; margin-top: 11px; padding-top: 10px; border-top-width: 1px; border-top-color: rgba(255, 255, 255, 0.13); }
+.mesure { flex-direction: row; align-items: center; margin-right: 20px; }
+.mesure__ico { width: 16px; height: 16px; margin-right: 7px; -unity-background-image-tint-color: rgb(164, 178, 214); }
+.mesure__valeur { font-size: 15px; color: rgb(214, 221, 238); }
+.mesure--alerte > .mesure__ico { -unity-background-image-tint-color: rgb(255, 142, 116); }
+.mesure--alerte > .mesure__valeur { color: rgb(255, 160, 138); -unity-font: var(--police-forte); }
+
 .objectif { position: absolute; left: 32px; bottom: 32px; width: 400px; padding: 2px 0 2px 18px; border-left-width: 4px; border-left-color: var(--ambre); text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75); }
 .objectif__titre { font-size: 20px; -unity-font: var(--police-forte); margin-bottom: 3px; white-space: normal; }
 .objectif__detail { font-size: 16px; white-space: normal; }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AIIndustry.Core;
 using AIIndustry.Gameplay;
 using UnityEditor;
 using UnityEngine;
@@ -16,9 +17,12 @@ namespace AIIndustry.Editor
 
         private readonly HardwareBuilder _hardware;
         private readonly OutsideBuilder _outside;
+        private readonly ProductBuilder _products;
+        private DeviceView _breaker;
 
-        public BedroomBuilder(ArtLibrary art, HardwareBuilder hardware, OutsideBuilder outside) : base(art)
+        public BedroomBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside) : base(art)
         {
+            _products = products;
             _hardware = hardware;
             _outside = outside;
         }
@@ -27,6 +31,7 @@ namespace AIIndustry.Editor
         {
             var root = new GameObject("Espace_Chambre");
             BuildShell(Group(root, "Structure"));
+            _breaker = BuildPowerPanel(Group(root, "Tableau_Electrique", new Vector3(0.42f, 1.5f, -HalfZ), 180f)); // tout le reste en dépend
             BuildWindow(Group(root, "Fenetre", new Vector3(0.45f, 0f, HalfZ)));
             BuildDoor(Group(root, "Porte", new Vector3(-0.9f, 0f, -HalfZ), 180f));
             BuildBed(Group(root, "Lit", new Vector3(-1.66f, 0f, 0.86f)));
@@ -38,6 +43,7 @@ namespace AIIndustry.Editor
             BuildChair(Group(root, "Chaise", new Vector3(1.12f, 0f, 0.3f), 68f));
             BuildCeilingLight(Group(root, "Plafonnier", new Vector3(0f, Height, 0f)));
             BuildElectricity(root);
+            BuildCooling(root);
             BuildAmbience(Group(root, "Ambiance"));
             _outside.BuildPlayerPlot(root);
             _hardware.BuildWorkbench(Group(root, "Etabli", new Vector3(1.55f, 0f, 1.5f)));
@@ -189,7 +195,7 @@ namespace AIIndustry.Editor
             shade.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Light light = PointLight(lamp, "Lumiere", new Vector3(0f, 0.25f, 0f), new Color(1f, 0.72f, 0.44f), 0.9f, 3.2f, true);
             Collider(lamp, new Vector3(0.24f, 0.34f, 0.24f), new Vector3(0f, 0.17f, 0f));
-            DeviceView device = Device(lamp, "lampe-chevet", "Lampe de chevet", null, false, true);
+            DeviceView device = Device(lamp, "lampe-chevet", "Lampe de chevet", _breaker, false, true, 9);
             lamp.AddComponent<LightDeviceVisual>().Set("device", device).Set("lights", new Object[] { light });
             Glow(shade, device, "Abat_Jour_Allume", new Color32(255, 206, 140, 255), 1.5f, _shade);
         }
@@ -350,7 +356,7 @@ namespace AIIndustry.Editor
                 .transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             GameObject led = Part(tower, "Voyant", Blocks("PC_Voyant", 0.001f, new Block(new Vector3(0.008f, 0.005f, 0.004f), Vector3.zero)), new Vector3(-0.045f, 0.2f, -0.2215f), _black);
             Collider(tower, new Vector3(0.2f, 0.42f, 0.44f), new Vector3(0f, 0.21f, 0f));
-            DeviceView device = Device(tower, "ordinateur", "Ordinateur", powerStrip, false, false);
+            DeviceView device = Device(tower, "ordinateur", "Vieil ordinateur", powerStrip, false, false, 130);
             Glow(led, device, "Voyant_Vert", new Color32(120, 255, 150, 255), 3f, _black);
             tower.AddComponent<LoopDeviceVisual>().Set("device", device).Set("loop", Loop(tower, "Souffle", "BoucleVentilateur", 0.22f, 2.5f, 0.5f, 0.6f, 8f));
 
@@ -400,7 +406,7 @@ namespace AIIndustry.Editor
             spot.shadowNearPlane = 0.1f;
 
             Collider(lamp, new Vector3(0.18f, 0.46f, 0.34f), new Vector3(0f, 0.23f, -0.06f));
-            DeviceView device = Device(lamp, "lampe-bureau", "Lampe de bureau", powerStrip, false, true);
+            DeviceView device = Device(lamp, "lampe-bureau", "Lampe de bureau", powerStrip, false, true, 12);
             lamp.AddComponent<LightDeviceVisual>().Set("device", device).Set("lights", new Object[] { spot });
             Glow(bulb, device, "Ampoule_Allumee", new Color32(255, 222, 170, 255), 5f, bulbOff);
         }
@@ -424,7 +430,7 @@ namespace AIIndustry.Editor
             Material rockerOff = _art.Lit("Interrupteur_Eteint", new Color32(110, 28, 24, 255), 0.5f);
             GameObject rocker = Part(pivot, "Bascule", Blocks("Multiprise_Bascule", 0.003f, new Block(new Vector3(0.028f, 0.014f, 0.022f), Vector3.zero)), Vector3.zero, rockerOff);
             Collider(strip, new Vector3(0.42f, 0.12f, 0.15f), new Vector3(0f, 0.06f, 0f));
-            DeviceView powerStrip = Device(strip, "multiprise", "Multiprise", null, true, true);
+            DeviceView powerStrip = Device(strip, "multiprise", "Multiprise", _breaker, true, true);
             strip.AddComponent<RockerDeviceVisual>().Set("device", powerStrip).Set("rocker", pivot.transform)
                 .Set("onAngles", new Vector3(0f, 0f, 9f)).Set("offAngles", new Vector3(0f, 0f, -9f));
             Glow(rocker, powerStrip, "Interrupteur_Allume", new Color32(255, 66, 44, 255), 2.2f, rockerOff);
@@ -447,6 +453,60 @@ namespace AIIndustry.Editor
             CablePart(cables, "Cable_Etabli", 0.004f, _black, new Vector3(HalfX - 0.045f, 1.02f, 1.3f), new Vector3(2.12f, 0.98f, 1.4f), new Vector3(2.12f, 0.83f, 1.6f), new Vector3(2.0f, 0.806f, 1.735f), new Vector3(1.05f, 0.806f, 1.735f), new Vector3(0.975f, 0.806f, 1.66f), new Vector3(0.975f, 0.83f, 1.36f), new Vector3(0.995f, 0.87f, 1.33f));
         }
 
+        /// <summary>Tableau électrique : levier du disjoncteur général et rangée de voyants qui montre la consommation.</summary>
+        private DeviceView BuildPowerPanel(GameObject parent)
+        {
+            _products.Place("tableau", parent);
+            Collider(parent, new Vector3(0.34f, 0.46f, 0.12f), new Vector3(0f, 0f, -0.05f));
+            Box(parent, "Gaine", new Vector3(0.05f, 0.8f, 0.028f), new Vector3(0f, 0.6f, -0.014f), _white, 0.003f);
+
+            const float front = -0.0832f;
+            Material segmentOff = _art.Lit("Voyant_Eteint", new Color32(40, 45, 54, 255), 0.4f);
+            Mesh segment = Blocks("Tableau_Segment", 0.0012f, new Block(new Vector3(0.0125f, 0.03f, 0.003f), Vector3.zero));
+            var segments = new Object[14];
+            for (int i = 0; i < segments.Length; i++) // vu de face, de gauche à droite
+                segments[i] = Part(parent, "Segment_" + (i + 1), segment, new Vector3(-0.104f + i * 0.016f, 0.152f, front), segmentOff).GetComponent<Renderer>();
+
+            GameObject pivot = Group(parent, "Levier", new Vector3(0f, 0.012f, front - 0.014f));
+            Part(pivot, "Manette", Blocks("Tableau_Levier", 0.003f, new Block(new Vector3(0.044f, 0.018f, 0.03f), new Vector3(0f, 0f, -0.012f))), Vector3.zero, _black);
+            GameObject lamp = Part(parent, "Voyant", Lathe("Tableau_Voyant", 24, new Vector2(0f, 0.004f), new Vector2(0.005f, 0.003f), new Vector2(0.007f, 0f)), new Vector3(0.028f, 0.045f, front - 0.0135f), segmentOff);
+            lamp.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            DeviceView device = Device(parent, EnergyCatalog.BreakerId, "le courant", null, true, true).Set("turnOnText", "Remettre").Set("turnOffText", "Couper")
+                .Set("onSound", SoundId.Disjoncteur).Set("offSound", SoundId.Disjoncteur);
+            parent.AddComponent<RockerDeviceVisual>().Set("device", device).Set("rocker", pivot.transform)
+                .Set("onAngles", new Vector3(38f, 0f, 0f)).Set("offAngles", new Vector3(-38f, 0f, 0f)).Set("duration", 0.06f);
+            Glow(lamp, device, "Voyant_Courant", new Color32(120, 255, 150, 255), 2.4f, _art.Emissive("Voyant_Coupure", new Color32(255, 60, 44, 255), 2.6f));
+            parent.AddComponent<PowerPanelView>().Set("segments", segments).Set("off", segmentOff)
+                .Set("normal", _art.Emissive("Segment_Normal", new Color32(110, 240, 150, 255), 1.5f)).Set("high", _art.Emissive("Segment_Haut", new Color32(255, 186, 84, 255), 1.7f))
+                .Set("overload", _art.Emissive("Segment_Surcharge", new Color32(255, 60, 44, 255), 2.2f));
+            return device;
+        }
+
+        /// <summary>Ventilateur et climatiseur : présents dans la chambre, mais cachés tant que le joueur ne les a pas achetés.</summary>
+        private void BuildCooling(GameObject root)
+        {
+            GameObject fan = Cooling(root, Equipment.Fan, "Ventilateur", new Vector3(0.28f, 0f, 1.38f), -40f, new Vector3(0.44f, 1.3f, 0.36f), new Vector3(0f, 0.65f, 0f), 0.3f, new Vector3(0f, 1.08f, 0f));
+            CablePart(fan, "Cable", 0.0035f, _white, new Vector3(0f, 0.02f, 0.18f), new Vector3(-0.02f, 0.006f, 0.26f), new Vector3(-0.3f, 0.006f, 0.42f), new Vector3(-0.62f, 0.006f, 0.12f));
+            GameObject unit = Cooling(root, Equipment.AirConditioner, "Climatiseur", new Vector3(HalfX, 2.16f, 1.28f), 90f, new Vector3(0.86f, 0.32f, 0.24f), new Vector3(0f, 0f, -0.11f), 0.2f, Vector3.zero);
+            Box(unit, "Gaine", new Vector3(0.05f, 0.42f, 0.045f), new Vector3(-0.45f, 0.13f, -0.0225f), _white, 0.004f);
+        }
+
+        private GameObject Cooling(GameObject root, Equipment equipment, string label, Vector3 position, float yaw, Vector3 size, Vector3 center, float volume, Vector3 sound)
+        {
+            string id = EnergyCatalog.DeviceId(equipment);
+            GameObject group = Group(root, label, position, yaw);
+            ProductModel model = _products.Place(id, group);
+            Collider(group, size, center);
+            DeviceView device = Device(group, id, label, _breaker, false, true, EnergyCatalog.Watts(equipment));
+            group.AddComponent<ModelDeviceVisual>().Set("device", device).Set("model", model);
+            LoopFader loop = Loop(group, "Souffle", equipment == Equipment.Fan ? "BoucleVentilateur" : "BoucleClimatiseur", volume, 1.2f, 0.5f, 0.8f, 7f);
+            loop.transform.localPosition = sound;
+            group.AddComponent<LoopDeviceVisual>().Set("device", device).Set("loop", loop);
+            group.AddComponent<EquipmentView>().Set("equipment", equipment);
+            return group;
+        }
+
         private void BuildCeilingLight(GameObject parent)
         {
             Part(parent, "Suspension", Cable("Plafonnier_Fil", 0.004f, new Vector3(0f, 0f, 0f), new Vector3(0f, -0.24f, 0f)), Vector3.zero, _black);
@@ -460,7 +520,7 @@ namespace AIIndustry.Editor
             GameObject pivot = Group(wallSwitch, "Bascule", new Vector3(0f, 0f, -0.011f));
             Part(pivot, "Touche", Blocks("Interrupteur_Touche", 0.003f, new Block(new Vector3(0.046f, 0.052f, 0.008f), Vector3.zero)), Vector3.zero, _white);
             Collider(wallSwitch, new Vector3(0.14f, 0.14f, 0.04f), new Vector3(0f, 0f, -0.01f));
-            DeviceView device = Device(wallSwitch, "plafonnier", "Plafonnier", null, false, true);
+            DeviceView device = Device(wallSwitch, "plafonnier", "Plafonnier", _breaker, false, true, 60);
             wallSwitch.AddComponent<RockerDeviceVisual>().Set("device", device).Set("rocker", pivot.transform);
             wallSwitch.AddComponent<LightDeviceVisual>().Set("device", device).Set("lights", new Object[] { light });
             Glow(shade, device, "Globe_Allume", new Color32(255, 230, 190, 255), 1.9f, _shade);

@@ -13,11 +13,14 @@ namespace AIIndustry.Gameplay
         [Header("Appareil")]
         [Tooltip("Identifiant unique dans cet espace, par exemple « lampe-bureau ».")]
         [SerializeField] private string deviceId = "";
-        [Tooltip("Appareil qui fournit le courant (la multiprise). Vide = branché au mur.")]
+        [Tooltip("Appareil qui fournit le courant (disjoncteur, multiprise). Vide = ne dépend d'aucun courant.")]
         [SerializeField] private DeviceView powerSource;
         [SerializeField] private bool startsOn;
         [Tooltip("Coché : se rallume quand le courant revient (lampe). Décoché : reste éteint (ordinateur).")]
         [SerializeField] private bool restartsWithPower = true;
+
+        [Tooltip("Consommation en marche.")]
+        [SerializeField, Min(0)] private int watts;
 
         [Header("Texte et sons")]
         [SerializeField] private string turnOnText = "Allumer";
@@ -40,7 +43,7 @@ namespace AIIndustry.Gameplay
         public bool WasSwitched { get; private set; }
 
         public DeviceDefinition CreateDefinition() => new DeviceDefinition(
-            deviceId, powerSource != null ? powerSource.DeviceId : null, startsOn, restartsWithPower);
+            deviceId, powerSource != null ? powerSource.DeviceId : null, startsOn, restartsWithPower, watts);
 
         public void Bind(PlayerId owner, DeviceState initialState)
         {

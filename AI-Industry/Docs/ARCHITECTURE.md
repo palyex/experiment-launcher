@@ -63,8 +63,8 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Ordinateur utilisable et ses applications | **3, fait** | Toutes les données |
 | Modèles, entraînement, publication | **3, fait** | Puissance de calcul |
 | Niveau, matériel verrouillé | **3, fait** | Modèles, catalogue |
-| Électricité, factures | 4 | Assemblage, argent |
-| Température, refroidissement | 4 | Électricité |
+| Électricité, factures | **4, fait** | Assemblage, argent |
+| Température, refroidissement | **4, fait** | Électricité, assemblage |
 | Clients, contrats | 4 | Modèles, argent |
 | Déménagement, placement libre | 5 | Argent, niveau, sauvegarde |
 | Parties en ligne | 6 | Tous |

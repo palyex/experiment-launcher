@@ -426,6 +426,68 @@ def cables(m, couleur):
     for x, y in ((-0.05, 0.034), (0.055, -0.026)): m.boite("Puce", (x, y, -0.012 if x < 0 else -0.022), (0.006, 0.037, 0.016), 0.001)
 
 
+# ---------- Équipements de la chambre : posés au sol ou au mur (fond en Z = 0) ----------
+
+def ventilateur_pied(m):
+    m.cyl("Blanc", (0, 0.012, 0), 0.19, 0.024, "y", 64, r2=0.17, biseau=0.004); m.cyl("Gris", (0, 0.03, 0), 0.05, 0.02, "y", 40, r2=0.03, biseau=0.003)
+    m.cyl("Alu", (0, 0.45, 0), 0.0125, 0.86, "y", 28); m.cyl("Blanc", (0, 0.47, 0), 0.019, 0.46, "y", 28, biseau=0.002); m.cyl("Gris", (0, 0.70, 0), 0.024, 0.03, "y", 28, biseau=0.004)
+    y, zt = 1.08, -0.06; R = 0.215
+    m.cyl("Blanc", (0, 0.92, 0), 0.03, 0.13, "y", 36, r2=0.024, biseau=0.006); m.boite("Blanc", (0, 0.985, 0.012), (0.066, 0.05, 0.07), 0.012, 4)
+    m.cyl("Blanc", (0, y, 0.045), 0.062, 0.12, "z", 48, biseau=0.016); m.cyl("Gris", (0, y, 0.108), 0.045, 0.012, "z", 40, biseau=0.004); m.boite("Blanc", (0, 1.03, 0.04), (0.04, 0.1, 0.05), 0.008, 3)
+    for i in range(4): m.boite("Puce", (0, y - 0.018 + i * 0.012, 0.1146), (0.05, 0.003, 0.001), 0)
+    m.boite("Gris", (0, 0.92, -0.028), (0.034, 0.085, 0.012), 0.005, 3)
+    for i in range(3): m.cyl("Etiquette", (0, 0.90 + i * 0.02, -0.0345), 0.006, 0.004, "z", 20, biseau=0.001)
+    m.boite("Led", (0, 0.955, -0.0345), (0.008, 0.003, 0.0015), 0.0004)
+    # grille en fil d'acier : couronne, rayons bombés, cercles de renfort
+    m.anneau("Blanc", (0, y, zt), R - 0.004, R + 0.004, 0.018, "z", 96)
+    for sens, creux in ((-1, 0.055), (1, 0.05)):
+        for i in range(36):
+            a = i * 2 * math.pi / 36; c, s = math.cos(a), math.sin(a)
+            m.tuyau("Alu", [(c * r, y + s * r, zt + sens * creux * (1 - (r / R) ** 2.4) + sens * 0.006) for r in (0.045, 0.11, 0.17, R)], 0.0013)
+        for r in (0.09, 0.15): m.anneau("Alu", (0, y, zt + sens * (creux * (1 - (r / R) ** 2.4) + 0.006)), r - 0.0015, r + 0.0015, 0.003, "z", 72)
+        m.cyl("Blanc", (0, y, zt + sens * (creux + 0.006)), 0.05, 0.008, "z", 48, biseau=0.003)
+    m.cyl("Bleu", (0, y, zt - 0.0665), 0.03, 0.002, "z", 40, biseau=0.0006)
+    m.ventilateur((0, y, zt), 0.392, "z", -1, pales=5, cadre="Blanc", pale="Bleu", epaisseur=0.05, carre=False)
+    m.tuyau("Blanc", [(0, 0.02, 0.18), (0.02, 0.006, 0.24), (0.08, 0.006, 0.30), (0.16, 0.006, 0.33)], 0.0035)
+
+
+def climatiseur(m):
+    """Bloc mural : le fond touche le mur, l'air sort en bas."""
+    l, h, p = 0.84, 0.29, 0.2
+    m.boite("Blanc", (0, 0.012, -p / 2), (l, h - 0.024, p), 0.028, 6); m.boite("Blanc", (0, 0.03, -p - 0.002), (l - 0.012, h - 0.075, 0.016), 0.0075, 4)
+    m.boite("Gris", (0, -0.078, -p - 0.003), (l - 0.03, 0.0022, 0.012), 0.0005)
+    for i in range(30): m.boite("Puce", (-l / 2 + 0.05 + i * (l - 0.1) / 29, h / 2 - 0.0115, -p / 2), (0.016, 0.002, p * 0.7), 0.0008, 1)
+    m.boite("Puce", (0, -0.112, -p + 0.012), (l - 0.09, 0.046, 0.06), 0.004)
+    m.boite("Blanc", (0, -0.121, -p - 0.012), (l - 0.1, 0.005, 0.062), 0.002, 3, rot=Matrix.Rotation(math.radians(-16), 3, "X"))
+    for i in range(16): m.boite("Gris", (-0.33 + i * 0.044, -0.108, -p + 0.0), (0.002, 0.036, 0.03), 0.0005)
+    m.boite("Led", (l / 2 - 0.11, -0.055, -p - 0.0105), (0.03, 0.004, 0.0012), 0.0005); m.boite("Led", (l / 2 - 0.075, -0.055, -p - 0.0105), (0.004, 0.004, 0.0012), 0.0005)
+    m.texte("Gris", "Givre", (-l / 2 + 0.09, -0.053, -p - 0.0102), 0.026)
+
+
+def tableau(m):
+    """Tableau électrique : disjoncteur général à part (levier animé par le jeu), rangée de disjoncteurs divisionnaires."""
+    l, h, p = 0.32, 0.44, 0.075
+    m.boite("Blanc", (0, 0, -p / 2), (l, h, p), 0.008, 4); m.boite("Gris", (0, 0, -p - 0.0002), (l - 0.03, h - 0.03, 0.002), 0.001)
+    m.boite("Etiquette", (0, 0, -p - 0.002), (l - 0.036, h - 0.036, 0.003), 0.0014)
+    # fenêtre du compteur : le jeu y place les voyants
+    m.boite("NoirMetal", (0, 0.152, -p - 0.004), (0.25, 0.064, 0.006), 0.004, 3); m.boite("Puce", (0, 0.152, -p - 0.0072), (0.236, 0.05, 0.001), 0.0004)
+    for y in (0.02, -0.12):
+        m.boite("Gris", (0, y, -p - 0.0036), (0.262, 0.098, 0.001), 0.0004)
+    # disjoncteur général
+    m.boite("Blanc", (0, 0.02, -p - 0.012), (0.086, 0.09, 0.02), 0.003, 3); m.boite("Bleu", (0, 0.057, -p - 0.0224), (0.078, 0.01, 0.001), 0.0004); m.boite("Puce", (0, 0.012, -p - 0.0222), (0.05, 0.05, 0.001), 0.0004)
+    for x in (-0.106, -0.07, 0.07, 0.106): m.boite("Etiquette", (x, 0.02, -p - 0.0066), (0.03, 0.09, 0.008), 0.0016)
+    # rangée du bas
+    for i in range(7):
+        x = -0.108 + i * 0.036; libre = i > 4
+        m.boite("Etiquette" if libre else "Blanc", (x, -0.12, -p - (0.0066 if libre else 0.011)), (0.0335, 0.09, 0.008 if libre else 0.018), 0.002, 2)
+        if libre: continue
+        m.boite("Puce", (x, -0.122, -p - 0.0202), (0.018, 0.034, 0.001), 0.0004); m.boite("NoirMetal", (x, -0.113, -p - 0.025), (0.015, 0.011, 0.012), 0.002, 2)
+        m.boite("Bleu", (x, -0.083, -p - 0.0202), (0.026, 0.006, 0.001), 0.0004)
+        for y in (-0.157,): m.cyl("Acier", (x, y, -p - 0.0202), 0.004, 0.0014, "z", 16)
+    for x in (-l / 2 + 0.013, l / 2 - 0.013):
+        for y in (-h / 2 + 0.013, h / 2 - 0.013): m.cyl("Acier", (x, y, -p - 0.0006), 0.004, 0.0016, "z", 16)
+
+
 F = dict   # paramètres d'un modèle
 COMPOSANTS = {
     "boitier-recup": (boitier, F(lx=0.36, hy=0.385, corps="Beige", cadre="Beige", board=0.244, facade="ancien", vitre=False, eclaire=False, pale="Gris")),
@@ -452,6 +514,7 @@ COMPOSANTS = {
     "graphique-8": (carte_graphique, F(nom="8", L=0.225, ep=0.04, P=0.11, n=2, coque="Blanc", acc="Violet", led="LedRose")), "graphique-12": (carte_graphique, F(nom="12", L=0.24, ep=0.044, P=0.112, n=2, acc="Corail")), "graphique-16": (carte_graphique, F(nom="16", L=0.28, ep=0.05, P=0.12, n=3, acc="Violet", rang=2, led="LedRose")),
     "graphique-24": (carte_graphique, F(nom="24 ULTRA", L=0.3, ep=0.056, P=0.126, n=3, acc="Or", coque="NoirMetal", rang=2)), "graphique-32": (carte_graphique, F(nom="32 TITAN", L=0.335, ep=0.062, P=0.132, n=3, acc="Or", coque="Bronze", rang=2, led="LedAmbre")),
     "graphique-pro-48": (carte_graphique, F(nom="PRO 48", L=0.27, ep=0.038, P=0.112, n=1, acc="Or", coque="NoirMetal", soufflante=True)), "graphique-pro-96": (carte_graphique, F(nom="PRO 96", L=0.3, ep=0.04, P=0.114, n=1, acc="Or", coque="Alu", soufflante=True, led="LedAmbre")),
+    "ventilateur": (ventilateur_pied, F()), "climatiseur": (climatiseur, F()), "tableau": (tableau, F()),
 }
 
 
@@ -489,7 +552,7 @@ def exporter(nom):
 # ---------- Photos ----------
 
 VUES = {boitier: (0.62, -1.0, 0.34), carte_mere: (0.3, -1.0, 0.3), processeur: (0.34, -1.0, 0.42), refroidisseur: (0.75, -1.0, 0.5), memoire: (0.9, -0.55, 0.32),
-        stockage: (0.35, -1.0, 0.45), alimentation: (0.55, -1.0, 0.55), carte_graphique: (0.4, -0.75, -0.62), cables: (0.2, -1.0, 0.5)}
+        stockage: (0.35, -1.0, 0.45), alimentation: (0.55, -1.0, 0.55), carte_graphique: (0.4, -0.75, -0.62), cables: (0.2, -1.0, 0.5), ventilateur_pied: (0.45, -1.0, 0.16), climatiseur: (0.4, -1.0, -0.12)}
 
 
 def zone(nom, position, cible, taille, energie, couleur=(1, 1, 1)):
@@ -510,6 +573,7 @@ def photo(nom):
     ech = Matrix.Scale(k, 4) @ Matrix.Translation(-centre)
     for o in objets: o.matrix_world = ech @ o.matrix_world
     pts = [ech @ p for p in pts]
+    if nom == "ventilateur": pts = [Vector((p.x, p.y, max(p.z, (mx.z - 0.56 - centre.z) * k))) for p in pts]   # cadré sur la tête, le pied sort de l'image
     s = rendu(600, 468, 40); s.render.film_transparent = True
     w = bpy.data.worlds.new("m"); s.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.62, 0.74, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.55
     d = Vector(VUES[f]).normalized(); cam = bpy.data.cameras.new("c"); cam.lens = 85; co = bpy.data.objects.new("c", cam); bpy.context.collection.objects.link(co); s.camera = co

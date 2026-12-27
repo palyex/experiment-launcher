@@ -41,14 +41,14 @@ namespace AIIndustry.Core
 
         private readonly Wallet _wallet;
         private readonly PlayerProgress _progress;
-        private readonly Func<int> _compute;
+        private readonly Func<double> _compute;
         private readonly Func<int> _memory;
         private readonly List<AiModel> _models = new List<AiModel>();
         private AiModel _training;
         private double _workDone;
         private double _sincePay;
 
-        public AiLab(Wallet wallet, PlayerProgress progress, Func<int> compute, Func<int> memory)
+        public AiLab(Wallet wallet, PlayerProgress progress, Func<double> compute, Func<int> memory)
         {
             _wallet = wallet;
             _progress = progress;

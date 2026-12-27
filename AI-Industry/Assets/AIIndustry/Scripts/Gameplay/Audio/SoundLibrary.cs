@@ -25,7 +25,8 @@ namespace AIIndustry.Gameplay
         Visser,
         Demarrage,
         Reussite,
-        Niveau
+        Niveau,
+        Disjoncteur
     }
 
     /// <summary>Associe chaque son à un ou plusieurs enregistrements ; plusieurs évitent l'effet de répétition.</summary>

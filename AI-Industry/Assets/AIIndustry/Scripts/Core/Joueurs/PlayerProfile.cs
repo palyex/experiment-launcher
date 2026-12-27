@@ -10,8 +10,9 @@ namespace AIIndustry.Core
         IReadOnlyPlayerHardware Hardware { get; }
         IReadOnlyPlayerProgress Progress { get; }
         IReadOnlyAiLab Lab { get; }
+        IReadOnlyPlayerEnergy Energy { get; }
 
-        /// <summary>Puissance de calcul de toutes les machines allumées.</summary>
+        /// <summary>Puissance de calcul de toutes les machines allumées, réduite si le PC est trop chaud.</summary>
         int Compute { get; }
 
         /// <summary>Mémoire pour l'IA de la meilleure machine allumée, en Go.</summary>
@@ -27,6 +28,7 @@ namespace AIIndustry.Core
         /// <summary>L'ordinateur personnel de la chambre : vieux et lent, mais il permet de commencer.</summary>
         public const string PersonalComputerId = "ordinateur";
         public const int PersonalCompute = 1, PersonalAiMemory = 2, FirstBuildExperience = 60;
+        private const double MaxStep = 1;
 
         public PlayerProfile(PlayerId id, IEnumerable<DeviceDefinition> devices)
         {
@@ -35,7 +37,9 @@ namespace AIIndustry.Core
             Space = new PlayerSpace(devices);
             Progress = new PlayerProgress();
             Hardware = new PlayerHardware(Wallet, CheckUnlocked);
-            Lab = new AiLab(Wallet, Progress, () => Compute, () => AiMemory);
+            Lab = new AiLab(Wallet, Progress, () => ExactCompute, () => AiMemory);
+            Energy = new PlayerEnergy(Wallet, Space, Hardware, () => Lab.Training != null);
+            Space.DeviceChanged += (_, __) => StopWithoutPower();
         }
 
         public PlayerId Id { get; }
@@ -44,8 +48,9 @@ namespace AIIndustry.Core
         public PlayerHardware Hardware { get; }
         public PlayerProgress Progress { get; }
         public AiLab Lab { get; }
+        public PlayerEnergy Energy { get; }
 
-        public int Compute => (IsPersonalComputerRunning ? PersonalCompute : 0) + (Hardware.Computer.IsRunning ? Hardware.Computer.Compute : 0);
+        public int Compute => ExactCompute > 0 ? System.Math.Max(1, (int)System.Math.Round(ExactCompute)) : 0;
         public int AiMemory => System.Math.Max(IsPersonalComputerRunning ? PersonalAiMemory : 0, Hardware.Computer.IsRunning ? Hardware.Computer.AiMemory : 0);
 
         IReadOnlyWallet IReadOnlyPlayerProfile.Wallet => Wallet;
@@ -53,7 +58,9 @@ namespace AIIndustry.Core
         IReadOnlyPlayerHardware IReadOnlyPlayerProfile.Hardware => Hardware;
         IReadOnlyPlayerProgress IReadOnlyPlayerProfile.Progress => Progress;
         IReadOnlyAiLab IReadOnlyPlayerProfile.Lab => Lab;
+        IReadOnlyPlayerEnergy IReadOnlyPlayerProfile.Energy => Energy;
 
+        private double ExactCompute => (IsPersonalComputerRunning ? PersonalCompute : 0) + (Hardware.Computer.IsRunning ? Hardware.Computer.Compute * Energy.ComputerSpeed : 0);
         private bool IsPersonalComputerRunning => Space.TryGetDevice(PersonalComputerId, out DeviceState state) && state.IsRunning;
 
         public RejectionReason CheckUnlocked(ProductDefinition product) =>
@@ -62,12 +69,27 @@ namespace AIIndustry.Core
 
         internal void Advance(double seconds)
         {
-            Hardware.Advance(seconds);
-            Lab.Advance(seconds);
+            // Par petits pas : une longue durée ne saute ni une surcharge ni un coup de chaud.
+            for (double left = seconds; left > 0; left -= MaxStep)
+            {
+                double step = System.Math.Min(MaxStep, left);
+                Hardware.Advance(step);
+                Energy.Advance(step);
+                Lab.Advance(step);
+            }
+        }
+
+        internal CommandResult ToggleDevice(string deviceId) =>
+            Energy.IsMissing(deviceId) ? CommandResult.Rejected(RejectionReason.UnknownDevice) : Space.Toggle(deviceId);
+
+        private void StopWithoutPower()
+        {
+            if (!Energy.HasPower) Hardware.CutPower();
         }
 
         internal CommandResult ToggleComputer()
         {
+            if (!Hardware.Computer.IsRunning && !Energy.HasPower) return CommandResult.Rejected(RejectionReason.NoPower);
             bool first = !Hardware.HasBuiltComputer;
             CommandResult result = Hardware.ToggleComputer();
             if (first && Hardware.HasBuiltComputer) Progress.Add(FirstBuildExperience);
@@ -80,7 +102,8 @@ namespace AIIndustry.Core
             devices = Space.CreateSave(),
             hardware = Hardware.CreateSave(),
             experience = Progress.Experience,
-            lab = Lab.CreateSave()
+            lab = Lab.CreateSave(),
+            energy = Energy.CreateSave()
         };
 
         internal void Restore(PlayerSave save)
@@ -90,6 +113,8 @@ namespace AIIndustry.Core
             Progress.Restore(save.experience);
             Hardware.Restore(save.hardware);
             Lab.Restore(save.lab);
+            Energy.Restore(save.energy);
+            StopWithoutPower();
         }
     }
 }

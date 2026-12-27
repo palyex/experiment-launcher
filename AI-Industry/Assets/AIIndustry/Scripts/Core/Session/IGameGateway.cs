@@ -14,6 +14,7 @@ namespace AIIndustry.Core
         event Action<HardwareChanged> HardwareChanged;
         event Action<LabChanged> LabChanged;
         event Action<ProgressChanged> ProgressChanged;
+        event Action<EnergyChanged> EnergyChanged;
         event Action<RejectionReason> CommandRejected;
 
         PlayerId LocalPlayer { get; }

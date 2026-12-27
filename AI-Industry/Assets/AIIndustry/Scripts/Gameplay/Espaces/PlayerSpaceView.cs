@@ -59,6 +59,7 @@ namespace AIIndustry.Gameplay
             Workbench = GetComponentInChildren<WorkbenchView>(true);
             var context = new SpaceContext(owner, profile, gateway, notifications, screens);
             foreach (HardwareInteractable item in _hardware) item.Bind(context);
+            foreach (EnergyView item in GetComponentsInChildren<EnergyView>(true)) item.Bind(context);
             _gateway.DeviceChanged += OnDeviceChanged;
             _gateway.HardwareChanged += OnHardwareChanged;
         }

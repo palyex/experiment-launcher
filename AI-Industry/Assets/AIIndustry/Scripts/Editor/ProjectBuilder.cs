@@ -49,7 +49,7 @@ namespace AIIndustry.Editor
             var hardware = new HardwareBuilder(art, products, models);
             var outside = new OutsideBuilder(art);
 
-            GameObject room = new BedroomBuilder(art, hardware, outside).Build().gameObject;
+            GameObject room = new BedroomBuilder(art, products, hardware, outside).Build().gameObject;
             PrefabUtility.SaveAsPrefabAssetAndConnect(room, Root + "/Prefabs/Espace_Chambre.prefab", InteractionMode.AutomatedAction);
             PlayerRig player = BuildPlayerPrefab(art, playerConfig, outside);
 

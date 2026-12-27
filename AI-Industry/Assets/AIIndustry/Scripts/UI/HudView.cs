@@ -28,6 +28,10 @@ namespace AIIndustry.UI
         private readonly Label _promptObject;
         private readonly Label _carried;
         private readonly IVisualElementScheduledItem _hideVariation;
+        private readonly VisualElement _power;
+        private readonly VisualElement _heat;
+        private readonly Label _watts;
+        private readonly Label _temperature;
 
         private Interactable _target;
 
@@ -52,8 +56,12 @@ namespace AIIndustry.UI
             _hideVariation.Pause();
 
             _place = root.Q<Label>("lieu");
-            ShowPlace();
-            _place.schedule.Execute(ShowPlace).Every(PlaceRefreshMs);
+            _power = root.Q("courant");
+            _heat = root.Q("chaleur");
+            _watts = root.Q<Label>("courant-valeur");
+            _temperature = root.Q<Label>("chaleur-valeur");
+            ShowSurroundings();
+            _place.schedule.Execute(ShowSurroundings).Every(PlaceRefreshMs);
             root.Q<Label>("invite-touche").text = game.Player.Input.InteractKeyName;
             _money.text = profile.Wallet.Balance.ToString();
             Refresh();
@@ -105,7 +113,17 @@ namespace AIIndustry.UI
         private void OnLabChanged(LabChanged change) => Refresh();
         private void OnProgressChanged(ProgressChanged change) => Refresh();
 
-        private void ShowPlace() => _place.text = _game.Space.Contains(_game.Player.transform.position) ? _game.Space.DisplayName : "Dehors";
+        /// <summary>Lieu, courant et chaleur : ils changent sans événement, on les relit régulièrement.</summary>
+        private void ShowSurroundings()
+        {
+            IReadOnlyPlayerEnergy energy = _profile.Energy;
+            _place.text = _game.Space.Contains(_game.Player.transform.position) ? _game.Space.DisplayName : "Dehors";
+            _watts.text = energy.HasPower ? $"{EnergyTexts.Watts(energy.WattsUsed)} sur {EnergyTexts.Watts(energy.Capacity)}" : "Courant coupé";
+            _power.EnableInClassList("mesure--alerte", energy.IsOverloaded || !energy.HasPower);
+            bool slowed = energy.ComputerSpeed < 1;
+            _temperature.text = slowed ? $"PC {EnergyTexts.Degrees(energy.ComputerTemperature)}" : EnergyTexts.Degrees(energy.RoomTemperature);
+            _heat.EnableInClassList("mesure--alerte", slowed);
+        }
 
         private void Refresh()
         {

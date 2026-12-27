@@ -22,6 +22,7 @@ namespace AIIndustry.UI
             game.Gateway.CommandRejected += OnRejected;
             game.Gateway.HardwareChanged += OnHardwareChanged;
             game.Gateway.LabChanged += OnLabChanged;
+            game.Gateway.EnergyChanged += OnEnergyChanged;
             game.Gateway.ProgressChanged += OnProgressChanged;
         }
 
@@ -31,6 +32,7 @@ namespace AIIndustry.UI
             _game.Gateway.CommandRejected -= OnRejected;
             _game.Gateway.HardwareChanged -= OnHardwareChanged;
             _game.Gateway.LabChanged -= OnLabChanged;
+            _game.Gateway.EnergyChanged -= OnEnergyChanged;
             _game.Gateway.ProgressChanged -= OnProgressChanged;
         }
 
@@ -61,6 +63,23 @@ namespace AIIndustry.UI
                 case LabChange.Published: Show($"{change.Model.Name} est en ligne.", "cloud-upload", "notification--succes"); break;
                 case LabChange.Withdrawn: Show($"{change.Model.Name} n'est plus en ligne.", "cloud-off", ""); break;
                 case LabChange.Cancelled: Show($"Entraînement de {change.Model.Name} abandonné.", "x", ""); break;
+            }
+        }
+
+        // Une facture payée s'affiche déjà à côté du solde : pas de message.
+        private void OnEnergyChanged(EnergyChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            switch (change.Change)
+            {
+                case EnergyChange.Overloaded: Show("Trop d'appareils en marche. Éteignez-en un, sinon le courant va sauter.", "zap", "notification--refus"); break;
+                case EnergyChange.Tripped: Show("Le courant a sauté. Remettez-le au tableau électrique, près de la porte.", "zap", "notification--refus"); break;
+                case EnergyChange.Slowed: Show("Votre PC a trop chaud et ralentit. Rafraîchissez la pièce.", "flame", "notification--refus"); break;
+                case EnergyChange.Recovered: Show("Votre PC a refroidi. Il retrouve toute sa vitesse.", "thermometer", "notification--succes"); break;
+                case EnergyChange.Overheated: Show("Votre PC s'est arrêté pour ne pas griller. Laissez-le refroidir.", "flame", "notification--refus"); break;
+                case EnergyChange.Unpaid: Show("Facture d'électricité impayée. Le reste sera prélevé la prochaine fois.", "receipt", "notification--refus"); break;
+                case EnergyChange.Upgraded: Show("Votre installation électrique est plus puissante.", "zap", "notification--succes"); break;
+                case EnergyChange.Installed: Show("Installé dans la chambre. Il ne reste qu'à l'allumer.", "fan", "notification--succes"); break;
             }
         }
 

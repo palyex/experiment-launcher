@@ -73,13 +73,15 @@ namespace AIIndustry.UI
                           "entrainer NOM [texte|image|code|voix] [petite|moyenne|grande|geante] [publiques|triees|expertes]\n" +
                           "publier NOM           met une IA en ligne\n" +
                           "retirer NOM           la retire\n" +
+                          "energie               courant, facture et températures\n" +
                           "colis                 suit vos livraisons\n" +
-                          "ouvrir APPLICATION    boutique, atelier, moniteur, banque, guide, reglages\n" +
+                          "ouvrir APPLICATION    boutique, atelier, energie, moniteur, banque, guide, reglages\n" +
                           "effacer               vide l'écran");
                     break;
                 case "etat": WriteStatus(); break;
                 case "pc": WriteComputer(); break;
                 case "ia": WriteModels(); break;
+                case "energie": WriteEnergy(); break;
                 case "colis": WriteParcels(); break;
                 case "entrainer": Train(words); break;
                 case "publier": Publish(text, words, true); break;
@@ -113,6 +115,14 @@ namespace AIIndustry.UI
             if (Profile.Lab.Models.Count == 0) Write("Aucune IA. Essayez : entrainer Pixel");
             foreach (IReadOnlyAiModel model in Profile.Lab.Models)
                 Write($"{model.Name,-26}{AiTexts.Name(model.Kind),-8}{model.Quality,3}/100  {(model.IsPublished ? "en ligne, " + model.IncomePerMinute + " par min" : "hors ligne")}");
+        }
+
+        private void WriteEnergy()
+        {
+            IReadOnlyPlayerEnergy energy = Profile.Energy;
+            Write($"courant     {EnergyTexts.Watts(energy.WattsUsed)} sur {EnergyTexts.Watts(energy.Capacity)}\nfacture     {energy.Due}, prélevée dans {Ui.Duration(energy.SecondsToBill)}\npièce       {EnergyTexts.Degrees(energy.RoomTemperature)}\npc          {EnergyTexts.Degrees(energy.ComputerTemperature)}");
+            string advice = EnergyTexts.Advice(Profile, out bool alert);
+            Write(advice, alert ? "terminal__erreur" : "terminal__succes");
         }
 
         private void WriteParcels()

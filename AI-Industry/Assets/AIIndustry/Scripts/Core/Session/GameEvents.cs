@@ -52,6 +52,18 @@ namespace AIIndustry.Core
         public bool LevelUp { get; }
     }
 
+    public readonly struct EnergyChanged
+    {
+        public EnergyChanged(PlayerId owner, EnergyChange change)
+        {
+            Owner = owner;
+            Change = change;
+        }
+
+        public PlayerId Owner { get; }
+        public EnergyChange Change { get; }
+    }
+
     public readonly struct HardwareChanged
     {
         public HardwareChanged(PlayerId owner, HardwareChange change, IReadOnlyHardwareItem item)

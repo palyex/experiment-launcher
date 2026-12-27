@@ -166,6 +166,12 @@ namespace AIIndustry.Core
             return result.IsAccepted ? Done(_computer.IsRunning ? HardwareChange.Started : HardwareChange.Stopped, null) : result;
         }
 
+        /// <summary>Arrêt brutal : plus de courant, ou machine trop chaude.</summary>
+        internal void CutPower()
+        {
+            if (_computer.IsRunning) ToggleComputer();
+        }
+
         internal HardwareSave CreateSave()
         {
             var save = new HardwareSave();

@@ -1,7 +1,7 @@
 # Sons du jeu
 
 Tous viennent de freesound.org et sont en licence **CC0** (domaine public) : utilisation libre, même commerciale, sans obligation de citer l'auteur.
-Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqué à partir du son de bouton.
+Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqué à partir du son de bouton. `Disjoncteur` mélange les sons d'interrupteur et de montage, ralentis ; `BoucleClimatiseur` est le ventilateur, ralenti et assourdi.
 
 | Son | Auteur | Source |
 |---|---|---|

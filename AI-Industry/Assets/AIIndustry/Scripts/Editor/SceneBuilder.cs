@@ -103,10 +103,10 @@ namespace AIIndustry.Editor
             return light;
         }
 
-        protected static DeviceView Device(GameObject target, string id, string label, DeviceView source, bool startsOn, bool restarts)
+        protected static DeviceView Device(GameObject target, string id, string label, DeviceView source, bool startsOn, bool restarts, int watts = 0)
         {
             DeviceView device = target.AddComponent<DeviceView>().Set("displayName", label).Set("deviceId", id)
-                .Set("startsOn", startsOn).Set("restartsWithPower", restarts);
+                .Set("startsOn", startsOn).Set("restartsWithPower", restarts).Set("watts", watts);
             return source != null ? device.Set("powerSource", source) : device;
         }
 

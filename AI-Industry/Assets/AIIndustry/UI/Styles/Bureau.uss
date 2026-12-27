@@ -2,12 +2,12 @@
 .bureau { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-size: cover; background-position: center; background-color: var(--encre); display: none; }
 .bureau--visible { display: flex; }
 .bureau__plan { flex-grow: 1; overflow: hidden; }
-.bureau__icones { position: absolute; left: 22px; top: 22px; bottom: 22px; width: 132px; }
-.icone { width: 124px; height: 128px; margin-bottom: 4px; padding-top: 10px; align-items: center; border-radius: 14px; border-width: 1px; border-color: rgba(0, 0, 0, 0); }
+.bureau__icones { position: absolute; left: 22px; top: 22px; bottom: 18px; width: 268px; flex-wrap: wrap; align-content: flex-start; }
+.icone { width: 124px; height: 117px; margin-bottom: 4px; padding-top: 7px; align-items: center; border-radius: 14px; border-width: 1px; border-color: rgba(0, 0, 0, 0); }
 .icone:hover { background-color: rgba(255, 255, 255, 0.12); }
 .icone--choisie { background-color: rgba(255, 255, 255, 0.24); border-color: rgba(255, 255, 255, 0.42); }
 .icone__image { width: 70px; height: 70px; }
-.icone__nom { margin-top: 8px; padding: 1px 9px 2px 9px; border-radius: 9px; font-size: 15px; color: white; -unity-font: var(--police-forte); background-color: rgba(14, 18, 33, 0.42); }
+.icone__nom { margin-top: 6px; padding: 1px 9px 2px 9px; border-radius: 9px; font-size: 15px; color: white; -unity-font: var(--police-forte); background-color: rgba(14, 18, 33, 0.42); }
 
 /* Barre des tâches */
 .taches { flex-direction: row; align-items: center; height: 64px; padding: 0 14px 0 18px; background-color: rgba(14, 18, 33, 0.94); }
@@ -22,7 +22,12 @@
 .tache--devant > .tache__trait { width: 20px; background-color: rgb(120, 156, 255); }
 .taches__etat { flex-direction: row; align-items: center; margin-right: 18px; }
 .taches__machine { font-size: 14px; color: var(--clair-doux); margin-right: 20px; }
-.taches__puce { font-size: 15px; margin-right: 20px; }
+.taches__puce { font-size: 15px; margin-right: 8px; }
+.taches__energie { flex-direction: row; align-items: center; height: 42px; padding: 0 12px; margin-right: 14px; border-radius: 11px; font-size: 15px; }
+.taches__energie:hover { background-color: rgb(42, 51, 78); }
+.taches__energie > .bouton__texte { margin-left: 7px; }
+.taches__energie--alerte { background-color: rgb(207, 58, 50); }
+.taches__energie--alerte:hover { background-color: rgb(222, 76, 66); }
 .taches__argent { font-size: 16px; -unity-font: var(--police-forte); margin-right: 20px; }
 .taches__heure { font-size: 16px; -unity-font: var(--police-forte); }
 .taches__quitter { flex-direction: row; align-items: center; height: 42px; padding: 0 16px 0 14px; border-radius: 11px; font-size: 15px; background-color: rgb(42, 51, 78); }
@@ -182,6 +187,7 @@
 .atelier__probleme { margin-top: 14px; font-size: 15px; color: var(--rouge); white-space: normal; }
 #atelier-lancer { margin-top: 18px; align-self: flex-start; }
 #atelier-abandonner { margin-top: 20px; align-self: flex-start; }
+.atelier__avis { margin-top: 14px; font-size: 15px; color: rgb(158, 88, 0); white-space: normal; }
 .atelier__pourcent { font-size: 40px; color: var(--bleu); -unity-font: var(--police-forte); letter-spacing: -1px; }
 .atelier__reste { margin-bottom: 14px; font-size: 16px; color: var(--texte-doux); }
 .atelier__courbe { height: 290px; }
@@ -227,6 +233,48 @@
 .composant__nom { font-size: 15px; -unity-font: var(--police-forte); }
 .composant__detail { font-size: 13px; color: var(--texte-doux); white-space: normal; }
 .composant--absent .composant__nom { color: var(--texte-doux); }
+
+/* Énergie */
+.energie { flex-direction: row; }
+.energie__gauche { flex-grow: 1; flex-shrink: 1; padding: 26px 34px 22px 32px; }
+.energie__cadran { height: 318px; margin-top: 6px; }
+.energie__arc { flex-grow: 1; }
+.energie__centre { position: absolute; left: 0; right: 0; top: 128px; align-items: center; }
+.energie__watts { font-size: 60px; -unity-font: var(--police-forte); letter-spacing: -2px; }
+.energie__capacite { margin-top: -6px; font-size: 16px; color: var(--texte-doux); }
+.energie__conseil { height: 44px; font-size: 16px; -unity-text-align: upper-center; white-space: normal; color: var(--vert); -unity-font: var(--police-forte); }
+.energie__conseil--alerte { color: var(--rouge); }
+.energie__gauche > .devis { margin-top: 12px; }
+.temperature { flex-direction: row; align-items: center; height: 42px; }
+.temperature__nom { width: 96px; font-size: 16px; }
+.temperature__jauge { flex-grow: 1; height: 12px; border-radius: 6px; }
+.temperature__jauge > .jauge__plein { border-radius: 6px; }
+.temperature__valeur { width: 82px; font-size: 18px; -unity-font: var(--police-forte); -unity-text-align: middle-right; }
+.jauge__plein--frais { background-color: rgb(52, 140, 214); }
+.jauge__plein--chaud { background-color: rgb(232, 144, 20); }
+.jauge__plein--brulant { background-color: rgb(207, 58, 50); }
+.energie__droite { width: 462px; flex-shrink: 0; padding: 26px 26px 20px 28px; background-color: var(--brume); }
+.energie__appareils { flex-grow: 1; flex-shrink: 1; margin: 8px -14px 18px 0; }
+.appareil { flex-direction: row; align-items: center; height: 58px; margin-right: 14px; border-bottom-width: 1px; border-bottom-color: var(--trait); }
+.appareil__textes { flex-grow: 1; }
+.appareil__nom { font-size: 16px; -unity-font: var(--police-forte); }
+.appareil__etat { font-size: 13px; color: var(--texte-doux); }
+.appareil--allume .appareil__etat { color: var(--vert); }
+.appareil__watts { margin-right: 18px; font-size: 16px; color: var(--texte-doux); }
+.appareil--allume .appareil__watts { color: var(--texte); -unity-font: var(--police-forte); }
+.bascule { width: 50px; height: 28px; border-radius: 14px; background-color: rgb(190, 199, 218); align-items: flex-start; justify-content: center; transition-property: background-color; transition-duration: 0.15s; }
+.bascule:hover { background-color: rgb(168, 179, 203); }
+.bascule--allumee, .bascule--allumee:hover { background-color: var(--vert); align-items: flex-end; }
+.bascule__bouton { width: 22px; height: 22px; margin: 0 3px; border-radius: 11px; background-color: white; }
+.energie__ameliorations { margin-top: 6px; }
+.amelioration { flex-direction: row; align-items: center; height: 88px; margin-top: 8px; padding: 0 16px 0 10px; border-radius: 15px; background-color: white; }
+.amelioration__photo { width: 76px; height: 76px; margin-right: 12px; flex-shrink: 0; align-items: center; justify-content: center; }
+.amelioration__ico { width: 38px; height: 38px; -unity-background-image-tint-color: rgb(47, 91, 234); }
+.amelioration__textes { flex-grow: 1; flex-shrink: 1; margin-right: 12px; }
+.amelioration__nom { font-size: 16px; -unity-font: var(--police-forte); }
+.amelioration__detail { font-size: 13px; color: var(--texte-doux); white-space: normal; }
+.amelioration__fait { flex-shrink: 0; width: 34px; height: 34px; border-radius: 17px; align-items: center; justify-content: center; background-color: var(--vert); }
+.amelioration__coche { width: 18px; height: 18px; -unity-background-image-tint-color: white; }
 
 /* Banque */
 .banque__gauche { flex-grow: 1; flex-shrink: 1; padding: 8px 28px 26px 30px; }

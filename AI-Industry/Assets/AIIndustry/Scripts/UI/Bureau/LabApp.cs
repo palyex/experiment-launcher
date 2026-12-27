@@ -27,6 +27,8 @@ namespace AIIndustry.UI
         private Label _estimateIncome;
         private Label _estimatePrice;
         private Label _problem;
+        private Label _warning;
+        private Label _heat;
         private Button _start;
         private Label _trainingName;
         private Label _trainingPercent;
@@ -75,6 +77,7 @@ namespace AIIndustry.UI
             _estimateIncome = Figure(summary, "Revenu au lancement");
             _estimatePrice = Figure(summary, "Données");
             _problem = _form.Text("", "atelier__probleme").Named("atelier-probleme");
+            _warning = _form.Text("", "atelier__avis").Named("atelier-courant");
             _start = _form.IconButton("sparkles", "Lancer l'entraînement", "bouton bouton--principal bouton--grand", () => Context.Send(new TrainModelCommand(_name.value, _kind, _size, _data))).Named("atelier-lancer");
 
             _training = left.Box("atelier__entrainement");
@@ -87,6 +90,7 @@ namespace AIIndustry.UI
             _chart = new LineChart(Blue, Grid).With("atelier__courbe");
             _training.Add(_chart);
             _training.Text("Plus vos ordinateurs allumés sont puissants, plus l'entraînement va vite. Vous pouvez quitter l'écran, il continue.", "note");
+            _heat = _training.Text("", "atelier__avis").Named("atelier-chaleur");
             _training.Button("Abandonner", "bouton bouton--discret", () => Context.Send(new CancelTrainingCommand())).Named("atelier-abandonner");
 
             VisualElement right = body.Box("atelier__droite");
@@ -112,6 +116,8 @@ namespace AIIndustry.UI
         {
             IReadOnlyAiLab lab = Profile.Lab;
             if (lab.Training == null) return;
+            _heat.text = EnergyTexts.Advice(Profile, out bool alert);
+            _heat.Show(alert);
             _trainingPercent.text = $"{Math.Floor(lab.TrainingProgress * 100)} %";
             _trainingGauge.Fill(lab.TrainingProgress);
             _trainingLeft.text = double.IsInfinity(lab.TrainingSecondsLeft)
@@ -163,6 +169,9 @@ namespace AIIndustry.UI
             RejectionReason reason = Profile.Lab.CanTrain(_name.value, _kind, _size, _data).Reason;
             _problem.text = reason == RejectionReason.None || reason == RejectionReason.TrainingInProgress ? "" : RejectionTexts.For(reason);
             _problem.Show(_problem.text.Length > 0);
+            IReadOnlyPlayerEnergy energy = Profile.Energy;
+            _warning.text = $"L'entraînement demandera {EnergyTexts.Watts(energy.WattsWhileTraining)}, votre installation en fournit {EnergyTexts.Watts(energy.Capacity)} : le courant va sauter. Voyez l'application Énergie.";
+            _warning.Show(energy.WattsWhileTraining > energy.Capacity);
             _start.SetEnabled(reason == RejectionReason.None);
         }
 

@@ -18,6 +18,7 @@ namespace AIIndustry.Core
         public event Action<HardwareChanged> HardwareChanged;
         public event Action<LabChanged> LabChanged;
         public event Action<ProgressChanged> ProgressChanged;
+        public event Action<EnergyChanged> EnergyChanged;
 
         public bool AllowDebugCommands { get; }
 
@@ -37,10 +38,11 @@ namespace AIIndustry.Core
             profile.Hardware.Changed += (change, item) => HardwareChanged?.Invoke(new HardwareChanged(id, change, item));
             profile.Lab.Changed += (change, model) => LabChanged?.Invoke(new LabChanged(id, change, model));
             profile.Progress.Changed += levelUp => ProgressChanged?.Invoke(new ProgressChanged(id, levelUp));
+            profile.Energy.Changed += change => EnergyChanged?.Invoke(new EnergyChanged(id, change));
             return profile;
         }
 
-        /// <summary>Fait passer le temps de la partie : livraisons, entraînements et revenus.</summary>
+        /// <summary>Fait passer le temps de la partie : livraisons, électricité, chaleur, entraînements et revenus.</summary>
         public void Advance(double seconds)
         {
             if (seconds <= 0) return;

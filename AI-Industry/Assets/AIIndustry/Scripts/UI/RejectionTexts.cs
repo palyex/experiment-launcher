@@ -9,7 +9,7 @@ namespace AIIndustry.UI
         {
             switch (reason)
             {
-                case RejectionReason.NoPower: return "Pas de courant. Allumez d'abord la multiprise.";
+                case RejectionReason.NoPower: return "Pas de courant. Vérifiez la multiprise et le tableau électrique.";
                 case RejectionReason.UnknownItem: return "Il n'y a rien à prendre ici.";
                 case RejectionReason.NotEnoughMoney: return "Vous n'avez pas assez d'argent.";
                 case RejectionReason.NotAllowed: return "Vous n'avez pas le droit de faire ça ici.";
@@ -49,6 +49,8 @@ namespace AIIndustry.UI
                 case RejectionReason.NoComputerRunning: return "Aucun ordinateur n'est allumé pour calculer.";
                 case RejectionReason.NotEnoughAiMemory: return "Vos ordinateurs n'ont pas assez de mémoire pour une IA de cette taille.";
                 case RejectionReason.UnknownModel: return "Cette IA n'existe pas, ou elle est déjà dans cet état.";
+                case RejectionReason.HighestPlan: return "Vous avez déjà la puissance maximale.";
+                case RejectionReason.AlreadyOwned: return "Vous l'avez déjà.";
                 default: return "Action impossible.";
             }
         }

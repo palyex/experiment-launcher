@@ -39,7 +39,8 @@ namespace AIIndustry.UI
                 new Objective("Entraînez votre première IA", "Avec l'Atelier IA, sur l'un de vos ordinateurs.", profile.Lab.Models.Count > 0),
                 new Objective("Mettez-la en ligne", "Publiée, elle rapporte de l'argent toutes les dix secondes.", profile.Lab.Models.Any(model => model.IsPublished || model.Earned.IsPositive)),
                 new Objective("Atteignez le niveau 3", "Entraîner et publier des IA donne de l'expérience et débloque du matériel.", profile.Progress.Level >= 3),
-                new Objective("Montez un PC de 30 TOPS", "Une meilleure carte graphique entraîne des IA plus grandes, plus vite.", hardware.Computer.IsRunning && hardware.Computer.Compute >= 30)
+                new Objective("Montez un PC de 30 TOPS", "Une meilleure carte graphique entraîne des IA plus grandes, plus vite.", hardware.Computer.IsRunning && hardware.Computer.Compute >= 30),
+                new Objective("Rafraîchissez la chambre", "Un PC puissant chauffe et ralentit. L'application Énergie vend un ventilateur et un climatiseur.", profile.Energy.Owns(Equipment.Fan) || profile.Energy.Owns(Equipment.AirConditioner))
             };
         }
     }

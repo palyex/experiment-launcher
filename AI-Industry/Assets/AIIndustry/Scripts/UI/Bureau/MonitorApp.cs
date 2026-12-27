@@ -18,6 +18,7 @@ namespace AIIndustry.UI
         private Label _compute;
         private Label _memory;
         private Label _watts;
+        private Label _temperature;
         private VisualElement _parts;
 
         public override string Id => "moniteur";
@@ -36,7 +37,8 @@ namespace AIIndustry.UI
             VisualElement figures = left.Box("devis");
             _compute = Figure(figures, "Puissance");
             _memory = Figure(figures, "Mémoire IA");
-            _watts = Figure(figures, "Consommation du PC");
+            _watts = Figure(figures, "Consommation");
+            _temperature = Figure(figures, "Température");
             left.Text("La puissance additionne le vieil ordinateur et votre PC, s'ils sont allumés. La mémoire est celle du meilleur des deux.", "note");
             VisualElement right = body.Box("moniteur__droite");
             right.Text("Votre PC", "titre-app");
@@ -55,7 +57,6 @@ namespace AIIndustry.UI
             IReadOnlyComputerBuild computer = Profile.Hardware.Computer;
             _compute.text = HardwareTexts.Compute(Profile.Compute);
             _memory.text = $"{Profile.AiMemory}\u00A0Go";
-            _watts.text = computer.IsRunning ? $"{computer.WattsUsed}\u00A0W" : "Éteint";
             _parts.Clear();
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
             {
@@ -72,6 +73,9 @@ namespace AIIndustry.UI
 
         public override void Tick()
         {
+            _watts.text = Profile.Hardware.Computer.IsRunning ? EnergyTexts.Watts(Profile.Energy.ComputerWatts) : "Éteint";
+            _temperature.text = EnergyTexts.Degrees(Profile.Energy.ComputerTemperature);
+            _compute.text = HardwareTexts.Compute(Profile.Compute); // elle baisse quand le PC chauffe
             bool training = Profile.Lab.Training != null && Profile.Compute > 0;
             float target = training ? 0.93f : Profile.Compute > 0 ? 0.06f : 0f;
             float last = _activity.Count > 0 ? _activity[_activity.Count - 1] : target;

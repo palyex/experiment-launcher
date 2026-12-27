@@ -47,17 +47,24 @@ namespace AIIndustry.Editor
             AssetDatabase.DeleteAsset(Prefabs);
             AssetDatabase.CreateFolder(ArtLibrary.Root + "/Prefabs", "Produits");
             // Les gaines de câbles n'ont pas de modèle : elles colorent les câbles de la machine.
-            return library.Set("models", ProductCatalog.All.Where(product => product.Category != ComponentCategory.Cables).Select(product => (Object)Build(product)).ToArray());
+            return library.Set("models", ProductCatalog.All.Where(product => product.Category != ComponentCategory.Cables).Select(product => (Object)Build(product.Id, product.Category == ComponentCategory.Case)).ToArray());
         }
 
-        private ProductModel Build(ProductDefinition product)
+        /// <summary>Modèle posé une seule fois dans le décor : ventilateur, climatiseur, tableau électrique.</summary>
+        public ProductModel Place(string id, GameObject parent)
         {
-            GameObject source = Import($"{Models}/{product.Id}.fbx");
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(Build(id, false).gameObject, parent.transform);
+            return model.GetComponent<ProductModel>();
+        }
+
+        private ProductModel Build(string id, bool isCase)
+        {
+            GameObject source = Import($"{Models}/{id}.fbx");
             GameObject imported = Object.Instantiate(source);
-            var root = new GameObject(product.Id);
+            var root = new GameObject(id);
             var points = new List<Object>();
             var rotors = new List<Object>();
-            ProductModel model = root.AddComponent<ProductModel>().Set("productId", product.Id);
+            ProductModel model = root.AddComponent<ProductModel>().Set("productId", id);
 
             foreach (Transform piece in imported.transform.Cast<Transform>().ToArray())
             {
@@ -77,14 +84,14 @@ namespace AIIndustry.Editor
                 }
             }
             model.Set("points", points.ToArray()).Set("rotors", rotors.ToArray()).Set("lightMaterials", _lights);
-            if (product.Category == ComponentCategory.Case)
+            if (isCase)
             {
                 Bounds bounds = root.transform.Find("Corps").GetComponentInChildren<Renderer>().bounds;
                 var collider = root.AddComponent<BoxCollider>();
                 collider.center = bounds.center;
                 collider.size = bounds.size;
             }
-            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Prefabs}/{product.Id}.prefab");
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Prefabs}/{id}.prefab");
             Object.DestroyImmediate(root);
             Object.DestroyImmediate(imported);
             return prefab.GetComponent<ProductModel>();
