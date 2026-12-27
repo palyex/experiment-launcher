@@ -13,9 +13,27 @@ namespace AIIndustry.Gameplay
 
         private const string SensitivityKey = "AIIndustry.SensibiliteSouris";
 
-        private float _mouseSensitivity;
+        private const string VolumeKey = "AIIndustry.Volume";
 
-        public LocalPreferences() => _mouseSensitivity = Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f));
+        private float _mouseSensitivity;
+        private float _volume;
+
+        public LocalPreferences()
+        {
+            _mouseSensitivity = Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f));
+            AudioListener.volume = _volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 0.8f));
+        }
+
+        /// <summary>Volume général, de 0 à 1.</summary>
+        public float Volume
+        {
+            get => _volume;
+            set
+            {
+                AudioListener.volume = _volume = Mathf.Clamp01(value);
+                PlayerPrefs.SetFloat(VolumeKey, _volume);
+            }
+        }
 
         public float MouseSensitivity
         {

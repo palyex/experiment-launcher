@@ -1,0 +1,27 @@
+# Sons du jeu
+
+Tous viennent de freesound.org et sont en licence **CC0** (domaine public) : utilisation libre, même commerciale, sans obligation de citer l'auteur.
+Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqué à partir du son de bouton.
+
+| Son | Auteur | Source |
+|---|---|---|
+| Footsteps_sneakers on wood.wav | speedygonzo | https://freesound.org/people/speedygonzo/sounds/235718/ |
+| Footsteps on concrete | florianreichelt | https://freesound.org/people/florianreichelt/sounds/459964/ |
+| Footsteps_Grass_Single_03.wav | BenDrain | https://freesound.org/people/BenDrain/sounds/488074/ |
+| Footsteps_Grass_Single_02.wav | BenDrain | https://freesound.org/people/BenDrain/sounds/487859/ |
+| Flicking a Switch | njjjjjjjjjjjjjjjjjjjjjjjj | https://freesound.org/people/njjjjjjjjjjjjjjjjjjjjjjjj/sounds/566176/ |
+| dorm door opening.wav | pagancow | https://freesound.org/people/pagancow/sounds/15419/ |
+| Door close.wav | soundmary | https://freesound.org/people/soundmary/sounds/117614/ |
+| Open-Wardrobe-2.wav | toefur | https://freesound.org/people/toefur/sounds/280240/ |
+| Purchase Ka-Ching | Qvantor | https://freesound.org/people/Qvantor/sounds/878619/ |
+| Soft-Notifications - Bell - Ding-Dong.mp3 | LegitCheese | https://freesound.org/people/LegitCheese/sounds/571513/ |
+| open-cardboard-box-compartment.wav | newagesoup | https://freesound.org/people/newagesoup/sounds/364740/ |
+| Satisfying Plastic Handle Unlock | LordForklift | https://freesound.org/people/LordForklift/sounds/448393/ |
+| click1.wav | florian_reinke | https://freesound.org/people/florian_reinke/sounds/63531/ |
+| R19-09-Putting Objects onto Wooden Table.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/481870/ |
+| Plug IN | unfa | https://freesound.org/people/unfa/sounds/170379/ |
+| Computer Fan Loop | Ezcah | https://freesound.org/people/Ezcah/sounds/242042/ |
+| Soft UI Button Click | Jummit | https://freesound.org/people/Jummit/sounds/528561/ |
+| Diesel Truck Idling Front.wav | ibirdfilm | https://freesound.org/people/ibirdfilm/sounds/128160/ |
+| Spring Birds Loop with Low-Cut (New Jersey) | hargissssound | https://freesound.org/people/hargissssound/sounds/345852/ |
+| Footstep_Grass_5.wav | GiocoSound | https://freesound.org/people/GiocoSound/sounds/421135/ |

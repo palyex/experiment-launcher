@@ -13,6 +13,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private PlayerMotor motor;
         [SerializeField] private PlayerLook look;
         [SerializeField] private PlayerInteractor interactor;
+        [SerializeField] private HeldItemView heldItem;
+        [SerializeField] private Footsteps footsteps;
         [SerializeField] private Camera viewCamera;
         [SerializeField] private AudioListener audioListener;
 
@@ -20,12 +22,14 @@ namespace AIIndustry.Gameplay
         public PlayerInteractor Interactor => interactor;
         public Camera ViewCamera => viewCamera;
 
-        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, Transform spawnPoint)
+        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, Transform spawnPoint, SoundPlayer sounds)
         {
             motor.Initialize(input);
             look.Initialize(input, preferences);
             interactor.Initialize(input, gateway);
+            heldItem.Initialize(gateway.LocalPlayer, gateway);
             motor.Teleport(spawnPoint.position, spawnPoint.eulerAngles.y);
+            footsteps.Initialize(sounds);
             SetLocalComponents(true);
             input.SetGameplayEnabled(true);
         }

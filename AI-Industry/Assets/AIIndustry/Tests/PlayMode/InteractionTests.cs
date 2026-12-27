@@ -80,15 +80,6 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
-        public IEnumerator La_porte_explique_pourquoi_elle_reste_fermee()
-        {
-            yield return StandAndLookAt(new Vector3(-0.9f, 0f, -0.9f), new Vector3(-0.9f, 1.2f, -1.9f));
-            Assert.AreEqual("Porte", Text("invite-objet"));
-            yield return Tap(Keys.eKey);
-            CollectionAssert.Contains(Notifications, "Votre chambre est votre seul local pour l'instant.");
-        }
-
-        [UnityTest]
         public IEnumerator Un_objet_trop_loin_ou_cache_nest_pas_utilisable()
         {
             Vector3 wallSwitch = Device("plafonnier").GetComponent<Collider>().bounds.center;

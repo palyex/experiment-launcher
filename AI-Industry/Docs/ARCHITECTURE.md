@@ -52,11 +52,13 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Système | Phase | Dépend de |
 |---|---|---|
 | Joueur, interactions, argent, interface | **1, fait** | – |
-| Catalogue (fiches produit) | 2 | – |
-| Boutique, livraisons | 2 | Argent, catalogue |
-| Inventaire, transport | 2 | Interactions, catalogue |
-| Assemblage, compatibilité | 2 | Inventaire, catalogue |
-| Sauvegarde | 2 (voir ci-dessous) | Toutes les données |
+| Extérieur : parking, route, terrains | **2, fait** | Interactions |
+| Sons | **2, fait** | Événements de la partie |
+| Catalogue (fiches produit) | **2, fait** | – |
+| Boutique, livraisons | **2, fait** | Argent, catalogue |
+| Inventaire, transport | **2, fait** | Interactions, catalogue |
+| Assemblage, compatibilité | **2, fait** | Inventaire, catalogue |
+| Sauvegarde | **2, fait** | Toutes les données |
 | Électricité, factures | 3 | Assemblage, argent |
 | Température, refroidissement | 3 | Électricité |
 | Puissance de calcul | 3 | Assemblage, température |
@@ -70,12 +72,12 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Phase | Elle est terminée quand... |
 |---|---|
 | **1. Base** | On se déplace dans la chambre, on utilise les objets, l'argent s'affiche et se met à jour |
-| **2. Informatique** | On achète des pièces, on les déballe et on monte un PC qui démarre, ou qui explique pourquoi il refuse |
+| **2. Informatique** | On achète des pièces, on les déballe et on monte un PC qui démarre, ou qui explique pourquoi il refuse. On sort dans la rue, où les colis arrivent |
 | **3. Simulation** | Trop de machines font disjoncter ; un PC mal refroidi ralentit puis s'arrête |
 | **4. IA** | On entraîne une IA, on la vend et on en vit : première boucle complète |
 | **5. Agrandissement** | On emménage dans le garage, puis dans les cinq locaux suivants, avec ses affaires |
 | **6. Multijoueur** | Des amis rejoignent avec un code et visitent les installations des autres |
-| **7. Finitions** | Sons, animations, effets, optimisation, tests complets |
+| **7. Finitions** | Musique, sons restants, animations, effets, optimisation, tests complets |
 
 La Phase 5 est la plus lourde en décors, la Phase 6 la plus risquée techniquement.
 
@@ -84,6 +86,16 @@ La Phase 5 est la plus lourde en décors, la Phase 6 la plus risquée techniquem
 1. **Sauvegarde dès la fin de la Phase 2**, et non en Phase 6. Sinon vous reperdrez vos ordinateurs à chaque test.
 2. **Un essai réseau court à la fin de la Phase 2** : deux joueurs dans la même chambre, une lampe et un objet porté.
    Il révélerait tôt un problème qui coûterait cher en Phase 6.
+
+### L'extérieur
+
+Une route est-ouest sépare deux rangées de trois terrains. Le vôtre est au milieu de la rangée nord ; les cinq autres
+attendent les futurs joueurs. Chaque terrain a sa façade, son parking et sa zone de livraison. La maison, le parking et
+les colis appartiennent à l'espace du joueur (`Espace_Chambre`), la route et le reste au décor commun (`Quartier`) :
+c'est ce qui permettra d'installer un joueur par terrain en Phase 6.
+
+La camionnette et les sons ne décident de rien : ils illustrent ce que la partie annonce. Sans eux, les colis arriveraient
+exactement au même moment.
 
 ## 5. Difficultés du multijoueur
 
@@ -108,4 +120,4 @@ Inclus : la chambre meublée, la marche, la course, le saut, le regard, la visé
 une multiprise qui coupe réellement ce qui y est branché, un ordinateur qui s'allume, 500 € de départ, les messages,
 le menu pause avec la sensibilité de la souris.
 
-Volontairement absent : boutique, inventaire, watts, température, IA, sauvegarde, sons, niveau de progression.
+Absent à ce stade : boutique, inventaire, watts, température, IA, sauvegarde, sons, niveau de progression.

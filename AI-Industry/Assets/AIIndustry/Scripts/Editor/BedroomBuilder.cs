@@ -10,27 +10,17 @@ namespace AIIndustry.Editor
     /// Construit la chambre de départ. Repère : X vers l'est, Z vers le nord, origine au centre du sol.
     /// La fenêtre est au nord, le bureau à l'est, le lit à l'ouest, la porte au sud.
     /// </summary>
-    internal sealed class BedroomBuilder
+    internal sealed class BedroomBuilder : SceneBuilder
     {
         private const float HalfX = 2.2f, HalfZ = 1.9f, Height = 2.5f, Wall = 0.16f;
 
-        private readonly ArtLibrary _art;
-        private readonly Material _wall, _accentWall, _white, _wood, _darkWood, _metal, _black, _plastic, _sheet, _duvet, _shade;
+        private readonly HardwareBuilder _hardware;
+        private readonly OutsideBuilder _outside;
 
-        public BedroomBuilder(ArtLibrary art)
+        public BedroomBuilder(ArtLibrary art, HardwareBuilder hardware, OutsideBuilder outside) : base(art)
         {
-            _art = art;
-            _wall = art.Lit("Mur", new Color32(222, 214, 200, 255), 0.12f, normalMap: "Enduit_Normales", normalScale: 0.12f, tiling: 1.8f);
-            _accentWall = art.Lit("Mur_Bleu", new Color32(84, 110, 124, 255), 0.12f, normalMap: "Enduit_Normales", normalScale: 0.12f, tiling: 1.8f);
-            _white = art.Lit("Peinture_Blanche", new Color32(232, 229, 222, 255), 0.35f);
-            _wood = art.Lit("Bois_Clair", new Color32(236, 214, 184, 255), 0.32f, texture: "Bois", tiling: 1.6f);
-            _darkWood = art.Lit("Bois_Fonce", new Color32(128, 88, 62, 255), 0.32f, texture: "Bois", tiling: 1.6f);
-            _metal = art.Lit("Metal_Fonce", new Color32(58, 60, 64, 255), 0.5f, 0.7f);
-            _black = art.Lit("Plastique_Noir", new Color32(30, 31, 34, 255), 0.42f);
-            _plastic = art.Lit("Plastique_Clair", new Color32(206, 201, 188, 255), 0.38f);
-            _sheet = art.Lit("Tissu_Blanc", new Color32(236, 232, 224, 255), 0.05f, texture: "Tissu", normalMap: "Tissu_Normales", normalScale: 0.5f, tiling: 4f);
-            _duvet = art.Lit("Tissu_Couette", new Color32(196, 132, 84, 255), 0.05f, texture: "Tissu", normalMap: "Tissu_Normales", normalScale: 0.6f, tiling: 4f);
-            _shade = art.Lit("Abat_Jour", new Color32(238, 226, 204, 255), 0.1f, doubleSided: true);
+            _hardware = hardware;
+            _outside = outside;
         }
 
         public PlayerSpaceView Build()
@@ -49,15 +39,14 @@ namespace AIIndustry.Editor
             BuildCeilingLight(Group(root, "Plafonnier", new Vector3(0f, Height, 0f)));
             BuildElectricity(root);
             BuildAmbience(Group(root, "Ambiance"));
+            _outside.BuildPlayerPlot(root);
+            _hardware.BuildWorkbench(Group(root, "Etabli", new Vector3(1.55f, 0f, 1.5f)));
 
             var spawn = new GameObject("Point_Depart");
             spawn.transform.SetParent(root.transform, false);
             spawn.transform.SetPositionAndRotation(new Vector3(-0.75f, 0.02f, -1.2f), Quaternion.Euler(0f, 58f, 0f));
 
-            // Tout ce qui ne bouge pas est regroupé par Unity pour alléger l'affichage.
-            foreach (Renderer item in root.GetComponentsInChildren<Renderer>())
-                if (item.GetComponentInParent<Interactable>() == null)
-                    GameObjectUtility.SetStaticEditorFlags(item.gameObject, StaticEditorFlags.BatchingStatic);
+            Finish(root);
 
             return root.AddComponent<PlayerSpaceView>().Set("displayName", "Chambre").Set("spawnPoint", spawn.transform);
         }
@@ -68,7 +57,7 @@ namespace AIIndustry.Editor
         {
             Material floor = _art.Lit("Plancher", new Color32(226, 214, 200, 255), 0.42f, texture: "Plancher", normalMap: "Plancher_Normales", normalScale: 0.6f, tiling: 0.62f);
             float outerX = HalfX * 2f + Wall * 2f, midY = Height / 2f;
-            Box(parent, "Sol", new Vector3(outerX, 0.1f, HalfZ * 2f + Wall * 2f), new Vector3(0f, -0.05f, 0f), floor, 0f, true);
+            Surface(Box(parent, "Sol", new Vector3(outerX, 0.1f, HalfZ * 2f + Wall * 2f), new Vector3(0f, -0.05f, 0f), floor, 0f, true), SoundId.PasBois);
             Box(parent, "Plafond", new Vector3(outerX, 0.1f, HalfZ * 2f + Wall * 2f), new Vector3(0f, Height + 0.05f, 0f), _white, 0f, true);
             Box(parent, "Mur_Est", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(HalfX + Wall / 2f, midY, 0f), _wall, 0f, true);
             Box(parent, "Mur_Ouest", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(-HalfX - Wall / 2f, midY, 0f), _accentWall, 0f, true);
@@ -133,17 +122,26 @@ namespace AIIndustry.Editor
                 new Block(new Vector3(0.08f, 2.13f, 0.2f), new Vector3(0.44f, 1.065f, 0.08f)),
                 new Block(new Vector3(0.96f, 0.08f, 0.2f), new Vector3(0f, 2.09f, 0.08f))), Vector3.zero, _white);
 
-            GameObject door = Part(parent, "Battant", Blocks("Porte_Battant", 0.006f,
+            // Le battant tourne autour de ses gonds et s'ouvre vers l'extérieur.
+            GameObject hinge = Group(parent, "Gonds", new Vector3(0.4f, 0f, 0.05f));
+            GameObject door = Part(hinge, "Battant", Blocks("Porte_Battant", 0.006f,
                 new Block(new Vector3(0.80f, 2.04f, 0.035f), new Vector3(0f, 1.025f, 0.05f)),
-                new Block(new Vector3(0.56f, 0.70f, 0.012f), new Vector3(0f, 0.52f, 0.029f)),
-                new Block(new Vector3(0.56f, 0.86f, 0.012f), new Vector3(0f, 1.45f, 0.029f))), Vector3.zero, _wood);
-            Collider(door, new Vector3(0.80f, 2.04f, 0.06f), new Vector3(0f, 1.025f, 0.045f));
-            GameObject handle = Part(door, "Poignee", Lathe("Poignee_Rosace", 24, new Vector2(0f, 0.014f), new Vector2(0.024f, 0.014f), new Vector2(0.026f, 0.01f), new Vector2(0.026f, 0f)),
-                new Vector3(0.33f, 1.02f, 0.032f), _metal);
-            handle.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-            Part(door, "Bequille", Cable("Poignee_Bequille", 0.009f, new Vector3(0.33f, 1.02f, 0.03f), new Vector3(0.33f, 1.02f, -0.02f), new Vector3(0.31f, 1.02f, -0.03f), new Vector3(0.22f, 1.02f, -0.03f)), Vector3.zero, _metal);
-            door.AddComponent<InfoInteractable>().Set("displayName", "Porte").Set("actionText", "Ouvrir")
-                .Set("message", "Votre chambre est votre seul local pour l'instant.");
+                new Block(new Vector3(0.56f, 0.70f, 0.055f), new Vector3(0f, 0.52f, 0.05f)),
+                new Block(new Vector3(0.56f, 0.86f, 0.055f), new Vector3(0f, 1.45f, 0.05f))), new Vector3(-0.4f, 0f, -0.05f), _wood);
+            Collider(hinge, new Vector3(0.80f, 2.04f, 0.05f), new Vector3(-0.4f, 1.025f, 0f));
+            Mesh rosette = Lathe("Poignee_Rosace", 24, new Vector2(0f, 0.014f), new Vector2(0.024f, 0.014f), new Vector2(0.026f, 0.01f), new Vector2(0.026f, 0f));
+            Mesh lever = Cable("Poignee_Bequille", 0.009f, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, -0.05f), new Vector3(0.02f, 0f, -0.06f), new Vector3(0.11f, 0f, -0.06f));
+            foreach (float side in new[] { 1f, -1f })
+            {
+                GameObject handle = Group(door, side > 0f ? "Poignee_Interieure" : "Poignee_Exterieure", new Vector3(-0.33f, 1.02f, 0.05f - side * 0.018f));
+                handle.transform.localScale = new Vector3(1f, 1f, side);
+                Part(handle, "Rosace", rosette, Vector3.zero, _metal).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                Part(handle, "Bequille", lever, Vector3.zero, _metal);
+            }
+            DeviceView device = Device(hinge, "porte", "la porte", null, false, true).Set("turnOnText", "Ouvrir").Set("turnOffText", "Fermer")
+                .Set("onSound", SoundId.PorteOuvre).Set("offSound", SoundId.PorteFerme);
+            hinge.AddComponent<RockerDeviceVisual>().Set("device", device).Set("rocker", hinge.transform)
+                .Set("onAngles", new Vector3(0f, 88f, 0f)).Set("offAngles", Vector3.zero).Set("duration", 0.4f);
         }
 
         // ---------- Mobilier ----------
@@ -209,6 +207,7 @@ namespace AIIndustry.Editor
             Part(parent, "Poignees", Blocks("Armoire_Poignees", 0.004f,
                 new Block(new Vector3(0.012f, 0.18f, 0.022f), new Vector3(-0.045f, 1.08f, -0.292f)),
                 new Block(new Vector3(0.012f, 0.18f, 0.022f), new Vector3(0.045f, 1.08f, -0.292f))), Vector3.zero, _metal);
+            parent.AddComponent<StorageView>().Set("displayName", "Armoire");
         }
 
         private void BuildBoxes(GameObject parent)
@@ -353,6 +352,7 @@ namespace AIIndustry.Editor
             Collider(tower, new Vector3(0.2f, 0.42f, 0.44f), new Vector3(0f, 0.21f, 0f));
             DeviceView device = Device(tower, "ordinateur", "Ordinateur", powerStrip, false, false);
             Glow(led, device, "Voyant_Vert", new Color32(120, 255, 150, 255), 3f, _black);
+            tower.AddComponent<LoopDeviceVisual>().Set("device", device).Set("loop", Loop(tower, "Souffle", "BoucleVentilateur", 0.22f, 2.5f, 0.5f, 0.6f, 8f));
 
             // L'écran suit l'ordinateur : il s'allume et s'éteint avec lui.
             GameObject monitor = Group(desk, "Ecran", new Vector3(-0.12f, 0.75f, 0.14f));
@@ -369,6 +369,7 @@ namespace AIIndustry.Editor
                 .Set("runningMaterial", _art.Emissive("Ecran_Allume", Color.white, 1.15f, "Ecran")).Set("stoppedMaterial", off);
             Light glow = PointLight(monitor, "Lueur", new Vector3(0f, 0.32f, -0.22f), new Color(0.5f, 0.8f, 0.95f), 0.22f, 1.6f, false);
             monitor.AddComponent<LightDeviceVisual>().Set("device", device).Set("lights", new Object[] { glow });
+            monitor.AddComponent<ShopTerminalView>().Set("displayName", "Écran").Set("computer", device);
             return device;
         }
 
@@ -412,6 +413,7 @@ namespace AIIndustry.Editor
             WallSocket(group, "Prise_Est", new Vector3(HalfX, 0.28f, -1.02f), 90f);
             WallSocket(group, "Prise_Nord", new Vector3(-0.55f, 0.28f, HalfZ), 0f);
             WallSocket(group, "Prise_Ouest", new Vector3(-HalfX, 0.28f, -0.62f), -90f);
+            WallSocket(group, "Prise_Etabli", new Vector3(HalfX, 1.02f, 1.3f), 90f);
 
             // Multiprise au sol, entre le bureau et l'armoire
             GameObject strip = Group(group, "Multiprise", new Vector3(1.86f, 0f, -0.96f), 90f);
@@ -441,6 +443,8 @@ namespace AIIndustry.Editor
             CablePart(cables, "Cable_Ordinateur", 0.004f, _black, Socket(1) + Vector3.up * 0.03f, new Vector3(1.92f, 0.13f, -1.0f), new Vector3(2.08f, 0.05f, -0.86f), new Vector3(2.13f, 0.2f, -0.6f), new Vector3(2.165f, 0.7f, -0.46f), new Vector3(2.13f, 0.84f, -0.42f), new Vector3(2.05f, 0.84f, -0.42f));
             CablePart(cables, "Cable_Ecran", 0.004f, _black, Socket(2) + Vector3.up * 0.03f, new Vector3(1.94f, 0.12f, -0.9f), new Vector3(2.05f, 0.02f, -0.74f), new Vector3(2.12f, 0.12f, -0.3f), new Vector3(2.165f, 0.6f, 0.05f), new Vector3(2.155f, 0.9f, 0.2f), new Vector3(1.99f, 0.98f, 0.22f));
             CablePart(cables, "Cable_Lampe", 0.0035f, _black, Socket(3) + Vector3.up * 0.03f, new Vector3(1.93f, 0.1f, -0.8f), new Vector3(2.02f, 0.012f, -0.6f), new Vector3(2.1f, 0.05f, 0.1f), new Vector3(2.165f, 0.4f, 0.55f), new Vector3(2.15f, 0.77f, 0.66f), new Vector3(2.02f, 0.757f, 0.69f));
+            Part(cables, "Fiche_Etabli", plug, new Vector3(HalfX - 0.012f, 1.02f, 1.3f), _black).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            CablePart(cables, "Cable_Etabli", 0.004f, _black, new Vector3(HalfX - 0.045f, 1.02f, 1.3f), new Vector3(2.12f, 0.98f, 1.4f), new Vector3(2.12f, 0.83f, 1.6f), new Vector3(2.0f, 0.806f, 1.735f), new Vector3(1.05f, 0.806f, 1.735f), new Vector3(0.975f, 0.806f, 1.66f), new Vector3(0.975f, 0.83f, 1.36f), new Vector3(0.995f, 0.87f, 1.33f));
         }
 
         private void BuildCeilingLight(GameObject parent)
@@ -508,84 +512,6 @@ namespace AIIndustry.Editor
             probe.boxProjection = true;
             probe.resolution = 128;
             probe.intensity = 0.7f;
-
-            GameObject outside = Group(parent, "Exterieur");
-            Box(outside, "Terrain", new Vector3(80f, 0.1f, 60f), new Vector3(0f, -3.2f, 34f), _art.Lit("Exterieur_Herbe", new Color32(112, 126, 84, 255), 0.02f), 0f);
-            Material[] facades = { _art.Lit("Exterieur_Facade_A", new Color32(196, 178, 154, 255), 0.05f), _art.Lit("Exterieur_Facade_B", new Color32(170, 140, 118, 255), 0.05f) };
-            Material roof = _art.Lit("Exterieur_Toit", new Color32(122, 78, 64, 255), 0.05f), panes = _art.Lit("Exterieur_Vitres", new Color32(70, 84, 96, 255), 0.7f);
-            for (int i = 0; i < 6; i++)
-            {
-                float width = 6f + i % 3, height = 4.6f + i * 5 % 3 * 0.8f;
-                GameObject house = Group(outside, "Maison_" + (i + 1), new Vector3(-23f + i * 9.2f, -3.15f, 27f + i % 2 * 5f));
-                Box(house, "Murs", new Vector3(width, height, 6f), new Vector3(0f, height / 2f, 0f), facades[i % 2], 0f);
-                GameObject slope = Group(house, "Pente", new Vector3(0f, height, 0f));
-                slope.transform.localScale = new Vector3(1f, 0.5f, 1f); // carré sur la pointe, aplati : toit à deux pentes
-                Box(slope, "Toit", new Vector3(width / 1.36f, width / 1.36f, 6.4f), Vector3.zero, roof, 0f)
-                    .transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-                var openings = new List<Block>();
-                for (int w = 0; w < 6; w++) openings.Add(new Block(new Vector3(0.9f, 1.2f, 0.1f), new Vector3((w % 3 - 1) * width * 0.3f, w < 3 ? 1.3f : 3.5f, -3f)));
-                Part(house, "Fenetres", Blocks("Maison_Fenetres_" + (i + 1), 0f, openings.ToArray()), Vector3.zero, panes);
-            }
         }
-
-        // ---------- Outils ----------
-
-        private static GameObject Group(GameObject parent, string name, Vector3 position = default, float yaw = 0f)
-        {
-            var group = new GameObject(name);
-            group.transform.SetParent(parent.transform, false);
-            group.transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-            return group;
-        }
-
-        private readonly Dictionary<Mesh, Mesh> _saved = new Dictionary<Mesh, Mesh>();
-
-        private GameObject Part(GameObject parent, string name, Mesh mesh, Vector3 position, Material material)
-        {
-            if (!_saved.ContainsKey(mesh)) _saved[mesh] = _art.Save(mesh);
-            GameObject part = Group(parent, name, position);
-            part.AddComponent<MeshFilter>().sharedMesh = mesh;
-            part.AddComponent<MeshRenderer>().sharedMaterial = material;
-            return part;
-        }
-
-        private GameObject Box(GameObject parent, string name, Vector3 size, Vector3 center, Material material, float bevel, bool solid = false)
-        {
-            GameObject box = Part(parent, name, Blocks(parent.name + "_" + name, bevel, new Block(size, Vector3.zero)), center, material);
-            if (solid) Collider(box, size, Vector3.zero);
-            return box;
-        }
-
-        private void CablePart(GameObject parent, string name, float radius, Material material, params Vector3[] points) =>
-            Part(parent, name, Cable(name, radius, points), Vector3.zero, material);
-
-        private static void Collider(GameObject target, Vector3 size, Vector3 center)
-        {
-            var collider = target.AddComponent<BoxCollider>();
-            collider.size = size;
-            collider.center = center;
-        }
-
-        private static Light PointLight(GameObject parent, string name, Vector3 position, Color color, float intensity, float range, bool shadows)
-        {
-            var light = Group(parent, name, position).AddComponent<Light>();
-            light.type = LightType.Point;
-            light.color = color;
-            light.intensity = intensity;
-            light.range = range;
-            light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
-            return light;
-        }
-
-        private static DeviceView Device(GameObject target, string id, string label, DeviceView source, bool startsOn, bool restarts)
-        {
-            DeviceView device = target.AddComponent<DeviceView>().Set("displayName", label).Set("deviceId", id)
-                .Set("startsOn", startsOn).Set("restartsWithPower", restarts);
-            return source != null ? device.Set("powerSource", source) : device;
-        }
-
-        private void Glow(GameObject target, DeviceView device, string material, Color32 color, float intensity, Material stopped) =>
-            target.AddComponent<MaterialDeviceVisual>().Set("device", device).Set("target", target.GetComponent<Renderer>())
-                .Set("runningMaterial", _art.Emissive(material, color, intensity)).Set("stoppedMaterial", stopped);
     }
 }

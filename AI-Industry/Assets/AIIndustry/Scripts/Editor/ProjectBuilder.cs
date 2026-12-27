@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using AIIndustry.Gameplay;
 using AIIndustry.UI;
 using UnityEditor;
@@ -8,6 +11,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
 
 namespace AIIndustry.Editor
 {
@@ -40,15 +44,23 @@ namespace AIIndustry.Editor
 
             ConfigureLighting(art);
 
-            GameObject room = new BedroomBuilder(art).Build().gameObject;
+            var hardware = new HardwareBuilder(art);
+            var outside = new OutsideBuilder(art);
+            ProductModelLibrary models = hardware.BuildProducts(LoadOrCreate<ProductModelLibrary>("Settings/Jeu/ModelesProduits.asset"));
+
+            GameObject room = new BedroomBuilder(art, hardware, outside).Build().gameObject;
             PrefabUtility.SaveAsPrefabAssetAndConnect(room, Root + "/Prefabs/Espace_Chambre.prefab", InteractionMode.AutomatedAction);
-            PlayerRig player = BuildPlayerPrefab(art, playerConfig);
+            PlayerRig player = BuildPlayerPrefab(art, playerConfig, models);
 
             var volume = new GameObject("Rendu_Image").AddComponent<Volume>();
             volume.sharedProfile = BuildVolumeProfile();
 
+            outside.BuildNeighbourhood();
+            GameSounds sounds = BuildSounds(LoadOrCreate<SoundLibrary>("Settings/Jeu/Sons.asset"), out OutdoorAmbience ambience);
+
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
-                .Set("config", gameConfig).Set("playerPrefab", player).Set("space", room.GetComponent<PlayerSpaceView>());
+                .Set("config", gameConfig).Set("playerPrefab", player).Set("space", room.GetComponent<PlayerSpaceView>())
+                .Set("sounds", sounds).Set("ambience", ambience);
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
@@ -96,7 +108,7 @@ namespace AIIndustry.Editor
             Lightmapping.lightingSettings = null;
         }
 
-        private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config)
+        private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config, ProductModelLibrary models)
         {
             var root = new GameObject("Joueur") { layer = LayerMask.NameToLayer("Ignore Raycast") };
             var controller = root.AddComponent<CharacterController>();
@@ -125,12 +137,46 @@ namespace AIIndustry.Editor
             PlayerLook look = root.AddComponent<PlayerLook>().Set("config", config).Set("head", head.transform);
             root.AddComponent<InteractionHighlighter>().Set("highlightMaterial", art.Transparent("Surbrillance", new Color(1f, 0.9f, 0.7f, 0.14f), 0f, false));
             PlayerInteractor interactor = root.AddComponent<PlayerInteractor>().Set("config", config).Set("viewPoint", head.transform);
+            var hand = new GameObject("Main");
+            hand.transform.SetParent(head.transform, false);
+            hand.transform.SetLocalPositionAndRotation(new Vector3(0.21f, -0.17f, 0.46f), Quaternion.Euler(-12f, 28f, 0f));
+            HeldItemView heldItem = root.AddComponent<HeldItemView>().Set("models", models).Set("hand", hand.transform);
             root.AddComponent<PlayerRig>().Set("input", input).Set("motor", motor).Set("look", look)
-                .Set("interactor", interactor).Set("viewCamera", camera).Set("audioListener", listener);
+                .Set("interactor", interactor).Set("heldItem", heldItem).Set("footsteps", root.AddComponent<Footsteps>()).Set("viewCamera", camera).Set("audioListener", listener);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/Joueur.prefab");
             Object.DestroyImmediate(root);
             return prefab.GetComponent<PlayerRig>();
+        }
+
+        /// <summary>Range les fichiers du dossier Audio par nom : « PasBois_2.ogg » est une variante de PasBois.</summary>
+        private static GameSounds BuildSounds(SoundLibrary library, out OutdoorAmbience ambience)
+        {
+            var volumes = new Dictionary<SoundId, float>
+            {
+                [SoundId.PasBois] = 0.35f, [SoundId.PasDur] = 0.35f, [SoundId.PasHerbe] = 0.3f, [SoundId.Bouton] = 0.35f, [SoundId.Refus] = 0.45f,
+                [SoundId.Achat] = 0.5f, [SoundId.Livraison] = 0.5f, [SoundId.Interrupteur] = 0.7f
+            };
+            string[] files = AssetDatabase.FindAssets("t:AudioClip", new[] { Root + "/Audio" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path).ToArray();
+            library.Define(((SoundId[])Enum.GetValues(typeof(SoundId))).Select(id => new SoundLibrary.Entry
+            {
+                id = id,
+                volume = volumes.TryGetValue(id, out float volume) ? volume : 0.8f,
+                clips = files.Where(path => Path.GetFileNameWithoutExtension(path).Split('_')[0] == id.ToString()).Select(AssetDatabase.LoadAssetAtPath<AudioClip>).ToArray()
+            }).ToArray());
+            foreach (SoundId id in Enum.GetValues(typeof(SoundId)))
+                if (library.Find(id).clips.Length == 0) throw new FileNotFoundException($"Aucun fichier audio pour « {id} ».");
+            EditorUtility.SetDirty(library);
+
+            var source = new GameObject("Ambiance_Exterieure").AddComponent<AudioSource>();
+            source.clip = ArtLibrary.Sound("AmbianceDehors");
+            source.loop = true;
+            source.playOnAwake = false;
+            ambience = source.gameObject.AddComponent<OutdoorAmbience>();
+
+            var sounds = new GameObject("Sons");
+            sounds.AddComponent<SoundPlayer>().Set("library", library);
+            return sounds.AddComponent<GameSounds>();
         }
 
         private static VolumeProfile BuildVolumeProfile()

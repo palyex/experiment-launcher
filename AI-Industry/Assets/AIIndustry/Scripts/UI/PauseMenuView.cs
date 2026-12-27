@@ -35,6 +35,19 @@ namespace AIIndustry.UI
                 ShowSensitivity(game.Preferences.MouseSensitivity);
             });
             ShowSensitivity(game.Preferences.MouseSensitivity);
+
+            var volumeValue = root.Q<Label>("volume-valeur");
+            var volume = root.Q<Slider>("volume");
+            void ShowVolume() => volumeValue.text = $"{Mathf.RoundToInt(game.Preferences.Volume * 100f)} %";
+            volume.lowValue = 0f;
+            volume.highValue = 1f;
+            volume.SetValueWithoutNotify(game.Preferences.Volume);
+            volume.RegisterValueChangedCallback(change =>
+            {
+                game.Preferences.Volume = change.newValue;
+                ShowVolume();
+            });
+            ShowVolume();
         }
 
         public bool IsOpen { get; private set; }

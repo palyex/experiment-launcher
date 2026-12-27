@@ -16,7 +16,7 @@ namespace AIIndustry.Gameplay
         [Tooltip("Renderers éclaircis quand le joueur vise l'objet. Vide = tous ceux de l'objet.")]
         [SerializeField] private Renderer[] highlightRenderers = Array.Empty<Renderer>();
 
-        public string DisplayName => displayName;
+        public virtual string DisplayName => displayName;
 
         /// <summary>Verbe affiché à côté de la touche : « Allumer », « Ouvrir »...</summary>
         public abstract string ActionText { get; }
@@ -29,6 +29,9 @@ namespace AIIndustry.Gameplay
                 return highlightRenderers;
             }
         }
+
+        /// <summary>À appeler quand le modèle 3D de l'objet est remplacé.</summary>
+        protected void SetHighlightRenderers(Renderer[] renderers) => highlightRenderers = renderers;
 
         public abstract void Interact(IGameGateway gateway);
     }

@@ -1,4 +1,4 @@
-"""Génère toutes les textures de la chambre (aucune image externe).
+"""Génère toutes les textures du jeu (aucune image externe).
 Usage : python3 Outils/generer_textures.py   (nécessite numpy et Pillow)
 """
 from pathlib import Path
@@ -70,6 +70,12 @@ def enduit(n=512):
     enregistrer("Enduit_Normales", normales(bruit(n, n, 2.2, 2.2) * 0.5 + bruit(n, n, 9, 9), 0.55))
 
 
+def sol_exterieur(nom, base, couches, n=512):
+    """Bitume, herbe et béton : une couleur, variée par des taches de plusieurs tailles (en pixels)."""
+    variation = 1 + sum(poids * bruit(n, n, taille, taille) for taille, poids in couches)
+    enregistrer(nom, np.array(base)[None, None] / 255 * variation[..., None])
+
+
 def tapis(l=1024, h=704):
     img = Image.new("RGB", (l, h), (221, 211, 192))
     d = ImageDraw.Draw(img)
@@ -129,7 +135,24 @@ def ecran(l=1280, h=720):
     img.convert("RGB").save(SORTIE / "Ecran.png", optimize=True)
 
 
+def ecran_demarrage(l=1280, h=720):
+    img = Image.new("RGB", (l, h), (14, 22, 24))
+    d = ImageDraw.Draw(img)
+    fort = lambda t: ImageFont.truetype(str(RACINE / "UI/Polices/Manrope_700Bold.ttf"), t)
+    moyen = lambda t: ImageFont.truetype(str(RACINE / "UI/Polices/Manrope_500Medium.ttf"), t)
+    d.text((90, 96), "Vérification du matériel", font=fort(58), fill=(226, 240, 230))
+    for i, piece in enumerate(("Processeur", "Refroidisseur", "Mémoire", "Stockage", "Affichage")):
+        d.text((90, 226 + i * 62), piece, font=moyen(38), fill=(150, 172, 164))
+        d.text((560, 226 + i * 62), "OK", font=fort(38), fill=(142, 214, 148))
+    d.rectangle((90, 574, 1190, 580), fill=(142, 214, 148))
+    d.text((90, 604), "Machine prête. Aucun programme installé.", font=moyen(36), fill=(226, 240, 230))
+    img.save(SORTIE / "Ecran_Demarrage.png", optimize=True)
+
+
 if __name__ == "__main__":
     SORTIE.mkdir(parents=True, exist_ok=True)
-    for f in (plancher, bois, tissu, enduit, tapis, affiche, ecran):
+    for f in (plancher, bois, tissu, enduit, tapis, affiche, ecran, ecran_demarrage):
         f()
+    sol_exterieur("Bitume", (150, 150, 152), [(1.1, .10), (4, .04), (40, .04)])
+    sol_exterieur("Herbe", (170, 176, 150), [(1.3, .13), (5, .07), (35, .07)])
+    sol_exterieur("Beton", (196, 194, 188), [(1, .035), (10, .02), (50, .03)])

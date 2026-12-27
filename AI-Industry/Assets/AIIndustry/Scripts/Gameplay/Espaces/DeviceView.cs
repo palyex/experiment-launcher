@@ -19,6 +19,12 @@ namespace AIIndustry.Gameplay
         [Tooltip("Coché : se rallume quand le courant revient (lampe). Décoché : reste éteint (ordinateur).")]
         [SerializeField] private bool restartsWithPower = true;
 
+        [Header("Texte et sons")]
+        [SerializeField] private string turnOnText = "Allumer";
+        [SerializeField] private string turnOffText = "Éteindre";
+        [SerializeField] private SoundId onSound = SoundId.Interrupteur;
+        [SerializeField] private SoundId offSound = SoundId.Interrupteur;
+
         private PlayerId _owner;
 
         /// <summary>Nouvel état. Le booléen vaut vrai pour l'état initial, à appliquer sans animation.</summary>
@@ -26,7 +32,12 @@ namespace AIIndustry.Gameplay
 
         public string DeviceId => deviceId;
         public DeviceState State { get; private set; }
-        public override string ActionText => State.IsOn ? "Éteindre" : "Allumer";
+        public override string ActionText => State.IsOn ? turnOffText : turnOnText;
+        public SoundId OnSound => onSound;
+        public SoundId OffSound => offSound;
+
+        /// <summary>Vrai si le dernier changement vient de l'interrupteur, faux s'il vient du courant.</summary>
+        public bool WasSwitched { get; private set; }
 
         public DeviceDefinition CreateDefinition() => new DeviceDefinition(
             deviceId, powerSource != null ? powerSource.DeviceId : null, startsOn, restartsWithPower);
@@ -40,6 +51,7 @@ namespace AIIndustry.Gameplay
 
         public void ApplyState(DeviceState state)
         {
+            WasSwitched = state.IsOn != State.IsOn;
             State = state;
             StateChanged?.Invoke(State, false);
         }

@@ -4,7 +4,7 @@ namespace AIIndustry.Core
     {
         /// <summary>Commandé, en route.</summary>
         InTransit = 0,
-        /// <summary>Dans son carton, près de la porte.</summary>
+        /// <summary>Dans son carton, devant la maison.</summary>
         Parcel,
         /// <summary>Dans les mains du joueur : un seul objet à la fois.</summary>
         Carried,
@@ -20,7 +20,7 @@ namespace AIIndustry.Core
         ProductDefinition Product { get; }
         ItemPlace Place { get; }
 
-        /// <summary>Emplacement du carton près de la porte, réservé dès la commande.</summary>
+        /// <summary>Emplacement du carton devant la maison, réservé dès la commande.</summary>
         int ParcelSlot { get; }
         double SecondsLeft { get; }
     }

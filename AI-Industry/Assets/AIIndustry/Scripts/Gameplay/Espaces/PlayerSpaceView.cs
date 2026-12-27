@@ -14,18 +14,30 @@ namespace AIIndustry.Gameplay
         [Tooltip("Nom affiché à l'écran.")]
         [SerializeField] private string displayName = "Chambre";
         [SerializeField] private Transform spawnPoint;
+        [Tooltip("Dimensions intérieures, centrées sur cet objet au sol.")]
+        [SerializeField] private Vector3 interiorSize = new Vector3(4.4f, 2.5f, 3.8f);
 
         private readonly Dictionary<string, DeviceView> _devices = new Dictionary<string, DeviceView>();
         private IGameGateway _gateway;
         private PlayerId _owner;
+        private HardwareInteractable[] _hardware = System.Array.Empty<HardwareInteractable>();
 
         public string DisplayName => displayName;
         public Transform SpawnPoint => spawnPoint;
 
+        /// <summary>Vrai si ce point est à l'intérieur du local.</summary>
+        public bool Contains(Vector3 point)
+        {
+            Vector3 local = transform.InverseTransformPoint(point);
+            return Mathf.Abs(local.x) <= interiorSize.x / 2f && Mathf.Abs(local.z) <= interiorSize.z / 2f && local.y < interiorSize.y && local.y > -0.5f;
+        }
+
+        public bool TryGetDevice(string deviceId, out DeviceView device) => _devices.TryGetValue(deviceId, out device);
+
         public DeviceDefinition[] CreateDeviceDefinitions() =>
             GetComponentsInChildren<DeviceView>(true).Select(device => device.CreateDefinition()).ToArray();
 
-        public void Bind(PlayerId owner, IGameGateway gateway, NotificationChannel notifications)
+        public void Bind(PlayerId owner, IGameGateway gateway, NotificationChannel notifications, ScreenChannel screens)
         {
             Unbind();
             if (!gateway.TryGetProfile(owner, out IReadOnlyPlayerProfile profile))
@@ -42,14 +54,22 @@ namespace AIIndustry.Gameplay
                 if (profile.Space.TryGetDevice(device.DeviceId, out DeviceState state)) device.Bind(owner, state);
             }
             foreach (InfoInteractable info in GetComponentsInChildren<InfoInteractable>(true)) info.Initialize(notifications);
+            _hardware = GetComponentsInChildren<HardwareInteractable>(true);
+            var context = new SpaceContext(owner, profile, gateway, notifications, screens);
+            foreach (HardwareInteractable item in _hardware) item.Bind(context);
             _gateway.DeviceChanged += OnDeviceChanged;
+            _gateway.HardwareChanged += OnHardwareChanged;
         }
 
         private void OnDestroy() => Unbind();
 
         private void Unbind()
         {
-            if (_gateway != null) _gateway.DeviceChanged -= OnDeviceChanged;
+            if (_gateway != null)
+            {
+                _gateway.DeviceChanged -= OnDeviceChanged;
+                _gateway.HardwareChanged -= OnHardwareChanged;
+            }
             _gateway = null;
             _devices.Clear();
         }
@@ -58,6 +78,12 @@ namespace AIIndustry.Gameplay
         {
             if (change.Owner == _owner && _devices.TryGetValue(change.DeviceId, out DeviceView device))
                 device.ApplyState(change.State);
+        }
+
+        private void OnHardwareChanged(HardwareChanged change)
+        {
+            if (change.Owner != _owner) return;
+            foreach (HardwareInteractable item in _hardware) item.Refresh();
         }
     }
 }

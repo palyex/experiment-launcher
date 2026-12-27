@@ -31,7 +31,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 1.64, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 6242977615485396349}
   m_Father: {fileID: 3072862943879428422}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!20 &7999980931009421647
@@ -137,6 +138,37 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1 &6670053874503917239
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6242977615485396349}
+  m_Layer: 0
+  m_Name: Main
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6242977615485396349
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6670053874503917239}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.101423524, y: 0.24059664, z: 0.025287725, w: 0.96498036}
+  m_LocalPosition: {x: 0.21, y: -0.17, z: 0.46}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1849586738684677894}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7393433832022380444
 GameObject:
   m_ObjectHideFlags: 0
@@ -152,7 +184,9 @@ GameObject:
   - component: {fileID: 7999737449884040575}
   - component: {fileID: 4493827508645617231}
   - component: {fileID: 524734317202292551}
+  - component: {fileID: 2519563115947515423}
   - component: {fileID: 470496907543899592}
+  - component: {fileID: 8530172568925688612}
   m_Layer: 2
   m_Name: Joueur
   m_TagString: Untagged
@@ -271,6 +305,21 @@ MonoBehaviour:
   interactionMask:
     serializedVersion: 2
     m_Bits: 4294967291
+--- !u!114 &2519563115947515423
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7393433832022380444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ccefbc3d7a65334d3a9390964df7880c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AIIndustry.Gameplay::AIIndustry.Gameplay.HeldItemView
+  models: {fileID: 11400000, guid: 7c7519beecab5cbc1a784a8adce2cd04, type: 2}
+  hand: {fileID: 6242977615485396349}
+  maxSize: 0.24
 --- !u!114 &470496907543899592
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -287,5 +336,20 @@ MonoBehaviour:
   motor: {fileID: 8383943971900272452}
   look: {fileID: 7999737449884040575}
   interactor: {fileID: 524734317202292551}
+  heldItem: {fileID: 2519563115947515423}
+  footsteps: {fileID: 8530172568925688612}
   viewCamera: {fileID: 7999980931009421647}
   audioListener: {fileID: 2573615815800082557}
+--- !u!114 &8530172568925688612
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7393433832022380444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5bf046dea87a4187ac57a196337e6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AIIndustry.Gameplay::AIIndustry.Gameplay.Footsteps
+  stride: 1.05

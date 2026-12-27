@@ -53,6 +53,7 @@ Label { margin: 0; padding: 0; }
 .pause__colonne { width: 460px; height: 100%; padding: 0 56px; justify-content: center; background-color: var(--fond); }
 .pause__titre { font-size: 42px; margin-bottom: 26px; -unity-font: var(--police-forte); }
 .reglage { flex-direction: row; justify-content: space-between; margin-top: 30px; }
+.reglage--suite { margin-top: 18px; }
 .reglage__valeur { color: var(--texte-doux); }
 .curseur { margin: 8px 0 0 0; height: 24px; }
 .curseur #unity-tracker { height: 4px; margin-top: 0; top: 10px; border-width: 0; border-radius: 2px; background-color: var(--trait); }
@@ -62,6 +63,55 @@ Label { margin: 0; padding: 0; }
 .commande { flex-direction: row; margin-bottom: 9px; }
 .commande__touche { width: 116px; -unity-font: var(--police-forte); }
 .commande__nom { color: var(--texte-doux); }
+
+/* Objet tenu et fiche de la machine */
+.en-main { position: absolute; right: 40px; bottom: 36px; font-size: 20px; -unity-font: var(--police-forte); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+.fiche { position: absolute; left: 40px; top: 150px; width: 400px; padding: 18px 20px; border-radius: 6px; background-color: rgba(24, 26, 30, 0.88); display: none; }
+.fiche--visible { display: flex; }
+.fiche__entete { flex-direction: row; justify-content: space-between; margin-bottom: 12px; }
+.fiche__titre { -unity-font: var(--police-forte); }
+.fiche__etat { color: var(--accent); -unity-font: var(--police-forte); }
+.fiche__etat--prete { color: var(--gain); }
+.fiche__piece { flex-direction: row; justify-content: space-between; margin-bottom: 6px; }
+.fiche__piece--total { margin: 6px 0 0 0; padding-top: 10px; border-top-width: 1px; border-color: var(--trait); }
+.fiche__nom { color: var(--texte-doux); }
+.fiche__valeur--absente { color: var(--texte-doux); }
+.fiche__problemes { margin-top: 12px; white-space: normal; color: var(--accent); display: none; }
+.fiche__problemes--visible { display: flex; }
+
+/* Fenêtres : boutique et armoire */
+.fenetre { position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(12, 13, 16, 0.55); display: none; }
+.fenetre--visible { display: flex; }
+.fenetre__cadre { width: 1080px; height: 760px; padding: 32px 36px 24px 36px; border-radius: 8px; background-color: var(--fond); }
+.fenetre__entete { flex-direction: row; align-items: center; margin-bottom: 22px; }
+.fenetre__titre { font-size: 36px; flex-grow: 1; -unity-font: var(--police-forte); }
+.fenetre__info { font-size: 24px; margin-right: 24px; -unity-font: var(--police-forte); }
+.fenetre__fermer { margin: 0; }
+.fenetre__pied { margin-top: 16px; color: var(--texte-doux); }
+.boutique__corps { flex-direction: row; flex-grow: 1; flex-basis: 0; }
+.boutique__categories { width: 210px; margin-right: 28px; }
+.onglet { height: 42px; margin: 0 0 4px 0; padding: 0 14px; border-width: 0; border-radius: 6px; background-color: rgba(0, 0, 0, 0); color: var(--texte-doux); font-size: 18px; -unity-font: var(--police); -unity-text-align: middle-left; }
+.onglet:hover { background-color: rgba(243, 241, 236, 0.08); }
+.onglet:focus { color: var(--texte); }
+.onglet--actif { background-color: rgba(243, 241, 236, 0.14); color: var(--texte); -unity-font: var(--police-forte); }
+.liste { flex-grow: 1; flex-basis: 0; }
+/* Barre de défilement discrète */
+.liste .unity-scroller--vertical { width: 10px; border-width: 0; background-color: rgba(0, 0, 0, 0); }
+.liste .unity-scroller__low-button, .liste .unity-scroller__high-button { display: none; }
+.liste .unity-scroller--vertical > .unity-scroller__slider { margin: 0; width: 10px; }
+.liste .unity-scroller--vertical .unity-base-slider__tracker { border-width: 0; background-color: rgba(0, 0, 0, 0); }
+.liste .unity-scroller--vertical .unity-base-slider__dragger { width: 6px; left: 2px; border-width: 0; border-radius: 3px; background-color: rgba(243, 241, 236, 0.3); }
+.liste .unity-scroller--vertical .unity-base-slider__dragger:hover { background-color: rgba(243, 241, 236, 0.55); }
+.liste .unity-scroller--vertical .unity-base-slider__dragger-border { display: none; }
+.article { flex-direction: row; align-items: center; padding: 16px 12px 16px 0; border-bottom-width: 1px; border-color: var(--trait); }
+.article__texte { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-right: 20px; }
+.article__nom { font-size: 21px; -unity-font: var(--police-forte); }
+.article__fiche { margin-top: 3px; color: var(--texte-doux); white-space: normal; }
+.article__alerte { margin-top: 5px; color: var(--accent); white-space: normal; }
+.article__vide { color: var(--texte-doux); }
+.article__actions { flex-direction: row; align-items: center; }
+.article__actions .bouton { margin: 0 0 0 12px; }
+.article__prix { font-size: 21px; -unity-font: var(--police-forte); }
 
 /* Outil de test */
 .test { position: absolute; left: 40px; bottom: 36px; padding: 18px 20px 10px 20px; border-radius: 6px; background-color: rgba(24, 26, 30, 0.94); display: none; }

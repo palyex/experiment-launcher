@@ -15,6 +15,46 @@
                 <ui:Label name="invite-action" class="invite__action" picking-mode="Ignore" />
                 <ui:Label name="invite-objet" class="invite__objet" picking-mode="Ignore" />
             </ui:VisualElement>
+            <ui:Label name="en-main" class="en-main" picking-mode="Ignore" />
+            <ui:VisualElement name="fiche" class="fiche" picking-mode="Ignore">
+                <ui:VisualElement class="fiche__entete" picking-mode="Ignore">
+                    <ui:Label text="Machine de l'établi" class="fiche__titre" picking-mode="Ignore" />
+                    <ui:Label name="fiche-etat" class="fiche__etat" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="fiche-pieces" picking-mode="Ignore" />
+                <ui:VisualElement class="fiche__piece fiche__piece--total" picking-mode="Ignore">
+                    <ui:Label text="Consommation" class="fiche__nom" picking-mode="Ignore" />
+                    <ui:Label name="fiche-puissance" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="fiche-problemes" class="fiche__problemes" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="boutique" class="fenetre">
+            <ui:VisualElement class="fenetre__cadre">
+                <ui:VisualElement class="fenetre__entete">
+                    <ui:Label text="Boutique" class="fenetre__titre" />
+                    <ui:Label name="boutique-solde" class="fenetre__info" />
+                    <ui:Button name="boutique-fermer" text="Fermer" class="bouton fenetre__fermer" />
+                </ui:VisualElement>
+                <ui:VisualElement class="boutique__corps">
+                    <ui:VisualElement name="boutique-categories" class="boutique__categories" />
+                    <ui:ScrollView name="boutique-produits" class="liste" horizontal-scroller-visibility="Hidden" />
+                </ui:VisualElement>
+                <ui:Label name="boutique-livraisons" class="fenetre__pied" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="rangement" class="fenetre">
+            <ui:VisualElement class="fenetre__cadre">
+                <ui:VisualElement class="fenetre__entete">
+                    <ui:Label text="Armoire" class="fenetre__titre" />
+                    <ui:Label name="rangement-nombre" class="fenetre__info" />
+                    <ui:Button name="rangement-fermer" text="Fermer" class="bouton fenetre__fermer" />
+                </ui:VisualElement>
+                <ui:ScrollView name="rangement-objets" class="liste" horizontal-scroller-visibility="Hidden" />
+                <ui:Label text="Un objet renvoyé est remboursé en entier." class="fenetre__pied" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement name="notifications" class="notifications" picking-mode="Ignore" />
@@ -25,6 +65,7 @@
             <ui:VisualElement class="test__boutons">
                 <ui:Button name="test-gagner" text="Gagner 100 €" class="bouton" />
                 <ui:Button name="test-depenser" text="Dépenser 150 €" class="bouton" />
+                <ui:Button name="test-recommencer" text="Tout effacer et recommencer" class="bouton" />
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -39,6 +80,11 @@
                     <ui:Label name="sensibilite-valeur" class="reglage__valeur" />
                 </ui:VisualElement>
                 <ui:Slider name="sensibilite" class="curseur" />
+                <ui:VisualElement class="reglage reglage--suite">
+                    <ui:Label text="Volume" class="reglage__nom" />
+                    <ui:Label name="volume-valeur" class="reglage__valeur" />
+                </ui:VisualElement>
+                <ui:Slider name="volume" class="curseur" />
 
                 <ui:VisualElement class="commandes">
                     <ui:VisualElement class="commande"><ui:Label name="touches-deplacer" class="commande__touche" /><ui:Label text="Se déplacer" class="commande__nom" /></ui:VisualElement>

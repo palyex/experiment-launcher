@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using System.Linq;
 using AIIndustry.Gameplay;
 using NUnit.Framework;
@@ -14,6 +15,9 @@ namespace AIIndustry.Tests
     public abstract class GameSceneTest
     {
         private readonly InputTestFixture _input = new InputTestFixture();
+        private string _saves;
+
+        protected string SavePath => Path.Combine(_saves, "partie.json");
 
         protected Keyboard Keys { get; private set; }
         protected Mouse Pointer { get; private set; }
@@ -26,14 +30,38 @@ namespace AIIndustry.Tests
         public IEnumerator LoadScene()
         {
             _input.Setup(); // isole les tests du vrai clavier et de la vraie souris
+            // L'éditeur jette les touches datées de son passage en mode Lecture. L'horloge simulée part donc
+            // très loin de cet instant ; sinon elle le retraverse et des touches disparaissent au hasard.
+            _input.currentTime = 100000;
             Keys = InputSystem.AddDevice<Keyboard>();
             Pointer = InputSystem.AddDevice<Mouse>();
             Time.captureDeltaTime = 1f / 60f; // durée fixe par image : résultat identique sur tous les ordinateurs
+            _saves = Path.Combine(Application.temporaryCachePath, "Tests", System.Guid.NewGuid().ToString());
+            GameBootstrap.SaveDirectory = _saves; // ne touche jamais à la vraie partie
+            yield return OpenGame();
+        }
+
+        /// <summary>Ferme puis rouvre le jeu, comme le ferait le joueur.</summary>
+        protected IEnumerator ReopenGame()
+        {
+            Scene played = SceneManager.GetSceneByName("Jeu");
+            SceneManager.SetActiveScene(SceneManager.CreateScene("Vide " + System.Guid.NewGuid()));
+            yield return SceneManager.UnloadSceneAsync(played);
+            yield return OpenGame();
+        }
+
+        private IEnumerator OpenGame()
+        {
             yield return SceneManager.LoadSceneAsync("Jeu");
             yield return null;
+            FindGame();
+            yield return Frames(30); // le personnage se pose au sol
+        }
+
+        protected void FindGame()
+        {
             Game = Object.FindFirstObjectByType<GameBootstrap>().Game;
             Root = Object.FindFirstObjectByType<UIDocument>().rootVisualElement;
-            yield return Frames(30); // le personnage se pose au sol
         }
 
         [UnityTearDown]
@@ -44,6 +72,8 @@ namespace AIIndustry.Tests
             SceneManager.SetActiveScene(SceneManager.CreateScene("Vide " + System.Guid.NewGuid()));
             yield return SceneManager.UnloadSceneAsync(played);
             _input.TearDown();
+            GameBootstrap.SaveDirectory = null;
+            if (Directory.Exists(_saves)) Directory.Delete(_saves, true);
         }
 
         protected void Press(UnityEngine.InputSystem.Controls.KeyControl key) => _input.Press(key);

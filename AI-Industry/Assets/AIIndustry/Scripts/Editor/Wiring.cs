@@ -17,6 +17,9 @@ namespace AIIndustry.Editor
             switch (value)
             {
                 case bool flag: property.boolValue = flag; break;
+                case float real: property.floatValue = real; break;
+                case int number: property.intValue = number; break;
+                case Enum choice: property.intValue = Convert.ToInt32(choice); break;
                 case string text: property.stringValue = text; break;
                 case UnityEngine.Vector3 vector: property.vector3Value = vector; break;
                 case Object[] items:

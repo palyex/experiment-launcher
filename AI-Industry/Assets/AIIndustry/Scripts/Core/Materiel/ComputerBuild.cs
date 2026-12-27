@@ -27,6 +27,9 @@ namespace AIIndustry.Core
 
         /// <summary>Dit si ce produit peut être monté maintenant.</summary>
         CommandResult CanInstall(ProductDefinition product);
+
+        /// <summary>Dit si ce produit va avec les pièces déjà montées, sans tenir compte de l'ordre de montage.</summary>
+        RejectionReason CheckFit(ProductDefinition product);
     }
 
     /// <summary>
@@ -77,26 +80,38 @@ namespace AIIndustry.Core
             if (Has(product.Category)) return Rejected(RejectionReason.SlotTaken);
             if (product.Category != ComponentCategory.Case && !Has(ComponentCategory.Case)) return Rejected(RejectionReason.MissingCase);
 
-            ProductDefinition box = Part(ComponentCategory.Case)?.Product;
-            ProductDefinition board = Part(ComponentCategory.Motherboard)?.Product;
             switch (product.Category)
             {
-                case ComponentCategory.Motherboard:
-                    return product.Format > box.Format ? Rejected(RejectionReason.MotherboardTooLarge) : CommandResult.Accepted;
                 case ComponentCategory.Processor:
-                    if (board == null) return Rejected(RejectionReason.MissingMotherboard);
-                    return product.Socket != board.Socket ? Rejected(RejectionReason.WrongSocket) : CommandResult.Accepted;
-                case ComponentCategory.Cooler:
-                    return Has(ComponentCategory.Processor) ? CommandResult.Accepted : Rejected(RejectionReason.MissingProcessor);
                 case ComponentCategory.Memory:
-                    if (board == null) return Rejected(RejectionReason.MissingMotherboard);
-                    return product.MemoryType != board.MemoryType ? Rejected(RejectionReason.WrongMemory) : CommandResult.Accepted;
                 case ComponentCategory.GraphicsCard:
-                    if (board == null) return Rejected(RejectionReason.MissingMotherboard);
-                    return product.LengthMm > box.LengthMm ? Rejected(RejectionReason.CardTooLong) : CommandResult.Accepted;
-                default:
-                    return CommandResult.Accepted;
+                    if (!Has(ComponentCategory.Motherboard)) return Rejected(RejectionReason.MissingMotherboard);
+                    break;
+                case ComponentCategory.Cooler:
+                    if (!Has(ComponentCategory.Processor)) return Rejected(RejectionReason.MissingProcessor);
+                    break;
             }
+            return Rejected(CheckFit(product)); // « None » vaut accepté
+        }
+
+        public RejectionReason CheckFit(ProductDefinition product)
+        {
+            ProductDefinition Other(ComponentCategory category) => product.Category == category ? product : Part(category)?.Product;
+            ProductDefinition box = Other(ComponentCategory.Case), board = Other(ComponentCategory.Motherboard);
+            ProductDefinition card = Other(ComponentCategory.GraphicsCard);
+            bool Changes(params ComponentCategory[] categories) => System.Array.IndexOf(categories, product.Category) >= 0;
+
+            if (Changes(ComponentCategory.Case, ComponentCategory.Motherboard) && box != null && board != null && board.Format > box.Format)
+                return RejectionReason.MotherboardTooLarge;
+            if (Changes(ComponentCategory.Processor, ComponentCategory.Motherboard) && board != null
+                && Other(ComponentCategory.Processor) is ProductDefinition processor && processor.Socket != board.Socket)
+                return RejectionReason.WrongSocket;
+            if (Changes(ComponentCategory.Memory, ComponentCategory.Motherboard) && board != null
+                && Other(ComponentCategory.Memory) is ProductDefinition memory && memory.MemoryType != board.MemoryType)
+                return RejectionReason.WrongMemory;
+            if (Changes(ComponentCategory.Case, ComponentCategory.GraphicsCard) && box != null && card != null && card.LengthMm > box.LengthMm)
+                return RejectionReason.CardTooLong;
+            return RejectionReason.None;
         }
 
         public IReadOnlyList<RejectionReason> FindFaults()

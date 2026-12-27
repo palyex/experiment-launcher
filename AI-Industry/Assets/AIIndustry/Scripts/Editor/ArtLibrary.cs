@@ -114,6 +114,12 @@ namespace AIIndustry.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path) ?? throw new FileNotFoundException(path);
         }
 
+        public static AudioClip Sound(string name)
+        {
+            string path = $"{Root}/Audio/{name}.ogg";
+            return AssetDatabase.LoadAssetAtPath<AudioClip>(path) ?? throw new FileNotFoundException(path);
+        }
+
         private static void ConfigureTextures()
         {
             foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { Root + "/Art/Textures" }))

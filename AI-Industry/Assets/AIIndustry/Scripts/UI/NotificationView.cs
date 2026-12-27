@@ -20,15 +20,29 @@ namespace AIIndustry.UI
             _game = game;
             game.Notifications.Posted += Show;
             game.Gateway.CommandRejected += OnRejected;
+            game.Gateway.HardwareChanged += OnHardwareChanged;
         }
 
         public void Dispose()
         {
             _game.Notifications.Posted -= Show;
             _game.Gateway.CommandRejected -= OnRejected;
+            _game.Gateway.HardwareChanged -= OnHardwareChanged;
         }
 
         private void OnRejected(RejectionReason reason) => Show(RejectionTexts.For(reason));
+
+        private void OnHardwareChanged(HardwareChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            switch (change.Change)
+            {
+                case HardwareChange.Ordered: Show($"{change.Item.Product.Name} commandé. Livraison devant la maison."); break;
+                case HardwareChange.Delivered: Show($"{change.Item.Product.Name} livré sur le parking."); break;
+                case HardwareChange.Returned: Show($"{change.Item.Product.Name} renvoyé et remboursé."); break;
+                case HardwareChange.Started: Show("La machine démarre."); break;
+            }
+        }
 
         private void Show(string message)
         {
