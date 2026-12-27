@@ -66,6 +66,10 @@ namespace AIIndustry.UI
                 case RejectionReason.UnknownModel: return "Créez d'abord votre IA.";
                 case RejectionReason.NothingToTest: return "Aucune version n'attend son test.";
                 case RejectionReason.HighestPlan: return "Vous avez déjà la puissance maximale.";
+                case RejectionReason.UnknownOffer: return "Ce client est déjà reparti.";
+                case RejectionReason.ContractInProgress: return "Terminez d'abord votre contrat en cours.";
+                case RejectionReason.NoContract: return "Vous n'avez aucun contrat en cours.";
+                case RejectionReason.UnknownPlayer: return "Ce joueur n'est plus dans la partie.";
                 case RejectionReason.AlreadyOwned: return "Vous l'avez déjà.";
                 default: return "Action impossible.";
             }

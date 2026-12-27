@@ -3,8 +3,8 @@ using UnityEngine;
 namespace AIIndustry.Gameplay
 {
     /// <summary>
-    /// Préférences de confort propres à cet ordinateur. Elles ne font pas partie de la progression
-    /// et ne seront jamais envoyées aux autres joueurs.
+    /// Préférences de confort propres à cet ordinateur. Elles ne font pas partie de la progression.
+    /// Seuls le pseudo et la clé sont envoyés, à l'hôte que l'on rejoint.
     /// </summary>
     public sealed class LocalPreferences
     {
@@ -16,6 +16,10 @@ namespace AIIndustry.Gameplay
         private const string VolumeKey = "AIIndustry.Volume";
 
         private const string WallpaperKey = "AIIndustry.FondEcran";
+
+        private const string NameKey = "AIIndustry.Pseudo";
+
+        private const string FriendKeyKey = "AIIndustry.CleAmi";
 
         private float _mouseSensitivity;
         private float _volume;
@@ -42,6 +46,27 @@ namespace AIIndustry.Gameplay
         {
             get => PlayerPrefs.GetInt(WallpaperKey, 0);
             set => PlayerPrefs.SetInt(WallpaperKey, value);
+        }
+
+        /// <summary>Nom montré aux amis. Choisi par le joueur, jamais pris dans Windows.</summary>
+        public string PlayerName
+        {
+            get => PlayerPrefs.GetString(NameKey, "");
+            set => PlayerPrefs.SetString(NameKey, value);
+        }
+
+        /// <summary>Identité secrète envoyée à l'hôte, pour y retrouver sa progression. Tirée au hasard une fois pour toutes.</summary>
+        public string FriendKey
+        {
+            get
+            {
+                string key = PlayerPrefs.GetString(FriendKeyKey, "");
+                if (key.Length > 0) return key;
+                key = System.Guid.NewGuid().ToString("N") + System.Guid.NewGuid().ToString("N");
+                PlayerPrefs.SetString(FriendKeyKey, key);
+                PlayerPrefs.Save();
+                return key;
+            }
         }
 
         public float MouseSensitivity

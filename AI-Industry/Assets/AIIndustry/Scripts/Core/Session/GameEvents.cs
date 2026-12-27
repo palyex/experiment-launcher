@@ -64,6 +64,36 @@ namespace AIIndustry.Core
         public Premises Premises { get; }
     }
 
+    public readonly struct ClientsChanged
+    {
+        public ClientsChanged(PlayerId owner, ClientChange change, ClientDefinition client, Money reward)
+        {
+            Owner = owner;
+            Change = change;
+            Client = client;
+            Reward = reward;
+        }
+
+        public PlayerId Owner { get; }
+        public ClientChange Change { get; }
+
+        /// <summary>Client du contrat, ou null si seules les demandes ont changé.</summary>
+        public ClientDefinition Client { get; }
+        public Money Reward { get; }
+    }
+
+    public readonly struct StyleChanged
+    {
+        public StyleChanged(PlayerId owner, StyleTarget target)
+        {
+            Owner = owner;
+            Target = target;
+        }
+
+        public PlayerId Owner { get; }
+        public StyleTarget Target { get; }
+    }
+
     public readonly struct EnergyChanged
     {
         public EnergyChanged(PlayerId owner, EnergyChange change)

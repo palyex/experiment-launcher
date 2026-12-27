@@ -14,9 +14,9 @@ namespace AIIndustry.Gameplay
         private readonly string _path;
         private readonly string _backupPath;
 
-        public SaveStore(string directory)
+        public SaveStore(string directory, string fileName = "partie.json")
         {
-            _path = Path.Combine(directory, "partie.json");
+            _path = Path.Combine(directory, fileName);
             _backupPath = _path + ".ancienne";
         }
 

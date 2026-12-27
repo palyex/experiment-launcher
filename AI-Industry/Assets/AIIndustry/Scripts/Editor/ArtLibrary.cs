@@ -136,7 +136,7 @@ namespace AIIndustry.Editor
             return material;
         }
 
-        private static Texture2D Texture(string name)
+        public static Texture2D Texture(string name)
         {
             string path = $"{Root}/Art/Textures/{name}.png";
             if (!File.Exists(path)) path = Path.ChangeExtension(path, ".jpg");

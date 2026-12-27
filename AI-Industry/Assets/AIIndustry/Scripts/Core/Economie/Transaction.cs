@@ -17,7 +17,13 @@ namespace AIIndustry.Core
         /// <summary>Ventilateur, climatiseur.</summary>
         Equipment = 8,
         /// <summary>Achat d'un local.</summary>
-        Premises = 9
+        Premises = 9,
+        /// <summary>Contrat livré à un client.</summary>
+        Contract = 10,
+        /// <summary>Peintures, sols et lumières.</summary>
+        Style = 11,
+        /// <summary>Argent donné entre amis.</summary>
+        Gift = 12
     }
 
     /// <summary>Un mouvement d'argent, avec le solde qui en résulte.</summary>

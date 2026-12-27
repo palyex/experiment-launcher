@@ -399,3 +399,93 @@
 .immobilier__situation { flex-grow: 1; flex-shrink: 1; margin-right: 18px; font-size: 15px; color: var(--texte-doux); white-space: normal; }
 .immobilier__verrou { width: 20px; height: 20px; margin-right: 12px; -unity-background-image-tint-color: rgb(98, 107, 130); }
 .immobilier__acheter { margin-left: 10px; }
+.reglages__fond { align-self: flex-start; margin-top: 26px; }
+
+/* Résumé à droite du bureau */
+.resume { position: absolute; right: 38px; top: 26px; width: 320px; align-items: flex-end; }
+.resume__heure { font-size: 74px; color: white; -unity-font: var(--police-forte); letter-spacing: -3px; text-shadow: 0 2px 14px rgba(10, 14, 32, 0.45); }
+.resume__ciel { flex-direction: row; align-items: center; margin: -10px 0 20px 0; }
+.resume__ciel-ico { width: 21px; height: 21px; margin-right: 9px; -unity-background-image-tint-color: rgb(255, 214, 140); }
+.resume__ciel-texte { font-size: 17px; color: white; -unity-font: var(--police-forte); text-shadow: 0 1px 8px rgba(10, 14, 32, 0.5); }
+.resume__carte { flex-direction: row; align-items: center; width: 320px; min-height: 78px; margin-bottom: 10px; padding: 13px 18px 14px 17px; border-radius: 18px; background-color: rgba(14, 18, 33, 0.82); -unity-text-align: upper-left; }
+.resume__carte:hover { background-color: rgba(34, 42, 70, 0.94); }
+.resume__ico { width: 25px; height: 25px; margin-right: 15px; flex-shrink: 0; -unity-background-image-tint-color: rgb(255, 196, 108); }
+.resume__textes { flex-grow: 1; flex-shrink: 1; }
+.resume__titre { font-size: 16px; color: white; -unity-font: var(--police-forte); }
+.resume__detail { font-size: 14px; color: rgb(190, 200, 226); }
+.resume__jauge { margin-top: 8px; height: 6px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.18); }
+.resume__jauge > .jauge__plein { border-radius: 3px; background-color: rgb(255, 186, 84); }
+
+/* Clients */
+.clients { padding: 26px 32px 28px 32px; }
+.clients__entete { flex-direction: row; align-items: flex-start; justify-content: space-between; }
+.clients__detail { font-size: 14px; color: var(--texte-doux); }
+.clients__confiance { width: 380px; }
+.clients__confiance-ligne { flex-direction: row; justify-content: space-between; }
+.clients__confiance-titre { font-size: 15px; -unity-font: var(--police-forte); }
+.clients__confiance-valeur { font-size: 15px; -unity-font: var(--police-forte); color: rgb(190, 44, 100); }
+.clients__jauge { height: 10px; margin: 6px 0 5px 0; border-radius: 5px; }
+.clients__jauge > .jauge__plein { border-radius: 5px; background-color: rgb(216, 63, 124); }
+.contrat__ligne, .clients__contrat { flex-direction: row; align-items: center; }
+.clients__contrat { margin-top: 24px; padding: 22px 26px; border-radius: 20px; background-color: var(--encre); color: var(--clair); }
+.contrat__pastille { width: 62px; height: 62px; border-radius: 19px; }
+.contrat__milieu { flex-grow: 1; flex-shrink: 1; margin: 0 30px 0 4px; }
+.contrat__ligne { justify-content: space-between; }
+.contrat__nom { font-size: 21px; -unity-font: var(--police-forte); letter-spacing: -0.3px; }
+.contrat__pourcent { font-size: 21px; -unity-font: var(--police-forte); color: rgb(255, 196, 108); }
+.contrat__tache { font-size: 15px; color: rgb(190, 200, 226); }
+.contrat__jauge { height: 10px; margin: 11px 0 9px 0; border-radius: 5px; background-color: rgb(48, 58, 88); }
+.contrat__jauge > .jauge__plein { border-radius: 5px; background-color: rgb(255, 186, 84); }
+.contrat__reste { font-size: 14px; color: rgb(190, 200, 226); white-space: normal; }
+.contrat__reste--alerte { color: rgb(255, 158, 134); }
+.contrat__cote { width: 158px; flex-shrink: 0; align-items: stretch; }
+.contrat__cote > .bouton { margin-top: 7px; }
+.contrat__prix { font-size: 26px; -unity-font: var(--police-forte); letter-spacing: -0.5px; -unity-text-align: middle-center; }
+.contrat__renoncer { background-color: rgb(207, 58, 50); color: white; }
+.contrat__renoncer:hover { background-color: rgb(222, 76, 66); }
+.clients__demandes { flex-grow: 1; margin-top: 4px; }
+.clients__cartes { flex-direction: row; margin-right: -16px; }
+.client { flex-grow: 1; flex-basis: 0; min-height: 324px; margin-right: 16px; padding: 20px 20px 18px 20px; border-radius: 20px; background-color: var(--brume); }
+.client__tete { flex-direction: row; align-items: center; }
+.client__pastille { width: 50px; height: 50px; margin-right: 13px; border-radius: 16px; flex-shrink: 0; align-items: center; justify-content: center; background-color: rgb(216, 63, 124); }
+.client__ico { width: 26px; height: 26px; -unity-background-image-tint-color: white; }
+.client__nom { flex-shrink: 1; font-size: 18px; white-space: normal; -unity-font: var(--police-forte); }
+.client__tache { margin: 14px 0 auto 0; font-size: 16px; white-space: normal; color: rgb(66, 75, 98); }
+.client__ligne { flex-direction: row; justify-content: space-between; padding: 8px 0; border-top-width: 1px; border-top-color: var(--trait); }
+.client__libelle { font-size: 14px; color: var(--texte-doux); }
+.client__valeur { font-size: 15px; -unity-font: var(--police-forte); }
+.client__valeur--alerte { color: var(--rouge); }
+.client__pied { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 10px; }
+.client__prix { font-size: 25px; -unity-font: var(--police-forte); letter-spacing: -0.5px; }
+.client--attente { align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: rgb(233, 237, 246); }
+.client__sablier { width: 30px; height: 30px; -unity-background-image-tint-color: rgb(172, 181, 203); }
+.client__attente { max-width: 210px; margin-top: 12px; font-size: 15px; color: var(--texte-doux); white-space: normal; -unity-text-align: upper-center; }
+.clients__vide { flex-grow: 1; align-items: center; justify-content: center; }
+.clients__vide-ico { width: 58px; height: 58px; -unity-background-image-tint-color: rgb(216, 63, 124); }
+.clients__vide-titre { margin-top: 16px; font-size: 28px; letter-spacing: -0.6px; -unity-font: var(--police-forte); }
+.clients__vide-detail { margin: 4px 0 24px 0; font-size: 16px; color: var(--texte-doux); }
+
+/* Personnaliser */
+.perso { flex-direction: row; }
+.perso__menu { width: 252px; flex-shrink: 0; padding: 12px 12px 0 18px; background-color: var(--brume); }
+.perso__groupe { margin: 16px 0 6px 12px; font-size: 13px; color: var(--texte-doux); }
+.perso__rayon { justify-content: flex-start; margin-right: 0; }
+.perso__rayon:hover { background-color: rgb(229, 234, 246); }
+.perso__rayon.rayon--actif { background-color: rgb(207, 240, 240); color: rgb(8, 92, 104); }
+.perso__rayon.rayon--actif > .bouton__ico { -unity-background-image-tint-color: rgb(12, 116, 130); }
+.perso__page { flex-grow: 1; flex-shrink: 1; }
+.perso__apercu { height: 472px; flex-shrink: 0; background-color: var(--encre); background-size: cover; background-position: center; }
+.perso__indication { position: absolute; left: 20px; bottom: 16px; padding: 5px 13px 6px 13px; border-radius: 14px; font-size: 14px; color: white; background-color: rgba(14, 18, 33, 0.74); -unity-font: var(--police-forte); }
+.perso__choix { flex-grow: 1; flex-direction: row; align-items: center; padding: 0 12px 0 24px; }
+.style { flex-grow: 1; flex-basis: 0; max-width: 142px; height: 186px; margin-right: 10px; padding: 7px 7px 0 7px; border-radius: 18px; border-width: 3px; border-color: rgba(0, 0, 0, 0); align-items: stretch; -unity-text-align: upper-left; }
+.style:hover { background-color: var(--brume); }
+.style--choisi, .style--choisi:hover { border-color: rgb(15, 143, 160); background-color: rgb(238, 249, 250); }
+.style__echantillon { height: 92px; border-radius: 12px; align-items: center; justify-content: center; border-width: 1px; border-color: rgba(20, 28, 54, 0.14); background-size: cover; background-position: center; }
+.style__origine { width: 28px; height: 28px; -unity-background-image-tint-color: rgb(98, 107, 130); }
+.style__nom { height: 40px; margin-top: 9px; font-size: 14px; white-space: normal; -unity-font: var(--police-forte); }
+.style__etat { font-size: 13px; color: var(--texte-doux); }
+.style__etat--pose { color: rgb(12, 116, 130); -unity-font: var(--police-forte); }
+.perso__pied { flex-direction: row; align-items: center; height: 88px; flex-shrink: 0; padding: 0 28px 0 32px; border-top-width: 1px; border-top-color: var(--trait); }
+.perso__note { flex-grow: 1; flex-shrink: 1; margin-right: 22px; font-size: 15px; color: var(--texte-doux); white-space: normal; }
+.perso__prix { margin-right: 20px; font-size: 26px; -unity-font: var(--police-forte); letter-spacing: -0.5px; }
+.perso__choix > .fond { height: 118px; margin-right: 12px; }

@@ -76,9 +76,9 @@ namespace AIIndustry.Editor
             return part;
         }
 
-        protected GameObject Box(GameObject parent, string name, Vector3 size, Vector3 center, Material material, float bevel, bool solid = false)
+        protected GameObject Box(GameObject parent, string name, Vector3 size, Vector3 center, Material material, float bevel, bool solid = false, bool isWall = false)
         {
-            GameObject box = Part(parent, name, Blocks(parent.name + "_" + name, bevel, new Block(size, Vector3.zero)), center, material);
+            GameObject box = Part(parent, name, Blocks(parent.name + "_" + name, bevel, new Block(size, Vector3.zero, isWall ? center : (Vector3?)null)), center, material);
             if (solid) Collider(box, size, Vector3.zero);
             return box;
         }
@@ -90,13 +90,13 @@ namespace AIIndustry.Editor
             int index = 1;
             foreach (Opening opening in openings.OrderBy(item => item.Center))
             {
-                if (opening.Left - x > 0.001f) Box(parent, $"{name}_Plein_{index}", new Vector3(opening.Left - x, top - bottom, thickness), new Vector3((opening.Left + x) / 2f, (top + bottom) / 2f, z), material, 0f, true);
-                Box(parent, $"{name}_Haut_{index}", new Vector3(opening.Width, top - opening.Top, thickness), new Vector3(opening.Center, (top + opening.Top) / 2f, z), material, 0f, true);
-                if (opening.Bottom - bottom > 0.001f) Box(parent, $"{name}_Bas_{index}", new Vector3(opening.Width, opening.Bottom - bottom, thickness), new Vector3(opening.Center, (opening.Bottom + bottom) / 2f, z), material, 0f, true);
+                if (opening.Left - x > 0.001f) Box(parent, $"{name}_Plein_{index}", new Vector3(opening.Left - x, top - bottom, thickness), new Vector3((opening.Left + x) / 2f, (top + bottom) / 2f, z), material, 0f, true, true);
+                Box(parent, $"{name}_Haut_{index}", new Vector3(opening.Width, top - opening.Top, thickness), new Vector3(opening.Center, (top + opening.Top) / 2f, z), material, 0f, true, true);
+                if (opening.Bottom - bottom > 0.001f) Box(parent, $"{name}_Bas_{index}", new Vector3(opening.Width, opening.Bottom - bottom, thickness), new Vector3(opening.Center, (opening.Bottom + bottom) / 2f, z), material, 0f, true, true);
                 x = opening.Right;
                 index++;
             }
-            Box(parent, $"{name}_Plein_{index}", new Vector3(halfLength - x, top - bottom, thickness), new Vector3((halfLength + x) / 2f, (top + bottom) / 2f, z), material, 0f, true);
+            Box(parent, $"{name}_Plein_{index}", new Vector3(halfLength - x, top - bottom, thickness), new Vector3((halfLength + x) / 2f, (top + bottom) / 2f, z), material, 0f, true, true);
         }
 
         protected void CablePart(GameObject parent, string name, float radius, Material material, params Vector3[] points) =>

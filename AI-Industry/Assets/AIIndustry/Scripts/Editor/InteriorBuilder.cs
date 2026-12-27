@@ -76,8 +76,8 @@ namespace AIIndustry.Editor
             float outerX = HalfX * 2f + Wall * 2f, outerZ = HalfZ * 2f + Wall * 2f;
             Surface(Box(parent, "Sol", new Vector3(outerX, 0.1f, outerZ), new Vector3(0f, -0.05f, 0f), floor, 0f, true), footstep);
             Box(parent, "Plafond", new Vector3(outerX, 0.1f, outerZ), new Vector3(0f, Height + 0.05f, 0f), ceiling, 0f, true);
-            Box(parent, "Mur_Est", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(HalfX + Wall / 2f, Height / 2f, 0f), walls, 0f, true);
-            Box(parent, "Mur_Ouest", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(-HalfX - Wall / 2f, Height / 2f, 0f), west, 0f, true);
+            Box(parent, "Mur_Est", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(HalfX + Wall / 2f, Height / 2f, 0f), walls, 0f, true, true);
+            Box(parent, "Mur_Ouest", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(-HalfX - Wall / 2f, Height / 2f, 0f), west, 0f, true, true);
             PiercedWall(parent, "Mur_Nord", HalfZ + Wall / 2f, Wall, HalfX + Wall, 0f, Height, walls, _plan.Back);
             PiercedWall(parent, "Mur_Sud", -HalfZ - Wall / 2f, Wall, HalfX + Wall, 0f, Height, walls, _plan.Front);
         }
@@ -360,7 +360,7 @@ namespace AIIndustry.Editor
             Place("deco-notes", parent, new Vector3(0.3f, 1.27f, 0.409f), 0f);
 
             GameObject keyboard = Group(parent, "Clavier", new Vector3(-0.12f, 0.75f, -0.17f));
-            Part(keyboard, "Socle", Blocks("Clavier_Socle", 0.004f, new Block(new Vector3(0.44f, 0.018f, 0.145f), new Vector3(0f, 0.009f, 0f))), Vector3.zero, _plastic);
+            Part(keyboard, "Socle_Clavier", Blocks("Clavier_Socle", 0.004f, new Block(new Vector3(0.44f, 0.018f, 0.145f), new Vector3(0f, 0.009f, 0f))), Vector3.zero, _plastic);
             var keys = new List<Block>();
             for (int row = 0; row < 5; row++)
             for (int column = 0; column < 20; column++)

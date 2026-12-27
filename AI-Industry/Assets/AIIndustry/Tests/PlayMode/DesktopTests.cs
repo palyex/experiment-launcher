@@ -12,7 +12,7 @@ namespace AIIndustry.Tests
     /// <summary>Le bureau de l'ordinateur et ses applications.</summary>
     public class DesktopTests : GameSceneTest
     {
-        private static readonly string[] Apps = { "boutique", "atelier", "energie", "immobilier", "terminal", "moniteur", "banque", "guide", "reglages" };
+        private static readonly string[] Apps = { "boutique", "atelier", "clients", "energie", "immobilier", "style", "terminal", "moniteur", "banque", "guide", "reglages" };
 
         private void OpenDesktop()
         {
@@ -222,6 +222,8 @@ namespace AIIndustry.Tests
             {
                 OpenDesktop();
                 Click(Root.Q<Button>("icone-reglages"));
+                Click(Root.Q<Button>("reglages-fond"));
+                Click(Root.Q<Button>("perso-Wallpaper"));
                 Click(Root.Q<Button>("fond-2"));
                 Assert.AreEqual(2, Game.Preferences.Wallpaper);
                 Assert.IsTrue(Has("fond-2", "fond--choisi"));

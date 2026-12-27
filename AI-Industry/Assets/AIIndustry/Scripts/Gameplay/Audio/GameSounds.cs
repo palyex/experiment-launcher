@@ -21,6 +21,8 @@ namespace AIIndustry.Gameplay
             game.Gateway.CommandRejected += OnRejected;
             game.Gateway.EnergyChanged += OnEnergyChanged;
             game.Gateway.PremisesChanged += OnPremisesChanged;
+            game.Gateway.ClientsChanged += OnClientsChanged;
+            game.Gateway.StyleChanged += OnStyleChanged;
             game.Space.Machines.SoundEmitted += OnMachineSound;
             game.Screens.Requested += OnScreenRequested;
         }
@@ -35,6 +37,8 @@ namespace AIIndustry.Gameplay
             _game.Gateway.CommandRejected -= OnRejected;
             _game.Gateway.EnergyChanged -= OnEnergyChanged;
             _game.Gateway.PremisesChanged -= OnPremisesChanged;
+            _game.Gateway.ClientsChanged -= OnClientsChanged;
+            _game.Gateway.StyleChanged -= OnStyleChanged;
             if (_game.Space.Machines != null) _game.Space.Machines.SoundEmitted -= OnMachineSound;
             _game.Screens.Requested -= OnScreenRequested;
         }
@@ -42,7 +46,7 @@ namespace AIIndustry.Gameplay
         private void OnDeviceChanged(DeviceChanged change)
         {
             // Une lampe privée de courant s'éteint sans qu'on touche à son interrupteur : pas de clic.
-            if (_game.Space.TryGetDevice(change.DeviceId, out DeviceView device) && device.WasSwitched)
+            if (change.Owner == _game.Street && _game.Space.TryGetDevice(change.DeviceId, out DeviceView device) && device.WasSwitched)
                 _player.PlayAt(change.State.IsOn ? device.OnSound : device.OffSound, device.transform.position);
         }
 
@@ -94,6 +98,19 @@ namespace AIIndustry.Gameplay
             if (change.Owner != _game.Gateway.LocalPlayer) return;
             if (change.Change == EnergyChange.ElectricianCalled || change.Change == EnergyChange.Installed) _player.Play(SoundId.Achat);
             else if (change.Change == EnergyChange.Upgraded || change.Change == EnergyChange.SocketAdded) _player.Play(SoundId.Livraison);
+        }
+
+        private void OnClientsChanged(ClientsChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            if (change.Change == ClientChange.Delivered) _player.Play(SoundId.Reussite);
+            else if (change.Change == ClientChange.Accepted) _player.Play(SoundId.Achat);
+            else if (change.Change == ClientChange.Late) _player.Play(SoundId.Refus);
+        }
+
+        private void OnStyleChanged(StyleChanged change)
+        {
+            if (change.Owner == _game.Gateway.LocalPlayer) _player.Play(SoundId.Ranger);
         }
 
         private void OnPremisesChanged(PremisesChanged change)

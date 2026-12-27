@@ -75,7 +75,7 @@ namespace AIIndustry.UI
                           "tester                fait passer le test à la version prête\n" +
                           "energie               courant, facture et températures\n" +
                           "colis                 suit vos livraisons\n" +
-                          "ouvrir APPLICATION    boutique, atelier, energie, moniteur, banque, guide, reglages\n" +
+                          "ouvrir APPLICATION    boutique, atelier, clients, energie, immobilier, style,\n                      moniteur, banque, guide, reglages\n" +
                           "effacer               vide l'écran");
                     break;
                 case "etat": WriteStatus(); break;

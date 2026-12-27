@@ -144,3 +144,64 @@
 .demenagement__jauge { background-color: rgba(255, 255, 255, 0.16); }
 .demenagement__jauge > .jauge__plein { background-color: var(--ambre); transition-duration: 3s; transition-timing-function: ease-in-out; }
 .en-main__consigne { margin-left: 18px; font-size: 16px; color: var(--ambre); }
+
+/* Jouer avec des amis */
+.joueur--0 { background-color: rgb(47, 91, 234); }
+.joueur--1 { background-color: rgb(218, 80, 50); }
+.joueur--2 { background-color: rgb(23, 140, 100); }
+.joueur--3 { background-color: rgb(134, 82, 214); }
+.nom-ami { position: absolute; padding: 4px 12px; border-radius: 9px; font-size: 16px; -unity-font: var(--police-forte); color: white; translate: -50% -100%; }
+
+.feuille--amis { width: 1080px; height: 690px; }
+.amis__corps { flex-grow: 1; padding: 0 32px 28px 32px; }
+.amis__moi { width: 340px; margin-bottom: 22px; }
+.amis__libelle { font-size: 14px; color: var(--clair-doux); margin-bottom: 7px; }
+.amis__colonnes { flex-direction: row; flex-grow: 1; flex-basis: 0; }
+.amis__carte { flex-grow: 1; flex-basis: 0; padding: 24px; border-radius: 16px; background-color: rgb(34, 42, 66); }
+.amis__carte--suite { margin-left: 20px; }
+.amis__titre { font-size: 21px; -unity-font: var(--police-forte); margin-bottom: 10px; }
+.amis__texte { font-size: 16px; white-space: normal; color: rgb(200, 208, 228); margin-bottom: 12px; }
+.amis__vide { flex-grow: 1; }
+.amis__trouvees { min-height: 96px; margin-bottom: 10px; }
+.amis__champs { flex-direction: row; }
+.amis__champ { width: 140px; }
+.amis__champ--large { flex-grow: 1; width: auto; margin-right: 14px; }
+.amis__probleme { min-height: 24px; margin-top: 14px; font-size: 16px; white-space: normal; color: rgb(255, 190, 120); }
+.feuille--amis .champ > .unity-base-text-field__input { background-color: rgb(17, 22, 38); border-color: rgb(66, 78, 112); color: white; --unity-cursor-color: white; }
+.feuille--amis .champ:focus > .unity-base-text-field__input { border-color: rgb(120, 152, 255); }
+.champ--code > .unity-base-text-field__input { font-size: 21px; letter-spacing: 4px; -unity-font: var(--police-code); }
+
+.partie { flex-direction: row; align-items: center; height: 50px; padding: 0 14px; margin-bottom: 8px; border-radius: 11px; background-color: rgb(48, 58, 88); }
+.partie:hover { background-color: rgb(66, 78, 116); }
+.partie__ico { width: 20px; height: 20px; margin-right: 12px; -unity-background-image-tint-color: rgb(255, 186, 84); }
+.partie__nom { flex-grow: 1; font-size: 17px; -unity-font: var(--police-forte); -unity-text-align: middle-left; }
+.partie__places { font-size: 15px; color: var(--clair-doux); }
+
+.partage { flex-direction: row; align-items: center; padding: 16px 22px; margin-bottom: 18px; border-radius: 16px; background-color: rgb(34, 42, 66); }
+.partage__bloc { margin-right: 34px; }
+.partage__code { font-size: 38px; letter-spacing: 6px; -unity-font: var(--police-code); color: var(--ambre); }
+.partage__adresse { height: 50px; font-size: 21px; -unity-font: var(--police-code); -unity-text-align: middle-left; }
+.partage__aide { flex-grow: 1; flex-basis: 0; margin-right: 22px; font-size: 15px; white-space: normal; color: rgb(200, 208, 228); }
+
+.amis__joueurs { flex-grow: 1; flex-basis: 0; margin-right: 20px; }
+.joueur { padding: 14px 16px; margin: 0 8px 10px 0; border-radius: 14px; background-color: rgb(34, 42, 66); }
+.joueur__ligne { flex-direction: row; align-items: center; }
+.joueur__pastille { width: 42px; height: 42px; margin-right: 14px; border-radius: 12px; font-size: 20px; -unity-font: var(--police-forte); -unity-text-align: middle-center; color: white; }
+.joueur__textes { flex-grow: 1; }
+.joueur__nom { font-size: 18px; -unity-font: var(--police-forte); }
+.joueur__detail { font-size: 15px; color: var(--clair-doux); }
+.joueur__gain { font-size: 15px; color: rgb(150, 160, 188); }
+.joueur__gain--actif { color: rgb(120, 228, 172); -unity-font: var(--police-forte); }
+.joueur__actions { flex-direction: row; align-items: center; margin-top: 12px; }
+.joueur__actions > .bouton { margin-right: 8px; }
+.joueur__ici { margin-right: 14px; font-size: 15px; color: var(--ambre); }
+.joueur__cadeaux { flex-direction: row; margin-top: 8px; }
+.joueur__cadeaux > .bouton { margin-right: 8px; }
+
+.tchat { width: 380px; padding: 16px; border-radius: 16px; background-color: rgb(34, 42, 66); }
+.tchat__messages { flex-grow: 1; margin-bottom: 12px; }
+.tchat__ligne { margin-bottom: 7px; font-size: 16px; white-space: normal; }
+.tchat__vide { font-size: 15px; color: rgb(150, 160, 188); }
+.amis__bas { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 16px; }
+.amis__bas > .amis__probleme { margin-top: 0; }
+#pause-amis { margin-top: 14px; }

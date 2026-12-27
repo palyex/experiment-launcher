@@ -349,7 +349,7 @@ namespace AIIndustry.Core
 
         private CommandResult CanPay(Money price) => price > _wallet.Balance ? Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
         private static CommandResult Rejected(RejectionReason reason) => CommandResult.Rejected(reason);
-        private static double Approach(double value, double target, double time) => target + (value - target) * Math.Exp(-time);
+        private static double Approach(double value, double target, double time) => target + (value - target) * ExactMath.Exp(-time);
         private static double Clamp(double value, double min, double max) => EnergyCatalog.Clamp(value, min, max);
     }
 }

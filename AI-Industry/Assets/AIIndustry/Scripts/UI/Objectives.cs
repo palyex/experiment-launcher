@@ -47,6 +47,7 @@ namespace AIIndustry.UI
                 new Objective("Créez votre IA", "Dans l'Atelier IA, sur l'ordinateur du bureau ou votre tablette.", model != null),
                 new Objective("Sortez la version 1", "Entraînez-la, puis faites-lui passer son test. Vous gagnez de l'argent chaque seconde.", version >= 1),
                 new Objective("Jetez vos cartons vides", "Pliez-les, prenez-en plusieurs, et portez-les au bac devant chez vous.", built && hardware.EmptyBoxes.Count == 0),
+                new Objective("Livrez votre premier contrat", "Des clients vous attendent dans l'application Clients. Gardez vos PC allumés jusqu'à la livraison.", profile.Clients.Delivered > 0),
                 new Objective("Atteignez la version 4", "Chaque version dure plus longtemps et demande plus de mémoire. Il faudra une carte graphique.", version >= 4),
                 new Objective("Montez un PC de 30 TOPS", "Plus votre PC est puissant, plus vous gagnez par minute.", hardware.Computers.Any(item => item.Build.IsRunning && item.Build.Compute >= 30)),
                 new Objective("Rafraîchissez la pièce", "Un PC puissant chauffe et ralentit. L'application Énergie vend un ventilateur et un climatiseur.", profile.Energy.Owns(Equipment.Fan) || profile.Energy.Owns(Equipment.AirConditioner)),

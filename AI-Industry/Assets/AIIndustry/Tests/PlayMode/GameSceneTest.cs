@@ -73,6 +73,8 @@ namespace AIIndustry.Tests
             Scene played = SceneManager.GetSceneByName("Jeu");
             SceneManager.SetActiveScene(SceneManager.CreateScene("Vide " + System.Guid.NewGuid()));
             yield return SceneManager.UnloadSceneAsync(played);
+            if (Multiplayer.Current != null) Multiplayer.Current.Close();
+            Multiplayer.LastFarewell = null;
             _input.TearDown();
             GameBootstrap.SaveDirectory = null;
             if (Directory.Exists(_saves)) Directory.Delete(_saves, true);

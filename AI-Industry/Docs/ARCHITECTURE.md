@@ -34,7 +34,8 @@ Le principe central : **le joueur demande, la partie décide, l'écran affiche.*
 
 - `GameSession` contient toutes les règles, en C# pur, sans Unity. On peut donc la tester en quelques millisecondes.
 - `IGameGateway` est la seule porte d'entrée. En solo, `LocalGameGateway` exécute la commande sur place.
-  En Phase 6, une version réseau l'enverra à l'hôte. Les objets 3D et l'interface n'auront pas à changer.
+  À plusieurs, `SharedGateway` l'envoie à l'hôte ; en visite, `SpectatorGateway` ne laisse rien passer. Les objets 3D et
+  l'interface ne voient pas la différence.
 - Un objet 3D ne modifie jamais l'argent ni son propre état : il affiche ce que la partie lui annonce.
 
 Le code est découpé en modules (« assembly definitions »). Une dépendance interdite empêche la compilation :
@@ -67,9 +68,11 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Température, refroidissement | **4, fait** | Électricité, assemblage |
 | Placement libre, câbles, cartons | **0.5.0, fait** | Assemblage, espaces |
 | Une seule IA en 20 versions, revenu par seconde | **0.5.0, fait** | Puissance de calcul |
-| Plusieurs PC, bâtiments, électricien | 0.6.0 | Placement libre, argent, niveau |
-| Clients, contrats | ensuite | Modèles, argent |
-| Parties en ligne | 6 | Tous |
+| Plusieurs PC, bâtiments, électricien | **0.6.0, fait** | Placement libre, argent, niveau |
+| Clients, contrats | **0.9.0, fait** | Modèles, argent |
+| Personnalisation | **0.9.0, fait** | Espaces, argent, niveau |
+| Parties à plusieurs (réseau local, adresse directe) | **0.9.0, fait** | Tous |
+| Parties à plusieurs par internet, sans réglage (Epic) | 1.0 | Parties à plusieurs |
 
 ## 4. Feuille de route
 
@@ -81,12 +84,11 @@ Les phases du début ont été remplacées par des versions jouables, publiées 
 | **0.6** | Quatre locaux et le déménagement, plusieurs PC, électricien, câbles souples qu'on branche soi-même, PC et ventilateur déplaçables | Publiée |
 | **0.7** | Beaucoup de nouveaux composants, boîtiers et PC bien plus réalistes, chambre plus détaillée | Publiée |
 | **0.8** | Extérieur refait, météo, jour et nuit | Publiée |
-| **0.9** | Personnaliser l'ordinateur du bureau, l'intérieur et l'extérieur des locaux ; bureau du PC amélioré ; clients et contrats | À venir |
-| **1.0** | Multijoueur avec Epic Online Services | À venir |
+| **0.9** | Personnaliser son PC, son local et sa façade ; clients et contrats ; bureau amélioré ; jouer à quatre | Publiée |
+| **1.0** | Epic Online Services : se rejoindre par internet avec le seul code | À venir |
 
-Le multijoueur vient en dernier parce que tout ce qui le précède change ce qu'il faut synchroniser. Il demandera un compte
-développeur Epic, gratuit, et les identifiants du produit : la marche à suivre sera expliquée avant de commencer. Les règles
-du jeu passent déjà par des commandes vérifiées par la partie, jamais par l'écran du joueur : c'est ce que le serveur exige.
+Epic demandera un compte développeur, gratuit, et les identifiants du produit : la marche à suivre est expliquée avant de commencer.
+Il suffira d'écrire un nouveau `ITransport` : tout le reste du multijoueur est déjà en place.
 
 ### L'extérieur
 
@@ -99,25 +101,36 @@ La camionnette et les sons ne décident de rien : ils illustrent ce que la parti
 exactement au même moment.
 
 L'heure et la météo appartiennent à la partie (`GameWorld`), pas à un joueur. La suite des temps vient d'une graine
-enregistrée : en multijoueur, l'hôte n'enverra que quelques nombres. `SkyView` les transforme en soleil, ciel, brume, pluie et
+enregistrée : en multijoueur, tout le monde obtient donc le même temps. `SkyView` les transforme en soleil, ciel, brume, pluie et
 lampadaires. Elles n'ont aucun effet sur vos PC.
 
-## 5. Difficultés du multijoueur
+## 5. Le multijoueur
 
-| Difficulté | Solution prévue |
+L'hôte fait autorité. Il vérifie chaque demande, l'exécute, puis l'écrit dans un **journal** : le temps qui passe (vingt pas
+par seconde), les demandes acceptées, les arrivées et les départs. Chaque ordinateur rejoue ce journal dans sa propre
+`GameSession` et obtient exactement la même partie. L'écran n'a donc pas à savoir s'il est chez l'hôte ou chez un invité.
+
+```
+ Invité ──(demande)──► HostServer ──► GameSession de l'hôte
+    ▲                      │ acceptée
+    └─────(journal)────────┴──► GameSession de chaque invité ──► objets 3D et interface
+```
+
+| Difficulté | Solution |
 |---|---|
-| **Triche** : un client modifié annonce « j'ai 1 million » | Il ne peut envoyer que des demandes. L'hôte vérifie l'argent, la propriété et la distance |
-| **L'hôte lui-même peut tricher**, car la partie tourne chez lui | Acceptable entre amis. L'éviter demanderait un serveur dédié, donc payant |
-| **Pas de connexion directe** entre box Internet | Unity Relay sert d'intermédiaire ; Lobby fournit le code d'invitation |
-| **Deux joueurs prennent le même objet** | L'hôte traite les demandes dans l'ordre : le premier l'obtient, l'autre est prévenu |
-| **Délai** entre l'action et le résultat | Déplacements immédiats chez soi, puis lissés chez les autres. Le reste attend l'accord de l'hôte |
-| **Des centaines de composants** | Synchroniser des données compactes par ordinateur, pas chaque vis ; n'envoyer que les espaces proches |
-| **Arrivée en cours de partie** | L'hôte envoie l'état complet, puis les changements |
-| **L'hôte quitte** | La partie se ferme après sauvegarde. Transférer l'hôte est complexe et n'est pas prévu |
-| **À qui appartient la sauvegarde ?** | Chez l'hôte, un fichier par joueur. **Question à trancher ensemble avant la Phase 6** : votre progression doit-elle vous suivre d'un hôte à l'autre ? |
+| **Triche** : un client modifié annonce « j'ai 1 million » | Il ne peut envoyer que des demandes, relues une par une (`CommandCodec`). Les commandes de test n'y figurent pas, et le nombre de demandes par seconde est limité |
+| **L'hôte lui-même peut tricher** | Acceptable entre amis. L'éviter demanderait un serveur dédié, donc payant |
+| **Deux ordinateurs qui calculent différemment** | Calculs exacts partout (`ExactMath` remplace les fonctions qui varient d'un processeur à l'autre), et une empreinte comparée toutes les cinq secondes : en cas d'écart, l'invité est prévenu et peut revenir |
+| **Arrivée en cours de partie** | L'arrivant reçoit tout le journal et le rejoue |
+| **Des centaines de composants** | Rien à synchroniser pièce par pièce : seules les demandes voyagent |
+| **Déplacements** | Envoyés quinze fois par seconde, hors du journal, puis lissés |
+| **À qui appartient la sauvegarde ?** | Chez l'hôte, un fichier par invité. Une progression solo ne peut pas être importée : elle serait modifiable |
+| **L'hôte quitte** | La partie se ferme après sauvegarde |
 
-Outils prévus : Netcode for GameObjects, Unity Transport, Lobby et Relay. Rien n'est installé pour l'instant.
-Lobby et Relay demanderont un compte Unity ; je vérifierai les limites de leur offre gratuite avant de vous le demander.
+Chaque joueur a **sa rue**. Rendre visite à un ami recharge la même scène, reliée à son profil au lieu du nôtre.
+
+Le transport est remplaçable (`ITransport`) : `TcpTransport` pour le réseau local et l'adresse directe, une version en mémoire
+pour les tests, et plus tard Epic.
 
 ## 6. Prototype de départ (Phase 1)
 

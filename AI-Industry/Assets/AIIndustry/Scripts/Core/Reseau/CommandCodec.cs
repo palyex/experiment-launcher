@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace AIIndustry.Core
+{
+    /// <summary>
+    /// Écrit et relit les demandes des joueurs. À la lecture, tout est suspect : un message mal formé
+    /// lève InvalidDataException et son auteur est exclu.
+    /// </summary>
+    public static class CommandCodec
+    {
+        private const int MaxProducts = 64, MaxText = 64;
+
+        private sealed class Entry
+        {
+            public Type Type;
+            public Action<BinaryWriter, IGameCommand> Write;
+            public Func<BinaryReader, IGameCommand> Read;
+        }
+
+        // Le rang dans cette liste est le numéro envoyé : toujours ajouter à la fin.
+        private static readonly List<Entry> Entries = new List<Entry>();
+
+        static CommandCodec()
+        {
+            Add((writer, command) =>
+            {
+                writer.Write((byte)Math.Min(MaxProducts, command.ProductIds.Length));
+                for (int i = 0; i < command.ProductIds.Length && i < MaxProducts; i++) writer.Write(command.ProductIds[i]);
+            }, reader =>
+            {
+                int count = reader.ReadByte();
+                if (count > MaxProducts) throw new InvalidDataException("Trop de produits.");
+                var products = new string[count];
+                for (int i = 0; i < count; i++) products[i] = Text(reader);
+                return new OrderCommand(products);
+            });
+            Add<PickUpParcelsCommand>((_, __) => { }, _ => new PickUpParcelsCommand());
+            Add((writer, command) =>
+            {
+                writer.Write(command.Placement.X);
+                writer.Write(command.Placement.Y);
+                writer.Write(command.Placement.Z);
+                writer.Write(command.Placement.Yaw);
+            }, reader => new PlaceHeldCommand(new Placement(Number(reader), Number(reader), Number(reader), Number(reader))));
+            Add((writer, command) => writer.Write(command.ItemId), reader => new OpenBoxCommand(reader.ReadInt32()));
+            Add((writer, command) => writer.Write(command.ItemId), reader => new TakeItemCommand(reader.ReadInt32()));
+            Add<StoreHeldCommand>((_, __) => { }, _ => new StoreHeldCommand());
+            Add((writer, command) => writer.Write(command.BoxId), reader => new TakeEmptyBoxCommand(reader.ReadInt32()));
+            Add<ThrowBoxesCommand>((_, __) => { }, _ => new ThrowBoxesCommand());
+            Add((writer, command) => writer.Write(command.ItemId), reader => new ReturnProductCommand(reader.ReadInt32()));
+            Add((writer, command) => writer.Write(command.ComputerId), reader => new InstallHeldCommand(reader.ReadInt32()));
+            Add((writer, command) =>
+            {
+                writer.Write(command.ComputerId);
+                writer.Write(command.Cord.HasValue);
+                if (command.Cord.HasValue) writer.Write((int)command.Cord.Value);
+            }, reader => new TakeCableEndCommand(reader.ReadInt32(), reader.ReadBoolean() ? Choice<ComponentCategory>(reader) : (ComponentCategory?)null));
+            Add((writer, command) => Optional(writer, command.SocketId), reader => new PlugEndCommand(Optional(reader)));
+            Add<DropCableEndCommand>((_, __) => { }, _ => new DropCableEndCommand());
+            Add((writer, command) => writer.Write((int)command.Cord), reader => new PullOutCommand(Choice<ComponentCategory>(reader)));
+            Add((writer, command) => writer.Write(command.ComputerId), reader => new LiftComputerCommand(reader.ReadInt32()));
+            Add((writer, command) => writer.Write(command.DeviceId), reader => new LiftDeviceCommand(Text(reader)));
+            Add((writer, command) =>
+            {
+                writer.Write(command.ComputerId);
+                writer.Write((int)command.Category);
+            }, reader => new RemoveComponentCommand(reader.ReadInt32(), Choice<ComponentCategory>(reader)));
+            Add((writer, command) => writer.Write(command.ComputerId), reader => new ConnectCableCommand(reader.ReadInt32()));
+            Add((writer, command) => writer.Write(command.ComputerId), reader => new ToggleComputerCommand(reader.ReadInt32()));
+            Add((writer, command) => writer.Write((int)command.Job), reader => new CallElectricianCommand(Choice<ElectricianJob>(reader)));
+            Add((writer, command) => writer.Write((int)command.Equipment), reader => new BuyEquipmentCommand(Choice<Equipment>(reader)));
+            Add((writer, command) =>
+            {
+                writer.Write(command.Name);
+                writer.Write((int)command.Kind);
+            }, reader => new CreateModelCommand(Text(reader), Choice<AiKind>(reader)));
+            Add((writer, command) => writer.Write(command.Name), reader => new RenameModelCommand(Text(reader)));
+            Add((writer, command) => writer.Write((int)command.Data), reader => new TrainVersionCommand(Choice<AiData>(reader)));
+            Add<CancelTrainingCommand>((_, __) => { }, _ => new CancelTrainingCommand());
+            Add<TestVersionCommand>((_, __) => { }, _ => new TestVersionCommand());
+            Add((writer, command) =>
+            {
+                writer.Write(command.SpaceOwner.Value);
+                writer.Write(command.DeviceId);
+            }, reader => new ToggleDeviceCommand(new PlayerId(reader.ReadUInt64()), Text(reader)));
+            Add<MoveCommand>((_, __) => { }, _ => new MoveCommand());
+            Add((writer, command) => writer.Write(command.ClientId), reader => new AcceptContractCommand(Text(reader)));
+            Add<AbandonContractCommand>((_, __) => { }, _ => new AbandonContractCommand());
+            Add((writer, command) => writer.Write(command.StyleId), reader => new BuyStyleCommand(Text(reader)));
+            Add((writer, command) =>
+            {
+                writer.Write((int)command.Target);
+                Optional(writer, command.StyleId);
+            }, reader => new ApplyStyleCommand(Choice<StyleTarget>(reader), Optional(reader)));
+            Add((writer, command) =>
+            {
+                writer.Write(command.Receiver.Value);
+                writer.Write(command.Amount.Cents);
+            }, reader => new GiveMoneyCommand(new PlayerId(reader.ReadUInt64()), Money.FromCents(reader.ReadInt64())));
+        }
+
+        /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>
+        public static bool CanWrite(IGameCommand command) => Entries.Exists(entry => entry.Type == command.GetType());
+
+        public static byte[] Write(IGameCommand command)
+        {
+            int index = Entries.FindIndex(entry => entry.Type == command.GetType());
+            if (index < 0) throw new ArgumentException($"{command.GetType().Name} ne peut pas être envoyée.");
+            var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream))
+            {
+                writer.Write((byte)index);
+                Entries[index].Write(writer, command);
+            }
+            return stream.ToArray();
+        }
+
+        public static IGameCommand Read(byte[] data)
+        {
+            try
+            {
+                using var reader = new BinaryReader(new MemoryStream(data));
+                int index = reader.ReadByte();
+                if (index >= Entries.Count) throw new InvalidDataException("Demande inconnue.");
+                IGameCommand command = Entries[index].Read(reader);
+                if (reader.BaseStream.Position != data.Length) throw new InvalidDataException("Demande trop longue.");
+                return command;
+            }
+            catch (Exception error) when (error is IOException || error is FormatException || error is ArgumentException)
+            {
+                throw new InvalidDataException("Demande illisible.", error);
+            }
+        }
+
+        private static void Add<T>(Action<BinaryWriter, T> write, Func<BinaryReader, T> read) where T : IGameCommand =>
+            Entries.Add(new Entry { Type = typeof(T), Write = (writer, command) => write(writer, (T)command), Read = reader => read(reader) });
+
+        private static void Optional(BinaryWriter writer, string text)
+        {
+            writer.Write(text != null);
+            if (text != null) writer.Write(text);
+        }
+
+        private static string Optional(BinaryReader reader) => reader.ReadBoolean() ? Text(reader) : null;
+
+        private static string Text(BinaryReader reader)
+        {
+            return Protocol.ReadText(reader, MaxText);
+        }
+
+        private static double Number(BinaryReader reader)
+        {
+            double value = reader.ReadDouble();
+            return double.IsNaN(value) || double.IsInfinity(value) ? throw new InvalidDataException("Nombre invalide.") : value;
+        }
+
+        private static T Choice<T>(BinaryReader reader) where T : Enum
+        {
+            object value = Enum.ToObject(typeof(T), reader.ReadInt32());
+            return Enum.IsDefined(typeof(T), value) ? (T)value : throw new InvalidDataException("Choix inconnu.");
+        }
+    }
+}

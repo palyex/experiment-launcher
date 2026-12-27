@@ -1,5 +1,6 @@
 using System;
 using AIIndustry.Core;
+using AIIndustry.Gameplay;
 using UnityEngine;
 
 namespace AIIndustry.UI
@@ -15,6 +16,9 @@ namespace AIIndustry.UI
         [Tooltip("Une vue de chaque local, dans l'ordre où l'on déménage.")]
         [SerializeField] private Texture2D[] premises = Array.Empty<Texture2D>();
 
+        [SerializeField] private StyleLibrary styles;
+
+        public StyleLibrary Styles => styles;
         public int WallpaperCount => wallpapers.Length;
 
         public Texture2D Product(string id) => Array.Find(products, image => image.name == id);

@@ -66,6 +66,9 @@ namespace AIIndustry.UI
                 case TransactionReason.ElectricityBill: return "Facture d'électricité";
                 case TransactionReason.PowerPlan: return "Électricien";
                 case TransactionReason.Equipment: return "Ventilateurs et climatiseurs";
+                case TransactionReason.Contract: return "Contrat livré";
+                case TransactionReason.Style: return "Décoration";
+                case TransactionReason.Gift: return "Cadeau entre amis";
                 case TransactionReason.Premises: return "Achat d'un local";
                 default: return "Outil de test";
             }

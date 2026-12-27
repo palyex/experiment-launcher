@@ -48,7 +48,7 @@ namespace AIIndustry.Core
         public static Money DataPrice(int version, AiData data)
         {
             if (data == AiData.Public) return Money.Zero;
-            double euros = 3 * Math.Pow(version, 1.5) * (data == AiData.Expert ? 2.6 : 1);
+            double euros = 3 * ExactMath.Pow(version, 1.5) * (data == AiData.Expert ? 2.6 : 1);
             return Money.FromEuros((int)Math.Ceiling(euros));
         }
 
@@ -56,9 +56,9 @@ namespace AIIndustry.Core
         public static int Quality(int version) => 20 + 7 * (Math.Max(1, version) - 1);
 
         /// <summary>Centimes gagnés par minute d'entraînement. Un plus gros PC et une meilleure IA rapportent plus.</summary>
-        public static double TrainingIncome(double compute, int quality) => compute <= 0 ? 0 : Math.Pow(compute, 0.6) * quality * 25;
+        public static double TrainingIncome(double compute, int quality) => compute <= 0 ? 0 : ExactMath.Pow(compute, 0.6) * quality * 25;
 
-        public static int Experience(int version) => (int)(40 * Math.Pow(version, 1.6));
+        public static int Experience(int version) => (int)(40 * ExactMath.Pow(version, 1.6));
     }
 
     public interface IReadOnlyAiModel

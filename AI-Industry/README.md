@@ -2,10 +2,11 @@
 
 Simulateur 3D de construction informatique et de développement d'IA. Unity 6.3 LTS (`6000.3.10f1`), C#, URP.
 
-**État : version 0.8.0. Un quartier entièrement refait, avec le jour, la nuit et la météo. Prochaine étape : personnaliser son PC et ses locaux, et les clients.**
+**État : version 0.9.0. Jouer à quatre, personnaliser son PC et ses locaux, travailler pour des clients. Prochaine étape : se rejoindre par internet avec Epic Online Services.**
 
 ![Un PC haut de gamme en marche](Docs/captures/titan.jpg)
 
+- [Guide de la version 0.9.0](Docs/PHASE-9.md) : jouer avec des amis, les clients, la personnalisation
 - [Guide de la version 0.8.0](Docs/PHASE-8.md) : le quartier refait, le jour et la nuit, la météo
 - [Guide de la version 0.7.0](Docs/PHASE-7.md) : les nouvelles pièces, le refroidissement liquide, la chambre refaite
 - [Guide de la version 0.6.0](Docs/PHASE-6.md) : brancher ses câbles, déplacer ses PC, déménager, appeler l'électricien

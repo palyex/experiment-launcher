@@ -39,6 +39,12 @@ namespace AIIndustry.Gameplay
         /// <summary>PC montés par le joueur, posés où il veut.</summary>
         public MachinesView Machines { get; private set; }
 
+        /// <summary>Peintures, sols et lumières choisis par le joueur.</summary>
+        public StyleView Style { get; private set; }
+
+        /// <summary>Caméra de l'application qui permet de les choisir.</summary>
+        public StylePreview Preview { get; private set; }
+
         /// <summary>Mains du joueur, où s'accroche ce qu'il porte.</summary>
         public Transform Hands { get; private set; }
 
@@ -108,6 +114,9 @@ namespace AIIndustry.Gameplay
             var context = new SpaceContext(owner, profile, gateway, notifications, screens, this);
             foreach (HardwareInteractable item in _hardware) item.Bind(context);
             foreach (EnergyView item in GetComponentsInChildren<EnergyView>(true)) item.Bind(context);
+            Style = GetComponent<StyleView>();
+            Style.Bind(context);
+            Preview = GetComponentInChildren<StylePreview>(true);
             _gateway.DeviceChanged += OnDeviceChanged;
             _gateway.HardwareChanged += OnHardwareChanged;
             _gateway.EnergyChanged += OnEnergyChanged;

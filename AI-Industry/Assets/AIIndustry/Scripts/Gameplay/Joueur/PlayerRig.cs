@@ -5,7 +5,7 @@ namespace AIIndustry.Gameplay
 {
     /// <summary>
     /// Point d'entrée du personnage. Seul le personnage local reçoit commandes et caméra ;
-    /// en Phase 6, ceux des amis utiliseront le même prefab sans appeler InitializeLocal.
+    /// ceux des amis sont des FriendView.
     /// </summary>
     public sealed class PlayerRig : MonoBehaviour
     {
@@ -26,11 +26,11 @@ namespace AIIndustry.Gameplay
         public HeldItemView HeldItem => heldItem;
         public Camera ViewCamera => viewCamera;
 
-        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, PlayerSpaceView space, SoundPlayer sounds)
+        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, PlayerSpaceView space, SoundPlayer sounds, bool isVisitor)
         {
             motor.Initialize(input);
             look.Initialize(input, preferences);
-            interactor.Initialize(input, gateway);
+            interactor.Initialize(input, gateway, isVisitor);
             heldItem.Initialize(gateway.LocalPlayer, gateway);
             placement.Initialize(input, gateway, space, interactor);
             motor.Teleport(space.SpawnPoint.position, space.SpawnPoint.eulerAngles.y);

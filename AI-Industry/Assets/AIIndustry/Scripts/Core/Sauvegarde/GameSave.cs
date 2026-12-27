@@ -21,6 +21,41 @@ namespace AIIndustry.Core
         public EnergySave energy = new EnergySave();
         public int premises;
         public WorldSave world = new WorldSave();
+        public ClientsSave clients = new ClientsSave();
+        public StyleSave style = new StyleSave();
+    }
+
+    /// <summary>Clients et contrat en cours. « random » vaut 0 dans les parties d'avant la version 0.9.0.</summary>
+    [Serializable]
+    public sealed class ClientsSave
+    {
+        public long random;
+        public double refill;
+        public int trust;
+        public int delivered;
+        public List<ContractSave> offers = new List<ContractSave>();
+        public bool hasContract;
+        public ContractSave contract = new ContractSave();
+        public double workDone;
+        public double secondsLeft;
+    }
+
+    [Serializable]
+    public sealed class ContractSave
+    {
+        public string client;
+        public double work;
+        public long rewardCents;
+        public double delay;
+        /// <summary>Temps avant que la demande ne reparte.</summary>
+        public double secondsLeft;
+    }
+
+    [Serializable]
+    public sealed class StyleSave
+    {
+        public List<string> owned = new List<string>();
+        public List<string> current = new List<string>();
     }
 
     /// <summary>L'heure et la météo. « day » vaut 0 dans les parties d'avant la version 0.8.0.</summary>

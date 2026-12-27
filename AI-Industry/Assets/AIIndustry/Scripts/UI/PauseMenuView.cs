@@ -16,15 +16,17 @@ namespace AIIndustry.UI
         private readonly VisualElement _panel;
         private readonly Label _sensitivityValue;
 
-        public PauseMenuView(VisualElement root, LocalGame game, System.Action resume)
+        public PauseMenuView(VisualElement root, LocalGame game, System.Action resume, System.Action openFriends)
         {
             _panel = root.Q("pause");
             root.Q<Button>("pause-reprendre").clicked += resume;
             root.Q<Button>("pause-quitter").clicked += Quit;
+            root.Q<Button>("pause-amis").clicked += openFriends;
             root.Q<Label>("touche-interagir").text = game.Player.Input.InteractKeyName;
             root.Q<Label>("touche-seconde").text = game.Player.Input.SecondaryKeyName;
             root.Q<Label>("touche-tourner").text = game.Player.Input.TurnKeyName;
             root.Q<Label>("touche-tablette").text = game.Player.Input.TabletKeyName;
+            root.Q<Label>("touche-amis").text = game.Player.Input.FriendsKeyName;
             root.Q<Label>("touches-deplacer").text = game.Player.Input.MoveKeyNames;
 
             _sensitivityValue = root.Q<Label>("sensibilite-valeur");

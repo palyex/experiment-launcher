@@ -63,18 +63,21 @@ namespace AIIndustry.Core
         private readonly PlayerProgress _progress;
         private readonly Func<double> _compute;
         private readonly Func<int> _memory;
+        private readonly Func<double> _share;
         private AiModel _model;
         private double _workDone;
         private double _dueCents;
         private double _dueExperience;
         private double _sincePay;
 
-        public AiLab(Wallet wallet, PlayerProgress progress, Func<double> compute, Func<int> memory)
+        /// <param name="share">Part de la puissance laissée à l'entraînement : un contrat en prend une partie.</param>
+        public AiLab(Wallet wallet, PlayerProgress progress, Func<double> compute, Func<int> memory, Func<double> share)
         {
             _wallet = wallet;
             _progress = progress;
             _compute = compute;
             _memory = memory;
+            _share = share;
         }
 
         public event Action<LabChange, IReadOnlyAiModel> Changed;
@@ -91,7 +94,7 @@ namespace AIIndustry.Core
         public Money TrainingIncomePerMinute => Money.FromCents((long)FullIncome);
 
         /// <summary>Une machine dont la mémoire ne suffit plus (carte retirée en cours de route) met l'entraînement en pause.</summary>
-        private double Speed => _memory() < AiCatalog.Memory(NextVersion) ? 0 : _compute() * AiCatalog.Speed(Data);
+        private double Speed => _memory() < AiCatalog.Memory(NextVersion) ? 0 : _compute() * _share() * AiCatalog.Speed(Data);
         private double FullIncome => AiCatalog.TrainingIncome(_compute(), AiCatalog.Quality(_model?.Version ?? 1));
         private double ExactIncome => !IsWorking ? 0 : IsTraining && Speed > 0 ? FullIncome : _model.Version > 0 ? FullIncome * AiCatalog.ServingShare : 0;
 

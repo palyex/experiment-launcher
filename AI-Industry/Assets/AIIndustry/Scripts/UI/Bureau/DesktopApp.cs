@@ -57,6 +57,9 @@ namespace AIIndustry.UI
         /// <summary>Appelé quatre fois par seconde tant que la fenêtre est visible.</summary>
         public virtual void Tick() { }
 
+        /// <summary>La fenêtre est fermée ou réduite, ou le joueur quitte l'ordinateur.</summary>
+        public virtual void Hide() { }
+
         /// <summary>La fenêtre passe au premier plan.</summary>
         public virtual void Focus() { }
     }

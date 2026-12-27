@@ -10,14 +10,17 @@ namespace AIIndustry.Editor
     {
         public readonly struct Block
         {
-            public Block(Vector3 size, Vector3 center)
+            /// <param name="wallAt">Pour un morceau de mur, sa place dans le bâtiment : la texture reste droite et continue d'un morceau à l'autre.</param>
+            public Block(Vector3 size, Vector3 center, Vector3? wallAt = null)
             {
                 Size = size;
                 Center = center;
+                WallAt = wallAt;
             }
 
             public Vector3 Size { get; }
             public Vector3 Center { get; }
+            public Vector3? WallAt { get; }
         }
 
         private sealed class Builder
@@ -91,9 +94,10 @@ namespace AIIndustry.Editor
 
                     // La texture suit la plus grande dimension : le fil du bois court dans la longueur.
                     int u = (axis + 1) % 3, v = (axis + 2) % 3;
-                    if (block.Size[v] > block.Size[u]) (u, v) = (v, u);
+                    if (block.WallAt.HasValue ? u == 1 : block.Size[v] > block.Size[u]) (u, v) = (v, u);
                     Vector3 world = position + block.Center;
-                    index[corner, axis] = builder.Add(world, normal, new Vector2(world[u], world[v]));
+                    Vector3 image = world + block.WallAt.GetValueOrDefault();
+                    index[corner, axis] = builder.Add(world, normal, new Vector2(image[u], image[v]));
                 }
                 builder.Triangle(index[corner, 0], index[corner, 1], index[corner, 2]);
             }

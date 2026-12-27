@@ -22,6 +22,7 @@ namespace AIIndustry.Gameplay
         [SerializeField, Min(0.01f)] private float wheelRadius = 0.33f;
 
         private float _wait;
+        private float _read, _next; // à plusieurs, le temps avance par pas : on le lisse entre deux
         private float _leaving = 1f; // 1 = partie
 
         public bool IsVisible => body.activeSelf;
@@ -38,7 +39,10 @@ namespace AIIndustry.Gameplay
         private void Update()
         {
             if (Hardware == null) return;
-            float next = SecondsToArrival;
+            float read = SecondsToArrival;
+            _next = read != _read ? read : _next - Time.deltaTime;
+            _read = read;
+            float next = _next;
 
             bool parked = _wait > 0f;
             if (parked || _leaving < 1f && _leaving > 0f)

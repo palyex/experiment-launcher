@@ -62,6 +62,7 @@ namespace AIIndustry.UI
             _tertiaryAction = root.Q<Label>("invite-troisieme-action");
             root.Q<Label>("invite-troisieme-touche").text = game.Player.Input.TurnKeyName;
             root.Q<Label>("raccourci-tablette").text = game.Player.Input.TabletKeyName;
+            root.Q<Label>("raccourci-amis").text = game.Player.Input.FriendsKeyName;
             _money = root.Q<Label>("argent");
             _variation = root.Q<Label>("variation");
             _level = root.Q<Label>("niveau");
@@ -108,6 +109,8 @@ namespace AIIndustry.UI
             _game.Player.Interactor.TargetChanged -= OnTargetChanged;
         }
 
+        private string FriendName => Multiplayer.Current != null ? Multiplayer.Current.Game.NameOf(_game.Street) : "";
+
         public void SetVisible(bool visible) => _panel.Show(visible);
 
         private void OnMoneyChanged(MoneyChanged change)
@@ -142,7 +145,7 @@ namespace AIIndustry.UI
         private void ShowSurroundings()
         {
             IReadOnlyPlayerEnergy energy = _profile.Energy;
-            _place.text = _game.Space.Contains(_game.Player.transform.position) ? _game.Space.DisplayName : "Dehors";
+            _place.text = _game.Space.Contains(_game.Player.transform.position) ? _game.IsVisiting ? $"Chez {FriendName}" : _game.Space.DisplayName : "Dehors";
             _watts.text = energy.HasPower ? $"{EnergyTexts.Watts(energy.WattsUsed)} sur {EnergyTexts.Watts(energy.Capacity)}" : "Courant coupé";
             _power.EnableInClassList("mesure--alerte", energy.IsOverloaded || !energy.HasPower);
             bool slowed = energy.ComputerSpeed < 1;
@@ -164,6 +167,13 @@ namespace AIIndustry.UI
             _level.text = $"Niveau {progress.Level}";
             _experience.Fill((progress.Experience - progress.ExperienceForLevel) / (double)(progress.ExperienceForNextLevel - progress.ExperienceForLevel));
 
+            if (_game.IsVisiting)
+            {
+                _objectiveTitle.text = $"En visite chez {FriendName}";
+                _objectiveDetail.text = $"Faites le tour de ses machines. Pour rentrer, appuyez sur {_game.Player.Input.FriendsKeyName}.";
+                RefreshPrompt();
+                return;
+            }
             Objective next = Objectives.For(_profile).FirstOrDefault(objective => !objective.IsDone);
             _objective.Show(next.Title != null);
             _objectiveTitle.text = next.Title;

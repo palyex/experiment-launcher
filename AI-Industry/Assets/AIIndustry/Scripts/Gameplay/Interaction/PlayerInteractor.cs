@@ -15,14 +15,17 @@ namespace AIIndustry.Gameplay
         private InteractionHighlighter _highlighter;
         private PlayerInputReader _input;
         private IGameGateway _gateway;
+        private bool _isVisitor;
 
         /// <summary>Déclenché quand l'objet visé change. Null = plus rien à portée.</summary>
         public event Action<Interactable> TargetChanged;
 
         public Interactable Target { get; private set; }
 
-        public void Initialize(PlayerInputReader input, IGameGateway gateway)
+        /// <param name="isVisitor">Chez un ami, on regarde : on ne touche à rien.</param>
+        public void Initialize(PlayerInputReader input, IGameGateway gateway, bool isVisitor)
         {
+            _isVisitor = isVisitor;
             _input = input;
             _gateway = gateway;
         }
@@ -48,6 +51,7 @@ namespace AIIndustry.Gameplay
             // Le premier obstacle arrête le rayon : on n'interagit pas à travers un mur ou un meuble.
             if (!Physics.Raycast(viewPoint.position, viewPoint.forward, out RaycastHit hit, config.InteractionDistance, interactionMask, QueryTriggerInteraction.Ignore)) return null;
             Interactable found = hit.collider.GetComponentInParent<Interactable>();
+            if (_isVisitor && !(found is InfoInteractable)) return null;
             return found != null && (found.IsAvailable || found.SecondaryText != null || found.TertiaryText != null) ? found : null;
         }
 

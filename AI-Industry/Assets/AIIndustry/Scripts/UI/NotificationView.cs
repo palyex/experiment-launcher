@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using AIIndustry.Core;
 using AIIndustry.Gameplay;
 using UnityEngine.UIElements;
@@ -13,6 +15,8 @@ namespace AIIndustry.UI
 
         private readonly VisualElement _container;
         private readonly LocalGame _game;
+        private readonly Multiplayer _shared;
+        private readonly Dictionary<PlayerId, string> _present = new Dictionary<PlayerId, string>();
 
         public NotificationView(VisualElement root, LocalGame game)
         {
@@ -24,6 +28,13 @@ namespace AIIndustry.UI
             game.Gateway.LabChanged += OnLabChanged;
             game.Gateway.EnergyChanged += OnEnergyChanged;
             game.Gateway.ProgressChanged += OnProgressChanged;
+            game.Gateway.ClientsChanged += OnClientsChanged;
+            game.Gateway.MoneyChanged += OnMoneyChanged;
+            _shared = Multiplayer.Current;
+            if (_shared == null) return;
+            foreach (PlayerId id in _shared.Game.Players) _present[id] = _shared.Game.NameOf(id);
+            _shared.PlayersChanged += OnPlayersChanged;
+            _shared.ChatReceived += OnChatReceived;
         }
 
         public void Dispose()
@@ -34,6 +45,38 @@ namespace AIIndustry.UI
             _game.Gateway.LabChanged -= OnLabChanged;
             _game.Gateway.EnergyChanged -= OnEnergyChanged;
             _game.Gateway.ProgressChanged -= OnProgressChanged;
+            _game.Gateway.ClientsChanged -= OnClientsChanged;
+            _game.Gateway.MoneyChanged -= OnMoneyChanged;
+            if (_shared == null) return;
+            _shared.PlayersChanged -= OnPlayersChanged;
+            _shared.ChatReceived -= OnChatReceived;
+        }
+
+        private void OnPlayersChanged()
+        {
+            foreach (PlayerId id in _shared.Game.Players.Where(id => !_present.ContainsKey(id)))
+            {
+                _present[id] = _shared.Game.NameOf(id);
+                Show($"{_present[id]} arrive dans la partie.", "users", "notification--succes");
+            }
+            foreach (PlayerId id in _present.Keys.Where(id => !_shared.Game.Has(id)).ToArray())
+            {
+                Show($"{_present[id]} a quitté la partie.", "users", "");
+                _present.Remove(id);
+            }
+        }
+
+        private void OnChatReceived(PlayerId id, string text)
+        {
+            if (id != _shared.LocalPlayer) Show($"{_shared.Game.NameOf(id)} : {text}", "message-square-text", "");
+        }
+
+        private void OnMoneyChanged(MoneyChanged change)
+        {
+            if (change.Player != _game.Gateway.LocalPlayer || change.Transaction.Reason != TransactionReason.Gift) return;
+            Money amount = change.Transaction.Amount;
+            if (amount.IsPositive) Show($"Un ami vous offre {amount}.", "gift", "notification--succes");
+            else Show($"Vous avez offert {-amount}.", "gift", "");
         }
 
         private void OnPosted(string message) => Show(message, "info", "");
@@ -83,6 +126,19 @@ namespace AIIndustry.UI
                 case EnergyChange.SocketAdded: Show("Une nouvelle prise est posée. Un PC de plus peut s'y brancher.", "plug", "notification--succes"); break;
                 case EnergyChange.Upgraded: Show("Votre installation électrique est plus puissante.", "zap", "notification--succes"); break;
                 case EnergyChange.Installed: Show("Installé chez vous. Il ne reste qu'à l'allumer.", "fan", "notification--succes"); break;
+            }
+        }
+
+        private void OnClientsChanged(ClientsChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer || change.Client == null) return;
+            string name = ClientText.For(change.Client).Name;
+            switch (change.Change)
+            {
+                case ClientChange.Accepted: Show($"Contrat signé avec {name}. Gardez vos PC allumés.", "handshake", ""); break;
+                case ClientChange.Delivered: Show($"{name} est ravi et vous paie {change.Reward}.", "handshake", "notification--succes"); break;
+                case ClientChange.Late: Show($"Trop tard : {name} est parti sans payer.", "hourglass", "notification--refus"); break;
+                case ClientChange.Abandoned: Show("Contrat abandonné. Vos clients vous font un peu moins confiance.", "x", ""); break;
             }
         }
 

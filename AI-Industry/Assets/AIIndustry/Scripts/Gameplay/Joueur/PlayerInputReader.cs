@@ -26,6 +26,7 @@ namespace AIIndustry.Gameplay
         private InputAction _turn;
         private InputAction _wheel;
         private InputAction _tablet;
+        private InputAction _friends;
         private InputAction _pause;
         private InputAction _debug;
 
@@ -44,6 +45,7 @@ namespace AIIndustry.Gameplay
         /// <summary>Sens de la molette pendant cette image : -1, 0 ou 1.</summary>
         public int WheelSteps => System.Math.Sign(_wheel.ReadValue<float>());
         public bool TabletPressed => _tablet.WasPressedThisFrame();
+        public bool FriendsPressed => _friends.WasPressedThisFrame();
         public bool PausePressed => _pause.WasPressedThisFrame();
         public bool DebugPressed => _debug.WasPressedThisFrame();
 
@@ -53,6 +55,8 @@ namespace AIIndustry.Gameplay
         public string SecondaryKeyName => _secondary.GetBindingDisplayString(0);
         public string TurnKeyName => _turn.GetBindingDisplayString(0);
         public string TabletKeyName => _tablet.GetBindingDisplayString(0);
+
+        public string FriendsKeyName => _friends.GetBindingDisplayString(0);
 
         /// <summary>« ZQSD » sur un clavier français, « WASD » sur un clavier américain.</summary>
         public string MoveKeyNames
@@ -91,6 +95,7 @@ namespace AIIndustry.Gameplay
             _turn = _gameplay.FindAction("Tourner", true);
             _wheel = _gameplay.FindAction("Molette", true);
             _tablet = _gameplay.FindAction("Tablette", true);
+            _friends = _gameplay.FindAction("Amis", true);
             _pause = _system.FindAction("Pause", true);
             _debug = _system.FindAction("Test", true);
         }

@@ -101,7 +101,7 @@ namespace AIIndustry.Editor
             float depth = back - front, middle = (back + front) / 2f, height = top - bottom, midY = (top + bottom) / 2f;
             Material facade = FacadeOf(plan);
             foreach (float side in new[] { 1f, -1f })
-                Box(house, side > 0f ? "Facade_Est" : "Facade_Ouest", new Vector3(skin, height, depth + skin * 2f), new Vector3(side * (halfX + skin / 2f), midY, middle), facade, 0f, true);
+                Box(house, side > 0f ? "Facade_Est" : "Facade_Ouest", new Vector3(skin, height, depth + skin * 2f), new Vector3(side * (halfX + skin / 2f), midY, middle), facade, 0f, true, true);
             PiercedWall(house, "Facade_Nord", back + skin / 2f, skin, halfX, bottom, top, facade, plan.Back);
             PiercedWall(house, "Facade_Sud", front - skin / 2f, skin, halfX, bottom, top, facade, plan.Front);
             // Une dalle ferme le bâtiment à la lumière ; la vraie toiture se pose dessus.

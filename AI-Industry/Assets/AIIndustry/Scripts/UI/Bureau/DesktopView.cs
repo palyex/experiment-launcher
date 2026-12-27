@@ -32,11 +32,12 @@ namespace AIIndustry.UI
         private readonly VisualElement _weather;
         private readonly List<DesktopApp> _apps = new List<DesktopApp>
         {
-            new ShopApp(), new LabApp(), new EnergyApp(), new PropertyApp(), new TerminalApp(), new MonitorApp(), new BankApp(), new GuideApp(), new SettingsApp()
+            new ShopApp(), new LabApp(), new ClientsApp(), new EnergyApp(), new PropertyApp(), new StyleApp(), new TerminalApp(), new MonitorApp(), new BankApp(), new GuideApp(), new SettingsApp()
         };
         private readonly Dictionary<string, Button> _icons = new Dictionary<string, Button>();
         private readonly Dictionary<string, Button> _taskButtons = new Dictionary<string, Button>();
         private readonly List<AppWindow> _windows = new List<AppWindow>(); // la dernière est au premier plan
+        private readonly DesktopWidgets _widgets;
         private GameScreen _machineScreen;
 
         public DesktopView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, InterfaceArt art, Action close)
@@ -52,6 +53,8 @@ namespace AIIndustry.UI
             {
                 if (evt.target == _desk || evt.target == icons) SelectIcon(null);
             });
+
+            _widgets = new DesktopWidgets(_desk, _context);
 
             VisualElement bar = _panel.Box("taches");
             _tasks = bar.Box("taches__apps");
@@ -73,6 +76,8 @@ namespace AIIndustry.UI
             game.Gateway.LabChanged += OnLabChanged;
             game.Gateway.EnergyChanged += OnEnergyChanged;
             game.Gateway.ProgressChanged += OnProgressChanged;
+            game.Gateway.ClientsChanged += OnClientsChanged;
+            game.Gateway.StyleChanged += OnStyleChanged;
             _panel.schedule.Execute(Tick).Every(TickMs);
         }
 
@@ -86,6 +91,8 @@ namespace AIIndustry.UI
             _game.Gateway.LabChanged -= OnLabChanged;
             _game.Gateway.EnergyChanged -= OnEnergyChanged;
             _game.Gateway.ProgressChanged -= OnProgressChanged;
+            _game.Gateway.ClientsChanged -= OnClientsChanged;
+            _game.Gateway.StyleChanged -= OnStyleChanged;
         }
 
         /// <summary>Choisit l'appareil que le joueur utilise : le vieil ordinateur ou la tablette. Les deux montrent les mêmes applications.</summary>
@@ -97,6 +104,8 @@ namespace AIIndustry.UI
 
         public void SetOpen(bool open)
         {
+            if (IsOpen && !open)
+                foreach (AppWindow window in _windows) if (window.IsVisible) window.App.Hide();
             IsOpen = open;
             _panel.EnableInClassList("bureau--visible", open);
             if (open) Refresh();
@@ -180,11 +189,13 @@ namespace AIIndustry.UI
         private void Minimize(AppWindow window)
         {
             window.SetVisible(false);
+            window.App.Hide();
             ShowTasks();
         }
 
         private void Close(AppWindow window)
         {
+            if (window.IsVisible) window.App.Hide();
             _windows.Remove(window);
             window.Element.RemoveFromHierarchy();
             ShowTasks();
@@ -215,6 +226,8 @@ namespace AIIndustry.UI
         private void OnHardwareChanged(HardwareChanged change) => Refresh();
         private void OnLabChanged(LabChanged change) => Refresh();
         private void OnEnergyChanged(EnergyChanged change) => Refresh();
+        private void OnClientsChanged(ClientsChanged change) => Refresh();
+        private void OnStyleChanged(StyleChanged change) => Refresh();
         private void OnProgressChanged(ProgressChanged change)
         {
             if (change.LevelUp) Refresh();
@@ -244,6 +257,7 @@ namespace AIIndustry.UI
             _energy.EnableInClassList("taches__energie--alerte", _profile.Energy.IsOverloaded || _profile.Energy.ComputerSpeed < 1);
             _clock.text = WorldTexts.Hour(_game.Gateway.World);
             WorldTexts.ShowIcon(_weather, _game.Gateway.World);
+            _widgets.Tick();
             foreach (AppWindow window in _windows) if (window.IsVisible) window.App.Tick();
         }
     }

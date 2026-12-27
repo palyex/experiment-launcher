@@ -12,7 +12,7 @@ namespace AIIndustry.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class GameUI : MonoBehaviour
     {
-        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet, Moving }
+        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet, Friends, Moving }
 
         [SerializeField] private GameBootstrap bootstrap;
         [SerializeField] private InterfaceArt art;
@@ -26,6 +26,8 @@ namespace AIIndustry.UI
         private StorageScreenView _storage;
         private ComputerSheetView _sheet;
         private MovingView _moving;
+        private FriendsPanelView _friends;
+        private FriendNamesView _names;
         private Menu _open;
 
         private void Awake() => bootstrap.Ready += OnGameReady;
@@ -41,6 +43,7 @@ namespace AIIndustry.UI
             _storage.Dispose();
             _sheet.Dispose();
             _moving.Dispose();
+            _friends.Dispose();
         }
 
         private void OnGameReady(LocalGame game)
@@ -51,26 +54,38 @@ namespace AIIndustry.UI
             root.Query<Button>().ForEach(button => button.Bare());
             _hud = new HudView(root, game, profile);
             _notifications = new NotificationView(root, game);
-            _pause = new PauseMenuView(root, game, CloseMenu);
+            _pause = new PauseMenuView(root, game, CloseMenu, () => Open(Menu.Friends));
             _debug = new DebugPanelView(root, game, bootstrap.RestartFromZero);
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
             _storage = new StorageScreenView(root, game, profile, art, CloseMenu);
             _sheet = new ComputerSheetView(root, game, profile, CloseMenu);
-            _moving = new MovingView(root, game, art, () => Open(Menu.Moving));
+            _moving = new MovingView(root, bootstrap, art, () => Open(Menu.Moving));
+            _friends = new FriendsPanelView(root, bootstrap, CloseMenu);
+            _names = new FriendNamesView(root, game);
             game.Screens.Requested += OnScreenRequested;
             // Un seul point d'écoute pour tous les boutons, même ceux créés plus tard.
             root.RegisterCallback<ClickEvent>(OnClicked, TrickleDown.TrickleDown);
+            if (!Multiplayer.LastFarewell.HasValue) return;
+            game.Notifications.Post(FriendTexts.For(Multiplayer.LastFarewell.Value));
+            Multiplayer.LastFarewell = null;
         }
 
         private void Update()
         {
             if (_game == null || _open == Menu.Moving) return;
 
-            if (_open == Menu.None && _game.Player.Input.TabletPressed) _game.Screens.Open(GameScreen.Tablet);
+            if (_open == Menu.None && _game.Player.Input.TabletPressed)
+            {
+                if (_game.IsVisiting) _game.Notifications.Post("Votre tablette est restée chez vous.");
+                else _game.Screens.Open(GameScreen.Tablet);
+            }
+            else if (_open == Menu.None && _game.Player.Input.FriendsPressed) Open(Menu.Friends);
             else if (_game.Player.Input.PausePressed) Open(_open == Menu.None ? Menu.Pause : Menu.None);
             else if (_game.Player.Input.DebugPressed && _game.Gateway.AllowDebugCommands && (_open == Menu.None || _open == Menu.Debug))
                 Open(_open == Menu.None ? Menu.Debug : Menu.None);
         }
+
+        private void LateUpdate() => _names?.Refresh();
 
         private void OnScreenRequested(GameScreen screen)
         {
@@ -101,6 +116,7 @@ namespace AIIndustry.UI
             _desktop.SetOpen(menu == Menu.Desktop);
             _storage.SetOpen(menu == Menu.Storage);
             _sheet.SetOpen(menu == Menu.ComputerSheet);
+            _friends.SetOpen(menu == Menu.Friends);
             _hud.SetVisible(menu != Menu.Desktop && menu != Menu.ComputerSheet && menu != Menu.Moving);
             _game.Player.Input.SetGameplayEnabled(menu == Menu.None);
         }

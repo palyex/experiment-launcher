@@ -5,7 +5,7 @@ namespace AIIndustry.Core
 {
     /// <summary>
     /// État complet d'une partie : la seule source de vérité. Elle ne connaît ni Unity ni le réseau.
-    /// En solo elle tourne sur la machine du joueur ; en Phase 6 elle tournera uniquement chez l'hôte.
+    /// En solo elle tourne sur la machine du joueur ; en multijoueur l'hôte décide et ses amis la rejouent (voir SharedGame).
     /// </summary>
     public sealed class GameSession
     {
@@ -26,6 +26,8 @@ namespace AIIndustry.Core
         public event Action<ProgressChanged> ProgressChanged;
         public event Action<EnergyChanged> EnergyChanged;
         public event Action<PremisesChanged> PremisesChanged;
+        public event Action<ClientsChanged> ClientsChanged;
+        public event Action<StyleChanged> StyleChanged;
         public event Action<Weather> WeatherChanged;
 
         public GameWorld World { get; }
@@ -55,6 +57,8 @@ namespace AIIndustry.Core
             profile.Lab.Changed += (change, model) => LabChanged?.Invoke(new LabChanged(id, change, model));
             profile.Progress.Changed += levelUp => ProgressChanged?.Invoke(new ProgressChanged(id, levelUp));
             profile.Moved += premises => PremisesChanged?.Invoke(new PremisesChanged(id, premises));
+            profile.Clients.Changed += (change, client, reward) => ClientsChanged?.Invoke(new ClientsChanged(id, change, client, reward));
+            profile.Style.Changed += target => StyleChanged?.Invoke(new StyleChanged(id, target));
             profile.Energy.Changed += change => EnergyChanged?.Invoke(new EnergyChanged(id, change));
             return profile;
         }
@@ -77,6 +81,12 @@ namespace AIIndustry.Core
 
         /// <summary>Reprend l'heure et la météo d'une partie enregistrée.</summary>
         public void RestoreWorld(PlayerSave save) => World.Restore(save?.world);
+
+        /// <summary>Retire un joueur qui quitte la partie. Sa progression doit avoir été enregistrée avant.</summary>
+        public bool RemovePlayer(PlayerId id) => _players.Remove(id);
+
+        /// <summary>Joueurs présents, dans l'ordre de leur arrivée.</summary>
+        public IReadOnlyCollection<PlayerProfile> Players => _players.Values;
 
         public bool TryGetPlayer(PlayerId id, out PlayerProfile profile) => _players.TryGetValue(id, out profile);
 

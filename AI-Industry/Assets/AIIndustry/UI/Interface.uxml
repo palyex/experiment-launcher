@@ -5,6 +5,7 @@
     <Style src="Styles/Bureau.uss" />
     <ui:VisualElement name="racine" class="racine" picking-mode="Ignore">
         <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+            <ui:VisualElement name="noms" class="hud" picking-mode="Ignore" />
             <ui:VisualElement class="solde" picking-mode="Ignore">
                 <ui:VisualElement class="solde__ligne" picking-mode="Ignore">
                     <ui:Label name="argent" class="solde__montant" picking-mode="Ignore" />
@@ -63,6 +64,8 @@
             <ui:VisualElement class="raccourcis" picking-mode="Ignore">
                 <ui:Label name="raccourci-tablette" class="touche" picking-mode="Ignore" />
                 <ui:Label text="Tablette" class="raccourcis__nom" picking-mode="Ignore" />
+                <ui:Label name="raccourci-amis" class="touche" picking-mode="Ignore" />
+                <ui:Label text="Amis" class="raccourcis__nom" picking-mode="Ignore" />
                 <ui:Label text="Échap" class="touche" picking-mode="Ignore" />
                 <ui:Label text="Menu" class="raccourcis__nom" picking-mode="Ignore" />
             </ui:VisualElement>
@@ -91,13 +94,16 @@
                     <ui:VisualElement class="pause__touche"><ui:Label name="touche-seconde" class="touche" /><ui:Label text="seconde action" /></ui:VisualElement>
                     <ui:VisualElement class="pause__touche"><ui:Label name="touche-tourner" class="touche" /><ui:Label text="déplacer, tourner (ou molette)" /></ui:VisualElement>
                     <ui:VisualElement class="pause__touche"><ui:Label name="touche-tablette" class="touche" /><ui:Label text="ouvrir la tablette" /></ui:VisualElement>
+                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-amis" class="touche" /><ui:Label text="jouer avec des amis" /></ui:VisualElement>
                 </ui:VisualElement>
+                <ui:Button name="pause-amis" text="Jouer avec des amis" class="bouton bouton--sombre bouton--grand" />
                 <ui:VisualElement class="pause__actions">
                     <ui:Button name="pause-reprendre" text="Reprendre" class="bouton bouton--principal bouton--grand" />
                     <ui:Button name="pause-quitter" text="Quitter le jeu" class="bouton bouton--sombre bouton--grand" />
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="amis" class="voile" />
         <ui:VisualElement name="test" class="test">
             <ui:Label text="Outils de test" class="test__titre" />
             <ui:Button name="test-gagner" text="+100 €" class="bouton bouton--sombre" />
