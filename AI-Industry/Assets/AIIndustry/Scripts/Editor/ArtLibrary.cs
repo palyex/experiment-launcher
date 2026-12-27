@@ -87,16 +87,38 @@ namespace AIIndustry.Editor
             return material;
         }
 
-        public Material Sky()
+        /// <summary>Matériau éteint, que SkyView éclaire à la tombée de la nuit.</summary>
+        public Material NightGlow(string name, Color32 color, float smoothness)
         {
-            Material material = LoadOrCreate("Ciel", "Skybox/Procedural");
-            material.SetFloat("_SunSize", 0.03f);
-            material.SetFloat("_AtmosphereThickness", 0.85f);
-            material.SetColor("_SkyTint", new Color(0.55f, 0.55f, 0.52f));
-            material.SetColor("_GroundColor", new Color(0.55f, 0.52f, 0.48f));
-            material.SetFloat("_Exposure", 1.35f);
+            if (_materials.TryGetValue(name, out Material known)) return known;
+            Material material = Lit(name, color, smoothness);
+            material.EnableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            material.SetColor("_EmissionColor", Color.black);
             return material;
         }
+
+        /// <summary>Feuilles découpées dans une image, qui bougent avec le vent.</summary>
+        public Material Foliage(string name, string texture, Color32 tint, float translucency)
+        {
+            if (_materials.TryGetValue(name, out Material known)) return known;
+            Material material = LoadOrCreate(name, "AI Industry/Feuillage");
+            material.SetTexture("_BaseMap", Texture(texture));
+            material.SetColor("_BaseColor", tint);
+            material.SetFloat("_Translucency", translucency);
+            return material;
+        }
+
+        public Material Rain(string name, Color color, bool splash, Vector4 road)
+        {
+            Material material = LoadOrCreate(name, "AI Industry/Pluie");
+            material.SetColor("_Color", color);
+            material.SetFloat("_Splash", splash ? 1f : 0f);
+            material.SetVector("_Road", road);
+            return material;
+        }
+
+        public Material Sky() => LoadOrCreate("Ciel", "AI Industry/Ciel");
 
         private Material LoadOrCreate(string name, string shaderName)
         {
@@ -117,6 +139,7 @@ namespace AIIndustry.Editor
         private static Texture2D Texture(string name)
         {
             string path = $"{Root}/Art/Textures/{name}.png";
+            if (!File.Exists(path)) path = Path.ChangeExtension(path, ".jpg");
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path) ?? throw new FileNotFoundException(path);
         }
 
@@ -132,10 +155,18 @@ namespace AIIndustry.Editor
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                TextureImporterType type = path.EndsWith("_Normales.png") ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                if (importer.textureType == type && importer.anisoLevel == 8) continue;
+                TextureImporterType type = path.Contains("_Normales.") ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                bool isPlant = path.Contains("/Plante_");
+                if (importer.textureType == type && importer.anisoLevel == 8 && importer.mipMapsPreserveCoverage == isPlant) continue;
                 importer.textureType = type;
                 importer.anisoLevel = 8;
+                if (isPlant)
+                {
+                    // Sans cela les feuilles s'effacent quand on s'éloigne.
+                    importer.alphaIsTransparency = importer.mipMapsPreserveCoverage = true;
+                    importer.alphaTestReferenceValue = 0.4f;
+                    importer.wrapMode = TextureWrapMode.Clamp;
+                }
                 importer.SaveAndReimport();
             }
         }

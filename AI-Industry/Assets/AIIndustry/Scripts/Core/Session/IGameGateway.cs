@@ -16,9 +16,13 @@ namespace AIIndustry.Core
         event Action<ProgressChanged> ProgressChanged;
         event Action<EnergyChanged> EnergyChanged;
         event Action<PremisesChanged> PremisesChanged;
+        event Action<Weather> WeatherChanged;
         event Action<RejectionReason> CommandRejected;
 
         PlayerId LocalPlayer { get; }
+
+        /// <summary>L'heure et la météo.</summary>
+        IReadOnlyWorld World { get; }
         bool AllowDebugCommands { get; }
 
         bool TryGetProfile(PlayerId id, out IReadOnlyPlayerProfile profile);

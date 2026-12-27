@@ -42,6 +42,8 @@ namespace AIIndustry.UI
         private readonly VisualElement _heat;
         private readonly Label _watts;
         private readonly Label _temperature;
+        private readonly Label _hour, _outdoor;
+        private readonly VisualElement _weather;
 
         public HudView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile)
         {
@@ -76,6 +78,9 @@ namespace AIIndustry.UI
 
             _place = root.Q<Label>("lieu");
             _power = root.Q("courant");
+            _hour = root.Q<Label>("heure-valeur");
+            _outdoor = root.Q<Label>("dehors-valeur");
+            _weather = root.Q("meteo-icone");
             _heat = root.Q("chaleur");
             _watts = root.Q<Label>("courant-valeur");
             _temperature = root.Q<Label>("chaleur-valeur");
@@ -143,6 +148,9 @@ namespace AIIndustry.UI
             bool slowed = energy.ComputerSpeed < 1;
             _temperature.text = slowed ? $"PC à {EnergyTexts.Degrees(energy.ComputerTemperature)}" : EnergyTexts.Degrees(energy.RoomTemperature);
             _heat.EnableInClassList("mesure--alerte", slowed);
+            _hour.text = WorldTexts.Hour(_game.Gateway.World);
+            WorldTexts.ShowIcon(_weather, _game.Gateway.World);
+            _outdoor.text = EnergyTexts.Degrees(_game.Gateway.World.Temperature);
             Money income = _profile.Lab.IncomePerMinute;
             _income.text = income.IsPositive ? $"+{income} par min" : "";
             _income.Show(income.IsPositive);

@@ -25,6 +25,9 @@ namespace AIIndustry.UI
             root.Q<Button>("test-gagner").clicked += () => game.Gateway.Send(new DebugAdjustMoneyCommand(Money.FromEuros(100)));
             root.Q<Button>("test-depenser").clicked += () => game.Gateway.Send(new DebugAdjustMoneyCommand(Money.FromEuros(-150)));
             root.Q<Button>("test-niveau").clicked += () => game.Gateway.Send(new DebugLevelUpCommand());
+            root.Q<Button>("test-heure").clicked += () => game.Gateway.Send(new DebugSkipHoursCommand(3));
+            root.Q<Button>("test-meteo").clicked += () =>
+                game.Gateway.Send(new DebugWeatherCommand((Weather)(((int)game.Gateway.World.Weather + 1) % System.Enum.GetValues(typeof(Weather)).Length)));
             root.Q<Button>("test-recommencer").clicked += restart;
         }
 

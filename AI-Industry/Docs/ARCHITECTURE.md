@@ -80,7 +80,7 @@ Les phases du début ont été remplacées par des versions jouables, publiées 
 | **0.1 à 0.5** | Se déplacer, commander, monter un PC par terre, l'énergie et la chaleur, une seule IA à améliorer | Publiées |
 | **0.6** | Quatre locaux et le déménagement, plusieurs PC, électricien, câbles souples qu'on branche soi-même, PC et ventilateur déplaçables | Publiée |
 | **0.7** | Beaucoup de nouveaux composants, boîtiers et PC bien plus réalistes, chambre plus détaillée | Publiée |
-| **0.8** | Extérieur refait, météo, jour et nuit | À venir |
+| **0.8** | Extérieur refait, météo, jour et nuit | Publiée |
 | **0.9** | Personnaliser l'ordinateur du bureau, l'intérieur et l'extérieur des locaux ; bureau du PC amélioré ; clients et contrats | À venir |
 | **1.0** | Multijoueur avec Epic Online Services | À venir |
 
@@ -97,6 +97,10 @@ local (`Espace_Chambre`, `Espace_Garage`, `Espace_Entrepot`, `Espace_CentreDeDon
 
 La camionnette et les sons ne décident de rien : ils illustrent ce que la partie annonce. Sans eux, les colis arriveraient
 exactement au même moment.
+
+L'heure et la météo appartiennent à la partie (`GameWorld`), pas à un joueur. La suite des temps vient d'une graine
+enregistrée : en multijoueur, l'hôte n'enverra que quelques nombres. `SkyView` les transforme en soleil, ciel, brume, pluie et
+lampadaires. Elles n'ont aucun effet sur vos PC.
 
 ## 5. Difficultés du multijoueur
 

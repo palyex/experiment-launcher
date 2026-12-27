@@ -51,6 +51,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private PlayerSpaceView[] spaces = Array.Empty<PlayerSpaceView>();
         [SerializeField] private GameSounds sounds;
         [SerializeField] private OutdoorAmbience ambience;
+        [SerializeField] private SkyView sky;
 
         private GameSession _session;
         private AutoSave _autoSave;
@@ -77,8 +78,10 @@ namespace AIIndustry.Gameplay
         {
             var localPlayer = new PlayerId(0);
             var store = new SaveStore(SaveDirectory ?? Application.persistentDataPath);
-            _session = new GameSession(allowDebugCommands: TestToolsEnabled);
-            PlayerProfile profile = _session.AddPlayer(localPlayer, config.StartingMoney, spaces.Select(item => item.CreateSite()).ToArray(), store.Load());
+            _session = new GameSession(TestToolsEnabled, Environment.TickCount);
+            PlayerSave save = store.Load();
+            _session.RestoreWorld(save);
+            PlayerProfile profile = _session.AddPlayer(localPlayer, config.StartingMoney, spaces.Select(item => item.CreateSite()).ToArray(), save);
             PlayerSpaceView space = spaces.First(item => item.Premises == profile.Progress.Premises);
             foreach (PlayerSpaceView item in spaces) item.SetOccupied(item == space);
 
@@ -87,7 +90,7 @@ namespace AIIndustry.Gameplay
             var screens = new ScreenChannel();
             var preferences = new LocalPreferences();
             _autoSave = gameObject.AddComponent<AutoSave>();
-            _autoSave.Initialize(store, profile.CreateSave, gateway, notifications);
+            _autoSave.Initialize(store, () => _session.CreateSave(localPlayer), gateway, notifications);
 
             SoundPlayer soundPlayer = sounds.GetComponent<SoundPlayer>();
             PlayerRig player = Instantiate(playerPrefab);
@@ -97,7 +100,8 @@ namespace AIIndustry.Gameplay
 
             Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer);
             sounds.Initialize(Game);
-            ambience.Initialize(Game);
+            sky.Initialize(Game);
+            ambience.Initialize(Game, sky);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
             Ready?.Invoke(Game);

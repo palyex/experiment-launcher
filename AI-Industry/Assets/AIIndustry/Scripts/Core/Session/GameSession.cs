@@ -11,7 +11,13 @@ namespace AIIndustry.Core
     {
         private readonly Dictionary<PlayerId, PlayerProfile> _players = new Dictionary<PlayerId, PlayerProfile>();
 
-        public GameSession(bool allowDebugCommands) => AllowDebugCommands = allowDebugCommands;
+        /// <param name="seed">Décide de la suite des temps. Une partie enregistrée garde la sienne.</param>
+        public GameSession(bool allowDebugCommands, int seed = 1)
+        {
+            AllowDebugCommands = allowDebugCommands;
+            World = new GameWorld(seed);
+            World.WeatherChanged += weather => WeatherChanged?.Invoke(weather);
+        }
 
         public event Action<MoneyChanged> MoneyChanged;
         public event Action<DeviceChanged> DeviceChanged;
@@ -20,6 +26,9 @@ namespace AIIndustry.Core
         public event Action<ProgressChanged> ProgressChanged;
         public event Action<EnergyChanged> EnergyChanged;
         public event Action<PremisesChanged> PremisesChanged;
+        public event Action<Weather> WeatherChanged;
+
+        public GameWorld World { get; }
 
         public bool AllowDebugCommands { get; }
 
@@ -54,8 +63,20 @@ namespace AIIndustry.Core
         public void Advance(double seconds)
         {
             if (seconds <= 0) return;
+            World.Advance(seconds);
             foreach (PlayerProfile profile in _players.Values) profile.Advance(seconds);
         }
+
+        /// <summary>Sauvegarde d'un joueur, avec l'heure et la météo de la partie.</summary>
+        public PlayerSave CreateSave(PlayerId id)
+        {
+            PlayerSave save = _players[id].CreateSave();
+            save.world = World.CreateSave();
+            return save;
+        }
+
+        /// <summary>Reprend l'heure et la météo d'une partie enregistrée.</summary>
+        public void RestoreWorld(PlayerSave save) => World.Restore(save?.world);
 
         public bool TryGetPlayer(PlayerId id, out PlayerProfile profile) => _players.TryGetValue(id, out profile);
 

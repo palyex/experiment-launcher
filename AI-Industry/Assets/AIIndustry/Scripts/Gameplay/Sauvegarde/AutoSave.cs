@@ -26,6 +26,7 @@ namespace AIIndustry.Gameplay
             _gateway.MoneyChanged += OnMoneyChanged;
             _gateway.DeviceChanged += OnDeviceChanged;
             _gateway.HardwareChanged += OnHardwareChanged;
+            _gateway.WeatherChanged += OnWeatherChanged;
         }
 
         /// <summary>Efface la partie enregistrée. Rien ne sera réécrit avant le prochain démarrage.</summary>
@@ -57,6 +58,7 @@ namespace AIIndustry.Gameplay
         private void OnMoneyChanged(MoneyChanged change) => Schedule();
         private void OnDeviceChanged(DeviceChanged change) => Schedule();
         private void OnHardwareChanged(HardwareChanged change) => Schedule();
+        private void OnWeatherChanged(Weather weather) => Schedule();
 
         // Le délai ne repart pas à chaque changement : une activité continue n'empêche jamais d'enregistrer.
         private void Schedule()
@@ -82,6 +84,7 @@ namespace AIIndustry.Gameplay
             _gateway.MoneyChanged -= OnMoneyChanged;
             _gateway.DeviceChanged -= OnDeviceChanged;
             _gateway.HardwareChanged -= OnHardwareChanged;
+            _gateway.WeatherChanged -= OnWeatherChanged;
             _gateway = null;
         }
     }

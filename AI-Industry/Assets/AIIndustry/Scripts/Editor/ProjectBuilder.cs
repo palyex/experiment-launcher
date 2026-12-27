@@ -47,7 +47,7 @@ namespace AIIndustry.Editor
             var products = new ProductBuilder(art);
             ProductModelLibrary models = products.Build(LoadOrCreate<ProductModelLibrary>("Settings/Jeu/ModelesProduits.asset"));
             var hardware = new HardwareBuilder(art, products, models);
-            var outside = new OutsideBuilder(art, hardware);
+            var outside = new OutsideBuilder(art, hardware, products);
 
             PlayerSpaceView[] spaces =
             {
@@ -64,12 +64,12 @@ namespace AIIndustry.Editor
             var volume = new GameObject("Rendu_Image").AddComponent<Volume>();
             volume.sharedProfile = BuildVolumeProfile();
 
-            outside.BuildNeighbourhood();
+            SkyView sky = outside.BuildNeighbourhood();
             GameSounds sounds = BuildSounds(LoadOrCreate<SoundLibrary>("Settings/Jeu/Sons.asset"), out OutdoorAmbience ambience);
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience);
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky);
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
@@ -112,7 +112,9 @@ namespace AIIndustry.Editor
             RenderSettings.ambientSkyColor = new Color(0.50f, 0.52f, 0.56f);
             RenderSettings.ambientEquatorColor = new Color(0.46f, 0.45f, 0.43f);
             RenderSettings.ambientGroundColor = new Color(0.34f, 0.29f, 0.25f);
-            RenderSettings.fog = false;
+            RenderSettings.fog = true; // SkyView règle ensuite ciel, brume et lumière selon l'heure
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogDensity = 0.0045f;
             // Éclairage entièrement en temps réel : le joueur pourra tout déplacer, rien n'est précalculé.
             Lightmapping.lightingSettings = null;
         }
@@ -133,11 +135,12 @@ namespace AIIndustry.Editor
             head.transform.localPosition = new Vector3(0f, 1.64f, 0f);
             var camera = head.AddComponent<Camera>();
             camera.nearClipPlane = 0.04f;
-            camera.farClipPlane = 120f;
+            camera.farClipPlane = 260f;
             camera.fieldOfView = 68f;
             var listener = head.AddComponent<AudioListener>();
             UniversalAdditionalCameraData cameraData = camera.GetUniversalAdditionalCameraData();
             cameraData.renderPostProcessing = true;
+            cameraData.dithering = true; // pas de bandes dans le ciel de nuit
             cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
 
             PlayerInputReader input = root.AddComponent<PlayerInputReader>()
@@ -180,11 +183,18 @@ namespace AIIndustry.Editor
                 if (library.Find(id).clips.Length == 0) throw new FileNotFoundException($"Aucun fichier audio pour « {id} ».");
             EditorUtility.SetDirty(library);
 
-            var source = new GameObject("Ambiance_Exterieure").AddComponent<AudioSource>();
-            source.clip = ArtLibrary.Sound("AmbianceDehors");
-            source.loop = true;
-            source.playOnAwake = false;
-            ambience = source.gameObject.AddComponent<OutdoorAmbience>();
+            var outdoors = new GameObject("Ambiance_Exterieure");
+            AudioSource Source(string clip, bool loop)
+            {
+                var source = outdoors.AddComponent<AudioSource>();
+                source.clip = ArtLibrary.Sound(clip);
+                source.loop = loop;
+                source.playOnAwake = false;
+                return source;
+            }
+            // Les sources d'abord : le filtre qui étouffe les sons derrière les murs en a besoin.
+            AudioSource birds = Source("AmbianceDehors", true), crickets = Source("AmbianceNuit", true), rain = Source("AmbiancePluie", true), wind = Source("AmbianceVent", true), thunder = Source("Tonnerre", false);
+            ambience = outdoors.AddComponent<OutdoorAmbience>().Set("birds", birds).Set("crickets", crickets).Set("rain", rain).Set("wind", wind).Set("thunder", thunder);
 
             var sounds = new GameObject("Sons");
             sounds.AddComponent<SoundPlayer>().Set("library", library);

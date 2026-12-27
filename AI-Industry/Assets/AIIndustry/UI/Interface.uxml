@@ -28,6 +28,11 @@
                         <ui:Label name="chaleur-valeur" class="mesure__valeur" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
+                <ui:VisualElement class="solde__ciel" picking-mode="Ignore">
+                    <ui:VisualElement name="meteo-icone" class="solde__meteo" picking-mode="Ignore" />
+                    <ui:Label name="heure-valeur" class="solde__heure" picking-mode="Ignore" />
+                    <ui:Label name="dehors-valeur" class="mesure__valeur" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="objectif" class="objectif" picking-mode="Ignore">
                 <ui:Label name="objectif-titre" class="objectif__titre" picking-mode="Ignore" />
@@ -98,6 +103,8 @@
             <ui:Button name="test-gagner" text="+100 €" class="bouton bouton--sombre" />
             <ui:Button name="test-depenser" text="-150 €" class="bouton bouton--sombre" />
             <ui:Button name="test-niveau" text="Niveau suivant" class="bouton bouton--sombre" />
+            <ui:Button name="test-heure" text="Avancer de 3 heures" class="bouton bouton--sombre" />
+            <ui:Button name="test-meteo" text="Changer la météo" class="bouton bouton--sombre" />
             <ui:Button name="test-recommencer" text="Recommencer de zéro" class="bouton bouton--sombre" />
         </ui:VisualElement>
         <ui:VisualElement name="demenagement" class="demenagement" />

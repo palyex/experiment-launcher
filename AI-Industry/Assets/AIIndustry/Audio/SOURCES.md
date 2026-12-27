@@ -26,5 +26,9 @@ Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqu
 | Spring Birds Loop with Low-Cut (New Jersey) | hargissssound | https://freesound.org/people/hargissssound/sounds/345852/ |
 | Footstep_Grass_5.wav | GiocoSound | https://freesound.org/people/GiocoSound/sounds/421135/ |
 | Electric screwdriver.wav | tosha73 | https://freesound.org/people/tosha73/sounds/496528/ |
+| Rain Slowly Passing TREATED LOOP_Edgewater_06192020.wav | speakwithanimals | https://freesound.org/people/speakwithanimals/sounds/525046/ |
+| night.aiff | patobottos | https://freesound.org/people/patobottos/sounds/178505/ |
+| THUNDER long rumbling - no Rain - 4-CHANNEL-44kHz.wav | BlueDelta | https://freesound.org/people/BlueDelta/sounds/367702/ |
+| Looping Gentle Wind Ambience on an Open Desert Plain.wav | dhallcomposer | https://freesound.org/people/dhallcomposer/sounds/697217/ |
 
 `Demarrage`, `Reussite` et `Niveau` sont des créations originales du projet, fabriquées par `Outils/generer_sons.py`.

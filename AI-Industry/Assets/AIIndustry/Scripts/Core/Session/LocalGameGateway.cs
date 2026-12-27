@@ -21,6 +21,7 @@ namespace AIIndustry.Core
             _session.ProgressChanged += change => ProgressChanged?.Invoke(change);
             _session.EnergyChanged += change => EnergyChanged?.Invoke(change);
             _session.PremisesChanged += change => PremisesChanged?.Invoke(change);
+            _session.WeatherChanged += weather => WeatherChanged?.Invoke(weather);
         }
 
         public event Action<MoneyChanged> MoneyChanged;
@@ -30,9 +31,11 @@ namespace AIIndustry.Core
         public event Action<ProgressChanged> ProgressChanged;
         public event Action<EnergyChanged> EnergyChanged;
         public event Action<PremisesChanged> PremisesChanged;
+        public event Action<Weather> WeatherChanged;
         public event Action<RejectionReason> CommandRejected;
 
         public PlayerId LocalPlayer { get; }
+        public IReadOnlyWorld World => _session.World;
         public bool AllowDebugCommands => _session.AllowDebugCommands;
 
         public bool TryGetProfile(PlayerId id, out IReadOnlyPlayerProfile profile)

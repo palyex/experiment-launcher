@@ -19,8 +19,12 @@ namespace AIIndustry.Editor
         private const string Models = ArtLibrary.Root + "/Art/Composants", Prefabs = ArtLibrary.Root + "/Prefabs/Produits";
 
         [Serializable] private sealed class Palette { public Entry[] materiaux; }
-        [Serializable] private sealed class Entry { public string nom; public byte r, v, b; public float metal, lisse, emission; }
+        [Serializable] private sealed class Entry { public string nom, image; public byte r, v, b; public float metal, lisse, emission, pas; }
 
+        /// <summary>Matériaux qui s'éclairent la nuit.</summary>
+        public static readonly string[] NightNames = { "VitreSoir", "Lanterne", "PhareFourgon" };
+
+        private readonly Dictionary<string, ProductModel> _built = new Dictionary<string, ProductModel>();
         private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
         private readonly Material[] _lights;
 
@@ -31,8 +35,12 @@ namespace AIIndustry.Editor
             {
                 string name = "Comp_" + entry.nom;
                 var color = new Color32(entry.r, entry.v, entry.b, 255);
+                string image = Path.GetFileNameWithoutExtension(entry.image);
                 _materials[entry.nom] =
-                    entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
+                    image.StartsWith("Plante_") ? art.Foliage(name, image, color, image == "Plante_Haie" ? 0.35f : 0.6f)
+                    : image != "" ? art.Lit(name, color, entry.lisse, entry.metal, image, image + "_Normales", 1f, entry.pas / 10f)
+                    : Array.IndexOf(NightNames, entry.nom) >= 0 ? art.NightGlow(name, color, entry.lisse)
+                    : entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
                     : entry.nom == "Verre" ? art.Transparent(name, new Color32(120, 140, 156, 46), 0.94f, true)
                     // Dans les modèles, une texture se répète tous les 10 cm : on l'étire à sa vraie taille.
                     : entry.nom.StartsWith("Toile") || entry.nom == "Tissu" ? art.Lit(name, color, 0.05f, texture: "Tissu", normalMap: "Tissu_Normales", normalScale: 0.6f, tiling: 0.4f)
@@ -64,6 +72,7 @@ namespace AIIndustry.Editor
 
         private ProductModel Build(string id, bool isCase)
         {
+            if (_built.TryGetValue(id, out ProductModel known)) return known;
             GameObject source = Import($"{Models}/{id}.fbx");
             GameObject imported = Object.Instantiate(source);
             var root = new GameObject(id);
@@ -102,7 +111,7 @@ namespace AIIndustry.Editor
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Prefabs}/{id}.prefab");
             Object.DestroyImmediate(root);
             Object.DestroyImmediate(imported);
-            return prefab.GetComponent<ProductModel>();
+            return _built[id] = prefab.GetComponent<ProductModel>();
         }
 
         private static GameObject Import(string path)
@@ -113,7 +122,7 @@ namespace AIIndustry.Editor
                 importer.preserveHierarchy = true; // sinon un modèle d'une seule pièce perd son étage « Corps »
                 importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
                 importer.animationType = ModelImporterAnimationType.None;
-                importer.importTangents = ModelImporterTangents.None;
+                importer.importTangents = path.Contains("/rue-") ? ModelImporterTangents.CalculateMikk : ModelImporterTangents.None; // le relief des murs en a besoin
                 importer.meshCompression = ModelImporterMeshCompression.Low;
                 importer.SaveAndReimport();
             }

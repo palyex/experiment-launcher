@@ -35,6 +35,21 @@ MATERIAUX = {
     "Feuille": ((46, 104, 58), 0.0, 0.42, 0), "FeuilleClaire": ((112, 156, 74), 0.0, 0.42, 0),
     "Menthe": ((130, 206, 178), 0.0, 0.42, 0), "Givre": ((206, 222, 236), 0.4, 0.24, 0), "LedCyan": ((64, 232, 232), 0.0, 0.4, 5), "LedVerte": ((112, 255, 150), 0.0, 0.4, 5), "LedViolette": ((168, 104, 255), 0.0, 0.4, 5), "LedRouge": ((255, 72, 60), 0.0, 0.4, 5), "LedBlanche": ((236, 242, 255), 0.0, 0.4, 5),
     "Translucide": ((214, 222, 230), 0.0, 0.18, 0),
+    # Extérieur. Une vitre « VitreSoir » s'allume la nuit, comme « Lanterne » et « Phare » (voir NightGlow dans Unity).
+    "EnduitCreme": ((232, 220, 196), 0.0, 0.92, 0), "EnduitSable": ((208, 178, 142), 0.0, 0.92, 0), "EnduitBlanc": ((236, 234, 228), 0.0, 0.92, 0), "EnduitBleu": ((150, 172, 186), 0.0, 0.92, 0), "EnduitRose": ((206, 160, 140), 0.0, 0.92, 0),
+    "Brique": ((255, 255, 255), 0.0, 0.92, 0), "BriqueClaire": ((255, 255, 255), 0.0, 0.92, 0), "Tuile": ((255, 255, 255), 0.0, 0.88, 0), "Ardoise": ((255, 255, 255), 0.0, 0.7, 0), "Soubassement": ((255, 255, 255), 0.0, 0.9, 0), "BardageGris": ((150, 164, 176), 0.3, 0.5, 0), "BardageSombre": ((58, 66, 78), 0.3, 0.5, 0), "Graviers": ((255, 255, 255), 0.0, 0.95, 0),
+    "Ecorce": ((255, 255, 255), 0.0, 0.95, 0), "Planches": ((255, 255, 255), 0.0, 0.85, 0), "PlanchesBlanches": ((236, 234, 226), 0.0, 0.7, 0), "Vitre": ((40, 52, 62), 0.0, 0.06, 0), "VitreSoir": ((44, 54, 62), 0.0, 0.06, 0), "Rideau": ((214, 206, 192), 0.0, 0.9, 0),
+    "Huisserie": ((238, 238, 236), 0.0, 0.4, 0), "HuisserieSombre": ((46, 50, 56), 0.0, 0.4, 0), "VoletBleu": ((74, 106, 132), 0.0, 0.55, 0), "VoletVert": ((82, 108, 88), 0.0, 0.55, 0), "VoletRouge": ((138, 58, 48), 0.0, 0.55, 0), "PorteBois": ((132, 84, 50), 0.0, 0.5, 0), "Zinc": ((142, 150, 158), 0.8, 0.45, 0),
+    "Fonte": ((58, 60, 62), 0.6, 0.6, 0), "MatPublic": ((44, 52, 54), 0.4, 0.45, 0), "Lanterne": ((255, 226, 176), 0.0, 0.4, 0), "PanneauBleu": ((26, 60, 138), 0.0, 0.4, 0),
+    "AutoBlanche": ((232, 234, 236), 0.0, 0.14, 0), "AutoBleue": ((38, 74, 128), 0.35, 0.16, 0), "AutoRouge": ((156, 32, 30), 0.25, 0.16, 0), "AutoGrise": ((126, 134, 142), 0.7, 0.22, 0), "AutoOrange": ((232, 148, 56), 0.0, 0.2, 0), "AutoJaune": ((250, 214, 74), 0.0, 0.2, 0), "Pneu": ((20, 21, 23), 0.0, 0.9, 0), "PhareFourgon": ((250, 246, 236), 0.0, 0.1, 0), "Phare": ((250, 246, 236), 0.0, 0.1, 0), "FeuRouge": ((150, 20, 20), 0.0, 0.12, 0),
+    "HaieFond": ((30, 44, 22), 0.0, 1.0, 0), "PlanteRameau": ((206, 216, 200), 0.0, 0.7, 0), "PlanteClaire": ((226, 212, 172), 0.0, 0.7, 0), "PlanteHaie": ((206, 216, 200), 0.0, 0.7, 0), "PlanteHerbe": ((206, 216, 200), 0.0, 0.8, 0), "PlanteFleurs": ((255, 255, 255), 0.0, 0.8, 0),
+}
+
+# matériau : (image, répétitions par mètre). Les plantes utilisent l'image entière, découpée par sa transparence.
+IMAGES = {
+    **{n: ("Ext_Enduit.jpg", 0.4) for n in ("EnduitCreme", "EnduitSable", "EnduitBlanc", "EnduitBleu", "EnduitRose")}, "Brique": ("Ext_Brique.jpg", 1.05), "BriqueClaire": ("Ext_BriqueClaire.jpg", 0.9), "Tuile": ("Ext_Tuile.jpg", 0.42), "Ardoise": ("Ext_Ardoise.jpg", 0.42),
+    "Soubassement": ("Ext_Beton.jpg", 0.4), "BardageGris": ("Ext_Bardage.jpg", 0.5), "BardageSombre": ("Ext_Bardage.jpg", 0.5), "Graviers": ("Ext_Graviers.jpg", 0.5), "Ecorce": ("Ext_Ecorce.jpg", 0.9), "Planches": ("Ext_Planches.jpg", 0.8), "PlanchesBlanches": ("Ext_Planches.jpg", 0.8),
+    "PlanteRameau": ("Plante_Rameau.png", 0), "PlanteClaire": ("Plante_Rameau.png", 0), "PlanteHaie": ("Plante_Haie.png", 0), "PlanteHerbe": ("Plante_Herbe.png", 0), "PlanteFleurs": ("Plante_Fleurs.png", 0),
 }
 
 
@@ -53,6 +68,11 @@ def materiau(nom):
     if emission: p.inputs["Emission Color"].default_value, p.inputs["Emission Strength"].default_value = c, 2.2
     if nom.startswith("Circuit") or nom == "AluBrosse":
         t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(str(RACINE / f"Art/Textures/{nom}.png"), check_existing=True); m.node_tree.links.new(t.outputs[0], p.inputs["Base Color"])
+    if nom in IMAGES:
+        fichier, pas = IMAGES[nom]; n = m.node_tree.nodes; l = m.node_tree.links; t = n.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(str(RACINE / f"Art/Textures/{fichier}"), check_existing=True); x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = "MULTIPLY"; x.inputs[0].default_value = 1; x.inputs[7].default_value = c
+        l.new(t.outputs[0], x.inputs[6]); l.new(x.outputs[2], p.inputs["Base Color"])
+        if pas: e = n.new("ShaderNodeMapping"); u = n.new("ShaderNodeTexCoord"); e.inputs["Scale"].default_value = (pas / 10,) * 3; l.new(u.outputs["UV"], e.inputs["Vector"]); l.new(e.outputs[0], t.inputs["Vector"])
+        else: l.new(t.outputs[1], p.inputs["Alpha"])
     if nom == "Verre": p.inputs["Transmission Weight"].default_value = 1.0; p.inputs["Alpha"].default_value = 0.22
     return m
 
@@ -85,7 +105,7 @@ def texture_circuit(nom, fond, piste, graine):
 
 
 def ecrire_materiaux():
-    json.dump({"materiaux": [{"nom": n, "r": c[0], "v": c[1], "b": c[2], "metal": me, "lisse": round(1 - ru, 3), "emission": em} for n, (c, me, ru, em) in MATERIAUX.items()]}, open(SORTIE / "materiaux.json", "w"), indent=1)
+    json.dump({"materiaux": [{"nom": n, "image": IMAGES.get(n, ("", 0))[0], "pas": IMAGES.get(n, ("", 0))[1], "r": c[0], "v": c[1], "b": c[2], "metal": me, "lisse": round(1 - ru, 3), "emission": em} for n, (c, me, ru, em) in MATERIAUX.items()]}, open(SORTIE / "materiaux.json", "w"), indent=1)
 
 
 def texture_brosse():
@@ -971,7 +991,7 @@ def exporter(nom):
         o.location = tour @ o.location
     SORTIE.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.fbx(filepath=str(SORTIE / f"{nom}.fbx"), use_selection=False, object_types={"MESH", "EMPTY"}, axis_forward="-Z", axis_up="Y",
-                             bake_space_transform=True, apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="OFF", add_leaf_bones=False, path_mode="STRIP")
+                             bake_space_transform=True, apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="OFF", add_leaf_bones=False, path_mode="STRIP", colors_type="LINEAR")
     print(nom, "triangles", sum(len(p.vertices) - 2 for o in objets if o.type == "MESH" for p in o.data.polygons))
 
 

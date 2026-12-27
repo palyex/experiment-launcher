@@ -29,6 +29,7 @@ namespace AIIndustry.UI
         private readonly Label _watts;
         private readonly Action _close;
         private readonly Label _clock;
+        private readonly VisualElement _weather;
         private readonly List<DesktopApp> _apps = new List<DesktopApp>
         {
             new ShopApp(), new LabApp(), new EnergyApp(), new PropertyApp(), new TerminalApp(), new MonitorApp(), new BankApp(), new GuideApp(), new SettingsApp()
@@ -61,7 +62,8 @@ namespace AIIndustry.UI
             _energy = status.IconButton("zap", " ", "taches__energie", () => OpenApp("energie")).Named("bureau-energie");
             _watts = _energy.Q<Label>();
             _money = status.Text("", "taches__argent").Named("bureau-argent");
-            _clock = status.Text("", "taches__heure");
+            _weather = status.Box("taches__meteo");
+            _clock = status.Text("", "taches__heure").Named("bureau-heure");
             bar.IconButton("log-out", "Quitter", "taches__quitter", close).Named("bureau-quitter");
 
             ShowWallpaper();
@@ -240,7 +242,8 @@ namespace AIIndustry.UI
             _compute.text = HardwareTexts.Compute(_profile.Compute);
             _watts.text = EnergyTexts.Watts(_profile.Energy.WattsUsed);
             _energy.EnableInClassList("taches__energie--alerte", _profile.Energy.IsOverloaded || _profile.Energy.ComputerSpeed < 1);
-            _clock.text = DateTime.Now.ToString("HH:mm");
+            _clock.text = WorldTexts.Hour(_game.Gateway.World);
+            WorldTexts.ShowIcon(_weather, _game.Gateway.World);
             foreach (AppWindow window in _windows) if (window.IsVisible) window.App.Tick();
         }
     }

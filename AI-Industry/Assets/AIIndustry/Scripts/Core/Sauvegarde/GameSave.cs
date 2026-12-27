@@ -20,6 +20,18 @@ namespace AIIndustry.Core
         public LabSave lab = new LabSave();
         public EnergySave energy = new EnergySave();
         public int premises;
+        public WorldSave world = new WorldSave();
+    }
+
+    /// <summary>L'heure et la météo. « day » vaut 0 dans les parties d'avant la version 0.8.0.</summary>
+    [Serializable]
+    public sealed class WorldSave
+    {
+        public int day;
+        public double hour;
+        public int weather;
+        public double weatherHoursLeft;
+        public long random;
     }
 
     [Serializable]

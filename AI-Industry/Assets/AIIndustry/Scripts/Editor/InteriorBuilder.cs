@@ -274,7 +274,8 @@ namespace AIIndustry.Editor
             probeObject.transform.localPosition = new Vector3(0f, 1.3f, 0f);
             var probe = probeObject.AddComponent<ReflectionProbe>();
             probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
-            probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.OnAwake;
+            probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting; // SkyView les refait quand la lumière change
+            probe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces;
             probe.size = new Vector3(HalfX * 2f, Height, HalfZ * 2f);
             probe.center = new Vector3(0f, Height / 2f - 1.3f, 0f);
             probe.boxProjection = true;
