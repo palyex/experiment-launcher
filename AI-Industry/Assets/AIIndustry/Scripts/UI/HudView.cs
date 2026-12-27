@@ -161,6 +161,7 @@ namespace AIIndustry.UI
         private void RefreshPrompt()
         {
             if (_target == null) return;
+            _prompt.EnableInClassList("invite--montage", _target is MachineView machine && !machine.IsClosed);
             string second = _target.SecondaryText;
             _primary.Show(_target.IsAvailable);
             _secondary.Show(second != null);

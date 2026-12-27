@@ -15,6 +15,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private PlayerInteractor interactor;
         [SerializeField] private HeldItemView heldItem;
         [SerializeField] private PlacementController placement;
+        [SerializeField] private FocusZoom zoom;
         [SerializeField] private Footsteps footsteps;
         [SerializeField] private Camera viewCamera;
         [SerializeField] private AudioListener audioListener;
@@ -48,6 +49,7 @@ namespace AIIndustry.Gameplay
             look.enabled = active;
             interactor.enabled = active;
             placement.enabled = active;
+            zoom.enabled = active;
             viewCamera.enabled = active;
             audioListener.enabled = active;
         }

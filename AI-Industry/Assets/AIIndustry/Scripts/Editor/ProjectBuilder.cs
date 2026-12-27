@@ -142,10 +142,11 @@ namespace AIIndustry.Editor
             hands.transform.SetParent(head.transform, false);
             hands.transform.localPosition = new Vector3(0f, -0.3f, 0.6f);
             HeldItemView heldItem = root.AddComponent<HeldItemView>().Set("models", models).Set("carton", hardware.Carton).Set("carryPoint", hands.transform);
+            FocusZoom zoom = root.AddComponent<FocusZoom>().Set("viewCamera", camera).Set("interactor", interactor).Set("hands", hands.transform);
             PlacementController placement = root.AddComponent<PlacementController>().Set("config", config).Set("viewPoint", head.transform).Set("models", models).Set("carton", hardware.Carton)
                 .Set("free", art.Transparent("Pose_Libre", new Color(0.36f, 0.94f, 0.62f, 0.34f), 0f, false)).Set("blocked", art.Transparent("Pose_Bloquee", new Color(1f, 0.36f, 0.28f, 0.34f), 0f, false));
             root.AddComponent<PlayerRig>().Set("input", input).Set("motor", motor).Set("look", look)
-                .Set("interactor", interactor).Set("heldItem", heldItem).Set("placement", placement).Set("footsteps", root.AddComponent<Footsteps>()).Set("viewCamera", camera).Set("audioListener", listener);
+                .Set("interactor", interactor).Set("heldItem", heldItem).Set("placement", placement).Set("zoom", zoom).Set("footsteps", root.AddComponent<Footsteps>()).Set("viewCamera", camera).Set("audioListener", listener);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/Joueur.prefab");
             Object.DestroyImmediate(root);

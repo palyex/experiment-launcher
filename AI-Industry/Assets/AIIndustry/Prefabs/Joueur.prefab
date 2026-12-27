@@ -154,6 +154,7 @@ GameObject:
   - component: {fileID: 4493827508645617231}
   - component: {fileID: 524734317202292551}
   - component: {fileID: 2519563115947515423}
+  - component: {fileID: 3818695295216654406}
   - component: {fileID: 3694279823472359328}
   - component: {fileID: 470496907543899592}
   - component: {fileID: 8530172568925688612}
@@ -290,6 +291,23 @@ MonoBehaviour:
   models: {fileID: 11400000, guid: 7c7519beecab5cbc1a784a8adce2cd04, type: 2}
   carton: {fileID: 8851772902757404642, guid: 004fec09ef8ee9403b8883c4d9e2dbe1, type: 3}
   carryPoint: {fileID: 2567235716127559659}
+--- !u!114 &3818695295216654406
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7393433832022380444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0cb3aea36a5082919fc37e020be7356, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AIIndustry.Gameplay::AIIndustry.Gameplay.FocusZoom
+  viewCamera: {fileID: 7999980931009421647}
+  interactor: {fileID: 524734317202292551}
+  hands: {fileID: 2567235716127559659}
+  closeFieldOfView: 38
+  smoothTime: 0.18
 --- !u!114 &3694279823472359328
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -329,6 +347,7 @@ MonoBehaviour:
   interactor: {fileID: 524734317202292551}
   heldItem: {fileID: 2519563115947515423}
   placement: {fileID: 3694279823472359328}
+  zoom: {fileID: 3818695295216654406}
   footsteps: {fileID: 8530172568925688612}
   viewCamera: {fileID: 7999980931009421647}
   audioListener: {fileID: 2573615815800082557}

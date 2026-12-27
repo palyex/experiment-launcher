@@ -368,8 +368,8 @@ namespace AIIndustry.UI
                 : Profile.Compute <= 0 ? "En pause. Allumez un ordinateur pour continuer." : $"En pause. Il faut {AiCatalog.Memory(lab.NextVersion)}\u00A0Go de mémoire IA.";
             // Courbe d'apprentissage : rapide au début, puis de plus en plus lente jusqu'au score final.
             int count = Mathf.Max(2, Mathf.CeilToInt((float)lab.TrainingProgress * ChartPoints)), seed = lab.NextVersion * 7;
-            float quality = Mathf.Min(97f, AiCatalog.Quality(lab.NextVersion));
-            _chartTitle.text = $"Bonnes réponses, objectif {AiCatalog.Quality(lab.NextVersion)} sur 100";
+            float quality = AiCatalog.Quality(lab.NextVersion);
+            _chartTitle.text = $"Score pendant l'apprentissage, objectif {AiCatalog.Quality(lab.NextVersion)}";
             _chart.Set(Enumerable.Range(0, count).Select(i =>
             {
                 float t = i / (float)(ChartPoints - 1);

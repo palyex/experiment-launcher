@@ -140,6 +140,8 @@ namespace AIIndustry.Tests
             Assert.AreEqual(PlacementState.Valid, Game.Player.Placement.State);
             yield return Tap(Keys.eKey);
             Assert.IsNotNull(Profile.Hardware.Computer.Installed(ComponentCategory.Case), "Posé par terre, le boîtier devient le PC à monter.");
+            yield return Frames(3);
+            Assert.Less(Vector3.Dot(Machine.Slot(ComponentCategory.Case).transform.forward, Vector3.up), -0.99f, "Il est couché, ouvert vers le plafond.");
 
             foreach (ComponentCategory category in ComputerBuild.BuildOrder.Skip(1))
             {
@@ -162,6 +164,7 @@ namespace AIIndustry.Tests
             yield return Frames(70);
             yield return UseObject(Machine, NearSpot);
             Assert.IsTrue(Profile.Hardware.Computer.IsRunning);
+            Assert.Greater(Machine.Slot(ComponentCategory.Case).transform.up.y, 0.99f, "Terminé, il est debout.");
 
             // Dès qu'il est en marche, il s'utilise comme un ordinateur.
             yield return UseObject(Machine, NearSpot);

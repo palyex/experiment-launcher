@@ -116,6 +116,7 @@ namespace AIIndustry.Gameplay
             }
             UpdateClosed(!_ready);
             if (!_ready) Stand(_upright = IsClosed ? 1f : 0f);
+            else if (_shownUpright < 0f) Stand(_upright = 0f);
             for (int i = 0; i < cables.Length; i++) ShowCable((CableKind)i, cables[i]);
             ShowCords();
             fan.SetActive(Computer.IsRunning);
@@ -173,7 +174,11 @@ namespace AIIndustry.Gameplay
         {
             _shownUpright = upright;
             ProductModel box = Slot(ComponentCategory.Case).Model;
-            if (box == null) return;
+            if (box == null)
+            {
+                _shownUpright = -1f; // le prochain boîtier posé devra être orienté
+                return;
+            }
             Bounds bounds = box.Bounds;
             float t = upright * upright * (3f - 2f * upright);
             Quaternion rotation = Quaternion.Euler(90f * (1f - t), 0f, 0f);

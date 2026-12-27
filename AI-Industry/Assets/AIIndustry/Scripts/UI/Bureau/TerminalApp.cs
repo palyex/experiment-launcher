@@ -106,7 +106,7 @@ namespace AIIndustry.UI
         {
             IReadOnlyComputerBuild computer = Profile.Hardware.Computer;
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
-                Write($"{HardwareTexts.Name(category),-18}{computer.Installed(category)?.Product.Name ?? "-"}");
+                Write($"{HardwareTexts.Name(category),-22}{computer.Installed(category)?.Product.Name ?? "-"}");
             Write(computer.IsRunning ? "En marche." : computer.FindFaults().Count == 0 ? "Prêt à démarrer." : RejectionTexts.For(computer.FindFaults()[0]), computer.IsRunning ? "terminal__succes" : "terminal__erreur");
         }
 

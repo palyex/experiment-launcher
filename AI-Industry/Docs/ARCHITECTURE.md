@@ -65,8 +65,10 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Niveau, matériel verrouillé | **3, fait** | Modèles, catalogue |
 | Électricité, factures | **4, fait** | Assemblage, argent |
 | Température, refroidissement | **4, fait** | Électricité, assemblage |
-| Clients, contrats | 4 | Modèles, argent |
-| Déménagement, placement libre | 5 | Argent, niveau, sauvegarde |
+| Placement libre, câbles, cartons | **0.5.0, fait** | Assemblage, espaces |
+| Une seule IA en 20 versions, revenu par seconde | **0.5.0, fait** | Puissance de calcul |
+| Plusieurs PC, bâtiments, électricien | 0.6.0 | Placement libre, argent, niveau |
+| Clients, contrats | ensuite | Modèles, argent |
 | Parties en ligne | 6 | Tous |
 
 ## 4. Feuille de route

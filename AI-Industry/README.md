@@ -2,10 +2,11 @@
 
 Simulateur 3D de construction informatique et de développement d'IA. Unity 6.3 LTS (`6000.3.10f1`), C#, URP.
 
-**État : version 0.4.0. Électricité, factures et chaleur. Prochaine étape : clients et contrats.**
+**État : version 0.5.0. Montage chez soi, câbles à brancher, une seule IA à améliorer. Prochaine étape : déménager et avoir plusieurs PC.**
 
 ![Un PC haut de gamme en marche](Docs/captures/titan.jpg)
 
+- [Guide de la version 0.5.0](Docs/PHASE-5.md) : monter son PC par terre, le brancher, jeter ses cartons, améliorer son IA
 - [Guide de la Phase 4](Docs/PHASE-4.md) : le tableau électrique, l'application Énergie, garder son PC au frais
 - [Guide de la Phase 3](Docs/PHASE-3.md) : le bureau, la boutique, le nouveau montage, créer une IA
 - [Guide de la Phase 2](Docs/PHASE-2.md) : acheter, recevoir, monter et démarrer un PC ; sortir dans la rue
