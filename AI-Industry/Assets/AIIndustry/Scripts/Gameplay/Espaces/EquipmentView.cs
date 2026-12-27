@@ -12,7 +12,7 @@ namespace AIIndustry.Gameplay
     {
         [SerializeField] private Equipment equipment;
         [Tooltip("Où il est tenu, par rapport aux mains.")]
-        [SerializeField] private Vector3 heldAt = new Vector3(0.06f, -0.78f, 0.28f);
+        [SerializeField] private Vector3 heldAt = new Vector3(0.3f, -1.12f, 0.36f);
         [Tooltip("Cachés pendant qu'on le porte, comme le câble posé par terre.")]
         [SerializeField] private GameObject[] onFloor = System.Array.Empty<GameObject>();
 

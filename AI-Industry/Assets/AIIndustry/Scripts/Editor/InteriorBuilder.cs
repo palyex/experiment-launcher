@@ -124,7 +124,7 @@ namespace AIIndustry.Editor
             float width = opening.Width, height = opening.Top, side = -width / 2f - 0.22f, outside = Wall + 0.05f;
             Material steel = _art.Lit("Portail_Acier", new Color32(196, 200, 204, 255), 0.45f, 0.5f), box = _art.Lit("Commande_Jaune", new Color32(240, 186, 52, 255), 0.4f);
             GameObject curtain = Group(parent, "Rideau", new Vector3(0f, 0f, 0.08f));
-            Mesh lame = Blocks("Portail_Lame", 0.004f, new Block(new Vector3(width - 0.02f, slat * 0.8f, 0.016f), Vector3.zero), new Block(new Vector3(width - 0.02f, slat * 0.3f, 0.026f), new Vector3(0f, -slat * 0.36f, 0f)));
+            Mesh lame = Blocks("Portail_Lame", 0.004f, new Block(new Vector3(width - 0.02f, slat * 1.02f, 0.012f), Vector3.zero), new Block(new Vector3(width - 0.02f, slat * 0.3f, 0.026f), new Vector3(0f, -slat * 0.36f, 0f)));
             int count = Mathf.CeilToInt(height / slat);
             var slats = new Object[count];
             for (int i = 0; i < count; i++) slats[i] = Part(curtain, "Lame_" + (i + 1), lame, new Vector3(0f, slat * (i + 0.5f), 0f), i == 0 ? _black : steel).transform;

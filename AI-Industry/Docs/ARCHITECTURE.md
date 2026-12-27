@@ -73,30 +73,27 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 
 ## 4. Feuille de route
 
-| Phase | Elle est terminée quand... |
-|---|---|
-| **1. Base** | On se déplace dans la chambre, on utilise les objets, l'argent s'affiche et se met à jour |
-| **2. Informatique** | On achète des pièces, on les déballe et on monte un PC qui démarre, ou qui explique pourquoi il refuse. On sort dans la rue, où les colis arrivent |
-| **3. Ordinateur et IA** | On s'assoit au PC, on entraîne une IA, on la publie et elle finance la suite : première boucle complète |
-| **4. Simulation** | Trop de machines font disjoncter ; un PC mal refroidi ralentit puis s'arrête ; des clients passent commande |
-| **5. Agrandissement** | On emménage dans le garage, puis dans les cinq locaux suivants, avec ses affaires |
-| **6. Multijoueur** | Des amis rejoignent avec un code et visitent les installations des autres |
-| **7. Finitions** | Musique, sons restants, animations, effets, optimisation, tests complets |
+Les phases du début ont été remplacées par des versions jouables, publiées dans le launcher dès qu'elles sont prêtes.
 
-La Phase 5 est la plus lourde en décors, la Phase 6 la plus risquée techniquement.
+| Version | Contenu | État |
+|---|---|---|
+| **0.1 à 0.5** | Se déplacer, commander, monter un PC par terre, l'énergie et la chaleur, une seule IA à améliorer | Publiées |
+| **0.6** | Quatre locaux et le déménagement, plusieurs PC, électricien, câbles souples qu'on branche soi-même, PC et ventilateur déplaçables | Publiée |
+| **0.7** | Beaucoup de nouveaux composants, boîtiers et PC bien plus réalistes, chambre plus détaillée | À venir |
+| **0.8** | Extérieur refait, météo, jour et nuit | À venir |
+| **0.9** | Personnaliser l'ordinateur du bureau, l'intérieur et l'extérieur des locaux ; bureau du PC amélioré ; clients et contrats | À venir |
+| **1.0** | Multijoueur avec Epic Online Services | À venir |
 
-**Deux changements que je vous propose par rapport à votre plan :**
-
-1. **Sauvegarde dès la fin de la Phase 2**, et non en Phase 6. Sinon vous reperdrez vos ordinateurs à chaque test.
-2. **Un essai réseau court à la fin de la Phase 2** : deux joueurs dans la même chambre, une lampe et un objet porté.
-   Il révélerait tôt un problème qui coûterait cher en Phase 6.
+Le multijoueur vient en dernier parce que tout ce qui le précède change ce qu'il faut synchroniser. Il demandera un compte
+développeur Epic, gratuit, et les identifiants du produit : la marche à suivre sera expliquée avant de commencer. Les règles
+du jeu passent déjà par des commandes vérifiées par la partie, jamais par l'écran du joueur : c'est ce que le serveur exige.
 
 ### L'extérieur
 
-Une route est-ouest sépare deux rangées de trois terrains. Le vôtre est au milieu de la rangée nord ; les cinq autres
-attendent les futurs joueurs. Chaque terrain a sa façade, son parking et sa zone de livraison. La maison, le parking et
-les colis appartiennent à l'espace du joueur (`Espace_Chambre`), la route et le reste au décor commun (`Quartier`) :
-c'est ce qui permettra d'installer un joueur par terrain en Phase 6.
+Une route est-ouest sépare deux rangées de trois terrains. Quatre portent un local à acheter, deux sont libres. Chaque
+terrain a sa façade, son parking et sa zone de livraison. Le bâtiment, le parking et les colis appartiennent à l'espace du
+local (`Espace_Chambre`, `Espace_Garage`, `Espace_Entrepot`, `Espace_CentreDeDonnees`), la route et le reste au décor commun
+(`Quartier`). Un espace est soit habité, avec tout son intérieur, soit fermé : on n'en voit alors que l'extérieur.
 
 La camionnette et les sons ne décident de rien : ils illustrent ce que la partie annonce. Sans eux, les colis arriveraient
 exactement au même moment.

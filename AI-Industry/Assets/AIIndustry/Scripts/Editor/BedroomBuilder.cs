@@ -123,10 +123,10 @@ namespace AIIndustry.Editor
 
         private void BuildDecoration(GameObject parent)
         {
-            GameObject rug = Part(parent, "Tapis", Picture("Tapis", 1.75f, 1.2f), new Vector3(-0.15f, 0.009f, 0.1f),
+            GameObject rug = Part(parent, "Tapis", Picture("Tapis", 1.75f, 1.2f), new Vector3(-0.15f, 0.0032f, 0.1f), // un tapis ras : les câbles passent dessus
                 _art.Lit("Tapis", new Color32(236, 236, 236, 255), 0.03f, texture: "Tapis"));
             rug.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            Box(parent, "Tapis_Epaisseur", new Vector3(1.75f, 0.008f, 1.2f), new Vector3(-0.15f, 0.004f, 0.1f), _sheet, 0.002f);
+            Box(parent, "Tapis_Epaisseur", new Vector3(1.75f, 0.0028f, 1.2f), new Vector3(-0.15f, 0.0014f, 0.1f), _sheet, 0f);
 
             GameObject poster = Group(parent, "Affiche", new Vector3(-HalfX + 0.012f, 1.56f, 0.55f), -90f);
             Part(poster, "Image", Picture("Affiche", 0.5f, 0.703f), new Vector3(0f, 0f, -0.006f), _art.Lit("Affiche", new Color32(240, 240, 240, 255), 0.2f, texture: "Affiche"));

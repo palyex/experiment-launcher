@@ -45,7 +45,7 @@ namespace AIIndustry.UI
             left.Text("Tous les ordinateurs allumés travaillent ensemble pour votre IA : leur puissance et leur mémoire s'additionnent.", "note");
             VisualElement right = body.Box("moniteur__droite");
             right.Text("Vos PC", "titre-app");
-            _computers = right.Box("moniteur__pc").Named("moniteur-pc");
+            _computers = right.Scroll("moniteur__pc").Named("moniteur-pc");
             _parts = right.Scroll("moniteur__pieces");
         }
 
@@ -69,7 +69,7 @@ namespace AIIndustry.UI
                 tile.Photo(Context.Art, item.Build.Installed(ComponentCategory.Case).Product, "pc__photo");
                 VisualElement text = tile.Box("pc__textes");
                 text.pickingMode = PickingMode.Ignore;
-                text.Text($"{HardwareTexts.Name(hardware, item)}, {HardwareTexts.Compute(item.Build.Compute)}", "pc__nom");
+                text.Text(HardwareTexts.Name(hardware, item), "pc__nom");
                 _states.Add((item, text.Text("", "pc__etat")));
             }
             _compute.text = HardwareTexts.Compute(Profile.Compute);
@@ -101,7 +101,7 @@ namespace AIIndustry.UI
         {
             foreach ((IReadOnlyComputer item, Label state) in _states)
             {
-                state.text = !item.Build.IsRunning ? "Éteint" : $"{EnergyTexts.Watts(Profile.Energy.WattsOf(item))}, {EnergyTexts.Degrees(item.Temperature)}";
+                state.text = !item.Build.IsRunning ? "Éteint" : $"{HardwareTexts.Compute(item.Build.Compute)}, {EnergyTexts.Degrees(item.Temperature)}";
                 state.EnableInClassList("pc__etat--chaud", item.Speed < 1);
             }
             _watts.text = Profile.Energy.ComputerWatts > 0 ? EnergyTexts.Watts(Profile.Energy.ComputerWatts) : "Éteint";

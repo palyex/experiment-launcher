@@ -237,6 +237,7 @@ namespace AIIndustry.Gameplay
                 view.Hide();
                 return;
             }
+            view.Body = Slot(ComponentCategory.Case).Model.GetComponent<BoxCollider>();
             SocketView socket = Computer.PluggedInto(cord) is string id ? Context.Space.Socket(id) : null;
             bool inHand = socket == null && Hardware.EndComputer == Data && Hardware.EndCord == cord && _carrier != null;
             Pose end = socket != null ? socket.PlugPose(Rank(cord, socket.SocketId)) : inHand ? HandPose : default;

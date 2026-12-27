@@ -25,9 +25,12 @@ namespace AIIndustry.Gameplay
         private Material _sleeve;
         private object _heldBy;
         private float _length, _maxLength, _floor, _time, _still, _plugging = 1f;
-        private bool _isVisible;
+        private bool _isVisible, _wasSolid;
 
         public bool IsMoving => _isVisible && _plugging < 1f;
+
+        /// <summary>Boîtier d'où sort le câble. Reposé dessus, il pousse le câble sur les côtés au lieu de le cacher dedans.</summary>
+        public BoxCollider Body { get; set; }
 
         /// <summary>La fiche vient d'entrer dans sa prise.</summary>
         public event Action<Vector3> Plugged;
@@ -41,7 +44,10 @@ namespace AIIndustry.Gameplay
         /// <param name="instant">Vrai au chargement : le câble est déjà posé, sans tomber sous les yeux du joueur.</param>
         public void Follow(Pose start, Pose end, object heldBy, float maxLength, float floor, Material sleeve, bool instant)
         {
-            bool isNew = !_isVisible || !Mathf.Approximately(maxLength, _maxLength);
+            // PC reposé : le câble retombe d'un trait, sinon une boucle resterait prise de part et d'autre du boîtier.
+            bool isSolid = Body != null && Body.enabled, isPutDown = isSolid && !_wasSolid;
+            _wasSolid = isSolid;
+            bool isNew = !_isVisible || isPutDown || !Mathf.Approximately(maxLength, _maxLength);
             bool moved = (start.position - _start).sqrMagnitude > 1e-7f || (start.forward - _startOut).sqrMagnitude > 1e-5f;
             _start = start.position;
             _startOut = start.forward;
@@ -151,6 +157,7 @@ namespace AIIndustry.Gameplay
                     Vector3 rest = hit.point + hit.normal * radius, slide = Vector3.ProjectOnPlane(_points[i] - rest, hit.normal);
                     _points[i] = rest + slide * Friction;
                 }
+                PushOut(i);
                 if (_points[i].y < _floor)
                 {
                     _points[i].y = _floor;
@@ -159,6 +166,28 @@ namespace AIIndustry.Gameplay
                 fastest = Mathf.Max(fastest, (_points[i] - from).magnitude / Step);
             }
             return fastest;
+        }
+
+        /// <summary>Un point pris dans le boîtier en ressort par la face la plus proche, jamais par le dessous.</summary>
+        private void PushOut(int i)
+        {
+            if (Body == null || !Body.enabled) return;
+            Transform frame = Body.transform;
+            Vector3 half = Body.size / 2f, inside = frame.InverseTransformPoint(_points[i]) - Body.center;
+            Vector3 room = half - new Vector3(Mathf.Abs(inside.x), Mathf.Abs(inside.y), Mathf.Abs(inside.z));
+            if (room.x <= 0f || room.y <= 0f || room.z <= 0f) return;
+            float nearest = float.MaxValue;
+            Vector3 exit = Vector3.zero;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                Vector3 way = Vector3.zero;
+                way[axis] = Mathf.Sign(inside[axis]);
+                way = frame.TransformDirection(way);
+                if (way.y < -0.5f || room[axis] >= nearest) continue;
+                nearest = room[axis];
+                exit = way;
+            }
+            _points[i] += exit * (nearest + radius);
         }
 
         private void Anchor(int last)

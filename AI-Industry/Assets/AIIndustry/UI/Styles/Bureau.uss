@@ -80,9 +80,9 @@
 .boutique__solde-valeur { font-size: 21px; -unity-font: var(--police-forte); }
 .boutique__colonnes { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-height: 0; }
 .boutique__rayons { width: 218px; flex-shrink: 0; padding: 16px 0 16px 14px; }
-.rayon { flex-direction: row; align-items: center; height: 46px; padding: 0 13px; margin-bottom: 2px; margin-right: 8px; border-radius: 11px; font-size: 15px; -unity-text-align: middle-left; color: rgb(66, 75, 98); }
+.rayon { flex-direction: row; align-items: center; height: 46px; padding: 0 8px 0 12px; margin-bottom: 2px; margin-right: 8px; border-radius: 11px; font-size: 15px; -unity-text-align: middle-left; color: rgb(66, 75, 98); }
 .rayon:hover { background-color: var(--brume); }
-.rayon > .bouton__ico { width: 20px; height: 20px; margin-right: 12px; -unity-background-image-tint-color: rgb(112, 122, 148); }
+.rayon > .bouton__ico { width: 20px; height: 20px; margin-right: 10px; -unity-background-image-tint-color: rgb(112, 122, 148); }
 .rayon--actif { background-color: rgb(255, 235, 228); color: var(--corail-fonce); -unity-font: var(--police-forte); }
 .rayon--actif:hover { background-color: rgb(255, 235, 228); }
 .rayon--actif > .bouton__ico { -unity-background-image-tint-color: rgb(203, 67, 38); }
@@ -353,8 +353,9 @@
 .reglages > .glissiere { flex-grow: 0; }
 
 /* Moniteur : un PC par ligne, celui dont on montre les pièces est entouré */
-.moniteur__pc { flex-shrink: 1; margin: 12px 16px 6px 0; max-height: 330px; flex-direction: row; flex-wrap: wrap; overflow: hidden; }
-.pc { flex-direction: row; align-items: center; width: 168px; height: 66px; margin: 0 6px 6px 0; border-radius: 12px; border-width: 2px; border-color: rgba(0, 0, 0, 0); background-color: white; }
+.moniteur__pc { flex-shrink: 0; margin: 12px 0 6px 0; max-height: 226px; }
+.moniteur__pc > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { flex-direction: row; flex-wrap: wrap; }
+.pc { flex-direction: row; align-items: center; width: 160px; height: 66px; flex-shrink: 0; margin: 0 6px 6px 0; border-radius: 12px; border-width: 2px; border-color: rgba(0, 0, 0, 0); background-color: white; }
 .pc:hover { background-color: rgb(233, 238, 252); }
 .pc--choisi { border-color: var(--bleu); }
 .pc__photo { width: 46px; height: 50px; margin: 0 7px 0 4px; flex-shrink: 0; }
