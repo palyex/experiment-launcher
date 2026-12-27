@@ -1,0 +1,59 @@
+using System.Globalization;
+using AIIndustry.Gameplay;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace AIIndustry.UI
+{
+    /// <summary>
+    /// Menu Échap. Il libère la souris mais n'arrête pas le temps : en multijoueur,
+    /// on ne peut pas figer la partie des autres.
+    /// </summary>
+    internal sealed class PauseMenuView
+    {
+        private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
+
+        private readonly VisualElement _panel;
+        private readonly Label _sensitivityValue;
+
+        public PauseMenuView(VisualElement root, LocalGame game, System.Action resume)
+        {
+            _panel = root.Q("pause");
+            root.Q<Button>("pause-reprendre").clicked += resume;
+            root.Q<Button>("pause-quitter").clicked += Quit;
+            root.Q<Label>("touche-interagir").text = game.Player.Input.InteractKeyName;
+            root.Q<Label>("touches-deplacer").text = game.Player.Input.MoveKeyNames;
+
+            _sensitivityValue = root.Q<Label>("sensibilite-valeur");
+            var slider = root.Q<Slider>("sensibilite");
+            slider.lowValue = LocalPreferences.MinSensitivity;
+            slider.highValue = LocalPreferences.MaxSensitivity;
+            slider.SetValueWithoutNotify(game.Preferences.MouseSensitivity);
+            slider.RegisterValueChangedCallback(change =>
+            {
+                game.Preferences.MouseSensitivity = change.newValue;
+                ShowSensitivity(game.Preferences.MouseSensitivity);
+            });
+            ShowSensitivity(game.Preferences.MouseSensitivity);
+        }
+
+        public bool IsOpen { get; private set; }
+
+        public void SetOpen(bool open)
+        {
+            IsOpen = open;
+            _panel.EnableInClassList("pause--visible", open);
+        }
+
+        private void ShowSensitivity(float value) => _sensitivityValue.text = value.ToString("0.0", French);
+
+        private static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}

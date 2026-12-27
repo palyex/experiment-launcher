@@ -1,0 +1,49 @@
+using System;
+using AIIndustry.Core;
+using UnityEngine;
+
+namespace AIIndustry.Gameplay
+{
+    /// <summary>
+    /// Représentation 3D d'un appareil commutable. Elle ne décide rien : elle envoie une commande,
+    /// puis affiche l'état que la partie lui renvoie.
+    /// </summary>
+    public sealed class DeviceView : Interactable
+    {
+        [Header("Appareil")]
+        [Tooltip("Identifiant unique dans cet espace, par exemple « lampe-bureau ».")]
+        [SerializeField] private string deviceId = "";
+        [Tooltip("Appareil qui fournit le courant (la multiprise). Vide = branché au mur.")]
+        [SerializeField] private DeviceView powerSource;
+        [SerializeField] private bool startsOn;
+        [Tooltip("Coché : se rallume quand le courant revient (lampe). Décoché : reste éteint (ordinateur).")]
+        [SerializeField] private bool restartsWithPower = true;
+
+        private PlayerId _owner;
+
+        /// <summary>Nouvel état. Le booléen vaut vrai pour l'état initial, à appliquer sans animation.</summary>
+        public event Action<DeviceState, bool> StateChanged;
+
+        public string DeviceId => deviceId;
+        public DeviceState State { get; private set; }
+        public override string ActionText => State.IsOn ? "Éteindre" : "Allumer";
+
+        public DeviceDefinition CreateDefinition() => new DeviceDefinition(
+            deviceId, powerSource != null ? powerSource.DeviceId : null, startsOn, restartsWithPower);
+
+        public void Bind(PlayerId owner, DeviceState initialState)
+        {
+            _owner = owner;
+            State = initialState;
+            StateChanged?.Invoke(State, true);
+        }
+
+        public void ApplyState(DeviceState state)
+        {
+            State = state;
+            StateChanged?.Invoke(State, false);
+        }
+
+        public override void Interact(IGameGateway gateway) => gateway.Send(new ToggleDeviceCommand(_owner, deviceId));
+    }
+}

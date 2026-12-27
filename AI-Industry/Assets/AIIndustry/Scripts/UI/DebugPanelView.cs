@@ -1,0 +1,37 @@
+using AIIndustry.Core;
+using AIIndustry.Gameplay;
+using UnityEngine.UIElements;
+
+namespace AIIndustry.UI
+{
+    /// <summary>
+    /// Panneau F1 : vérifie le système d'argent tant que la boutique et les contrats n'existent pas.
+    /// N'existe pas dans la version finale, où la partie refuserait de toute façon ces commandes.
+    /// </summary>
+    internal sealed class DebugPanelView
+    {
+        private readonly VisualElement _panel;
+        private readonly bool _available;
+
+        public DebugPanelView(VisualElement root, LocalGame game)
+        {
+            _panel = root.Q("test");
+            _available = game.Gateway.AllowDebugCommands;
+            if (!_available)
+            {
+                _panel.RemoveFromHierarchy();
+                return;
+            }
+            root.Q<Button>("test-gagner").clicked += () => game.Gateway.Send(new DebugAdjustMoneyCommand(Money.FromEuros(100)));
+            root.Q<Button>("test-depenser").clicked += () => game.Gateway.Send(new DebugAdjustMoneyCommand(Money.FromEuros(-150)));
+        }
+
+        public bool IsOpen { get; private set; }
+
+        public void SetOpen(bool open)
+        {
+            IsOpen = open && _available;
+            _panel.EnableInClassList("test--visible", IsOpen);
+        }
+    }
+}

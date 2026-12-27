@@ -1,0 +1,40 @@
+{
+    "name": "Commandes",
+    "maps": [
+        {
+            "name": "Jeu",
+            "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0001",
+            "actions": [
+                { "name": "Deplacer", "type": "Value", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0011", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Regarder", "type": "Value", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0012", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Sauter", "type": "Button", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0013", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Courir", "type": "Button", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0014", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Interagir", "type": "Button", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0015", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false }
+            ],
+            "bindings": [
+                { "name": "Clavier", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0021", "path": "2DVector", "interactions": "", "processors": "", "groups": "", "action": "Deplacer", "isComposite": true, "isPartOfComposite": false },
+                { "name": "up", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0022", "path": "<Keyboard>/w", "interactions": "", "processors": "", "groups": "", "action": "Deplacer", "isComposite": false, "isPartOfComposite": true },
+                { "name": "down", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0023", "path": "<Keyboard>/s", "interactions": "", "processors": "", "groups": "", "action": "Deplacer", "isComposite": false, "isPartOfComposite": true },
+                { "name": "left", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0024", "path": "<Keyboard>/a", "interactions": "", "processors": "", "groups": "", "action": "Deplacer", "isComposite": false, "isPartOfComposite": true },
+                { "name": "right", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0025", "path": "<Keyboard>/d", "interactions": "", "processors": "", "groups": "", "action": "Deplacer", "isComposite": false, "isPartOfComposite": true },
+                { "name": "", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0026", "path": "<Mouse>/delta", "interactions": "", "processors": "", "groups": "", "action": "Regarder", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0027", "path": "<Keyboard>/space", "interactions": "", "processors": "", "groups": "", "action": "Sauter", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0028", "path": "<Keyboard>/leftShift", "interactions": "", "processors": "", "groups": "", "action": "Courir", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0029", "path": "<Keyboard>/e", "interactions": "", "processors": "", "groups": "", "action": "Interagir", "isComposite": false, "isPartOfComposite": false }
+            ]
+        },
+        {
+            "name": "Systeme",
+            "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0002",
+            "actions": [
+                { "name": "Pause", "type": "Button", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0031", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Test", "type": "Button", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0032", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false }
+            ],
+            "bindings": [
+                { "name": "", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0041", "path": "<Keyboard>/escape", "interactions": "", "processors": "", "groups": "", "action": "Pause", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6a1f0a52-2f0e-4a53-9a5a-0d6c5b1f0042", "path": "<Keyboard>/f1", "interactions": "", "processors": "", "groups": "", "action": "Test", "isComposite": false, "isPartOfComposite": false }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}

@@ -1,0 +1,26 @@
+namespace AIIndustry.Core
+{
+    /// <summary>Raison pour laquelle une commande est refusée. L'interface la traduit en texte.</summary>
+    public enum RejectionReason
+    {
+        None = 0,
+        UnknownPlayer,
+        UnknownDevice,
+        NotAllowed,
+        NoPower,
+        NotEnoughMoney,
+        InvalidAmount
+    }
+
+    /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>
+    public readonly struct CommandResult
+    {
+        private CommandResult(RejectionReason reason) => Reason = reason;
+
+        public RejectionReason Reason { get; }
+        public bool IsAccepted => Reason == RejectionReason.None;
+
+        public static CommandResult Accepted => new CommandResult(RejectionReason.None);
+        public static CommandResult Rejected(RejectionReason reason) => new CommandResult(reason);
+    }
+}

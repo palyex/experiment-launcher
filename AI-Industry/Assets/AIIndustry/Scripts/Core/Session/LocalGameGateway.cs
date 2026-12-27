@@ -1,0 +1,41 @@
+using System;
+
+namespace AIIndustry.Core
+{
+    /// <summary>
+    /// Version solo : exécute les commandes directement dans la session locale.
+    /// La Phase 6 ajoutera une version réseau qui les enverra à l'hôte.
+    /// </summary>
+    public sealed class LocalGameGateway : IGameGateway
+    {
+        private readonly GameSession _session;
+
+        public LocalGameGateway(GameSession session, PlayerId localPlayer)
+        {
+            _session = session ?? throw new ArgumentNullException(nameof(session));
+            LocalPlayer = localPlayer;
+            _session.MoneyChanged += change => MoneyChanged?.Invoke(change);
+            _session.DeviceChanged += change => DeviceChanged?.Invoke(change);
+        }
+
+        public event Action<MoneyChanged> MoneyChanged;
+        public event Action<DeviceChanged> DeviceChanged;
+        public event Action<RejectionReason> CommandRejected;
+
+        public PlayerId LocalPlayer { get; }
+        public bool AllowDebugCommands => _session.AllowDebugCommands;
+
+        public bool TryGetProfile(PlayerId id, out IReadOnlyPlayerProfile profile)
+        {
+            bool found = _session.TryGetPlayer(id, out PlayerProfile player);
+            profile = player;
+            return found;
+        }
+
+        public void Send(IGameCommand command)
+        {
+            CommandResult result = _session.Execute(LocalPlayer, command);
+            if (!result.IsAccepted) CommandRejected?.Invoke(result.Reason);
+        }
+    }
+}

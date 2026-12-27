@@ -1,0 +1,179 @@
+using System.IO;
+using AIIndustry.Gameplay;
+using AIIndustry.UI;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UIElements;
+
+namespace AIIndustry.Editor
+{
+    /// <summary>
+    /// Menu « AI Industry » : reconstruit la scène de la chambre ou crée le jeu pour Windows.
+    /// Reconstruire remplace la scène et les prefabs : vos modifications manuelles y seraient perdues.
+    /// </summary>
+    public static class ProjectBuilder
+    {
+        private const string Root = ArtLibrary.Root;
+        public const string ScenePath = Root + "/Scenes/Jeu.unity";
+
+        [MenuItem("AI Industry/Reconstruire la chambre...", priority = 20)]
+        private static void RebuildFromMenu()
+        {
+            if (EditorUtility.DisplayDialog("Reconstruire la chambre",
+                    "La scène « Jeu », la chambre et le prefab du joueur vont être recréés. Vos modifications manuelles sur ces éléments seront perdues.",
+                    "Reconstruire", "Annuler")
+                && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                Rebuild();
+        }
+
+        public static void Rebuild()
+        {
+            // La scène d'abord : son ouverture décharge les assets chargés avant elle.
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var art = new ArtLibrary();
+            GameConfig gameConfig = LoadOrCreate<GameConfig>("Settings/Jeu/ReglagesPartie.asset");
+            PlayerConfig playerConfig = LoadOrCreate<PlayerConfig>("Settings/Jeu/ReglagesJoueur.asset");
+
+            ConfigureLighting(art);
+
+            GameObject room = new BedroomBuilder(art).Build().gameObject;
+            PrefabUtility.SaveAsPrefabAssetAndConnect(room, Root + "/Prefabs/Espace_Chambre.prefab", InteractionMode.AutomatedAction);
+            PlayerRig player = BuildPlayerPrefab(art, playerConfig);
+
+            var volume = new GameObject("Rendu_Image").AddComponent<Volume>();
+            volume.sharedProfile = BuildVolumeProfile();
+
+            GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
+                .Set("config", gameConfig).Set("playerPrefab", player).Set("space", room.GetComponent<PlayerSpaceView>());
+
+            var interfaceObject = new GameObject("Interface");
+            var document = interfaceObject.AddComponent<UIDocument>();
+            document.panelSettings = BuildPanelSettings();
+            document.visualTreeAsset = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Root + "/UI/Interface.uxml");
+            interfaceObject.AddComponent<GameUI>().Set("bootstrap", bootstrap);
+
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            Debug.Log("[AI Industry] Chambre reconstruite.");
+        }
+
+        [MenuItem("AI Industry/Créer le jeu pour Windows (version de test)", priority = 40)]
+        public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/AI INDUSTRY.exe");
+
+        /// <summary>Utilisé pour les tests automatiques sous Linux.</summary>
+        public static void BuildLinux() => Build(BuildTarget.StandaloneLinux64, "Builds/Linux/AIIndustry.x86_64");
+
+        private static void Build(BuildTarget target, string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                target = target,
+                targetGroup = BuildTargetGroup.Standalone,
+                locationPathName = path,
+                options = BuildOptions.Development // donne accès au panneau de test F1
+            });
+            Debug.Log($"[BUILD] {target} : {report.summary.result}, {report.summary.totalErrors} erreur(s)");
+            if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);
+        }
+
+        private static void ConfigureLighting(ArtLibrary art)
+        {
+            RenderSettings.skybox = art.Sky();
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.50f, 0.52f, 0.56f);
+            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.45f, 0.43f);
+            RenderSettings.ambientGroundColor = new Color(0.34f, 0.29f, 0.25f);
+            RenderSettings.fog = false;
+            // Éclairage entièrement en temps réel : le joueur pourra tout déplacer, rien n'est précalculé.
+            Lightmapping.lightingSettings = null;
+        }
+
+        private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config)
+        {
+            var root = new GameObject("Joueur") { layer = LayerMask.NameToLayer("Ignore Raycast") };
+            var controller = root.AddComponent<CharacterController>();
+            controller.height = 1.78f;
+            controller.radius = 0.24f;
+            controller.center = new Vector3(0f, 0.89f, 0f);
+            controller.stepOffset = 0.2f;
+            controller.skinWidth = 0.02f;
+            controller.minMoveDistance = 0f;
+
+            var head = new GameObject("Tete");
+            head.transform.SetParent(root.transform, false);
+            head.transform.localPosition = new Vector3(0f, 1.64f, 0f);
+            var camera = head.AddComponent<Camera>();
+            camera.nearClipPlane = 0.04f;
+            camera.farClipPlane = 120f;
+            camera.fieldOfView = 68f;
+            var listener = head.AddComponent<AudioListener>();
+            UniversalAdditionalCameraData cameraData = camera.GetUniversalAdditionalCameraData();
+            cameraData.renderPostProcessing = true;
+            cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+
+            PlayerInputReader input = root.AddComponent<PlayerInputReader>()
+                .Set("actions", AssetDatabase.LoadAssetAtPath<InputActionAsset>(Root + "/Settings/Jeu/Commandes.inputactions"));
+            PlayerMotor motor = root.AddComponent<PlayerMotor>().Set("config", config);
+            PlayerLook look = root.AddComponent<PlayerLook>().Set("config", config).Set("head", head.transform);
+            root.AddComponent<InteractionHighlighter>().Set("highlightMaterial", art.Transparent("Surbrillance", new Color(1f, 0.9f, 0.7f, 0.14f), 0f, false));
+            PlayerInteractor interactor = root.AddComponent<PlayerInteractor>().Set("config", config).Set("viewPoint", head.transform);
+            root.AddComponent<PlayerRig>().Set("input", input).Set("motor", motor).Set("look", look)
+                .Set("interactor", interactor).Set("viewCamera", camera).Set("audioListener", listener);
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/Joueur.prefab");
+            Object.DestroyImmediate(root);
+            return prefab.GetComponent<PlayerRig>();
+        }
+
+        private static VolumeProfile BuildVolumeProfile()
+        {
+            const string path = Root + "/Settings/Rendu/Rendu_Image.asset";
+            AssetDatabase.DeleteAsset(path);
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, path);
+
+            var tonemapping = profile.Add<Tonemapping>();
+            tonemapping.mode.Override(TonemappingMode.Neutral);
+            var bloom = profile.Add<Bloom>();
+            bloom.threshold.Override(1.05f);
+            bloom.intensity.Override(0.22f);
+            bloom.scatter.Override(0.62f);
+            var color = profile.Add<ColorAdjustments>();
+            color.postExposure.Override(0.12f);
+            color.contrast.Override(9f);
+            color.saturation.Override(5f);
+            foreach (VolumeComponent component in profile.components) AssetDatabase.AddObjectToAsset(component, profile);
+            EditorUtility.SetDirty(profile);
+            return profile;
+        }
+
+        private static PanelSettings BuildPanelSettings()
+        {
+            PanelSettings settings = LoadOrCreate<PanelSettings>("UI/ReglagesInterface.asset");
+            settings.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(Root + "/UI/Theme.tss");
+            settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            settings.referenceResolution = new Vector2Int(1920, 1080);
+            settings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            settings.match = 0.5f;
+            EditorUtility.SetDirty(settings);
+            return settings;
+        }
+
+        private static T LoadOrCreate<T>(string relativePath) where T : ScriptableObject
+        {
+            string path = $"{Root}/{relativePath}";
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null) return asset;
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
+        }
+    }
+}

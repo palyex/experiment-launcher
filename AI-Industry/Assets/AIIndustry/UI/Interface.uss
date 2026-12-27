@@ -1,0 +1,72 @@
+:root {
+    --texte: rgb(243, 241, 236);
+    --texte-doux: rgba(243, 241, 236, 0.66);
+    --fond: rgb(24, 26, 30);
+    --trait: rgba(243, 241, 236, 0.16);
+    --accent: rgb(255, 196, 84);
+    --gain: rgb(142, 214, 148);
+    --perte: rgb(255, 140, 120);
+    --police: url("Polices/Manrope_500Medium.ttf");
+    --police-forte: url("Polices/Manrope_700Bold.ttf");
+}
+
+.racine { flex-grow: 1; color: var(--texte); font-size: 18px; -unity-font-definition: none; -unity-font: var(--police); }
+.hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+Label { margin: 0; padding: 0; }
+
+/* Argent */
+.solde { position: absolute; left: 40px; top: 32px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); }
+.solde__lieu { font-size: 18px; color: var(--texte); }
+.solde__ligne { flex-direction: row; align-items: flex-end; }
+.solde__montant { font-size: 42px; -unity-font: var(--police-forte); }
+.solde__variation { margin-left: 14px; margin-bottom: 7px; font-size: 22px; -unity-font: var(--police-forte); opacity: 0; transition-property: opacity; transition-duration: 0.35s; }
+.solde__variation--visible { opacity: 1; transition-duration: 0.05s; }
+.solde__variation--gain { color: var(--gain); }
+.solde__variation--perte { color: var(--perte); }
+
+/* Viseur et invite */
+.viseur { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin-left: -3px; margin-top: -3px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.75); border-width: 1px; border-color: rgba(0, 0, 0, 0.35); }
+.viseur--actif { width: 12px; height: 12px; margin-left: -6px; margin-top: -6px; border-radius: 6px; background-color: var(--accent); }
+.invite { position: absolute; left: 0; right: 0; top: 50%; margin-top: 44px; flex-direction: row; justify-content: center; align-items: center; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); display: none; }
+.invite--visible { display: flex; }
+.invite__touche { min-width: 32px; height: 32px; padding: 0 9px; margin-right: 12px; border-radius: 5px; background-color: var(--texte); color: var(--fond); -unity-font: var(--police-forte); -unity-text-align: middle-center; text-shadow: 0 0 0 rgba(0, 0, 0, 0); }
+.invite__action { -unity-font: var(--police-forte); font-size: 20px; margin-right: 10px; }
+.invite__objet { font-size: 20px; }
+
+/* Notifications */
+.notifications { position: absolute; right: 40px; top: 36px; width: 380px; align-items: flex-end; }
+.notification { max-width: 380px; margin-bottom: 8px; padding: 12px 16px; border-radius: 6px; background-color: rgba(24, 26, 30, 0.88); white-space: normal; opacity: 0; translate: 16px 0; transition-property: opacity, translate; transition-duration: 0.2s; }
+.notification--visible { opacity: 1; translate: 0 0; }
+
+/* Boutons */
+.bouton { height: 46px; margin: 0 0 10px 0; padding: 0 20px; border-width: 1px; border-color: var(--trait); border-radius: 6px; background-color: rgba(243, 241, 236, 0.06); color: var(--texte); font-size: 18px; -unity-font: var(--police); -unity-text-align: middle-left; transition-property: background-color; transition-duration: 0.12s; }
+.bouton:hover { background-color: rgba(243, 241, 236, 0.16); }
+.bouton:active { background-color: rgba(243, 241, 236, 0.26); }
+.bouton:focus { border-color: var(--texte); }
+.bouton--principal { background-color: var(--accent); color: var(--fond); border-color: var(--accent); -unity-font: var(--police-forte); }
+.bouton--principal:hover { background-color: rgb(255, 212, 128); }
+.bouton--principal:active { background-color: rgb(235, 176, 64); }
+
+/* Pause */
+.pause { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(12, 13, 16, 0.55); display: none; }
+.pause--visible { display: flex; }
+.pause__colonne { width: 460px; height: 100%; padding: 0 56px; justify-content: center; background-color: var(--fond); }
+.pause__titre { font-size: 42px; margin-bottom: 26px; -unity-font: var(--police-forte); }
+.reglage { flex-direction: row; justify-content: space-between; margin-top: 30px; }
+.reglage__valeur { color: var(--texte-doux); }
+.curseur { margin: 8px 0 0 0; height: 24px; }
+.curseur #unity-tracker { height: 4px; margin-top: 0; top: 10px; border-width: 0; border-radius: 2px; background-color: var(--trait); }
+.curseur #unity-dragger { width: 18px; height: 18px; margin-top: 0; top: 3px; border-width: 0; border-radius: 9px; background-color: var(--accent); }
+.curseur #unity-dragger-border { display: none; }
+.commandes { margin-top: 34px; padding-top: 24px; border-top-width: 1px; border-color: var(--trait); }
+.commande { flex-direction: row; margin-bottom: 9px; }
+.commande__touche { width: 116px; -unity-font: var(--police-forte); }
+.commande__nom { color: var(--texte-doux); }
+
+/* Outil de test */
+.test { position: absolute; left: 40px; bottom: 36px; padding: 18px 20px 10px 20px; border-radius: 6px; background-color: rgba(24, 26, 30, 0.94); display: none; }
+.test--visible { display: flex; }
+.test__titre { -unity-font: var(--police-forte); }
+.test__aide { font-size: 15px; margin: 2px 0 14px 0; color: var(--texte-doux); }
+.test__boutons { flex-direction: row; }
+.test__boutons .bouton { margin-right: 10px; }

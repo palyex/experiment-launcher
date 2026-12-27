@@ -1,0 +1,52 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Interface.uss" />
+    <ui:VisualElement name="racine" class="racine" picking-mode="Ignore">
+        <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+            <ui:VisualElement class="solde" picking-mode="Ignore">
+                <ui:Label name="lieu" class="solde__lieu" picking-mode="Ignore" />
+                <ui:VisualElement class="solde__ligne" picking-mode="Ignore">
+                    <ui:Label name="argent" class="solde__montant" picking-mode="Ignore" />
+                    <ui:Label name="variation" class="solde__variation" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="viseur" class="viseur" picking-mode="Ignore" />
+            <ui:VisualElement name="invite" class="invite" picking-mode="Ignore">
+                <ui:Label name="invite-touche" class="invite__touche" picking-mode="Ignore" />
+                <ui:Label name="invite-action" class="invite__action" picking-mode="Ignore" />
+                <ui:Label name="invite-objet" class="invite__objet" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="notifications" class="notifications" picking-mode="Ignore" />
+
+        <ui:VisualElement name="test" class="test">
+            <ui:Label text="Outil de test" class="test__titre" />
+            <ui:Label text="Absent de la version finale. F1 pour fermer." class="test__aide" />
+            <ui:VisualElement class="test__boutons">
+                <ui:Button name="test-gagner" text="Gagner 100 €" class="bouton" />
+                <ui:Button name="test-depenser" text="Dépenser 150 €" class="bouton" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="pause" class="pause">
+            <ui:VisualElement class="pause__colonne">
+                <ui:Label text="Pause" class="pause__titre" />
+                <ui:Button name="pause-reprendre" text="Reprendre" class="bouton bouton--principal" />
+                <ui:Button name="pause-quitter" text="Quitter le jeu" class="bouton" />
+
+                <ui:VisualElement class="reglage">
+                    <ui:Label text="Sensibilité de la souris" class="reglage__nom" />
+                    <ui:Label name="sensibilite-valeur" class="reglage__valeur" />
+                </ui:VisualElement>
+                <ui:Slider name="sensibilite" class="curseur" />
+
+                <ui:VisualElement class="commandes">
+                    <ui:VisualElement class="commande"><ui:Label name="touches-deplacer" class="commande__touche" /><ui:Label text="Se déplacer" class="commande__nom" /></ui:VisualElement>
+                    <ui:VisualElement class="commande"><ui:Label text="Maj" class="commande__touche" /><ui:Label text="Courir" class="commande__nom" /></ui:VisualElement>
+                    <ui:VisualElement class="commande"><ui:Label text="Espace" class="commande__touche" /><ui:Label text="Sauter" class="commande__nom" /></ui:VisualElement>
+                    <ui:VisualElement class="commande"><ui:Label name="touche-interagir" class="commande__touche" /><ui:Label text="Utiliser l'objet visé" class="commande__nom" /></ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
