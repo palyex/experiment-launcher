@@ -52,7 +52,7 @@ jobs:
           $new = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'VYRA.exe'; $old = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Experiment Launcher.exe'
           $links = Get-ChildItem ([Environment]::GetFolderPath('Desktop')), ([Environment]::GetFolderPath('Programs')) -Recurse -Include 'VYRA*.lnk','Experiment Launcher*.lnk' | ForEach-Object FullName; "Installé : $($new.FullName)"; "Ancien : $($old.FullName)"; "Raccourcis :"; $links
           Stop-Process -Name 'VYRA','Experiment Launcher' -Force -ErrorAction SilentlyContinue; Stop-Process -Id $srv.Id -Force; Start-Sleep 2
-          if (-not $ok) { throw 'VYRA ne remplace pas l’ancien launcher' }
+          if (-not $ok) { throw 'VYRA ne remplace pas Experiment Launcher' }
           if ($old) { throw 'Ancien programme laissé' }
           if (-not ($s -match 'EXPERIMENT 09') -or -not ($s -match '"auto":false')) { throw 'Réglages perdus' }
           if (-not ($links -match 'VYRA') -or ($links -match 'Experiment Launcher')) { throw 'Raccourcis incorrects' }
