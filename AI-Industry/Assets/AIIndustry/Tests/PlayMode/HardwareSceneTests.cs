@@ -360,6 +360,32 @@ namespace AIIndustry.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Chaque_piece_se_tient_en_main_et_se_pose_par_terre()
+        {
+            ProductDefinition[] products = ProductCatalog.All.Where(product => product.Category != ComponentCategory.Case).ToArray();
+            const int batch = 12; // l'armoire n'a pas la place pour tout le catalogue
+            for (int start = 0; start < products.Length; start += batch)
+            {
+                Give(ItemPlace.Stored, products.Skip(start).Take(batch).Select(product => product.Id).ToArray());
+                yield return ReopenGame();
+                foreach (ProductDefinition product in products.Skip(start).Take(batch))
+                {
+                    int id = IdOf(product.Id);
+                    Send(new TakeItemCommand(id));
+                    yield return null;
+                    Assert.IsTrue(Object.FindObjectsByType<ProductModel>(FindObjectsSortMode.None).Any(model => model.ProductId == product.Id), $"{product.Name} devrait se voir en main.");
+                    PutDown(Spot);
+                    yield return null;
+                    Assert.AreEqual(ItemPlace.Loose, Profile.Hardware.Items.First(item => item.Id == id).Place, product.Name);
+                    Send(new TakeItemCommand(id));
+                    Send(new StoreHeldCommand());
+                    Send(new ReturnProductCommand(id));
+                    Assert.IsFalse(Profile.Hardware.Items.Any(item => item.Id == id), $"{product.Name} devrait être rendu.");
+                }
+            }
+        }
+
         private static Bounds BoundsOf(ProductModel model)
         {
             Renderer[] renderers = model.GetComponentsInChildren<Renderer>();

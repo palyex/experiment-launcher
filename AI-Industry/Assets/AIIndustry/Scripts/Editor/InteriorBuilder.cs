@@ -20,7 +20,7 @@ namespace AIIndustry.Editor
 
         protected readonly HardwareBuilder _hardware;
         private readonly OutsideBuilder _outside;
-        private readonly ProductBuilder _products;
+        protected readonly ProductBuilder _products;
         private readonly BuildingPlan _plan;
         private readonly List<Object> _computerSpots = new List<Object>();
         protected DeviceView _breaker;
@@ -284,6 +284,14 @@ namespace AIIndustry.Editor
 
         // ---------- Coin bureau : posé face au joueur (-Z local) ----------
 
+        /// <summary>Pose un objet de décor fait dans Blender (voir Outils/blender/mobilier.py).</summary>
+        protected Transform Place(string id, GameObject parent, Vector3 position, float yaw)
+        {
+            Transform item = _products.Place(id, parent).transform;
+            item.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            return item;
+        }
+
         private void BuildWardrobe(GameObject parent)
         {
             GameObject body = Part(parent, "Corps", Blocks("Armoire", 0.006f,
@@ -343,6 +351,12 @@ namespace AIIndustry.Editor
 
             Part(parent, "Tapis_Souris", Blocks("Tapis_Souris", 0.002f, new Block(new Vector3(0.24f, 0.004f, 0.2f), Vector3.zero)), new Vector3(0.24f, 0.752f, -0.17f), _black);
             Part(parent, "Souris", Soft("Souris", new Vector3(0.06f, 0.034f, 0.1f), 0.016f, 0.004f), new Vector3(0.24f, 0.771f, -0.17f), _plastic);
+
+            Place("deco-enceinte", parent, new Vector3(-0.468f, 0.75f, 0.13f), -14f);
+            Place("deco-enceinte", parent, new Vector3(0.245f, 0.75f, 0.13f), 14f);
+            Place("deco-tasse", parent, new Vector3(-0.47f, 0.752f, -0.17f), -160f);
+            Place("deco-crayons", parent, new Vector3(0.345f, 0.75f, 0.22f), 0f);
+            Place("deco-notes", parent, new Vector3(0.3f, 1.27f, 0.409f), 0f);
 
             GameObject keyboard = Group(parent, "Clavier", new Vector3(-0.12f, 0.75f, -0.17f));
             Part(keyboard, "Socle", Blocks("Clavier_Socle", 0.004f, new Block(new Vector3(0.44f, 0.018f, 0.145f), new Vector3(0f, 0.009f, 0f))), Vector3.zero, _plastic);

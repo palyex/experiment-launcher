@@ -24,6 +24,7 @@ namespace AIIndustry.Editor
             Material floor = _art.Lit("Plancher", new Color32(226, 214, 200, 255), 0.42f, texture: "Plancher", normalMap: "Plancher_Normales", normalScale: 0.6f, tiling: 0.62f);
             BuildShell(structure, floor, SoundId.PasBois, _wall, _accentWall, _white);
             BuildSkirting(structure, 0.08f, 0.014f, _white);
+            BuildCornice(structure);
             BuildWindow(Group(room, "Fenetre", new Vector3(0.45f, 0f, HalfZ)));
             BuildBed(Group(room, "Lit", new Vector3(-1.66f, 0f, 0.86f)));
             BuildNightstand(Group(room, "Chevet", new Vector3(-0.88f, 0f, 1.66f)));
@@ -68,6 +69,10 @@ namespace AIIndustry.Editor
             for (int i = 0; i < 13; i++) fins.Add(new Block(new Vector3(0.062f, 0.52f, 0.07f), new Vector3(-0.42f + i * 0.07f, 0.42f, -0.07f)));
             fins.Add(new Block(new Vector3(0.9f, 0.03f, 0.05f), new Vector3(0f, 0.2f, -0.07f)));
             GameObject radiator = Part(parent, "Radiateur", Blocks("Radiateur", 0.014f, fins.ToArray()), Vector3.zero, _white);
+            Part(parent, "Robinet", Lathe("Radiateur_Robinet", 24, new Vector2(0f, 0.05f), new Vector2(0.014f, 0.05f), new Vector2(0.019f, 0.044f), new Vector2(0.021f, 0f), new Vector2(0f, 0f)), new Vector3(0.45f, 0.2f, -0.07f), _white)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+            foreach (float pipe in new[] { -0.47f, 0.465f })
+                Part(parent, "Tuyau", Cable("Radiateur_Tuyau_" + (pipe > 0f ? "Droit" : "Gauche"), 0.007f, new Vector3(pipe, 0f, -0.07f), new Vector3(pipe, 0.2f, -0.07f)), Vector3.zero, _white);
             Collider(radiator, new Vector3(0.92f, 0.56f, 0.09f), new Vector3(0f, 0.42f, -0.07f));
         }
 
@@ -75,20 +80,9 @@ namespace AIIndustry.Editor
 
         private void BuildBed(GameObject parent)
         {
-            GameObject frame = Part(parent, "Cadre", Blocks("Lit_Cadre", 0.012f,
-                new Block(new Vector3(1.04f, 0.16f, 2.04f), new Vector3(0f, 0.25f, 0f)),
-                new Block(new Vector3(1.04f, 0.72f, 0.05f), new Vector3(0f, 0.52f, 1.0f)),
-                new Block(new Vector3(0.06f, 0.18f, 0.06f), new Vector3(-0.47f, 0.09f, -0.96f)),
-                new Block(new Vector3(0.06f, 0.18f, 0.06f), new Vector3(0.47f, 0.09f, -0.96f)),
-                new Block(new Vector3(0.06f, 0.18f, 0.06f), new Vector3(-0.47f, 0.09f, 0.96f)),
-                new Block(new Vector3(0.06f, 0.18f, 0.06f), new Vector3(0.47f, 0.09f, 0.96f))), Vector3.zero, _wood);
+            GameObject frame = _products.Place("deco-lit", parent).gameObject;
             Collider(frame, new Vector3(1.06f, 0.56f, 2.04f), new Vector3(0f, 0.28f, 0f));
             Collider(frame, new Vector3(1.04f, 0.88f, 0.05f), new Vector3(0f, 0.44f, 1.0f));
-            Part(parent, "Matelas", Soft("Matelas", new Vector3(0.98f, 0.2f, 1.94f), 0.05f), new Vector3(0f, 0.42f, -0.01f), _sheet);
-            Part(parent, "Couette", Soft("Couette", new Vector3(1.07f, 0.2f, 1.36f), 0.07f, 0.018f), new Vector3(0f, 0.455f, -0.32f), _duvet);
-            Part(parent, "Revers", Soft("Couette_Revers", new Vector3(1.075f, 0.13f, 0.26f), 0.06f, 0.01f), new Vector3(0f, 0.505f, 0.32f), _sheet);
-            Part(parent, "Oreiller", Soft("Oreiller", new Vector3(0.66f, 0.1f, 0.4f), 0.05f, 0.045f), new Vector3(0f, 0.585f, 0.72f), _sheet)
-                .transform.localRotation = Quaternion.Euler(-7f, 4f, 0f);
         }
 
         private void BuildNightstand(GameObject parent)
@@ -106,8 +100,7 @@ namespace AIIndustry.Editor
                 new Block(new Vector3(0.03f, 0.14f, 0.03f), new Vector3(0.17f, 0.07f, 0.15f))), Vector3.zero, _wood);
             Collider(body, new Vector3(0.42f, 0.5f, 0.38f), new Vector3(0f, 0.25f, 0f));
             Part(parent, "Bouton", Soft("Bouton_Tiroir", Vector3.one * 0.026f, 0.013f), new Vector3(0f, 0.395f, -0.19f), _metal);
-            Part(parent, "Livre", Blocks("Livre_Chevet", 0.003f, new Block(new Vector3(0.13f, 0.024f, 0.19f), Vector3.zero)), new Vector3(0.1f, 0.513f, -0.07f), _art.Lit("Livre_Vert", new Color32(74, 106, 88, 255), 0.25f))
-                .transform.localRotation = Quaternion.Euler(0f, 18f, 0f);
+            Place("deco-pile", parent, new Vector3(0.1f, 0.5005f, -0.06f), 18f);
 
             GameObject lamp = Group(parent, "Lampe_Chevet", new Vector3(-0.06f, 0.5f, 0.05f));
             Part(lamp, "Pied", Lathe("Chevet_Pied", 32, new Vector2(0f, 0.17f), new Vector2(0.012f, 0.17f), new Vector2(0.016f, 0.15f), new Vector2(0.05f, 0.11f), new Vector2(0.066f, 0.07f), new Vector2(0.058f, 0.025f), new Vector2(0.04f, 0f), new Vector2(0f, 0f)),
@@ -142,26 +135,37 @@ namespace AIIndustry.Editor
                 new Block(new Vector3(0.02f, 0.012f, 0.18f), new Vector3(-0.45f, -0.02f, 0.02f)), new Block(new Vector3(0.02f, 0.14f, 0.012f), new Vector3(-0.45f, -0.084f, 0.104f)),
                 new Block(new Vector3(0.02f, 0.012f, 0.18f), new Vector3(0.45f, -0.02f, 0.02f)), new Block(new Vector3(0.02f, 0.14f, 0.012f), new Vector3(0.45f, -0.084f, 0.104f))), Vector3.zero, _metal);
 
-            Color32[] covers = { new Color32(74, 106, 88, 255), new Color32(168, 78, 58, 255), new Color32(46, 62, 84, 255), new Color32(212, 164, 84, 255), new Color32(198, 190, 174, 255) };
-            string[] names = { "Livre_Vert", "Livre_Rouge", "Livre_Bleu", "Livre_Jaune", "Livre_Creme" };
-            var stacks = new List<Block>[covers.Length];
-            var random = new System.Random(4);
-            float x = -0.55f;
-            for (int i = 0; i < 15; i++)
-            {
-                float thickness = 0.018f + (float)random.NextDouble() * 0.022f, height = 0.17f + (float)random.NextDouble() * 0.07f;
-                int color = (i * 3 + random.Next(2)) % covers.Length;
-                (stacks[color] ??= new List<Block>()).Add(new Block(new Vector3(thickness, height, 0.14f), new Vector3(x + thickness / 2f, 0.014f + height / 2f, 0.01f)));
-                x += thickness + 0.0015f;
-            }
-            for (int i = 0; i < covers.Length; i++)
-                if (stacks[i] != null) Part(shelf, names[i], Blocks("Etagere_" + names[i], 0.003f, stacks[i].ToArray()), Vector3.zero, _art.Lit(names[i], covers[i], 0.25f));
+            const float top = 0.0145f;
+            Place("deco-livres", shelf, new Vector3(-0.57f, top, 0.01f), 0f);
+            Place("deco-robot", shelf, new Vector3(-0.02f, top, -0.02f), 14f);
+            Place("deco-casque", shelf, new Vector3(0.17f, top, 0f), -20f);
+            Place("deco-plante", shelf, new Vector3(0.43f, top, 0.005f), 0f);
 
-            GameObject plant = Group(shelf, "Cactus", new Vector3(0.38f, 0.014f, 0f));
-            Part(plant, "Pot", Lathe("Cactus_Pot", 32, new Vector2(0f, 0.07f), new Vector2(0.046f, 0.07f), new Vector2(0.046f, 0.082f), new Vector2(0.054f, 0.082f), new Vector2(0.038f, 0f), new Vector2(0f, 0f)), Vector3.zero, _art.Lit("Terre_Cuite", new Color32(188, 108, 74, 255), 0.15f));
-            Material green = _art.Lit("Cactus", new Color32(86, 128, 78, 255), 0.2f);
-            Part(plant, "Tige", Soft("Cactus_Tige", new Vector3(0.05f, 0.15f, 0.05f), 0.025f), new Vector3(0f, 0.14f, 0f), green);
-            Part(plant, "Bras", Soft("Cactus_Bras", new Vector3(0.028f, 0.065f, 0.028f), 0.014f), new Vector3(0.036f, 0.15f, 0f), green).transform.localRotation = Quaternion.Euler(0f, 0f, -24f);
+            // Aux murs : la guitare et les photos au nord, la planche à l'ouest, le panneau à outils à l'est.
+            Place("deco-guitare", parent, new Vector3(-0.86f, 1.97f, HalfZ), 0f);
+            Place("deco-guirlande", parent, new Vector3(-1.66f, 1.72f, HalfZ), 0f).localScale = Vector3.one * 0.85f;
+            Place("deco-planche", parent, new Vector3(-HalfX, 1.38f, -0.72f), -90f);
+            Place("deco-outils", parent, new Vector3(HalfX, 1.42f, 1.2f), 90f);
+
+            GameObject bag = Place("deco-sac", parent, new Vector3(0.78f, 0f, -HalfZ + 0.015f), 172f).gameObject;
+            Collider(bag, new Vector3(0.3f, 0.46f, 0.26f), new Vector3(0f, 0.23f, -0.13f));
+            GameObject wardrobe = Group(parent, "Dessus_Armoire", new Vector3(1.66f, 2.0705f, -1.59f), 180f);
+            Place("deco-carton", wardrobe, new Vector3(0.2f, 0f, 0.02f), -6f);
+            Place("deco-pothos", wardrobe, new Vector3(-0.33f, 0f, -0.2f), 0f);
+        }
+
+        /// <summary>Moulure au plafond.</summary>
+        private void BuildCornice(GameObject parent)
+        {
+            const float size = 0.07f;
+            var blocks = new List<Block>();
+            foreach (float side in new[] { -1f, 1f })
+            foreach ((float height, float depth) in new[] { (size * 0.4f, size), (size, size * 0.4f), (size * 0.7f, size * 0.7f) })
+            {
+                blocks.Add(new Block(new Vector3(HalfX * 2f, height, depth), new Vector3(0f, Height - height / 2f, side * (HalfZ - depth / 2f))));
+                blocks.Add(new Block(new Vector3(depth, height, HalfZ * 2f), new Vector3(side * (HalfX - depth / 2f), Height - height / 2f, 0f)));
+            }
+            Part(parent, "Corniche", Blocks("Corniche", 0.006f, blocks.ToArray()), Vector3.zero, _white);
         }
 
         // ---------- Électricité ----------

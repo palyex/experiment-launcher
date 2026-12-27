@@ -79,7 +79,7 @@ Les phases du début ont été remplacées par des versions jouables, publiées 
 |---|---|---|
 | **0.1 à 0.5** | Se déplacer, commander, monter un PC par terre, l'énergie et la chaleur, une seule IA à améliorer | Publiées |
 | **0.6** | Quatre locaux et le déménagement, plusieurs PC, électricien, câbles souples qu'on branche soi-même, PC et ventilateur déplaçables | Publiée |
-| **0.7** | Beaucoup de nouveaux composants, boîtiers et PC bien plus réalistes, chambre plus détaillée | À venir |
+| **0.7** | Beaucoup de nouveaux composants, boîtiers et PC bien plus réalistes, chambre plus détaillée | Publiée |
 | **0.8** | Extérieur refait, météo, jour et nuit | À venir |
 | **0.9** | Personnaliser l'ordinateur du bureau, l'intérieur et l'extérieur des locaux ; bureau du PC amélioré ; clients et contrats | À venir |
 | **1.0** | Multijoueur avec Epic Online Services | À venir |

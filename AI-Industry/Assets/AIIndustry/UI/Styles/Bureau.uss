@@ -92,6 +92,12 @@
 .boutique__grand-titre { font-size: 30px; -unity-font: var(--police-forte); letter-spacing: -0.7px; }
 .boutique__sous-titre { margin-left: 14px; margin-bottom: 5px; font-size: 15px; color: var(--texte-doux); }
 
+.filtres { flex-direction: row; margin-left: auto; margin-right: 12px; padding: 4px; border-radius: 14px; background-color: var(--brume); }
+.filtre { height: 34px; padding: 0 15px; border-radius: 10px; font-size: 14px; color: rgb(66, 75, 98); -unity-font: var(--police-forte); transition-property: background-color; transition-duration: 0.12s; }
+.filtre:hover { color: var(--corail-fonce); }
+.filtre--actif { background-color: white; color: var(--corail-fonce); }
+.boutique__vide { margin-bottom: 20px; font-size: 16px; color: var(--texte-doux); }
+
 .vitrine { flex-direction: row; height: 268px; margin-right: 12px; border-radius: 22px; background-color: var(--corail); overflow: hidden; }
 .vitrine__textes { width: 400px; padding-left: 38px; justify-content: center; flex-shrink: 0; }
 .vitrine__titre { font-size: 46px; color: white; -unity-font: var(--police-forte); letter-spacing: -1.6px; }
@@ -100,8 +106,8 @@
 .vitrine__photos { flex-grow: 1; flex-direction: row; align-items: center; justify-content: flex-end; padding-right: 18px; }
 .vitrine__photo { width: 236px; height: 236px; margin-left: -34px; }
 
-.kits { flex-direction: row; margin-right: -2px; }
-.kit { flex-grow: 1; flex-basis: 0; margin-right: 14px; padding: 16px 18px; border-radius: 17px; background-color: var(--brume); }
+.kits { flex-direction: row; flex-wrap: wrap; margin-right: -2px; }
+.kit { width: 23.4%; min-height: 254px; margin: 0 1.6% 14px 0; padding: 16px 18px; border-radius: 17px; background-color: var(--brume); }
 .kit__photo { height: 104px; margin-bottom: 8px; }
 .kit__nom { font-size: 18px; -unity-font: var(--police-forte); }
 .kit__detail { font-size: 14px; color: var(--texte-doux); white-space: normal; }

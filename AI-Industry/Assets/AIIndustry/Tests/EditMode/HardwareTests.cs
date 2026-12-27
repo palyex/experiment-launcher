@@ -24,10 +24,10 @@ namespace AIIndustry.Tests
         public void NewGame() => Start(5000);
 
         /// <summary>Par défaut le niveau est assez haut pour ne pas gêner les tests de montage.</summary>
-        private void Start(long euros, PlayerSave save = null, int level = 13)
+        private void Start(long euros, PlayerSave save = null, int level = 13, Premises premises = Premises.Bedroom)
         {
             _session = new GameSession(false);
-            _alice = _session.AddPlayer(Alice, Money.FromEuros(euros), new DeviceDefinition[0], save ?? new PlayerSave { moneyCents = euros * 100, experience = 60L * level * (level - 1) }, Room);
+            _alice = _session.AddPlayer(Alice, Money.FromEuros(euros), new[] { new PremisesSite(premises, new DeviceDefinition[0], Room) }, save ?? new PlayerSave { moneyCents = euros * 100, experience = 60L * level * (level - 1), premises = (int)premises });
             _session.AddPlayer(Bob, Money.FromEuros(500), new DeviceDefinition[0]);
         }
 
@@ -121,7 +121,7 @@ namespace AIIndustry.Tests
         {
             foreach (ProductKit kit in ProductKit.All)
             {
-                Start(20000);
+                Start(100000, null, 20, kit.RequiredPremises);
                 Assert.AreEqual(kit.ProductIds.Count, kit.Products.Count(), $"{kit.Name} : un produit n'existe pas.");
                 Assert.LessOrEqual(kit.ProductIds.Count + Cords.Length, PlayerHardware.ParcelSlots, "Un kit et ses câbles tiennent dans une livraison.");
                 Build(kit.ProductIds.Concat(Cords).ToArray());
@@ -459,6 +459,37 @@ namespace AIIndustry.Tests
             Assert.IsFalse(_alice.Hardware.Items.Any(item => item.Place == ItemPlace.Loose));
             Assert.LessOrEqual(_alice.Hardware.CarriedCount, PlayerHardware.ParcelSlots);
             CollectionAssert.AllItemsAreUnique(_alice.Hardware.Items.Where(item => item.Place == ItemPlace.Parcel).Select(item => item.ParcelSlot));
+        }
+
+        /// <summary>Un déménagement doit toujours donner accès à du matériel plus puissant.</summary>
+        [Test]
+        public void Chaque_local_debloque_de_meilleures_pieces()
+        {
+            int Best(Premises premises) => ProductCatalog.All.Where(product => product.Category == ComponentCategory.GraphicsCard && product.RequiredPremises == premises).Max(product => product.Compute);
+            foreach (Premises premises in new[] { Premises.Garage, Premises.Warehouse, Premises.DataCenter })
+            {
+                Assert.Greater(Best(premises), Best(premises - 1), premises.ToString());
+                Assert.GreaterOrEqual(ProductCatalog.All.Count(product => product.RequiredPremises == premises), 5, premises.ToString());
+            }
+        }
+
+        /// <summary>Aucune pièce n'est un piège : chacune trouve une machine qui l'accepte et qui démarre.</summary>
+        [Test]
+        public void Chaque_piece_trouve_une_machine_qui_lui_convient()
+        {
+            ProductDefinition[] Of(ComponentCategory category) => ProductCatalog.All.Where(product => product.Category == category).ToArray();
+            foreach (ProductDefinition board in Of(ComponentCategory.Motherboard))
+            {
+                Assert.IsTrue(Of(ComponentCategory.Processor).Any(product => product.Socket == board.Socket), board.Id);
+                Assert.IsTrue(Of(ComponentCategory.Memory).Any(product => product.MemoryType == board.MemoryType), board.Id);
+            }
+            foreach (ProductDefinition processor in Of(ComponentCategory.Processor))
+                Assert.IsTrue(Of(ComponentCategory.Cooler).Any(product => product.Capacity >= processor.WattsUsed && product.RequiredLevel <= processor.RequiredLevel && product.RequiredPremises <= processor.RequiredPremises), processor.Id);
+            foreach (ProductDefinition card in Of(ComponentCategory.GraphicsCard))
+            {
+                Assert.IsTrue(Of(ComponentCategory.Case).Any(product => product.LengthMm >= card.LengthMm && product.RequiredLevel <= card.RequiredLevel), card.Id);
+                Assert.IsTrue(Of(ComponentCategory.PowerSupply).Any(product => product.Capacity >= card.WattsUsed + 125 + ProductCatalog.BaseWatts && product.RequiredLevel <= card.RequiredLevel && product.RequiredPremises <= card.RequiredPremises), card.Id);
+            }
         }
 
         [Test]

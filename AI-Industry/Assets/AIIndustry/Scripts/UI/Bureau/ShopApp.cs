@@ -26,7 +26,15 @@ namespace AIIndustry.UI
         private Label _shortage;
         private Button _order;
         private bool _isOrdering;
+        private Filter _filter;
         private string _state;
+
+        private enum Filter
+        {
+            All,
+            Unlocked,
+            Compatible
+        }
 
         public override string Id => "boutique";
         public override string Title => "Vis & Puces";
@@ -130,7 +138,7 @@ namespace AIIndustry.UI
         private void ShowHome()
         {
             _page.Clear();
-            ProductKit[] kits = ProductKit.All.Where(kit => kit.RequiredLevel <= Profile.Progress.Level).ToArray();
+            ProductKit[] kits = ProductKit.All.Where(kit => LockText(kit) == null).ToArray();
             ProductKit best = !Profile.Hardware.HasBuiltComputer ? kits[0] : kits.LastOrDefault(kit => kit.Price <= Profile.Wallet.Balance) ?? kits[0];
 
             VisualElement banner = _page.Box("vitrine");
@@ -148,16 +156,16 @@ namespace AIIndustry.UI
             VisualElement row = _page.Box("kits");
             foreach (ProductKit kit in ProductKit.All)
             {
-                bool locked = kit.RequiredLevel > Profile.Progress.Level;
+                string locked = LockText(kit);
                 VisualElement card = row.Box("kit");
-                card.EnableInClassList("kit--verrouille", locked);
+                card.EnableInClassList("kit--verrouille", locked != null);
                 card.Photo(Context.Art, kit.Products.First(product => product.Category == ComponentCategory.Case), "kit__photo");
                 card.Text(kit.Name, "kit__nom");
                 card.Text(kit.Pitch, "kit__detail");
                 card.Text($"{HardwareTexts.Compute(kit.Products.Sum(product => product.Compute))}, {kit.ProductIds.Count} pièces", "kit__detail");
                 VisualElement foot = card.Box("kit__pied");
                 foot.Text(kit.Price.ToString(), "prix");
-                if (locked) Lock(foot, $"Niveau {kit.RequiredLevel}");
+                if (locked != null) Lock(foot, locked);
                 else foot.IconButton("plus", null, "rond", () => AddKit(kit)).Named($"kit-{kit.Id}");
             }
 
@@ -172,8 +180,26 @@ namespace AIIndustry.UI
             ProductDefinition[] products = ProductCatalog.All.Where(product => product.Category == category).OrderBy(product => product.Price.Cents).ToArray();
             VisualElement title = _page.Box("boutique__titre-page");
             title.Text(HardwareTexts.Name(category), "boutique__grand-titre");
-            title.Text($"{products.Length} modèles", "boutique__sous-titre");
-            ShowGrid(products);
+            ProductDefinition[] shown = products.Where(IsShown).ToArray();
+            title.Text(shown.Length == products.Length ? $"{products.Length} modèles" : $"{shown.Length} sur {products.Length} modèles", "boutique__sous-titre");
+            VisualElement filters = title.Box("filtres");
+            AddFilter(filters, Filter.All, "Tout");
+            AddFilter(filters, Filter.Unlocked, "Débloqués");
+            if (Profile.Hardware.Current != null) AddFilter(filters, Filter.Compatible, "Pour mon PC");
+            if (shown.Length == 0) _page.Text("Rien ne correspond pour l'instant. Choisissez « Tout » pour voir ce qui vous attend.", "boutique__vide");
+            ShowGrid(shown);
+        }
+
+        private bool IsShown(ProductDefinition product) => _filter == Filter.All || LockText(product) == null && (_filter == Filter.Unlocked || ConflictText(product) == null);
+
+        private void AddFilter(VisualElement parent, Filter filter, string text)
+        {
+            Button button = parent.Button(text, "filtre", () =>
+            {
+                _filter = filter;
+                _show();
+            }).Named($"filtre-{filter}");
+            button.EnableInClassList("filtre--actif", _filter == filter);
         }
 
         private void ShowResults()
@@ -269,6 +295,9 @@ namespace AIIndustry.UI
                 default: return null;
             }
         }
+
+        private string LockText(ProductKit kit) => Profile.Progress.Premises < kit.RequiredPremises ? HardwareTexts.Name(kit.RequiredPremises)
+            : Profile.Progress.Level < kit.RequiredLevel ? $"Niveau {kit.RequiredLevel}" : null;
 
         /// <summary>Prévient avant l'achat si la pièce ne va pas avec ce qui est déjà monté.</summary>
         private string ConflictText(ProductDefinition product)

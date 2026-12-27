@@ -2,10 +2,11 @@
 
 Simulateur 3D de construction informatique et de développement d'IA. Unity 6.3 LTS (`6000.3.10f1`), C#, URP.
 
-**État : version 0.6.0. Quatre locaux, plusieurs PC, câbles à tirer soi-même. Prochaine étape : de nouveaux composants bien plus réalistes.**
+**État : version 0.7.0. 129 articles en boutique, des boîtiers très différents, une chambre détaillée. Prochaine étape : l'extérieur refait, la météo et le cycle jour et nuit.**
 
 ![Un PC haut de gamme en marche](Docs/captures/titan.jpg)
 
+- [Guide de la version 0.7.0](Docs/PHASE-7.md) : les nouvelles pièces, le refroidissement liquide, la chambre refaite
 - [Guide de la version 0.6.0](Docs/PHASE-6.md) : brancher ses câbles, déplacer ses PC, déménager, appeler l'électricien
 - [Guide de la version 0.5.0](Docs/PHASE-5.md) : monter son PC par terre, le brancher, jeter ses cartons, améliorer son IA
 - [Guide de la Phase 4](Docs/PHASE-4.md) : le tableau électrique, l'application Énergie, garder son PC au frais

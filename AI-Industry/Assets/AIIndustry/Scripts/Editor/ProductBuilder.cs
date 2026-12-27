@@ -34,6 +34,10 @@ namespace AIIndustry.Editor
                 _materials[entry.nom] =
                     entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
                     : entry.nom == "Verre" ? art.Transparent(name, new Color32(120, 140, 156, 46), 0.94f, true)
+                    // Dans les modèles, une texture se répète tous les 10 cm : on l'étire à sa vraie taille.
+                    : entry.nom.StartsWith("Toile") || entry.nom == "Tissu" ? art.Lit(name, color, 0.05f, texture: "Tissu", normalMap: "Tissu_Normales", normalScale: 0.6f, tiling: 0.4f)
+                    : entry.nom == "Chene" || entry.nom.StartsWith("Bois") ? art.Lit(name, Color.Lerp(color, Color.white, 0.35f), entry.lisse, texture: "Bois", tiling: 0.16f)
+                    : entry.nom.StartsWith("Feuille") ? art.Lit(name, color, entry.lisse, doubleSided: true)
                     : entry.nom == "AluBrosse" ? art.Lit(name, color, entry.lisse, entry.metal, entry.nom)
                     : entry.nom.StartsWith("Circuit") ? art.Lit(name, Color.white, entry.lisse, texture: entry.nom)
                     : art.Lit(name, color, entry.lisse, entry.metal);
@@ -47,9 +51,8 @@ namespace AIIndustry.Editor
         {
             AssetDatabase.DeleteAsset(Prefabs);
             AssetDatabase.CreateFolder(ArtLibrary.Root + "/Prefabs", "Produits");
-            // Les gaines de câbles n'ont pas de modèle : elles colorent les câbles de la machine.
             library.Set("photos", AssetDatabase.FindAssets("t:Texture2D", new[] { ArtLibrary.Root + "/UI/Images/Produits" }).Select(guid => (Object)AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guid))).ToArray());
-            return library.Set("models", ProductCatalog.All.Where(product => product.Category != ComponentCategory.Cables).Select(product => (Object)Build(product.Id, product.Category == ComponentCategory.Case)).ToArray());
+            return library.Set("models", ProductCatalog.All.Select(product => (Object)Build(product.Id, product.Category == ComponentCategory.Case)).ToArray());
         }
 
         /// <summary>Modèle placé directement dans le décor : ventilateur, climatiseur, tableau électrique, fiches des câbles.</summary>
