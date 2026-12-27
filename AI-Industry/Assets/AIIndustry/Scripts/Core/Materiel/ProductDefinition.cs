@@ -1,0 +1,56 @@
+namespace AIIndustry.Core
+{
+    public enum ComponentCategory
+    {
+        Case = 0,
+        Motherboard,
+        Processor,
+        Cooler,
+        Memory,
+        Storage,
+        PowerSupply,
+        GraphicsCard
+    }
+
+    /// <summary>Taille d'une carte mère : une grande ne rentre pas dans un boîtier compact.</summary>
+    public enum BoardFormat
+    {
+        Compact = 1,
+        Standard = 2
+    }
+
+    /// <summary>
+    /// Fiche d'un produit de la boutique. Seules les valeurs utiles à sa catégorie sont remplies.
+    /// </summary>
+    public sealed class ProductDefinition
+    {
+        public string Id { get; internal set; }
+        public string Name { get; internal set; }
+        public ComponentCategory Category { get; internal set; }
+        public Money Price { get; internal set; }
+
+        /// <summary>Support du processeur : carte mère et processeur doivent avoir le même.</summary>
+        public string Socket { get; internal set; }
+
+        /// <summary>Génération de mémoire : carte mère et mémoire doivent avoir la même.</summary>
+        public string MemoryType { get; internal set; }
+
+        /// <summary>Carte mère : sa taille. Boîtier : la plus grande qu'il accepte.</summary>
+        public BoardFormat Format { get; internal set; }
+
+        /// <summary>Carte graphique : sa longueur. Boîtier : la place disponible.</summary>
+        public int LengthMm { get; internal set; }
+
+        /// <summary>Consommation, en watts.</summary>
+        public int WattsUsed { get; internal set; }
+
+        /// <summary>Alimentation : watts fournis. Refroidisseur : watts de chaleur évacués.</summary>
+        public int Capacity { get; internal set; }
+
+        /// <summary>Mémoire ou stockage, en Go.</summary>
+        public int Gigabytes { get; internal set; }
+
+        /// <summary>Processeur capable d'afficher une image sans carte graphique.</summary>
+        public bool HasGraphics { get; internal set; }
+    }
+}

@@ -42,6 +42,13 @@ namespace AIIndustry.Core
             return CommandResult.Accepted;
         }
 
+        /// <summary>Reprend le solde d'une sauvegarde, sans l'annoncer comme un gain.</summary>
+        internal void Restore(Money balance)
+        {
+            _history.Clear();
+            Balance = balance.IsNegative ? Money.Zero : balance;
+        }
+
         private void Apply(Money amount, TransactionReason reason)
         {
             Balance += amount;

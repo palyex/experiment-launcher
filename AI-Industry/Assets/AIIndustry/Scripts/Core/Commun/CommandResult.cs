@@ -9,7 +9,40 @@ namespace AIIndustry.Core
         NotAllowed,
         NoPower,
         NotEnoughMoney,
-        InvalidAmount
+        InvalidAmount,
+
+        // Achats et transport
+        UnknownProduct,
+        UnknownItem,
+        TooManyParcels,
+        HandsFull,
+        HandsEmpty,
+        StorageFull,
+
+        // Montage impossible
+        ComputerRunning,
+        SlotTaken,
+        BlockedByAnotherPart,
+        MotherboardTooLarge,
+        WrongSocket,
+        WrongMemory,
+        CardTooLong,
+        NothingToConnect,
+
+        // Pièce manquante : pour monter la suivante ou pour démarrer
+        MissingCase,
+        MissingMotherboard,
+        MissingProcessor,
+        MissingCooler,
+        MissingMemory,
+        MissingStorage,
+        MissingPowerSupply,
+
+        // La machine est complète mais refuse de démarrer
+        NoDisplay,
+        CoolerTooWeak,
+        PowerSupplyTooWeak,
+        CableMissing
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

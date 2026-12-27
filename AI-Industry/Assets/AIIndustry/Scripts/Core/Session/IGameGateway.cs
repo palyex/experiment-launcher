@@ -11,6 +11,7 @@ namespace AIIndustry.Core
     {
         event Action<MoneyChanged> MoneyChanged;
         event Action<DeviceChanged> DeviceChanged;
+        event Action<HardwareChanged> HardwareChanged;
         event Action<RejectionReason> CommandRejected;
 
         PlayerId LocalPlayer { get; }

@@ -4,7 +4,9 @@ namespace AIIndustry.Core
     public enum TransactionReason
     {
         StartingCapital = 0,
-        Debug = 1
+        Debug = 1,
+        Purchase = 2,
+        Refund = 3
     }
 
     /// <summary>Un mouvement d'argent, avec le solde qui en résulte.</summary>

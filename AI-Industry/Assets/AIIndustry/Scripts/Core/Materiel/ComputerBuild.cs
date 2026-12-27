@@ -1,0 +1,184 @@
+using System.Collections.Generic;
+
+namespace AIIndustry.Core
+{
+    public enum CableKind
+    {
+        Motherboard = 0,
+        Processor,
+        GraphicsCard
+    }
+
+    public interface IReadOnlyComputerBuild
+    {
+        bool IsRunning { get; }
+
+        /// <summary>Composant monté à cette place, ou null.</summary>
+        IReadOnlyHardwareItem Installed(ComponentCategory category);
+        bool IsConnected(CableKind cable);
+
+        /// <summary>Prochain câble à brancher, ou null s'il n'y a rien à brancher pour l'instant.</summary>
+        CableKind? NextCable { get; }
+
+        /// <summary>Tout ce qui empêche la machine de démarrer, dans l'ordre où le joueur peut le régler.</summary>
+        IReadOnlyList<RejectionReason> FindFaults();
+
+        int WattsUsed { get; }
+
+        /// <summary>Dit si ce produit peut être monté maintenant.</summary>
+        CommandResult CanInstall(ProductDefinition product);
+    }
+
+    /// <summary>
+    /// La machine posée sur l'établi : ce qui est monté, ce qui est branché, et les règles de compatibilité.
+    /// </summary>
+    public sealed class ComputerBuild : IReadOnlyComputerBuild
+    {
+        /// <summary>Ordre dans lequel les pièces se montent ; se démonte dans l'ordre inverse.</summary>
+        internal static readonly ComponentCategory[] BuildOrder =
+        {
+            ComponentCategory.Case, ComponentCategory.PowerSupply, ComponentCategory.Motherboard, ComponentCategory.Processor,
+            ComponentCategory.Cooler, ComponentCategory.Memory, ComponentCategory.Storage, ComponentCategory.GraphicsCard
+        };
+
+        private readonly Dictionary<ComponentCategory, HardwareItem> _parts = new Dictionary<ComponentCategory, HardwareItem>();
+        private readonly HashSet<CableKind> _cables = new HashSet<CableKind>();
+
+        public bool IsRunning { get; private set; }
+
+        public IReadOnlyHardwareItem Installed(ComponentCategory category) => Part(category);
+
+        public bool IsConnected(CableKind cable) => _cables.Contains(cable);
+
+        public CableKind? NextCable
+        {
+            get
+            {
+                if (!Has(ComponentCategory.PowerSupply)) return null;
+                foreach (CableKind cable in new[] { CableKind.Motherboard, CableKind.Processor, CableKind.GraphicsCard })
+                    if (IsNeeded(cable) && !_cables.Contains(cable)) return cable;
+                return null;
+            }
+        }
+
+        public int WattsUsed
+        {
+            get
+            {
+                int watts = ProductCatalog.BaseWatts;
+                foreach (HardwareItem part in _parts.Values) watts += part.Product.WattsUsed;
+                return watts;
+            }
+        }
+
+        public CommandResult CanInstall(ProductDefinition product)
+        {
+            if (IsRunning) return Rejected(RejectionReason.ComputerRunning);
+            if (Has(product.Category)) return Rejected(RejectionReason.SlotTaken);
+            if (product.Category != ComponentCategory.Case && !Has(ComponentCategory.Case)) return Rejected(RejectionReason.MissingCase);
+
+            ProductDefinition box = Part(ComponentCategory.Case)?.Product;
+            ProductDefinition board = Part(ComponentCategory.Motherboard)?.Product;
+            switch (product.Category)
+            {
+                case ComponentCategory.Motherboard:
+                    return product.Format > box.Format ? Rejected(RejectionReason.MotherboardTooLarge) : CommandResult.Accepted;
+                case ComponentCategory.Processor:
+                    if (board == null) return Rejected(RejectionReason.MissingMotherboard);
+                    return product.Socket != board.Socket ? Rejected(RejectionReason.WrongSocket) : CommandResult.Accepted;
+                case ComponentCategory.Cooler:
+                    return Has(ComponentCategory.Processor) ? CommandResult.Accepted : Rejected(RejectionReason.MissingProcessor);
+                case ComponentCategory.Memory:
+                    if (board == null) return Rejected(RejectionReason.MissingMotherboard);
+                    return product.MemoryType != board.MemoryType ? Rejected(RejectionReason.WrongMemory) : CommandResult.Accepted;
+                case ComponentCategory.GraphicsCard:
+                    if (board == null) return Rejected(RejectionReason.MissingMotherboard);
+                    return product.LengthMm > box.LengthMm ? Rejected(RejectionReason.CardTooLong) : CommandResult.Accepted;
+                default:
+                    return CommandResult.Accepted;
+            }
+        }
+
+        public IReadOnlyList<RejectionReason> FindFaults()
+        {
+            var faults = new List<RejectionReason>();
+            void Need(ComponentCategory category, RejectionReason reason)
+            {
+                if (!Has(category)) faults.Add(reason);
+            }
+
+            Need(ComponentCategory.Case, RejectionReason.MissingCase);
+            Need(ComponentCategory.Motherboard, RejectionReason.MissingMotherboard);
+            Need(ComponentCategory.Processor, RejectionReason.MissingProcessor);
+            Need(ComponentCategory.Cooler, RejectionReason.MissingCooler);
+            Need(ComponentCategory.Memory, RejectionReason.MissingMemory);
+            Need(ComponentCategory.Storage, RejectionReason.MissingStorage);
+            Need(ComponentCategory.PowerSupply, RejectionReason.MissingPowerSupply);
+
+            ProductDefinition processor = Part(ComponentCategory.Processor)?.Product;
+            if (processor != null)
+            {
+                if (!processor.HasGraphics && !Has(ComponentCategory.GraphicsCard)) faults.Add(RejectionReason.NoDisplay);
+                if (Has(ComponentCategory.Cooler) && Part(ComponentCategory.Cooler).Product.Capacity < processor.WattsUsed) faults.Add(RejectionReason.CoolerTooWeak);
+            }
+            if (Has(ComponentCategory.PowerSupply) && Part(ComponentCategory.PowerSupply).Product.Capacity < WattsUsed) faults.Add(RejectionReason.PowerSupplyTooWeak);
+            if (NextCable != null) faults.Add(RejectionReason.CableMissing);
+            return faults;
+        }
+
+        internal CommandResult Install(HardwareItem item)
+        {
+            CommandResult result = CanInstall(item.Product);
+            if (!result.IsAccepted) return result;
+            _parts.Add(item.Product.Category, item);
+            item.Place = ItemPlace.Installed;
+            return result;
+        }
+
+        /// <summary>Retire une pièce, sauf si une autre est montée dessus. Les câbles qui y tenaient se débranchent.</summary>
+        internal CommandResult Remove(ComponentCategory category, out HardwareItem item)
+        {
+            item = Part(category);
+            if (item == null) return Rejected(RejectionReason.UnknownItem);
+            if (IsRunning) return Rejected(RejectionReason.ComputerRunning);
+
+            bool blocked = category == ComponentCategory.Case && _parts.Count > 1
+                || category == ComponentCategory.Processor && Has(ComponentCategory.Cooler)
+                || category == ComponentCategory.Motherboard && (Has(ComponentCategory.Processor) || Has(ComponentCategory.Memory) || Has(ComponentCategory.GraphicsCard));
+            if (blocked) return Rejected(RejectionReason.BlockedByAnotherPart);
+
+            _parts.Remove(category);
+            if (!Has(ComponentCategory.PowerSupply)) _cables.Clear();
+            _cables.RemoveWhere(cable => !IsNeeded(cable));
+            return CommandResult.Accepted;
+        }
+
+        internal CommandResult ConnectNextCable()
+        {
+            if (IsRunning) return Rejected(RejectionReason.ComputerRunning);
+            CableKind? next = NextCable;
+            if (next == null) return Rejected(RejectionReason.NothingToConnect);
+            _cables.Add(next.Value);
+            return CommandResult.Accepted;
+        }
+
+        internal CommandResult Toggle()
+        {
+            if (!IsRunning)
+            {
+                IReadOnlyList<RejectionReason> faults = FindFaults();
+                if (faults.Count > 0) return Rejected(faults[0]);
+            }
+            IsRunning = !IsRunning;
+            return CommandResult.Accepted;
+        }
+
+        private bool IsNeeded(CableKind cable) => cable == CableKind.GraphicsCard
+            ? Has(ComponentCategory.GraphicsCard)
+            : Has(ComponentCategory.Motherboard);
+
+        private bool Has(ComponentCategory category) => _parts.ContainsKey(category);
+        private HardwareItem Part(ComponentCategory category) => _parts.TryGetValue(category, out HardwareItem item) ? item : null;
+        private static CommandResult Rejected(RejectionReason reason) => CommandResult.Rejected(reason);
+    }
+}

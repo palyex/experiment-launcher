@@ -15,21 +15,32 @@ namespace AIIndustry.Core
 
         public event Action<MoneyChanged> MoneyChanged;
         public event Action<DeviceChanged> DeviceChanged;
+        public event Action<HardwareChanged> HardwareChanged;
 
         public bool AllowDebugCommands { get; }
 
-        public PlayerProfile AddPlayer(PlayerId id, Money startingMoney, IEnumerable<DeviceDefinition> devices)
+        /// <param name="save">Progression à reprendre, ou null pour une nouvelle partie.</param>
+        public PlayerProfile AddPlayer(PlayerId id, Money startingMoney, IEnumerable<DeviceDefinition> devices, PlayerSave save = null)
         {
             if (_players.ContainsKey(id)) throw new InvalidOperationException($"{id} est déjà dans la partie.");
 
             var profile = new PlayerProfile(id, devices);
-            if (startingMoney.IsPositive) profile.Wallet.Credit(startingMoney, TransactionReason.StartingCapital);
+            if (save != null) profile.Restore(save);
+            else if (startingMoney.IsPositive) profile.Wallet.Credit(startingMoney, TransactionReason.StartingCapital);
             _players.Add(id, profile);
 
             // Abonnement après le capital de départ : ce n'est pas un gain à annoncer.
             profile.Wallet.Changed += transaction => MoneyChanged?.Invoke(new MoneyChanged(id, transaction));
             profile.Space.DeviceChanged += (deviceId, state) => DeviceChanged?.Invoke(new DeviceChanged(id, deviceId, state));
+            profile.Hardware.Changed += (change, item) => HardwareChanged?.Invoke(new HardwareChanged(id, change, item));
             return profile;
+        }
+
+        /// <summary>Fait passer le temps de la partie : livraisons aujourd'hui, factures et entraînements ensuite.</summary>
+        public void Advance(double seconds)
+        {
+            if (seconds <= 0) return;
+            foreach (PlayerProfile profile in _players.Values) profile.Hardware.Advance(seconds);
         }
 
         public bool TryGetPlayer(PlayerId id, out PlayerProfile profile) => _players.TryGetValue(id, out profile);

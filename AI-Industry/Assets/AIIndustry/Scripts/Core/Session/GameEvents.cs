@@ -25,4 +25,20 @@ namespace AIIndustry.Core
         public string DeviceId { get; }
         public DeviceState State { get; }
     }
+
+    public readonly struct HardwareChanged
+    {
+        public HardwareChanged(PlayerId owner, HardwareChange change, IReadOnlyHardwareItem item)
+        {
+            Owner = owner;
+            Change = change;
+            Item = item;
+        }
+
+        public PlayerId Owner { get; }
+        public HardwareChange Change { get; }
+
+        /// <summary>Objet concerné, ou null (câble, mise en marche).</summary>
+        public IReadOnlyHardwareItem Item { get; }
+    }
 }

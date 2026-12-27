@@ -16,10 +16,12 @@ namespace AIIndustry.Core
             LocalPlayer = localPlayer;
             _session.MoneyChanged += change => MoneyChanged?.Invoke(change);
             _session.DeviceChanged += change => DeviceChanged?.Invoke(change);
+            _session.HardwareChanged += change => HardwareChanged?.Invoke(change);
         }
 
         public event Action<MoneyChanged> MoneyChanged;
         public event Action<DeviceChanged> DeviceChanged;
+        public event Action<HardwareChanged> HardwareChanged;
         public event Action<RejectionReason> CommandRejected;
 
         public PlayerId LocalPlayer { get; }

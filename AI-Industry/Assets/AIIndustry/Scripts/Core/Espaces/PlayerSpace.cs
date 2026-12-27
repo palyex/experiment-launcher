@@ -80,6 +80,22 @@ namespace AIIndustry.Core
             return CommandResult.Accepted;
         }
 
+        internal List<DeviceSave> CreateSave()
+        {
+            var save = new List<DeviceSave>();
+            foreach (KeyValuePair<string, Device> pair in _devices) save.Add(new DeviceSave { id = pair.Key, isOn = pair.Value.IsOn });
+            return save;
+        }
+
+        internal void Restore(List<DeviceSave> save)
+        {
+            if (save == null) return;
+            foreach (DeviceSave entry in save)
+                if (entry?.id != null && _devices.TryGetValue(entry.id, out Device device)) device.IsOn = entry.isOn;
+            ShutDownUnpowered();
+            foreach (Device device in _devices.Values) device.LastPublished = device.State;
+        }
+
         private void ShutDownUnpowered()
         {
             // Éteindre un appareil peut en priver d'autres de courant : on recommence jusqu'à stabilité.
