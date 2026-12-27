@@ -28,12 +28,18 @@ namespace AIIndustry.Editor
             (ComponentCategory.GraphicsCard, ComponentCategory.Motherboard)
         };
 
+        private const int Ports = 8;
+        private const float PortGap = 0.0178f;
+
         private readonly ProductBuilder _products;
         private readonly ProductModelLibrary _models;
         private readonly Material _steel, _hologram, _reachable, _tooFar;
 
         /// <summary>Prefab du carton de livraison.</summary>
         public CartonView Carton { get; }
+
+        /// <summary>Prefab d'un PC à monter.</summary>
+        private MachineView Machine { get; }
 
         public HardwareBuilder(ArtLibrary art, ProductBuilder products, ProductModelLibrary models) : base(art)
         {
@@ -44,12 +50,17 @@ namespace AIIndustry.Editor
             _reachable = art.Emissive("Prise_A_Portee", new Color32(84, 236, 150, 255), 2.4f);
             _tooFar = art.Emissive("Prise_Trop_Loin", new Color32(255, 78, 58, 255), 2.4f);
             Carton = BuildCarton();
+            Machine = BuildMachine();
         }
 
         // ---------- PC du joueur ----------
 
-        public void BuildMachine(GameObject machine)
+        /// <summary>Endroit où apparaissent les PC du joueur, copies du prefab.</summary>
+        public void BuildMachines(GameObject parent) => parent.AddComponent<MachinesView>().Set("displayName", "PC").Set("prefab", Machine);
+
+        private MachineView BuildMachine()
         {
+            var machine = new GameObject("PC");
             GameObject place = Group(machine, "Place"), chassis = Group(place, "Chassis");
             GameObject screw = BuildScrew(chassis);
             var slots = new Dictionary<ComponentCategory, PartSlot>();
@@ -73,46 +84,53 @@ namespace AIIndustry.Editor
                 .Set("powerCord", WallCord(machine, "Cordon_Secteur", "fiche-appareil", "fiche-secteur", 0.0038f)).Set("powerSleeve", _products.Material("CableNoir"))
                 .Set("networkCord", WallCord(machine, "Cordon_Internet", "fiche-reseau", "fiche-reseau", 0.0029f)).Set("networkSleeve", _products.Material("CableBleu"))
                 .Set("fan", Loop(chassis, "Souffle", "BoucleVentilateur", 0.11f, 2.5f, 0.5f, 0.5f, 5f));
-            SetSleeves(view, ("", "Noir"), ("cables-blancs", "Blanc"), ("cables-corail", "Corail"), ("cables-bleus", "Bleu"), ("cables-or", "Or"));
+            SetSleeves(view, ("", "Noir"), ("cables-blancs", "Blanc"), ("cables-corail", "Corail"), ("cables-bleus", "Bleu"), ("cables-or", "Or"),
+                ("cordon-corail-3", "CableCorail"), ("cordon-blanc-5", "CableBlanc"), ("reseau-blanc-5", "CableBlanc"), ("reseau-violet-10", "CableViolet"));
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(machine, ArtLibrary.Root + "/Prefabs/PC.prefab");
+            Object.DestroyImmediate(machine);
+            return prefab.GetComponent<MachineView>();
         }
 
         /// <summary>Câble entre le PC et le mur, avec une vraie fiche à chaque bout.</summary>
-        private PowerCable WallCord(GameObject machine, string name, string start, string end, float radius)
+        private CordView WallCord(GameObject machine, string name, string start, string end, float radius)
         {
             PowerCable cable = PowerCable(machine, name, 1, Vector3.up, Vector3.one * 0.01f);
-            return cable.Set("strandRadius", radius).Set("startPlug", _products.Place(start, cable.gameObject).transform).Set("endPlug", _products.Place(end, cable.gameObject).transform);
+            cable.Set("strandRadius", radius).Set("startPlug", _products.Place(start, cable.gameObject).transform).Set("endPlug", _products.Place(end, cable.gameObject).transform);
+            return cable.gameObject.AddComponent<CordView>().Set("radius", radius);
         }
 
         // ---------- Prises ----------
 
         /// <summary>Rend une prise murale utilisable : la plaque est au point (0, 0, 0) et regarde vers -Z.</summary>
-        public void MakeSocket(GameObject socket, string id)
+        public void MakeSocket(GameObject socket, string id, int extraRank)
         {
             GameObject plug = Group(socket, "Point_Fiche", new Vector3(0f, 0f, -0.0105f));
             Collider(socket, new Vector3(0.16f, 0.16f, 0.05f), new Vector3(0f, 0f, -0.02f));
             Marker(socket, id, SocketKind.Power, plug.transform, new Vector3(0f, 0f, -0.011f), 0.062f);
+            socket.GetComponent<SocketView>().Set("extraRank", extraRank);
         }
 
-        /// <summary>Box internet fixée au mur. Son port est dessous, là où arrive le câble bleu.</summary>
-        public void BuildInternetBox(GameObject box)
+        /// <summary>Box internet ou répétiteur, au mur. Ses huit ports sont dessous, un par PC.</summary>
+        public void BuildInternetBox(GameObject box, string id)
         {
             Part(box, "Coque", Soft("Box_Coque", new Vector3(0.23f, 0.17f, 0.04f), 0.018f), new Vector3(0f, 0f, -0.024f), _products.Material("Blanc"));
             Part(box, "Bandeau", Blocks("Box_Bandeau", 0.001f, new Block(new Vector3(0.19f, 0.003f, 0.002f), new Vector3(0f, -0.045f, -0.0445f))), Vector3.zero, _products.Material("Gris"));
             Material on = _art.Emissive("Box_Voyant", new Color32(110, 190, 255, 255), 2.6f);
             for (int i = 0; i < 4; i++) Box(box, "Voyant_" + (i + 1), new Vector3(0.008f, 0.003f, 0.002f), new Vector3(-0.082f + i * 0.018f, -0.058f, -0.0445f), on, 0f);
-            Part(box, "Port", Blocks("Box_Port", 0.001f, new Block(new Vector3(0.02f, 0.006f, 0.016f), new Vector3(0.05f, -0.085f, -0.024f))), Vector3.zero, _black);
-            CablePart(box, "Fibre", 0.0022f, _white, new Vector3(-0.07f, -0.08f, -0.012f), new Vector3(-0.07f, -0.2f, -0.006f), new Vector3(-0.07f, -0.54f, -0.006f), new Vector3(0.1f, -0.555f, -0.016f), new Vector3(0.55f, -0.555f, -0.016f));
-            GameObject plug = Group(box, "Point_Fiche", new Vector3(0.05f, -0.0885f, -0.024f));
+            Part(box, "Port", Blocks("Box_Port", 0.001f, Enumerable.Range(0, Ports).Select(i => new Block(new Vector3(0.0145f, 0.006f, 0.016f), new Vector3((i - (Ports - 1) / 2f) * PortGap, -0.085f, -0.024f))).ToArray()), Vector3.zero, _black);
+            CablePart(box, "Fibre", 0.0022f, _white, new Vector3(-0.1f, -0.08f, -0.012f), new Vector3(-0.1f, -0.2f, -0.006f), new Vector3(-0.1f, -0.54f, -0.006f), new Vector3(0.08f, -0.555f, -0.016f), new Vector3(0.55f, -0.555f, -0.016f));
+            GameObject plug = Group(box, "Point_Fiche", new Vector3(-(Ports - 1) / 2f * PortGap, -0.0885f, -0.024f));
             plug.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             Collider(box, new Vector3(0.26f, 0.24f, 0.06f), new Vector3(0f, -0.02f, -0.024f));
-            Marker(box, "box-internet", SocketKind.Network, plug.transform, new Vector3(0.05f, -0.092f, -0.024f), 0.024f).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            Marker(box, id, SocketKind.Network, plug.transform, new Vector3(0f, -0.092f, -0.024f), 0.03f).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            box.GetComponent<SocketView>().Set("ports", Ports).Set("portGap", PortGap);
         }
 
         /// <summary>Anneau lumineux qui apparaît quand le joueur tient le bon câble.</summary>
         private GameObject Marker(GameObject socket, string id, SocketKind kind, Transform plug, Vector3 position, float radius)
         {
             GameObject marker = Group(socket, "Repere", position);
-            Part(marker, "Anneau", Lathe("Repere_" + id, 48, new Vector2(radius, 0f), new Vector2(radius, 0.004f), new Vector2(radius + 0.007f, 0.004f), new Vector2(radius + 0.007f, 0f)), Vector3.zero, _reachable).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            Part(marker, "Anneau", Lathe(kind == SocketKind.Power ? "Repere_Prise" : "Repere_Box", 48, new Vector2(radius, 0f), new Vector2(radius, 0.004f), new Vector2(radius + 0.007f, 0.004f), new Vector2(radius + 0.007f, 0f)), Vector3.zero, _reachable).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             marker.SetActive(false);
             socket.AddComponent<SocketView>().Set("displayName", kind == SocketKind.Power ? "Prise" : "Box internet").Set("socketId", id).Set("kind", kind).Set("plugPoint", plug)
                 .Set("marker", marker.transform.GetChild(0).GetComponent<Renderer>()).Set("reachable", _reachable).Set("tooFar", _tooFar);

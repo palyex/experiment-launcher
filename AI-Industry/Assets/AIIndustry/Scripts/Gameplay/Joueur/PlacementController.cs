@@ -89,7 +89,9 @@ namespace AIIndustry.Gameplay
                     _size = models.Create(carried.Build.Installed(ComponentCategory.Case).Product, _preview.transform).Rest(!_space.Machines.Find(carried.Id).IsClosed);
                     break;
                 case HandsContent.Device:
-                    _size = Instantiate(_space.Equipment(hardware.CarriedDevice).Model, _preview.transform, false).Rest(false);
+                    EquipmentView device = _space.Equipment(hardware.CarriedDevice);
+                    _preview.transform.localScale = device.transform.localScale;
+                    _size = Vector3.Scale(Instantiate(device.Model, _preview.transform, false).Rest(false), device.transform.localScale);
                     break;
                 default:
                     ProductModel model = models.Create(hardware.Held.Product, _preview.transform);

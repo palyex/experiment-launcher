@@ -20,7 +20,16 @@ namespace AIIndustry.Tests
 
         private static T Find<T>() where T : Component => Object.FindFirstObjectByType<T>();
         private static ComputerScreenView Screen(string path) => GameObject.Find(path).GetComponent<ComputerScreenView>();
-        private MachineView Machine => Game.Space.Machine;
+        private MachineView Machine => Game.Space.Machines.All.First();
+        private IReadOnlyComputer Pc => Profile.Hardware.Computers.FirstOrDefault();
+        private IReadOnlyComputerBuild Computer => Pc?.Build;
+
+        /// <summary>Fixe au PC la pièce tenue. Un câble y laisse son autre bout en main : on le branche à la prise la plus proche.</summary>
+        private void Install()
+        {
+            Send(new InstallHeldCommand(Pc.Id));
+            if (Profile.Hardware.Hands == HandsContent.CableEnd) Send(new PlugEndCommand());
+        }
 
         /// <summary>Vise un objet, vérifie que c'est bien lui que le joueur atteint, puis l'utilise.</summary>
         private IEnumerator UseObject(Interactable target, Vector3 feet)
@@ -61,10 +70,10 @@ namespace AIIndustry.Tests
                 if (item == null) continue;
                 Send(new TakeItemCommand(item.Id));
                 if (category == ComponentCategory.Case) PutDown(Spot);
-                else Send(new InstallHeldCommand());
+                else Install();
                 Assert.AreEqual(ItemPlace.Installed, item.Place, item.Product.Name);
             }
-            for (int i = 0; i < 3; i++) if (Profile.Hardware.Computer.NextCable != null) Send(new ConnectCableCommand());
+            for (int i = 0; i < 3; i++) if (Computer.NextCable != null) Send(new ConnectCableCommand(Pc.Id));
         }
 
         private IEnumerator Until(System.Func<bool> condition, string message, int frames = 700)
@@ -139,7 +148,7 @@ namespace AIIndustry.Tests
             yield return StandAndLookAt(NearSpot, Spot);
             Assert.AreEqual(PlacementState.Valid, Game.Player.Placement.State);
             yield return Tap(Keys.eKey);
-            Assert.IsNotNull(Profile.Hardware.Computer.Installed(ComponentCategory.Case), "Posé par terre, le boîtier devient le PC à monter.");
+            Assert.IsNotNull(Computer?.Installed(ComponentCategory.Case), "Posé par terre, le boîtier devient le PC à monter.");
             yield return Frames(3);
             Assert.Less(Vector3.Dot(Machine.Slot(ComponentCategory.Case).transform.forward, Vector3.up), -0.99f, "Il est couché, ouvert vers le plafond.");
 
@@ -147,7 +156,7 @@ namespace AIIndustry.Tests
             {
                 IReadOnlyHardwareItem part = Profile.Hardware.Items.FirstOrDefault(item => item.Product.Category == category);
                 if (part == null) continue;
-                if (ComputerBuild.IsCord(category)) while (Profile.Hardware.Computer.NextCable != null)
+                if (ComputerBuild.IsCord(category)) while (Computer.NextCable != null)
                 {
                     yield return UseObject(Machine, NearSpot);
                     yield return Until(() => !Machine.IsMoving, "Le câble se branche.");
@@ -155,21 +164,29 @@ namespace AIIndustry.Tests
                 }
                 Send(new OpenBoxCommand(part.Id));
                 yield return UseObject(Machine, NearSpot);
-                Assert.IsNotNull(Profile.Hardware.Computer.Installed(category), $"{category} devrait être monté.");
+                Assert.IsNotNull(Computer.Installed(category), $"{category} devrait être monté.");
                 Assert.IsTrue(Machine.IsMoving, $"{category} arrive en mouvement.");
                 yield return Until(() => !Machine.IsMoving, "La pièce se pose.");
+                if (!ComputerBuild.IsCord(category)) continue;
+                Assert.AreEqual(HandsContent.CableEnd, Profile.Hardware.Hands, "L'autre bout du câble reste en main.");
+                bool power = category == ComponentCategory.PowerCord;
+                SocketView socket = Game.Space.Socket(power ? "prise-nord" : "box-internet");
+                yield return UseObject(socket, power ? new Vector3(-0.55f, 0f, 0.85f) : new Vector3(0.42f, 0f, -0.9f));
+                Assert.AreEqual(socket.SocketId, Computer.PluggedInto(category), "On le branche soi-même.");
+                yield return Until(() => !Machine.IsMoving, "La fiche entre dans la prise.");
+                Assert.AreEqual(SoundId.Brancher, Game.Sounds.LastPlayed);
             }
-            Assert.IsEmpty(Profile.Hardware.Computer.FindFaults());
+            Assert.IsEmpty(Computer.FindFaults());
             yield return Until(() => Machine.IsClosed, "Complet, il se referme.");
             yield return Frames(70);
             yield return UseObject(Machine, NearSpot);
-            Assert.IsTrue(Profile.Hardware.Computer.IsRunning);
+            Assert.IsTrue(Computer.IsRunning);
             Assert.Greater(Machine.Slot(ComponentCategory.Case).transform.up.y, 0.99f, "Terminé, il est debout.");
 
-            // Dès qu'il est en marche, il s'utilise comme un ordinateur.
+            // Un PC monté calcule tout seul : il n'a pas de bureau, seulement une fiche.
             yield return UseObject(Machine, NearSpot);
-            Assert.IsTrue(Has("bureau", "bureau--visible"));
-            Assert.AreEqual("Votre PC", Root.Q<Label>(className: "taches__machine").text);
+            Assert.IsFalse(Has("bureau", "bureau--visible"));
+            Assert.IsTrue(Has("fiche-pc", "fiche-pc--visible"));
         }
 
         [UnityTest]
@@ -209,12 +226,12 @@ namespace AIIndustry.Tests
             {
                 Send(new TakeItemCommand(IdOf(product)));
                 if (Product(product).Category == ComponentCategory.Case) PutDown(Spot);
-                else Send(new InstallHeldCommand());
+                else Install();
             }
             Send(new TakeItemCommand(IdOf("reseau-2")));
-            Send(new InstallHeldCommand());
+            Install();
             CollectionAssert.Contains(Notifications, "Aucune prise à portée de ce câble. Rapprochez le PC ou prenez un câble plus long.");
-            Assert.IsNull(Profile.Hardware.Computer.PluggedInto(ComponentCategory.NetworkCable));
+            Assert.IsNull(Computer.PluggedInto(ComponentCategory.NetworkCable));
         }
 
         [UnityTest]
@@ -223,12 +240,12 @@ namespace AIIndustry.Tests
             Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.Append("cordon-5").Append("reseau-5").ToArray());
             yield return ReopenGame();
             BuildFromStorage();
-            Send(new ToggleComputerCommand());
-            Assert.IsTrue(Profile.Hardware.Computer.IsRunning);
+            Send(new ToggleComputerCommand(Pc.Id));
+            Assert.IsTrue(Computer.IsRunning);
             yield return Frames(200);
             yield return StandAndLookAt(NearSpot, Machine.GetComponentInChildren<Collider>().bounds.center);
             Assert.AreSame(Machine, Game.Player.Interactor.Target);
-            yield return Tap(Keys.fKey);
+            yield return Tap(Keys.eKey);
             Assert.IsTrue(Has("fiche-pc", "fiche-pc--visible"));
             Assert.AreEqual("En marche", Text("fiche-etat"));
             Assert.IsNull(Root.Q("retirer-Memory"), "On ne démonte pas un PC allumé.");
@@ -239,17 +256,79 @@ namespace AIIndustry.Tests
             Assert.AreEqual(ComponentCategory.Memory, Profile.Hardware.Held?.Product.Category, "La pièce démontée est dans la main.");
             Assert.IsFalse(Has("fiche-pc", "fiche-pc--visible"));
             yield return Until(() => Game.Player.ViewCamera.enabled, "La vue revient au joueur.");
-            Send(new InstallHeldCommand());
+            Install();
 
             Game.Screens.Open(GameScreen.ComputerSheet);
             Click(Root.Q<Button>("fiche-deplacer"));
             Assert.AreEqual(HandsContent.Computer, Profile.Hardware.Hands);
-            Assert.IsNull(Profile.Hardware.Computer.PluggedInto(ComponentCategory.PowerCord), "Soulever le PC le débranche.");
+            Assert.IsNotNull(Computer.PluggedInto(ComponentCategory.PowerCord), "Porté tout près, il reste branché.");
             yield return Until(() => Game.Player.ViewCamera.enabled, "La vue revient au joueur.");
             PutDown(new Vector3(0.1f, 0f, 0.7f));
-            Send(new PlugComputerCommand());
-            Send(new PlugComputerCommand());
-            Assert.IsEmpty(Profile.Hardware.Computer.FindFaults());
+            Assert.IsEmpty(Computer.FindFaults());
+        }
+
+        /// <summary>Tous les points d'un câble restent au-dessus du sol du local.</summary>
+        private void AssertAboveFloor(CordView cord, string when)
+        {
+            Assert.Greater(cord.Points.Count, 0, when);
+            foreach (Vector3 point in cord.Points) Assert.Greater(point.y, Game.Space.transform.position.y, $"Un câble traverse le sol {when}.");
+        }
+
+        [UnityTest]
+        public IEnumerator Les_cables_suivent_le_PC_porte_puis_se_debranchent_trop_loin()
+        {
+            Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.Append("cordon-2").Append("reseau-10").ToArray());
+            yield return ReopenGame();
+            BuildFromStorage();
+            Send(new ToggleComputerCommand(Pc.Id));
+            yield return Frames(120);
+            CordView power = Machine.Cord(ComponentCategory.PowerCord);
+            AssertAboveFloor(power, "au repos");
+            yield return StandAndLookAt(NearSpot, Machine.GetComponentInChildren<Collider>().bounds.center);
+            Assert.AreEqual("Déplacer", Text("invite-troisieme-action"));
+            yield return Tap(Keys.rKey);
+            Assert.AreEqual(HandsContent.Computer, Profile.Hardware.Hands);
+            Assert.IsTrue(Computer.IsRunning, "On le porte sans l'arrêter.");
+            for (int step = 0; step < 6; step++)
+            {
+                yield return StandAndLookAt(new Vector3(0.2f - step * 0.12f, 0f, 0.3f), new Vector3(-0.4f, 0.4f, 1.4f));
+                yield return Frames(8);
+                AssertAboveFloor(power, "pendant le trajet");
+                Transform outlet = Machine.Slot(ComponentCategory.PowerSupply).Model.Point("Secteur");
+                Assert.Less(Vector3.Distance(outlet.position, power.Points[0]), 0.02f, "Le câble tient au PC.");
+                Assert.Less(Vector3.Distance(Game.Space.Socket("prise-nord").PlugPoint.position, power.Points[power.Points.Count - 1]), 0.02f, "Et à la prise.");
+            }
+            Assert.AreEqual("prise-nord", Computer.PluggedInto(ComponentCategory.PowerCord));
+            yield return StandAndLookAt(new Vector3(-0.9f, 0f, -1.2f), new Vector3(-0.9f, 1.2f, -5f));
+            yield return Frames(5);
+            Assert.IsNull(Computer.PluggedInto(ComponentCategory.PowerCord), "À plus de deux mètres, la fiche sort.");
+            Assert.IsNotNull(Computer.PluggedInto(ComponentCategory.NetworkCable), "Le câble de dix mètres tient.");
+            Assert.IsFalse(Computer.IsRunning);
+            CollectionAssert.Contains(Notifications, "Le câble est trop court : il est sorti de sa prise.");
+            yield return Frames(90);
+            AssertAboveFloor(power, "débranché");
+        }
+
+        [UnityTest]
+        public IEnumerator On_debranche_a_la_prise_et_on_lache_un_cable()
+        {
+            Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.Append("cordon-5").Append("reseau-5").ToArray());
+            yield return ReopenGame();
+            BuildFromStorage();
+            yield return Frames(60);
+            SocketView socket = Game.Space.Socket(Computer.PluggedInto(ComponentCategory.PowerCord));
+            yield return StandAndLookAt(new Vector3(-0.55f, 0f, 0.85f), socket.PlugPoint.position);
+            Assert.AreSame(socket, Game.Player.Interactor.Target);
+            Assert.AreEqual("Débrancher", Text("invite-action"));
+            yield return Tap(Keys.eKey);
+            Assert.AreEqual(HandsContent.CableEnd, Profile.Hardware.Hands);
+            yield return ReadGauges();
+            StringAssert.StartsWith("Câble d'alimentation, encore", Text("en-main-texte"));
+            yield return StandAndLookAt(new Vector3(-0.55f, 0f, 0.6f), new Vector3(-0.55f, 2f, -1.5f));
+            yield return Tap(Keys.eKey);
+            Assert.AreEqual(HandsContent.Empty, Profile.Hardware.Hands, "Sans prise en vue, on le lâche.");
+            yield return Frames(120);
+            AssertAboveFloor(Machine.Cord(ComponentCategory.PowerCord), "lâché");
         }
 
         /// <summary>Le modèle 3D de chaque produit doit tomber en place, dans le boîtier et sur la bonne pièce.</summary>
@@ -264,7 +343,7 @@ namespace AIIndustry.Tests
                 yield return Until(() => !Machine.IsMoving, "Tout est en place.", 2000);
                 Bounds box = BoundsOf(Machine.Slot(ComponentCategory.Case).Model);
                 box.Expand(new Vector3(0.012f, 0.012f, 0.012f));
-                foreach (ComponentCategory category in ComputerBuild.BuildOrder.Skip(1).Where(category => Profile.Hardware.Computer.Installed(category) != null && category != ComponentCategory.Cables))
+                foreach (ComponentCategory category in ComputerBuild.BuildOrder.Skip(1).Where(category => Computer.Installed(category) != null && category != ComponentCategory.Cables))
                 {
                     Bounds part = BoundsOf(Machine.Slot(category).Model);
                     Assert.IsTrue(box.Contains(part.min) && box.Contains(part.max), $"{kit.Name} : {category} dépasse du boîtier. {part.min} {part.max} hors de {box.min} {box.max}");

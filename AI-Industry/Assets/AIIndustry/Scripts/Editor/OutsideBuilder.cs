@@ -6,14 +6,14 @@ using static AIIndustry.Editor.MeshFactory;
 namespace AIIndustry.Editor
 {
     /// <summary>
-    /// Construit l'extérieur. Le terrain du joueur (murs, parking, livraisons) fait partie de son espace ;
+    /// Construit l'extérieur. Chaque local a son terrain (murs, parking, livraisons), qui fait partie de son espace ;
     /// la route et les autres terrains forment le quartier, commun à tous. Une route est-ouest passe devant
     /// les terrains : trois au nord, trois au sud, qui se font face.
     /// </summary>
     internal sealed class OutsideBuilder : SceneBuilder
     {
         private const float Ground = -0.06f, PlotWidth = 14f, PlotFront = -8.6f, RoadNear = -10.4f, RoadFar = -16.4f, RoadCenter = -13.4f;
-        private const float HouseX = 2.36f, HouseZ = 2.06f, HouseTop = 2.78f, Limit = 23f;
+        private const float Limit = 23f;
 
         private readonly Material _asphalt, _grass, _concrete, _facade, _trim, _roof, _hedge, _paint, _orange, _glass, _leaves, _bark;
 
@@ -36,50 +36,125 @@ namespace AIIndustry.Editor
             _bark = art.Lit("Ecorce", new Color32(104, 82, 64, 255), 0.05f);
         }
 
-        // ---------- Terrain du joueur ----------
+        // ---------- Terrain d'un local ----------
 
-        public void BuildPlayerPlot(GameObject space)
+        /// <summary>
+        /// Coque du bâtiment et parking, toujours visibles. Selon que le joueur y habite ou non s'ajoutent
+        /// les livraisons et les camionnettes, ou des ouvertures fermées et une pancarte.
+        /// </summary>
+        public void BuildPlot(GameObject space, GameObject occupied, GameObject vacant, BuildingPlan plan)
         {
-            GameObject house = Group(space, "Maison");
-            const float skin = 0.05f, bottom = Ground - 0.04f, height = HouseTop - bottom, midY = (HouseTop + bottom) / 2f;
-            Box(house, "Facade_Est", new Vector3(skin, height, HouseZ * 2f + skin * 2f), new Vector3(HouseX + skin / 2f, midY, 0f), _facade, 0f, true);
-            Box(house, "Facade_Ouest", new Vector3(skin, height, HouseZ * 2f + skin * 2f), new Vector3(-HouseX - skin / 2f, midY, 0f), _facade, 0f, true);
-            Cladding(house, "Facade_Nord", HouseZ + skin / 2f, skin, bottom, 0.45f, 1.4f, 0.9f, 2.15f);
-            Cladding(house, "Facade_Sud", -HouseZ - skin / 2f, skin, bottom, -0.9f, 0.86f, 0f, 2.06f);
-            Box(house, "Toit", new Vector3(5.3f, 0.16f, 4.7f), new Vector3(0f, HouseTop + 0.08f, 0f), _roof, 0.01f, true);
-            Box(house, "Bandeau", new Vector3(5.36f, 0.1f, 4.76f), new Vector3(0f, HouseTop + 0.03f, 0f), _trim, 0.008f);
+            var toFront = new Vector3(0f, 0f, -BuildingPlan.FrontWall - plan.HalfZ);
+            BuildShell(Group(space, "Batiment", toFront), plan);
+            BuildYard(Group(space, "Parking", toFront), plan);
+            BuildClosedOpenings(Group(vacant, "Ouvertures", toFront), plan);
+
+            GameObject services = Group(occupied, "Services", toFront);
+            BuildDeliveryZone(Group(services, "Livraisons", new Vector3(1.05f + plan.Shift, Ground + 0.005f, -3.9f)));
+            BuildTrash(Group(services, "Bac_A_Cartons", new Vector3(0.62f + plan.Shift, Ground + 0.005f, -2.52f)));
+            BuildVan<DeliveryVan>(Group(services, "Camionnette"), "Camionnette de livraison", "Camionnette", new Color32(236, 234, 228, 255), new Color32(232, 148, 56, 255), 1.2f + plan.Shift);
+            BuildVan<ElectricianVan>(Group(services, "Camionnette_Electricien"), "Camionnette de l'électricien", "Electricien", new Color32(38, 74, 128, 255), new Color32(250, 214, 74, 255), 6.6f + plan.Shift);
+        }
+
+        private Material FacadeOf(BuildingPlan plan)
+        {
+            switch (plan.Style)
+            {
+                case FacadeStyle.Brick: return _art.Lit("Facade_Brique", new Color32(172, 104, 80, 255), 0.06f, normalMap: "Enduit_Normales", normalScale: 0.9f, tiling: 1.2f);
+                case FacadeStyle.Steel: return _art.Lit("Facade_Bardage", new Color32(108, 128, 142, 255), 0.4f, 0.35f);
+                case FacadeStyle.Glass: return _art.Lit("Facade_Sombre", new Color32(44, 50, 60, 255), 0.45f, 0.3f);
+                default: return _facade;
+            }
+        }
+
+        private void BuildShell(GameObject house, BuildingPlan plan)
+        {
+            const float skin = 0.05f, bottom = Ground - 0.04f, front = BuildingPlan.FrontWall - BuildingPlan.Wall;
+            float halfX = plan.HalfX + BuildingPlan.Wall, back = BuildingPlan.FrontWall + plan.HalfZ * 2f + BuildingPlan.Wall, top = plan.Height + 0.28f;
+            float depth = back - front, middle = (back + front) / 2f, height = top - bottom, midY = (top + bottom) / 2f;
+            Material facade = FacadeOf(plan);
+            foreach (float side in new[] { 1f, -1f })
+                Box(house, side > 0f ? "Facade_Est" : "Facade_Ouest", new Vector3(skin, height, depth + skin * 2f), new Vector3(side * (halfX + skin / 2f), midY, middle), facade, 0f, true);
+            PiercedWall(house, "Facade_Nord", back + skin / 2f, skin, halfX, bottom, top, facade, plan.Back);
+            PiercedWall(house, "Facade_Sud", front - skin / 2f, skin, halfX, bottom, top, facade, plan.Front);
+            Box(house, "Toit", new Vector3(halfX * 2f + 0.58f, 0.16f, depth + 0.58f), new Vector3(0f, top + 0.08f, middle), _roof, 0.01f, true);
+            Box(house, "Bandeau", new Vector3(halfX * 2f + 0.64f, 0.1f, depth + 0.64f), new Vector3(0f, top + 0.03f, middle), _trim, 0.008f);
+
+            if (plan.Style == FacadeStyle.Steel || plan.Style == FacadeStyle.Glass)
+            {
+                // Nervures du bardage, sur les côtés et au-dessus des ouvertures
+                var ribs = new List<Block>();
+                float pitch = plan.Style == FacadeStyle.Steel ? 0.3f : 1.2f, relief = plan.Style == FacadeStyle.Steel ? 0.05f : 0.02f;
+                for (float z = front + pitch / 2f; z < back; z += pitch)
+                    foreach (float side in new[] { 1f, -1f }) ribs.Add(new Block(new Vector3(relief, height, relief), new Vector3(side * (halfX + skin + relief / 2f), midY, z)));
+                for (float x = -halfX + pitch / 2f; x < halfX; x += pitch)
+                {
+                    float from = bottom;
+                    foreach (Opening opening in plan.Front) if (x > opening.Left - 0.12f && x < opening.Right + 0.12f) from = Mathf.Max(from, opening.Top + 0.12f);
+                    if (top - from > 0.1f) ribs.Add(new Block(new Vector3(relief, top - from, relief), new Vector3(x, (top + from) / 2f, front - skin - relief / 2f)));
+                }
+                Part(house, "Nervures", Blocks(plan.FileName + "_Nervures", 0f, ribs.ToArray()), Vector3.zero, facade);
+                for (int i = 0; i < 3; i++)
+                {
+                    GameObject unit = Group(house, "Groupe_Froid_" + (i + 1), new Vector3((i - 1) * halfX * 0.55f, top + 0.16f, middle + 0.6f));
+                    Box(unit, "Bloc", new Vector3(1.3f, 0.75f, 0.9f), new Vector3(0f, 0.42f, 0f), _white, 0.02f);
+                    Part(unit, "Grille", Lathe("Groupe_Froid_Grille", 40, new Vector2(0f, 0.012f), new Vector2(0.34f, 0.012f), new Vector2(0.36f, 0f)), new Vector3(0f, 0.795f, 0f), _black);
+                }
+            }
+
+            float door = plan.Door.Center, outside = front - skin;
             Part(house, "Tour_Porte", Blocks("Maison_Tour_Porte", 0.004f,
-                new Block(new Vector3(0.09f, 2.16f, 0.03f), new Vector3(-0.9f - 0.475f, 1.05f, 0f)), new Block(new Vector3(0.09f, 2.16f, 0.03f), new Vector3(-0.9f + 0.475f, 1.05f, 0f)),
-                new Block(new Vector3(1.04f, 0.09f, 0.03f), new Vector3(-0.9f, 2.105f, 0f))), new Vector3(0f, 0f, -HouseZ - skin - 0.01f), _trim);
-            Box(house, "Auvent", new Vector3(1.5f, 0.06f, 0.7f), new Vector3(-0.9f, 2.3f, -HouseZ - 0.38f), _trim, 0.006f);
-            Surface(Box(house, "Seuil", new Vector3(1.2f, 0.06f, 0.5f), new Vector3(-0.9f, -0.03f, -HouseZ - 0.06f), _concrete, 0.004f, true), SoundId.PasDur);
-            Box(house, "Applique", new Vector3(0.09f, 0.18f, 0.08f), new Vector3(-0.18f, 1.95f, -HouseZ - skin - 0.04f), _black, 0.01f);
-
-            GameObject yard = Group(space, "Parking");
-            const float yardDepth = -PlotFront - HouseZ;
-            Surface(Box(yard, "Sol", new Vector3(7.2f, 0.1f, yardDepth), new Vector3(1.6f, Ground - 0.045f, PlotFront + yardDepth / 2f), _concrete, 0f, true), SoundId.PasDur);
-            var joints = new List<Block>();
-            for (int i = 1; i < 4; i++) joints.Add(new Block(new Vector3(7.2f, 0.002f, 0.015f), new Vector3(1.6f, Ground + 0.0055f, -HouseZ - i * yardDepth / 4f)));
-            Part(yard, "Joints", Blocks("Parking_Joints", 0f, joints.ToArray()), Vector3.zero, _roof);
-
-            // Une place de stationnement libre, pour plus tard
-            Part(yard, "Place", Blocks("Parking_Place", 0f,
-                new Block(new Vector3(0.1f, 0.004f, 4.6f), new Vector3(3.9f - 1.3f, 0f, 0f)), new Block(new Vector3(0.1f, 0.004f, 4.6f), new Vector3(3.9f + 1.15f, 0f, 0f))), new Vector3(0f, Ground + 0.007f, -6.1f), _paint);
-
-            BuildDeliveryZone(Group(space, "Livraisons", new Vector3(1.05f, Ground + 0.005f, -3.9f)));
-            BuildTrash(Group(space, "Bac_A_Cartons", new Vector3(0.62f, Ground + 0.005f, -2.52f)));
-            BuildVan(Group(space, "Camionnette"));
+                new Block(new Vector3(0.09f, 2.16f, 0.03f), new Vector3(-0.475f, 1.05f, 0f)), new Block(new Vector3(0.09f, 2.16f, 0.03f), new Vector3(0.475f, 1.05f, 0f)),
+                new Block(new Vector3(1.04f, 0.09f, 0.03f), new Vector3(0f, 2.105f, 0f))), new Vector3(door, 0f, outside - 0.01f), _trim);
+            Box(house, "Auvent", new Vector3(1.5f, 0.06f, 0.7f), new Vector3(door, 2.3f, outside - 0.33f), _trim, 0.006f);
+            Surface(Box(house, "Seuil", new Vector3(1.2f, 0.06f, 0.5f), new Vector3(door, -0.03f, front - 0.06f), _concrete, 0.004f, true), SoundId.PasDur);
+            Box(house, "Applique", new Vector3(0.09f, 0.18f, 0.08f), new Vector3(door + 0.72f, 1.95f, outside - 0.04f), _black, 0.01f);
+            if (!(plan.Gate is Opening gate)) return;
+            Part(house, "Tour_Portail", Blocks(plan.FileName + "_Tour_Portail", 0.004f,
+                new Block(new Vector3(0.1f, gate.Top + 0.1f, 0.03f), new Vector3(gate.Left - 0.05f, gate.Top / 2f, 0f)), new Block(new Vector3(0.1f, gate.Top + 0.1f, 0.03f), new Vector3(gate.Right + 0.05f, gate.Top / 2f, 0f)),
+                new Block(new Vector3(gate.Width + 0.2f, 0.12f, 0.03f), new Vector3(gate.Center, gate.Top + 0.06f, 0f))), new Vector3(0f, 0f, outside - 0.01f), _trim);
+            Surface(Box(house, "Seuil_Portail", new Vector3(gate.Width, 0.05f, 0.34f), new Vector3(gate.Center, -0.026f, front + 0.06f), _concrete, 0f, true), SoundId.PasDur);
         }
 
-        /// <summary>Façade percée d'une ouverture, devant un mur de la chambre.</summary>
-        private void Cladding(GameObject parent, string name, float z, float thickness, float bottom, float openX, float openWidth, float openBottom, float openTop)
+        private void BuildYard(GameObject yard, BuildingPlan plan)
         {
-            float a = openX - openWidth / 2f, b = openX + openWidth / 2f, height = HouseTop - bottom, midY = (HouseTop + bottom) / 2f;
-            Box(parent, name + "_Gauche", new Vector3(a + HouseX, height, thickness), new Vector3((a - HouseX) / 2f, midY, z), _facade, 0f, true);
-            Box(parent, name + "_Droite", new Vector3(HouseX - b, height, thickness), new Vector3((b + HouseX) / 2f, midY, z), _facade, 0f, true);
-            Box(parent, name + "_Haut", new Vector3(openWidth, HouseTop - openTop, thickness), new Vector3(openX, (HouseTop + openTop) / 2f, z), _facade, 0f, true);
-            Box(parent, name + "_Bas", new Vector3(openWidth, openBottom - bottom, thickness), new Vector3(openX, (openBottom + bottom) / 2f, z), _facade, 0f, true);
+            const float front = BuildingPlan.FrontWall - BuildingPlan.Wall, depth = front - PlotFront;
+            float left = Mathf.Min(plan.Shift - 2f, plan.Gate is Opening gate ? gate.Left - 0.4f : 10f, plan.FrontWindows.Length > 0 ? -2f : 10f), right = Mathf.Min(6.55f, plan.Shift + 5.2f), width = right - left;
+            Surface(Box(yard, "Sol", new Vector3(width, 0.1f, depth), new Vector3((left + right) / 2f, Ground - 0.045f, PlotFront + depth / 2f), _concrete, 0f, true), SoundId.PasDur);
+            var joints = new List<Block>();
+            for (int i = 1; i < 4; i++) joints.Add(new Block(new Vector3(width, 0.002f, 0.015f), new Vector3((left + right) / 2f, Ground + 0.0055f, front - i * depth / 4f)));
+            Part(yard, "Joints", Blocks(plan.FileName + "_Parking_Joints", 0f, joints.ToArray()), Vector3.zero, _roof);
+            // Place de stationnement libre, là où elle ne gêne pas les livraisons
+            float place = plan.Shift + 3.9f;
+            if (place + 1.2f < right)
+                Part(yard, "Place", Blocks("Parking_Place", 0f,
+                    new Block(new Vector3(0.1f, 0.004f, 4.6f), new Vector3(-1.3f, 0f, 0f)), new Block(new Vector3(0.1f, 0.004f, 4.6f), new Vector3(1.15f, 0f, 0f))), new Vector3(place, Ground + 0.007f, -6.1f), _paint);
         }
+
+        /// <summary>Local inoccupé : porte close, rideau baissé et vitres sombres.</summary>
+        private void BuildClosedOpenings(GameObject parent, BuildingPlan plan)
+        {
+            const float z = BuildingPlan.FrontWall - BuildingPlan.Wall / 2f;
+            GameObject door = Box(parent, "Porte", new Vector3(plan.Door.Width, plan.Door.Top, 0.06f), new Vector3(plan.Door.Center, plan.Door.Top / 2f, z), _wood, 0.004f, true);
+            string where = plan.Premises == Core.Premises.Bedroom ? "Votre ancienne chambre. Vous n'y habitez plus." : "Ce local s'achète dans l'application Immobilier, sur votre ordinateur ou votre tablette.";
+            door.AddComponent<InfoInteractable>().Set("displayName", plan.Name).Set("actionText", "Regarder").Set("message", where);
+            Part(door, "Poignee", Lathe("Poignee_Rosace", 24, new Vector2(0f, 0.014f), new Vector2(0.024f, 0.014f), new Vector2(0.026f, 0.01f), new Vector2(0.026f, 0f)), new Vector3(0.33f, 0f, -0.03f), _metal).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            if (plan.Gate is Opening gate)
+            {
+                var slats = new List<Block>();
+                for (float y = 0.0575f; y < gate.Top; y += 0.115f) slats.Add(new Block(new Vector3(gate.Width, 0.1f, 0.02f), new Vector3(0f, y, 0f)));
+                slats.Add(new Block(new Vector3(gate.Width, gate.Top, 0.008f), new Vector3(0f, gate.Top / 2f, 0.008f)));
+                GameObject curtain = Part(parent, "Portail", Blocks(plan.FileName + "_Portail_Ferme", 0.003f, slats.ToArray()), new Vector3(gate.Center, 0f, z), _art.Lit("Portail_Acier", new Color32(196, 200, 204, 255), 0.45f, 0.5f));
+                Collider(curtain, new Vector3(gate.Width, gate.Top, 0.05f), new Vector3(0f, gate.Top / 2f, 0f));
+                curtain.AddComponent<InfoInteractable>().Set("displayName", plan.Name).Set("actionText", "Regarder").Set("message", where);
+            }
+            int index = 1;
+            foreach (Opening window in plan.FrontWindows) Pane(parent, index++, window, z);
+            foreach (Opening window in plan.Back) Pane(parent, index++, window, BuildingPlan.FrontWall + plan.HalfZ * 2f + BuildingPlan.Wall / 2f);
+        }
+
+        private void Pane(GameObject parent, int index, Opening window, float z) =>
+            Box(parent, "Vitre_" + index, new Vector3(window.Width, window.Top - window.Bottom, 0.04f), new Vector3(window.Center, (window.Top + window.Bottom) / 2f, z), _glass, 0f, true);
 
         private void BuildDeliveryZone(GameObject zone)
         {
@@ -130,11 +205,11 @@ namespace AIIndustry.Editor
         }
 
         /// <summary>Camionnette tournée vers +Z local, qui roule vers l'ouest sur la voie proche des terrains nord.</summary>
-        private void BuildVan(GameObject van)
+        private void BuildVan<T>(GameObject van, string label, string paintName, Color32 bodyColor, Color32 stripeColor, float stop) where T : ServiceVan
         {
             van.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
             GameObject body = Group(van, "Vehicule");
-            Material paint = _art.Lit("Camionnette", new Color32(236, 234, 228, 255), 0.6f), stripe = _art.Lit("Camionnette_Bande", new Color32(232, 148, 56, 255), 0.5f);
+            Material paint = _art.Lit(paintName, bodyColor, 0.6f), stripe = _art.Lit(paintName + "_Bande", stripeColor, 0.5f);
             Part(body, "Carrosserie", Blocks("Camionnette_Carrosserie", 0.06f,
                 new Block(new Vector3(1.9f, 1.75f, 3.1f), new Vector3(0f, 1.26f, -0.75f)),
                 new Block(new Vector3(1.84f, 1.5f, 1.1f), new Vector3(0f, 1.13f, 1.2f)),
@@ -167,8 +242,8 @@ namespace AIIndustry.Editor
 
             LoopFader engine = Loop(van, "Moteur", "BoucleMoteur", 0.55f, 1.2f, 0.85f, 3f, 45f);
             var road = new Vector3(0f, Ground - 0.02f, -11.95f);
-            van.AddComponent<DeliveryVan>().Set("displayName", "Camionnette de livraison").Set("body", body).Set("engine", engine).Set("wheels", wheels.ToArray())
-                .Set("enter", road + Vector3.right * 48f).Set("stop", road + Vector3.right * 1.2f).Set("leave", road + Vector3.left * 48f);
+            van.AddComponent<T>().Set("displayName", label).Set("body", body).Set("engine", engine).Set("wheels", wheels.ToArray())
+                .Set("enter", road + Vector3.right * 48f).Set("stop", road + Vector3.right * stop).Set("leave", road + Vector3.left * 48f);
         }
 
         // ---------- Quartier ----------
@@ -176,6 +251,7 @@ namespace AIIndustry.Editor
         public void BuildNeighbourhood()
         {
             var root = new GameObject("Quartier");
+            BuildSun(root);
             GameObject ground = Group(root, "Sols");
             const float length = 130f;
             Surface(Box(ground, "Herbe_Nord", new Vector3(length, 0.1f, 60f), new Vector3(0f, Ground - 0.06f, PlotFront + 30f), _grass, 0f, true), SoundId.PasHerbe);
@@ -191,17 +267,11 @@ namespace AIIndustry.Editor
             for (float x = -length / 2f + 2f; x < length / 2f; x += 4.5f) dashes.Add(new Block(new Vector3(2.2f, 0.004f, 0.12f), new Vector3(x, Ground - 0.018f, RoadCenter)));
             Part(ground, "Ligne_Centrale", Blocks("Route_Ligne", 0f, dashes.ToArray()), Vector3.zero, _paint);
 
-            // Terrains voisins : les emplacements des futurs joueurs
-            Color32[] colors = { new Color32(168, 150, 128, 255), new Color32(128, 146, 150, 255), new Color32(188, 164, 132, 255), new Color32(150, 128, 118, 255), new Color32(160, 168, 154, 255) };
-            int number = 0;
-            for (int side = 0; side < 2; side++)
-                for (int column = -1; column <= 1; column++)
-                {
-                    if (side == 0 && column == 0) continue; // terrain du joueur
-                    GameObject plot = Group(root, "Terrain_" + (number + 2), new Vector3(column * PlotWidth, 0f, side == 0 ? 0f : 2f * RoadCenter), side == 0 ? 0f : 180f);
-                    BuildFreePlot(plot, _art.Lit("Atelier_" + (number + 1), colors[number], 0.08f, normalMap: "Enduit_Normales", normalScale: 0.4f, tiling: 0.8f));
-                    number++;
-                }
+            // Terrains du sud qui restent libres : les emplacements des futurs joueurs
+            Color32[] colors = { new Color32(168, 150, 128, 255), new Color32(128, 146, 150, 255) };
+            for (int i = 0; i < 2; i++)
+                BuildFreePlot(Group(root, "Terrain_Libre_" + (i + 1), new Vector3((i * 2 - 1) * PlotWidth, 0f, 2f * RoadCenter), 180f),
+                    _art.Lit("Atelier_" + (i + 1), colors[i], 0.08f, normalMap: "Enduit_Normales", normalScale: 0.4f, tiling: 0.8f));
 
             BuildGreenery(Group(root, "Vegetation"));
             BuildStreetLights(Group(root, "Eclairage_Public"));
@@ -213,6 +283,17 @@ namespace AIIndustry.Editor
             Collider(limits, new Vector3(1f, 8f, 70f), new Vector3(-Limit, 4f, RoadCenter));
 
             Finish(root);
+        }
+
+        private static void BuildSun(GameObject parent)
+        {
+            GameObject holder = Group(parent, "Soleil");
+            holder.transform.rotation = Quaternion.Euler(31f, 206f, 0f);
+            var sun = holder.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(1f, 0.87f, 0.7f);
+            sun.intensity = 3f;
+            sun.shadows = LightShadows.Soft;
         }
 
         /// <summary>Atelier vide avec porte de garage, sur un terrain identique à celui du joueur.</summary>
@@ -254,7 +335,7 @@ namespace AIIndustry.Editor
             var spots = new[]
             {
                 new Vector3(-5.2f, 0f, -5.4f), new Vector3(5.7f, 0f, 5.6f), new Vector3(-3.6f, 0f, 6.4f), new Vector3(9.2f, 0f, -6.6f), new Vector3(-19.4f, 0f, -5.6f),
-                new Vector3(18.6f, 0f, 6.2f), new Vector3(-5.4f, 0f, -21.2f), new Vector3(8.4f, 0f, -20.6f), new Vector3(19.6f, 0f, -21.4f), new Vector3(-12f, 0f, 11.5f), new Vector3(12.6f, 0f, 12.5f), new Vector3(2.4f, 0f, 13f)
+                new Vector3(19.7f, 0f, 6.2f), new Vector3(-6.1f, 0f, -21.2f), new Vector3(8.4f, 0f, -20.6f), new Vector3(19.6f, 0f, -21.4f), new Vector3(-12f, 0f, 11.5f), new Vector3(12.6f, 0f, 12.5f), new Vector3(2.4f, 0f, 13f)
             };
             Mesh trunk = Cable("Arbre_Tronc", 0.09f, new Vector3(0f, -0.2f, 0f), new Vector3(0.03f, 0.9f, 0f), new Vector3(-0.02f, 2f, 0.03f));
             Mesh crown = Soft("Arbre_Feuillage", new Vector3(1.9f, 1.6f, 1.9f), 0.75f), tuft = Soft("Arbre_Feuillage_Petit", new Vector3(1.2f, 1f, 1.2f), 0.48f);

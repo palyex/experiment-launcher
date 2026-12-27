@@ -1,0 +1,503 @@
+using System.Collections.Generic;
+using System.Linq;
+using AIIndustry.Core;
+using AIIndustry.Gameplay;
+using UnityEditor;
+using UnityEngine;
+using static AIIndustry.Editor.MeshFactory;
+
+namespace AIIndustry.Editor
+{
+    /// <summary>
+    /// Base de tous les locaux. Repère : X vers l'est, Z vers le nord, origine au centre du sol, porte au sud.
+    /// Chacun garde le même coin sud-est : porte, tableau électrique, box, armoire, bureau et vieil ordinateur.
+    /// </summary>
+    internal abstract class InteriorBuilder : SceneBuilder
+    {
+        /// <summary>Demi-dimensions de la chambre : le coin bureau est dessiné dans son repère.</summary>
+        protected const float CornerX = 2.2f, CornerZ = 1.9f;
+        protected const float Wall = BuildingPlan.Wall;
+
+        protected readonly HardwareBuilder _hardware;
+        private readonly OutsideBuilder _outside;
+        private readonly ProductBuilder _products;
+        private readonly BuildingPlan _plan;
+        private readonly List<Object> _computerSpots = new List<Object>();
+        protected DeviceView _breaker;
+
+        protected InteriorBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside, BuildingPlan plan) : base(art)
+        {
+            _products = products;
+            _hardware = hardware;
+            _outside = outside;
+            _plan = plan;
+        }
+
+        protected float HalfX => _plan.HalfX;
+        protected float HalfZ => _plan.HalfZ;
+        protected float Height => _plan.Height;
+        protected Premises Premises => _plan.Premises;
+
+        /// <summary>Tout ce qui est propre à ce local : sols, murs, prises, éclairage, mobilier.</summary>
+        protected abstract void Furnish(GameObject interior, GameObject corner);
+
+        public PlayerSpaceView Build()
+        {
+            var root = new GameObject("Espace_" + _plan.FileName);
+            root.transform.SetPositionAndRotation(_plan.Origin, Quaternion.Euler(0f, _plan.Yaw, 0f));
+            GameObject occupied = Group(root, "Habite"), vacant = Group(root, "Ferme");
+            GameObject interior = Group(occupied, "Interieur");
+            GameObject corner = Group(interior, "Coin_Bureau", new Vector3(HalfX - CornerX, 0f, CornerZ - HalfZ));
+            _breaker = BuildPowerPanel(Group(corner, "Tableau_Electrique", new Vector3(0.42f, 1.5f, -CornerZ), 180f)); // tout le reste en dépend
+            BuildDoor(Group(corner, "Porte", new Vector3(-0.9f, 0f, -CornerZ), 180f));
+            BuildWardrobe(Group(corner, "Armoire", new Vector3(1.66f, 0f, -1.59f), 180f));
+            BuildDesk(Group(corner, "Bureau", new Vector3(1.79f, 0f, 0.1f), 90f));
+            BuildChair(Group(corner, "Chaise", new Vector3(1.12f, 0f, 0.3f), 68f));
+            BuildDeskPower(corner);
+            if (_plan.Gate is Opening gate) BuildGate(Group(interior, "Portail", new Vector3(gate.Center, 0f, -HalfZ), 180f), gate);
+            Furnish(interior, corner);
+            BuildReflections(interior);
+            _outside.BuildPlot(root, occupied, vacant, _plan);
+            _hardware.BuildMachines(Group(occupied, "PC_Du_Joueur"));
+            _hardware.BuildRoomItems(Group(occupied, "Objets_Poses"));
+
+            GameObject spawn = Group(corner, "Point_Depart", new Vector3(-0.75f, 0.02f, -1.2f), 58f);
+            Finish(root);
+
+            return root.AddComponent<PlayerSpaceView>().Set("premises", Premises).Set("displayName", _plan.Name).Set("spawnPoint", spawn.transform)
+                .Set("interiorSize", new Vector3(HalfX * 2f, Height, HalfZ * 2f)).Set("computerSpots", _computerSpots.ToArray()).Set("occupied", occupied).Set("vacant", vacant);
+        }
+
+        // ---------- Structure ----------
+
+        /// <summary>Sol, plafond et murs. Les murs nord et sud sont percés selon le plan, comme les façades.</summary>
+        protected void BuildShell(GameObject parent, Material floor, SoundId footstep, Material walls, Material west, Material ceiling)
+        {
+            float outerX = HalfX * 2f + Wall * 2f, outerZ = HalfZ * 2f + Wall * 2f;
+            Surface(Box(parent, "Sol", new Vector3(outerX, 0.1f, outerZ), new Vector3(0f, -0.05f, 0f), floor, 0f, true), footstep);
+            Box(parent, "Plafond", new Vector3(outerX, 0.1f, outerZ), new Vector3(0f, Height + 0.05f, 0f), ceiling, 0f, true);
+            Box(parent, "Mur_Est", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(HalfX + Wall / 2f, Height / 2f, 0f), walls, 0f, true);
+            Box(parent, "Mur_Ouest", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(-HalfX - Wall / 2f, Height / 2f, 0f), west, 0f, true);
+            PiercedWall(parent, "Mur_Nord", HalfZ + Wall / 2f, Wall, HalfX + Wall, 0f, Height, walls, _plan.Back);
+            PiercedWall(parent, "Mur_Sud", -HalfZ - Wall / 2f, Wall, HalfX + Wall, 0f, Height, walls, _plan.Front);
+        }
+
+        /// <summary>Plinthe tout autour, interrompue devant la porte et le portail.</summary>
+        protected void BuildSkirting(GameObject parent, float height, float depth, Material material)
+        {
+            var blocks = new List<Block>
+            {
+                new Block(new Vector3(depth, height, HalfZ * 2f), new Vector3(HalfX - depth / 2f, height / 2f, 0f)),
+                new Block(new Vector3(depth, height, HalfZ * 2f), new Vector3(-HalfX + depth / 2f, height / 2f, 0f)),
+                new Block(new Vector3(HalfX * 2f, height, depth), new Vector3(0f, height / 2f, HalfZ - depth / 2f))
+            };
+            float x = -HalfX;
+            foreach (Opening opening in _plan.Front.Where(item => item.Bottom < 0.05f).OrderBy(item => item.Center))
+            {
+                float width = opening.Left - 0.05f - x;
+                if (width > 0.02f) blocks.Add(new Block(new Vector3(width, height, depth), new Vector3(x + width / 2f, height / 2f, -HalfZ + depth / 2f)));
+                x = opening.Right + 0.05f;
+            }
+            blocks.Add(new Block(new Vector3(HalfX - x, height, depth), new Vector3((HalfX + x) / 2f, height / 2f, -HalfZ + depth / 2f)));
+            Part(parent, "Plinthes", Blocks(_plan.FileName + "_Plinthes", 0.003f, blocks.ToArray()), Vector3.zero, material);
+        }
+
+        /// <summary>Fenêtre fixe : cadre et vitre claire.</summary>
+        protected void BuildGlazing(GameObject parent, string name, Opening opening, float wallZ, int columns, Material frame)
+        {
+            float width = opening.Width, height = opening.Top - opening.Bottom, midY = (opening.Top + opening.Bottom) / 2f;
+            GameObject window = Group(parent, name, new Vector3(opening.Center, midY, wallZ));
+            var bars = new List<Block>
+            {
+                new Block(new Vector3(width, 0.06f, 0.07f), new Vector3(0f, height / 2f - 0.03f, 0f)), new Block(new Vector3(width, 0.06f, 0.07f), new Vector3(0f, 0.03f - height / 2f, 0f))
+            };
+            for (int i = 0; i <= columns; i++) bars.Add(new Block(new Vector3(0.055f, height, 0.07f), new Vector3((width - 0.055f) * (i / (float)columns - 0.5f), 0f, 0f)));
+            Part(window, "Cadre", Blocks(name + "_Cadre", 0.005f, bars.ToArray()), Vector3.zero, frame);
+            Box(window, "Vitre", new Vector3(width, height, 0.012f), Vector3.zero, _art.Transparent("Vitre", new Color(0.8f, 0.9f, 0.95f, 0.06f), 0.95f, true), 0f, true)
+                .GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>Rideau métallique, avec une commande dedans et une dehors.</summary>
+        private void BuildGate(GameObject parent, Opening opening)
+        {
+            const float slat = 0.115f;
+            float width = opening.Width, height = opening.Top, side = -width / 2f - 0.22f, outside = Wall + 0.05f;
+            Material steel = _art.Lit("Portail_Acier", new Color32(196, 200, 204, 255), 0.45f, 0.5f), box = _art.Lit("Commande_Jaune", new Color32(240, 186, 52, 255), 0.4f);
+            GameObject curtain = Group(parent, "Rideau", new Vector3(0f, 0f, 0.08f));
+            Mesh lame = Blocks("Portail_Lame", 0.004f, new Block(new Vector3(width - 0.02f, slat * 0.8f, 0.016f), Vector3.zero), new Block(new Vector3(width - 0.02f, slat * 0.3f, 0.026f), new Vector3(0f, -slat * 0.36f, 0f)));
+            int count = Mathf.CeilToInt(height / slat);
+            var slats = new Object[count];
+            for (int i = 0; i < count; i++) slats[i] = Part(curtain, "Lame_" + (i + 1), lame, new Vector3(0f, slat * (i + 0.5f), 0f), i == 0 ? _black : steel).transform;
+            var body = curtain.AddComponent<BoxCollider>();
+            body.size = new Vector3(width, height, 0.06f);
+            body.center = new Vector3(0f, height / 2f, 0f);
+            Part(parent, "Glissieres", Blocks(_plan.FileName + "_Glissieres", 0.004f,
+                new Block(new Vector3(0.05f, height, Wall), new Vector3(width / 2f - 0.01f, height / 2f, Wall / 2f)), new Block(new Vector3(0.05f, height, Wall), new Vector3(-width / 2f + 0.01f, height / 2f, Wall / 2f)),
+                new Block(new Vector3(width + 0.16f, 0.26f, 0.24f), new Vector3(0f, height + 0.15f, -0.12f))), Vector3.zero, _metal);
+            foreach (bool inside in new[] { true, false })
+            {
+                GameObject control = Group(parent, inside ? "Commande_Interieure" : "Commande_Exterieure", new Vector3(side, 1.2f, inside ? 0f : outside), inside ? 0f : 180f);
+                Box(control, "Boitier", new Vector3(0.09f, 0.16f, 0.05f), new Vector3(0f, 0f, -0.025f), box, 0.008f);
+                Mesh button = Lathe("Commande_Bouton", 24, new Vector2(0f, 0.01f), new Vector2(0.018f, 0.008f), new Vector2(0.021f, 0f));
+                Part(control, "Monter", button, new Vector3(0f, 0.038f, -0.05f), _art.Lit("Bouton_Vert", new Color32(48, 158, 92, 255), 0.5f)).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                Part(control, "Descendre", button, new Vector3(0f, -0.038f, -0.05f), _art.Lit("Bouton_Rouge", new Color32(200, 54, 44, 255), 0.5f)).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                Collider(control, new Vector3(0.18f, 0.26f, 0.09f), new Vector3(0f, 0f, -0.03f));
+            }
+            DeviceView device = Device(parent, EnergyCatalog.GateId, "le portail", null, false, true).Set("turnOnText", "Ouvrir").Set("turnOffText", "Fermer").Set("onSound", SoundId.PorteOuvre).Set("offSound", SoundId.PorteFerme);
+            parent.AddComponent<ShutterDeviceVisual>().Set("device", device).Set("slats", slats).Set("body", body).Set("slatHeight", slat).Set("opening", height);
+        }
+
+        private void BuildDoor(GameObject parent)
+        {
+            Part(parent, "Encadrement", Blocks("Porte_Encadrement", 0.005f,
+                new Block(new Vector3(0.08f, 2.13f, 0.2f), new Vector3(-0.44f, 1.065f, 0.08f)),
+                new Block(new Vector3(0.08f, 2.13f, 0.2f), new Vector3(0.44f, 1.065f, 0.08f)),
+                new Block(new Vector3(0.96f, 0.08f, 0.2f), new Vector3(0f, 2.09f, 0.08f))), Vector3.zero, _white);
+
+            // Le battant tourne autour de ses gonds et s'ouvre vers l'extérieur.
+            GameObject hinge = Group(parent, "Gonds", new Vector3(0.4f, 0f, 0.05f));
+            GameObject door = Part(hinge, "Battant", Blocks("Porte_Battant", 0.006f,
+                new Block(new Vector3(0.80f, 2.04f, 0.035f), new Vector3(0f, 1.025f, 0.05f)),
+                new Block(new Vector3(0.56f, 0.70f, 0.055f), new Vector3(0f, 0.52f, 0.05f)),
+                new Block(new Vector3(0.56f, 0.86f, 0.055f), new Vector3(0f, 1.45f, 0.05f))), new Vector3(-0.4f, 0f, -0.05f), _wood);
+            Collider(hinge, new Vector3(0.80f, 2.04f, 0.05f), new Vector3(-0.4f, 1.025f, 0f));
+            Mesh rosette = Lathe("Poignee_Rosace", 24, new Vector2(0f, 0.014f), new Vector2(0.024f, 0.014f), new Vector2(0.026f, 0.01f), new Vector2(0.026f, 0f));
+            Mesh lever = Cable("Poignee_Bequille", 0.009f, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, -0.05f), new Vector3(0.02f, 0f, -0.06f), new Vector3(0.11f, 0f, -0.06f));
+            foreach (float side in new[] { 1f, -1f })
+            {
+                GameObject handle = Group(door, side > 0f ? "Poignee_Interieure" : "Poignee_Exterieure", new Vector3(-0.33f, 1.02f, 0.05f - side * 0.018f));
+                handle.transform.localScale = new Vector3(1f, 1f, side);
+                Part(handle, "Rosace", rosette, Vector3.zero, _metal).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                Part(handle, "Bequille", lever, Vector3.zero, _metal);
+            }
+            DeviceView device = Device(hinge, "porte", "la porte", null, false, true).Set("turnOnText", "Ouvrir").Set("turnOffText", "Fermer")
+                .Set("onSound", SoundId.PorteOuvre).Set("offSound", SoundId.PorteFerme);
+            hinge.AddComponent<RockerDeviceVisual>().Set("device", device).Set("rocker", hinge.transform)
+                .Set("onAngles", new Vector3(0f, 88f, 0f)).Set("offAngles", Vector3.zero).Set("duration", 0.4f);
+        }
+
+        // ---------- Prises, éclairage, refroidissement ----------
+
+        /// <summary>Prise murale où brancher un PC. Celles de rang 0 sont fournies, avec une place de PC juste devant.</summary>
+        protected void PcSocket(GameObject parent, string id, Vector3 position, float yaw, int extraRank = 0, float spot = 0.62f)
+        {
+            _hardware.MakeSocket(WallSocket(parent, "Prise_" + id, position, yaw), "prise-" + id, extraRank);
+            if (extraRank > 0) return;
+            GameObject place = Group(parent, "Place_PC_" + id, new Vector3(position.x, 0f, position.z) - Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * spot, yaw);
+            _computerSpots.Add(place.transform);
+        }
+
+        /// <summary>Interrupteur près de la porte, pour tout l'éclairage du local.</summary>
+        protected DeviceView LightSwitch(GameObject corner, params Light[] lights)
+        {
+            GameObject wallSwitch = Group(corner, "Interrupteur_Mural", new Vector3(-0.3f, 1.12f, -CornerZ), 180f);
+            Part(wallSwitch, "Plaque", Blocks("Interrupteur_Plaque", 0.004f, new Block(new Vector3(0.084f, 0.084f, 0.01f), new Vector3(0f, 0f, -0.005f))), Vector3.zero, _white);
+            GameObject pivot = Group(wallSwitch, "Bascule", new Vector3(0f, 0f, -0.011f));
+            Part(pivot, "Touche", Blocks("Interrupteur_Touche", 0.003f, new Block(new Vector3(0.046f, 0.052f, 0.008f), Vector3.zero)), Vector3.zero, _white);
+            Collider(wallSwitch, new Vector3(0.14f, 0.14f, 0.04f), new Vector3(0f, 0f, -0.01f));
+            DeviceView device = Device(wallSwitch, "plafonnier", "Éclairage", _breaker, false, true, Mathf.Max(60, lights.Length * 45));
+            wallSwitch.AddComponent<RockerDeviceVisual>().Set("device", device).Set("rocker", pivot.transform);
+            wallSwitch.AddComponent<LightDeviceVisual>().Set("device", device).Set("lights", lights.Cast<Object>().ToArray());
+            return device;
+        }
+
+        /// <summary>Rangée de tubes lumineux au plafond, tous sur le même interrupteur.</summary>
+        protected void CeilingTubes(GameObject parent, GameObject corner, float length, float drop, float intensity, float range, Color color, params Vector2[] places)
+        {
+            Material off = _art.Lit("Tube_Eteint", new Color32(224, 228, 230, 255), 0.5f);
+            Mesh body = Blocks($"Tube_Coque_{length:0.0}", 0.006f, new Block(new Vector3(length, 0.05f, 0.16f), new Vector3(0f, 0.045f, 0f)), new Block(new Vector3(length + 0.02f, 0.02f, 0.2f), new Vector3(0f, 0.075f, 0f)));
+            Mesh tube = Blocks($"Tube_{length:0.0}", 0.01f, new Block(new Vector3(length - 0.06f, 0.028f, 0.03f), new Vector3(0f, 0.008f, 0.04f)), new Block(new Vector3(length - 0.06f, 0.028f, 0.03f), new Vector3(0f, 0.008f, -0.04f)));
+            var lights = new List<Light>();
+            var tubes = new List<GameObject>();
+            for (int i = 0; i < places.Length; i++)
+            {
+                GameObject lamp = Group(parent, "Tubes_" + (i + 1), new Vector3(places[i].x, Height - drop, places[i].y));
+                Part(lamp, "Coque", body, Vector3.zero, _white);
+                if (drop > 0.2f) Part(lamp, "Chaines", Blocks($"Tube_Chaines_{drop:0.0}", 0f, new Block(new Vector3(0.008f, drop, 0.008f), new Vector3(length * 0.38f, drop / 2f + 0.05f, 0f)), new Block(new Vector3(0.008f, drop, 0.008f), new Vector3(-length * 0.38f, drop / 2f + 0.05f, 0f))), Vector3.zero, _metal);
+                GameObject glow = Part(lamp, "Tube", tube, Vector3.zero, off);
+                glow.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                tubes.Add(glow);
+                lights.Add(PointLight(lamp, "Lumiere", new Vector3(0f, -0.12f, 0f), color, intensity, range, i < 2));
+            }
+            DeviceView device = LightSwitch(corner, lights.ToArray());
+            foreach (GameObject glow in tubes) Glow(glow, device, "Tube_Allume", new Color32(244, 249, 255, 255), 2.6f, off);
+        }
+
+        /// <summary>Le ventilateur se déplace ; il n'a donc pas de câble fixe, seulement celui qui traîne derrière lui.</summary>
+        protected void BuildFan(GameObject parent, Vector3 position, float yaw, float scale)
+        {
+            GameObject fan = Cooling(parent, Equipment.Fan, "Ventilateur", position, yaw, new Vector3(0.44f, 1.3f, 0.36f), new Vector3(0f, 0.65f, 0f), 0.24f, new Vector3(0f, 1.08f, 0f));
+            GameObject cable = Group(fan, "Cable");
+            CablePart(cable, "Cable_Ventilateur", 0.0035f, _white, new Vector3(0.16f, 0.006f, 0.33f), new Vector3(0.24f, 0.006f, 0.3f), new Vector3(0.27f, 0.006f, 0.18f), new Vector3(0.24f, 0.006f, 0.05f));
+            fan.GetComponent<EquipmentView>().Set("onFloor", new Object[] { cable });
+            fan.transform.localScale = Vector3.one * scale;
+        }
+
+        /// <param name="yaw">Direction du mur derrière l'appareil.</param>
+        protected void BuildAirConditioner(GameObject parent, Equipment equipment, Vector3 position, float yaw, float scale)
+        {
+            GameObject unit = Cooling(parent, equipment, EnergyTextsFor(equipment), position, yaw, new Vector3(0.86f, 0.32f, 0.24f), new Vector3(0f, 0f, -0.11f), 0.17f, Vector3.zero);
+            Box(unit, "Gaine", new Vector3(0.05f, 0.42f, 0.045f), new Vector3(-0.45f, 0.13f, -0.0225f), _white, 0.004f);
+            unit.transform.localScale = Vector3.one * scale;
+        }
+
+        private static string EnergyTextsFor(Equipment equipment) => equipment == Equipment.AirConditioner ? "Climatiseur" : equipment == Equipment.SecondAirConditioner ? "Climatiseur 2" : "Climatiseur 3";
+
+        private GameObject Cooling(GameObject parent, Equipment equipment, string label, Vector3 position, float yaw, Vector3 size, Vector3 center, float volume, Vector3 sound)
+        {
+            string id = EnergyCatalog.DeviceId(equipment);
+            GameObject group = Group(parent, label.Replace(' ', '_'), position, yaw);
+            ProductModel model = _products.Place(equipment == Equipment.Fan ? id : EnergyCatalog.DeviceId(Equipment.AirConditioner), group);
+            Collider(group, size, center);
+            DeviceView device = Device(group, id, label, _breaker, false, true, EnergyCatalog.Watts(Premises, equipment));
+            group.AddComponent<ModelDeviceVisual>().Set("device", device).Set("model", model);
+            LoopFader loop = Loop(group, "Souffle", equipment == Equipment.Fan ? "BoucleVentilateur" : "BoucleClimatiseur", volume, 1.2f, 0.5f, 0.8f, 7f);
+            loop.transform.localPosition = sound;
+            group.AddComponent<LoopDeviceVisual>().Set("device", device).Set("loop", loop);
+            group.AddComponent<EquipmentView>().Set("equipment", equipment);
+            return group;
+        }
+
+        private GameObject WallSocket(GameObject parent, string name, Vector3 position, float yaw)
+        {
+            GameObject socket = Group(parent, name, position, yaw);
+            Part(socket, "Plaque", Blocks("Prise_Plaque", 0.004f, new Block(new Vector3(0.084f, 0.084f, 0.01f), new Vector3(0f, 0f, -0.005f))), Vector3.zero, _white);
+            Part(socket, "Creux", Lathe("Prise_Creux", 28, new Vector2(0f, 0f), new Vector2(0.02f, 0f), new Vector2(0.022f, 0.002f), new Vector2(0.026f, 0.002f), new Vector2(0.027f, 0f)), new Vector3(0f, 0f, -0.0102f), _art.Lit("Prise_Creux", new Color32(150, 148, 142, 255), 0.3f))
+                .transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            return socket;
+        }
+
+        private void BuildReflections(GameObject parent)
+        {
+            var probeObject = new GameObject("Reflets");
+            probeObject.transform.SetParent(parent.transform, false);
+            probeObject.transform.localPosition = new Vector3(0f, 1.3f, 0f);
+            var probe = probeObject.AddComponent<ReflectionProbe>();
+            probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.OnAwake;
+            probe.size = new Vector3(HalfX * 2f, Height, HalfZ * 2f);
+            probe.center = new Vector3(0f, Height / 2f - 1.3f, 0f);
+            probe.boxProjection = true;
+            probe.resolution = 128;
+            probe.intensity = 0.7f;
+        }
+
+        // ---------- Coin bureau : posé face au joueur (-Z local) ----------
+
+        private void BuildWardrobe(GameObject parent)
+        {
+            GameObject body = Part(parent, "Corps", Blocks("Armoire", 0.006f,
+                new Block(new Vector3(1.0f, 1.98f, 0.54f), new Vector3(0f, 1.05f, 0.01f)),
+                new Block(new Vector3(1.04f, 0.03f, 0.60f), new Vector3(0f, 2.055f, 0f)),
+                new Block(new Vector3(0.94f, 0.06f, 0.5f), new Vector3(0f, 0.03f, 0.02f))), Vector3.zero, _wood);
+            Collider(body, new Vector3(1.04f, 2.07f, 0.6f), new Vector3(0f, 1.035f, 0f));
+            Part(parent, "Portes", Blocks("Armoire_Portes", 0.005f,
+                new Block(new Vector3(0.485f, 1.90f, 0.02f), new Vector3(-0.247f, 1.06f, -0.272f)),
+                new Block(new Vector3(0.485f, 1.90f, 0.02f), new Vector3(0.247f, 1.06f, -0.272f))), Vector3.zero, _white);
+            Part(parent, "Poignees", Blocks("Armoire_Poignees", 0.004f,
+                new Block(new Vector3(0.012f, 0.18f, 0.022f), new Vector3(-0.045f, 1.08f, -0.292f)),
+                new Block(new Vector3(0.012f, 0.18f, 0.022f), new Vector3(0.045f, 1.08f, -0.292f))), Vector3.zero, _metal);
+            parent.AddComponent<StorageView>().Set("displayName", "Armoire");
+        }
+
+        private void BuildChair(GameObject parent)
+        {
+            Material fabric = _art.Lit("Tissu_Chaise", new Color32(66, 78, 90, 255), 0.05f, texture: "Tissu", normalMap: "Tissu_Normales", normalScale: 0.6f, tiling: 4f);
+            Part(parent, "Assise", Soft("Chaise_Assise", new Vector3(0.46f, 0.08f, 0.45f), 0.036f, 0.008f), new Vector3(0f, 0.47f, 0f), fabric);
+            Part(parent, "Dossier", Soft("Chaise_Dossier", new Vector3(0.42f, 0.48f, 0.065f), 0.03f), new Vector3(0f, 0.82f, -0.23f), fabric).transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+            Part(parent, "Support", Cable("Chaise_Support", 0.016f, new Vector3(0f, 0.42f, -0.05f), new Vector3(0f, 0.42f, -0.24f), new Vector3(0f, 0.5f, -0.28f), new Vector3(0f, 0.8f, -0.275f)), Vector3.zero, _metal);
+            Part(parent, "Colonne", Lathe("Chaise_Colonne", 20, new Vector2(0.08f, 0.44f), new Vector2(0.08f, 0.42f), new Vector2(0.024f, 0.41f), new Vector2(0.024f, 0.1f), new Vector2(0.04f, 0.1f), new Vector2(0.04f, 0.06f)), Vector3.zero, _metal);
+            Mesh leg = Blocks("Chaise_Pied", 0.008f, new Block(new Vector3(0.036f, 0.028f, 0.27f), new Vector3(0f, 0.075f, 0.15f)));
+            Mesh wheel = Soft("Chaise_Roulette", new Vector3(0.036f, 0.056f, 0.056f), 0.018f);
+            for (int i = 0; i < 5; i++)
+            {
+                Quaternion turn = Quaternion.Euler(0f, 36f + i * 72f, 0f);
+                Part(parent, "Pied_" + (i + 1), leg, Vector3.zero, _metal).transform.localRotation = turn;
+                Part(parent, "Roulette_" + (i + 1), wheel, turn * new Vector3(0f, 0.029f, 0.265f), _black).transform.localRotation = turn;
+            }
+            Collider(parent, new Vector3(0.48f, 0.52f, 0.48f), new Vector3(0f, 0.26f, 0f));
+            Collider(parent, new Vector3(0.42f, 0.5f, 0.1f), new Vector3(0f, 0.82f, -0.24f));
+        }
+
+        private void BuildDesk(GameObject parent)
+        {
+            GameObject desk = Part(parent, "Plateau", Blocks("Bureau_Plateau", 0.006f, new Block(new Vector3(1.5f, 0.03f, 0.7f), new Vector3(0f, 0.735f, 0f))), Vector3.zero, _wood);
+            Collider(desk, new Vector3(1.5f, 0.03f, 0.7f), new Vector3(0f, 0.735f, 0f));
+            GameObject legs = Part(parent, "Pietement", Blocks("Bureau_Pietement", 0.004f,
+                new Block(new Vector3(0.035f, 0.72f, 0.035f), new Vector3(0.71f, 0.36f, -0.31f)),
+                new Block(new Vector3(0.035f, 0.72f, 0.035f), new Vector3(0.71f, 0.36f, 0.31f)),
+                new Block(new Vector3(0.035f, 0.035f, 0.6f), new Vector3(0.71f, 0.7f, 0f)),
+                new Block(new Vector3(1.1f, 0.05f, 0.02f), new Vector3(0.15f, 0.68f, 0.3f))), Vector3.zero, _metal);
+            Collider(legs, new Vector3(0.05f, 0.72f, 0.66f), new Vector3(0.71f, 0.36f, 0f));
+
+            GameObject drawers = Part(parent, "Caisson", Blocks("Bureau_Caisson", 0.005f,
+                new Block(new Vector3(0.4f, 0.70f, 0.6f), new Vector3(-0.54f, 0.37f, 0.02f)),
+                new Block(new Vector3(0.37f, 0.19f, 0.018f), new Vector3(-0.54f, 0.61f, -0.286f)),
+                new Block(new Vector3(0.37f, 0.19f, 0.018f), new Vector3(-0.54f, 0.41f, -0.286f)),
+                new Block(new Vector3(0.37f, 0.27f, 0.018f), new Vector3(-0.54f, 0.17f, -0.286f))), Vector3.zero, _white);
+            Collider(drawers, new Vector3(0.4f, 0.72f, 0.62f), new Vector3(-0.54f, 0.36f, 0.01f));
+            Part(parent, "Poignees", Blocks("Bureau_Poignees", 0.003f,
+                new Block(new Vector3(0.12f, 0.012f, 0.02f), new Vector3(-0.54f, 0.66f, -0.302f)),
+                new Block(new Vector3(0.12f, 0.012f, 0.02f), new Vector3(-0.54f, 0.46f, -0.302f)),
+                new Block(new Vector3(0.12f, 0.012f, 0.02f), new Vector3(-0.54f, 0.26f, -0.302f))), Vector3.zero, _metal);
+
+            Part(parent, "Tapis_Souris", Blocks("Tapis_Souris", 0.002f, new Block(new Vector3(0.24f, 0.004f, 0.2f), Vector3.zero)), new Vector3(0.24f, 0.752f, -0.17f), _black);
+            Part(parent, "Souris", Soft("Souris", new Vector3(0.06f, 0.034f, 0.1f), 0.016f, 0.004f), new Vector3(0.24f, 0.771f, -0.17f), _plastic);
+
+            GameObject keyboard = Group(parent, "Clavier", new Vector3(-0.12f, 0.75f, -0.17f));
+            Part(keyboard, "Socle", Blocks("Clavier_Socle", 0.004f, new Block(new Vector3(0.44f, 0.018f, 0.145f), new Vector3(0f, 0.009f, 0f))), Vector3.zero, _plastic);
+            var keys = new List<Block>();
+            for (int row = 0; row < 5; row++)
+            for (int column = 0; column < 20; column++)
+            {
+                if (column == 15 || row == 0 && column >= 4 && column <= 9) continue;
+                keys.Add(new Block(new Vector3(0.0175f, 0.01f, 0.0205f), new Vector3(-0.2f + column * 0.0211f, 0.021f, -0.049f + row * 0.0245f)));
+            }
+            keys.Add(new Block(new Vector3(0.123f, 0.01f, 0.0205f), new Vector3(-0.2f + 6.5f * 0.0211f, 0.021f, -0.049f)));
+            Part(keyboard, "Touches", Blocks("Clavier_Touches", 0.002f, keys.ToArray()), Vector3.zero, _art.Lit("Touches", new Color32(226, 222, 212, 255), 0.3f));
+        }
+
+        private DeviceView BuildComputer(GameObject desk, DeviceView powerStrip)
+        {
+            GameObject tower = Group(desk, "Ordinateur", new Vector3(0.52f, 0.75f, 0.06f));
+            Part(tower, "Boitier", Blocks("PC_Boitier", 0.006f, new Block(new Vector3(0.19f, 0.41f, 0.42f), new Vector3(0f, 0.213f, 0f))), Vector3.zero, _plastic);
+            Part(tower, "Facade", Blocks("PC_Facade", 0.005f,
+                new Block(new Vector3(0.186f, 0.40f, 0.014f), new Vector3(0f, 0.213f, -0.214f)),
+                new Block(new Vector3(0.152f, 0.040f, 0.008f), new Vector3(0f, 0.376f, -0.223f)),
+                new Block(new Vector3(0.152f, 0.040f, 0.008f), new Vector3(0f, 0.330f, -0.223f))), Vector3.zero, _art.Lit("Plastique_Creme", new Color32(220, 215, 201, 255), 0.35f));
+            var dark = new List<Block> { new Block(new Vector3(0.104f, 0.004f, 0.004f), new Vector3(-0.012f, 0.380f, -0.227f)) };
+            for (int i = 0; i < 8; i++) dark.Add(new Block(new Vector3(0.12f, 0.005f, 0.004f), new Vector3(0f, 0.055f + i * 0.013f, -0.2215f)));
+            dark.Add(new Block(new Vector3(0.014f, 0.006f, 0.004f), new Vector3(0.03f, 0.2f, -0.2215f)));
+            dark.Add(new Block(new Vector3(0.014f, 0.006f, 0.004f), new Vector3(0.055f, 0.2f, -0.2215f)));
+            Part(tower, "Fentes", Blocks("PC_Fentes", 0.001f, dark.ToArray()), Vector3.zero, _black);
+            Part(tower, "Pieds", Blocks("PC_Pieds", 0.002f,
+                new Block(new Vector3(0.03f, 0.012f, 0.03f), new Vector3(-0.07f, 0.005f, -0.17f)), new Block(new Vector3(0.03f, 0.012f, 0.03f), new Vector3(0.07f, 0.005f, -0.17f)),
+                new Block(new Vector3(0.03f, 0.012f, 0.03f), new Vector3(-0.07f, 0.005f, 0.17f)), new Block(new Vector3(0.03f, 0.012f, 0.03f), new Vector3(0.07f, 0.005f, 0.17f))), Vector3.zero, _black);
+            Part(tower, "Bouton_Marche", Lathe("PC_Bouton", 28, new Vector2(0f, 0.006f), new Vector2(0.012f, 0.006f), new Vector2(0.0135f, 0.004f), new Vector2(0.0135f, 0f)), new Vector3(0f, 0.255f, -0.221f), _plastic)
+                .transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            GameObject led = Part(tower, "Voyant", Blocks("PC_Voyant", 0.001f, new Block(new Vector3(0.008f, 0.005f, 0.004f), Vector3.zero)), new Vector3(-0.045f, 0.2f, -0.2215f), _black);
+            Collider(tower, new Vector3(0.2f, 0.42f, 0.44f), new Vector3(0f, 0.21f, 0f));
+            DeviceView device = Device(tower, "ordinateur", "Vieil ordinateur", powerStrip, false, false, 130);
+            Glow(led, device, "Voyant_Vert", new Color32(120, 255, 150, 255), 3f, _black);
+            tower.AddComponent<LoopDeviceVisual>().Set("device", device).Set("loop", Loop(tower, "Souffle", "BoucleVentilateur", 0.09f, 2.5f, 0.5f, 0.6f, 5f));
+
+            // L'écran suit l'ordinateur : il s'allume et s'éteint avec lui.
+            GameObject monitor = Group(desk, "Ecran", new Vector3(-0.12f, 0.75f, 0.14f));
+            Part(monitor, "Pied", Blocks("Ecran_Pied", 0.006f,
+                new Block(new Vector3(0.24f, 0.012f, 0.17f), new Vector3(0f, 0.006f, 0.02f)),
+                new Block(new Vector3(0.05f, 0.2f, 0.024f), new Vector3(0f, 0.1f, 0.05f))), Vector3.zero, _black);
+            GameObject panel = Part(monitor, "Coque", Blocks("Ecran_Coque", 0.006f,
+                new Block(new Vector3(0.58f, 0.352f, 0.03f), new Vector3(0f, 0.3f, 0.02f)),
+                new Block(new Vector3(0.3f, 0.2f, 0.03f), new Vector3(0f, 0.27f, 0.045f))), Vector3.zero, _black);
+            Collider(panel, new Vector3(0.58f, 0.352f, 0.06f), new Vector3(0f, 0.3f, 0.03f));
+            Material off = _art.Lit("Ecran_Eteint", new Color32(12, 13, 16, 255), 0.82f);
+            GameObject screen = Part(monitor, "Dalle", Picture("Ecran_Dalle", 0.548f, 0.308f), new Vector3(0f, 0.304f, 0.0042f), off);
+            screen.AddComponent<MaterialDeviceVisual>().Set("device", device).Set("target", screen.GetComponent<Renderer>())
+                .Set("runningMaterial", _art.Emissive("Ecran_Allume", Color.white, 1.15f, "Ecran")).Set("stoppedMaterial", off);
+            Light glow = PointLight(monitor, "Lueur", new Vector3(0f, 0.32f, -0.22f), new Color(0.5f, 0.8f, 0.95f), 0.22f, 1.6f, false);
+            monitor.AddComponent<LightDeviceVisual>().Set("device", device).Set("lights", new Object[] { glow });
+            monitor.AddComponent<ComputerScreenView>().Set("displayName", "Écran").Set("computer", device);
+            return device;
+        }
+
+        private void BuildDeskLamp(GameObject desk, DeviceView powerStrip)
+        {
+            GameObject lamp = Group(desk, "Lampe_Bureau", new Vector3(-0.6f, 0.75f, 0.18f), 35f);
+            Material painted = _art.Lit("Lampe_Metal", new Color32(196, 92, 58, 255), 0.5f);
+            Part(lamp, "Socle", Lathe("Lampe_Socle", 36, new Vector2(0f, 0.022f), new Vector2(0.06f, 0.022f), new Vector2(0.072f, 0.016f), new Vector2(0.075f, 0f)), Vector3.zero, painted);
+            Part(lamp, "Bras", Cable("Lampe_Bras", 0.007f, new Vector3(0f, 0.02f, 0f), new Vector3(0f, 0.2f, 0.05f), new Vector3(0f, 0.38f, 0.03f), new Vector3(0f, 0.42f, -0.06f), new Vector3(0f, 0.4f, -0.13f)), Vector3.zero, _metal);
+            GameObject head = Group(lamp, "Tete", new Vector3(0f, 0.39f, -0.15f));
+            head.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
+            Material shade = _art.Lit("Lampe_Metal_Interieur", new Color32(196, 92, 58, 255), 0.5f, doubleSided: true);
+            Part(head, "Reflecteur", Lathe("Lampe_Reflecteur", 40, new Vector2(0.078f, -0.07f), new Vector2(0.058f, -0.02f), new Vector2(0.028f, 0.02f), new Vector2(0.022f, 0.045f), new Vector2(0f, 0.05f)), Vector3.zero, shade);
+            Material bulbOff = _art.Lit("Ampoule_Eteinte", new Color32(230, 228, 220, 255), 0.6f);
+            GameObject bulb = Part(head, "Ampoule", Soft("Ampoule", new Vector3(0.05f, 0.06f, 0.05f), 0.025f), new Vector3(0f, -0.03f, 0f), bulbOff);
+
+            var spotObject = new GameObject("Lumiere");
+            spotObject.transform.SetParent(head.transform, false);
+            spotObject.transform.SetLocalPositionAndRotation(new Vector3(0f, -0.065f, 0f), Quaternion.Euler(90f, 0f, 0f));
+            var spot = spotObject.AddComponent<Light>();
+            spot.type = LightType.Spot;
+            spot.spotAngle = 118f;
+            spot.innerSpotAngle = 60f;
+            spot.color = new Color(1f, 0.82f, 0.6f);
+            spot.intensity = 1.8f;
+            spot.range = 2.6f;
+            spot.shadows = LightShadows.Soft;
+            spot.shadowNearPlane = 0.1f;
+
+            Collider(lamp, new Vector3(0.18f, 0.46f, 0.34f), new Vector3(0f, 0.23f, -0.06f));
+            DeviceView device = Device(lamp, "lampe-bureau", "Lampe de bureau", powerStrip, false, true, 12);
+            lamp.AddComponent<LightDeviceVisual>().Set("device", device).Set("lights", new Object[] { spot });
+            Glow(bulb, device, "Ampoule_Allumee", new Color32(255, 222, 170, 255), 5f, bulbOff);
+        }
+
+        // ---------- Électricité ----------
+
+        private void BuildDeskPower(GameObject corner)
+        {
+            GameObject group = Group(corner, "Electricite");
+            WallSocket(group, "Prise_Bureau", new Vector3(CornerX, 0.28f, -1.02f), 90f);
+            _hardware.BuildInternetBox(Group(group, "Box_Internet", new Vector3(0.42f, 0.62f, -CornerZ), 180f), "box-internet");
+
+            // Multiprise au sol, entre le bureau et l'armoire
+            GameObject strip = Group(group, "Multiprise", new Vector3(1.86f, 0f, -0.96f), 90f);
+            Part(strip, "Corps", Blocks("Multiprise", 0.008f, new Block(new Vector3(0.36f, 0.042f, 0.066f), new Vector3(0f, 0.021f, 0f))), Vector3.zero, _white);
+            Mesh hole = Lathe("Multiprise_Trou", 28, new Vector2(0f, 0f), new Vector2(0.019f, 0f), new Vector2(0.021f, 0.002f), new Vector2(0.024f, 0.002f), new Vector2(0.025f, 0f));
+            for (int i = 0; i < 4; i++) Part(strip, "Prise_" + (i + 1), hole, new Vector3(0.14f - i * 0.063f, 0.042f, 0f), _art.Lit("Prise_Creux", new Color32(150, 148, 142, 255), 0.3f));
+            GameObject pivot = Group(strip, "Interrupteur", new Vector3(-0.135f, 0.043f, 0f));
+            Material rockerOff = _art.Lit("Interrupteur_Eteint", new Color32(110, 28, 24, 255), 0.5f);
+            GameObject rocker = Part(pivot, "Bascule", Blocks("Multiprise_Bascule", 0.003f, new Block(new Vector3(0.028f, 0.014f, 0.022f), Vector3.zero)), Vector3.zero, rockerOff);
+            Collider(strip, new Vector3(0.42f, 0.12f, 0.15f), new Vector3(0f, 0.06f, 0f));
+            DeviceView powerStrip = Device(strip, "multiprise", "Multiprise", _breaker, true, true);
+            strip.AddComponent<RockerDeviceVisual>().Set("device", powerStrip).Set("rocker", pivot.transform)
+                .Set("onAngles", new Vector3(0f, 0f, 9f)).Set("offAngles", new Vector3(0f, 0f, -9f));
+            Glow(rocker, powerStrip, "Interrupteur_Allume", new Color32(255, 66, 44, 255), 2.2f, rockerOff);
+
+            GameObject desk = corner.transform.Find("Bureau").gameObject;
+            BuildComputer(desk, powerStrip);
+            BuildDeskLamp(desk, powerStrip);
+
+            // Câbles réels : mur -> multiprise -> appareils
+            Mesh plug = Lathe("Fiche", 20, new Vector2(0f, 0.034f), new Vector2(0.009f, 0.034f), new Vector2(0.017f, 0.026f), new Vector2(0.018f, 0f));
+            GameObject cables = Group(group, "Cables");
+            Vector3 Socket(int i) => new Vector3(1.86f, 0.042f, -0.96f - (0.14f - i * 0.063f));
+            for (int i = 1; i < 4; i++) Part(cables, "Fiche_" + i, plug, Socket(i), _black);
+            Part(cables, "Fiche_Mur", plug, new Vector3(CornerX - 0.012f, 0.28f, -1.02f), _white).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            CablePart(cables, "Cable_Multiprise", 0.0045f, _white, new Vector3(CornerX - 0.045f, 0.28f, -1.02f), new Vector3(2.1f, 0.24f, -1.04f), new Vector3(2.1f, 0.06f, -1.12f), new Vector3(2.0f, 0.006f, -1.2f), new Vector3(1.88f, 0.008f, -1.2f), new Vector3(1.86f, 0.02f, -1.14f));
+            CablePart(cables, "Cable_Ordinateur", 0.004f, _black, Socket(1) + Vector3.up * 0.03f, new Vector3(1.92f, 0.13f, -1.0f), new Vector3(2.08f, 0.05f, -0.86f), new Vector3(2.13f, 0.2f, -0.6f), new Vector3(2.165f, 0.7f, -0.46f), new Vector3(2.13f, 0.84f, -0.42f), new Vector3(2.05f, 0.84f, -0.42f));
+            CablePart(cables, "Cable_Ecran", 0.004f, _black, Socket(2) + Vector3.up * 0.03f, new Vector3(1.94f, 0.12f, -0.9f), new Vector3(2.05f, 0.02f, -0.74f), new Vector3(2.12f, 0.12f, -0.3f), new Vector3(2.165f, 0.6f, 0.05f), new Vector3(2.155f, 0.9f, 0.2f), new Vector3(1.99f, 0.98f, 0.22f));
+            CablePart(cables, "Cable_Lampe", 0.0035f, _black, Socket(3) + Vector3.up * 0.03f, new Vector3(1.93f, 0.1f, -0.8f), new Vector3(2.02f, 0.012f, -0.6f), new Vector3(2.1f, 0.05f, 0.1f), new Vector3(2.165f, 0.4f, 0.55f), new Vector3(2.15f, 0.77f, 0.66f), new Vector3(2.02f, 0.757f, 0.69f));
+        }
+
+        /// <summary>Tableau électrique : levier du disjoncteur général et rangée de voyants qui montre la consommation.</summary>
+        private DeviceView BuildPowerPanel(GameObject parent)
+        {
+            _products.Place("tableau", parent);
+            Collider(parent, new Vector3(0.34f, 0.46f, 0.12f), new Vector3(0f, 0f, -0.05f));
+            Box(parent, "Gaine", new Vector3(0.05f, 0.8f, 0.028f), new Vector3(0f, 0.6f, -0.014f), _white, 0.003f);
+
+            const float front = -0.0832f;
+            Material segmentOff = _art.Lit("Voyant_Eteint", new Color32(40, 45, 54, 255), 0.4f);
+            Mesh segment = Blocks("Tableau_Segment", 0.0012f, new Block(new Vector3(0.0125f, 0.03f, 0.003f), Vector3.zero));
+            var segments = new Object[14];
+            for (int i = 0; i < segments.Length; i++) // vu de face, de gauche à droite
+                segments[i] = Part(parent, "Segment_" + (i + 1), segment, new Vector3(-0.104f + i * 0.016f, 0.152f, front), segmentOff).GetComponent<Renderer>();
+
+            GameObject pivot = Group(parent, "Levier", new Vector3(0f, 0.012f, front - 0.014f));
+            Part(pivot, "Manette", Blocks("Tableau_Levier", 0.003f, new Block(new Vector3(0.044f, 0.018f, 0.03f), new Vector3(0f, 0f, -0.012f))), Vector3.zero, _black);
+            GameObject lamp = Part(parent, "Voyant", Lathe("Tableau_Voyant", 24, new Vector2(0f, 0.004f), new Vector2(0.005f, 0.003f), new Vector2(0.007f, 0f)), new Vector3(0.028f, 0.045f, front - 0.0135f), segmentOff);
+            lamp.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            DeviceView device = Device(parent, EnergyCatalog.BreakerId, "le courant", null, true, true).Set("turnOnText", "Remettre").Set("turnOffText", "Couper")
+                .Set("onSound", SoundId.Disjoncteur).Set("offSound", SoundId.Disjoncteur);
+            parent.AddComponent<RockerDeviceVisual>().Set("device", device).Set("rocker", pivot.transform)
+                .Set("onAngles", new Vector3(38f, 0f, 0f)).Set("offAngles", new Vector3(-38f, 0f, 0f)).Set("duration", 0.06f);
+            Glow(lamp, device, "Voyant_Courant", new Color32(120, 255, 150, 255), 2.4f, _art.Emissive("Voyant_Coupure", new Color32(255, 60, 44, 255), 2.6f));
+            parent.AddComponent<PowerPanelView>().Set("segments", segments).Set("off", segmentOff)
+                .Set("normal", _art.Emissive("Segment_Normal", new Color32(110, 240, 150, 255), 1.5f)).Set("high", _art.Emissive("Segment_Haut", new Color32(255, 186, 84, 255), 1.7f))
+                .Set("overload", _art.Emissive("Segment_Surcharge", new Color32(255, 60, 44, 255), 2.2f));
+            return device;
+        }
+    }
+}

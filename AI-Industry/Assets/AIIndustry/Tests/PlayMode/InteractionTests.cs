@@ -27,7 +27,7 @@ namespace AIIndustry.Tests
             yield return StandAndLookAt(NearSwitch, Device("plafonnier").GetComponent<Collider>().bounds.center);
             Assert.IsTrue(Has("invite", "invite--visible"));
             Assert.AreEqual("Allumer", Text("invite-action"));
-            Assert.AreEqual("Plafonnier", Text("invite-objet"));
+            Assert.AreEqual("Éclairage", Text("invite-objet"));
 
             yield return Tap(Keys.eKey);
             Assert.IsTrue(ceiling.enabled);

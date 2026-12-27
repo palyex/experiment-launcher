@@ -27,7 +27,7 @@ MATERIAUX = {
     "Puce": ((16, 17, 20), 0.0, 0.32, 0), "Pate": ((158, 162, 168), 0.0, 0.7, 0), "Etiquette": ((240, 241, 243), 0.0, 0.6, 0),
     "Beige": ((205, 193, 164), 0.0, 0.6, 0), "BeigeFonce": ((168, 156, 130), 0.0, 0.6, 0), "Tole": ((150, 153, 154), 0.8, 0.5, 0), "Violet": ((104, 78, 196), 0.2, 0.36, 0), "Bronze": ((132, 98, 70), 0.9, 0.36, 0),
     "Led": ((112, 176, 255), 0.0, 0.4, 5), "LedAmbre": ((255, 176, 84), 0.0, 0.4, 5), "LedRose": ((255, 96, 168), 0.0, 0.4, 5), "Verre": ((120, 140, 156), 0.0, 0.04, 0),
-    "Vert": ((74, 168, 116), 0.0, 0.42, 0), "Rose": ((226, 122, 158), 0.0, 0.42, 0), "AluBrosse": ((196, 201, 207), 0.95, 0.34, 0), "Caoutchouc": ((18, 19, 21), 0.0, 0.85, 0), "CableNoir": ((26, 27, 30), 0.0, 0.62, 0), "CableBleu": ((44, 104, 214), 0.0, 0.5, 0),
+    "Vert": ((74, 168, 116), 0.0, 0.42, 0), "Rose": ((226, 122, 158), 0.0, 0.42, 0), "AluBrosse": ((196, 201, 207), 0.95, 0.34, 0), "Caoutchouc": ((18, 19, 21), 0.0, 0.85, 0), "CableCorail": ((224, 84, 58), 0.0, 0.7, 0), "CableBlanc": ((232, 230, 224), 0.0, 0.62, 0), "CableViolet": ((122, 78, 214), 0.0, 0.42, 0), "CableNoir": ((26, 27, 30), 0.0, 0.62, 0), "CableBleu": ((44, 104, 214), 0.0, 0.5, 0),
     "Translucide": ((214, 222, 230), 0.0, 0.18, 0),
 }
 
@@ -644,21 +644,21 @@ def fiche_appareil(m, c, s=1):
     for t in (-1, 1): m.lignes("Gris", (x - 0.002, y + 0.001, z + t * 0.0109), 0.01, 2, 0.002, "z", t)
 
 
-def fiche_reseau(m, c, s=1):
+def fiche_reseau(m, c, s=1, couleur="CableBleu"):
     x, y, z = c; m.boite("Translucide", (x, y, z), (0.021, 0.0082, 0.0116), 0.0006); m.boite("Translucide", (x - s * 0.002, y + 0.0056, z), (0.015, 0.0011, 0.0058), 0.0004, rot=Matrix.Rotation(s * -0.16, 3, "Y"))
     for i in range(8): m.boite("Or", (x + s * 0.0085, y - 0.0042, z - 0.0043 + i * 0.00123), (0.0042, 0.0004, 0.0006), 0)
-    m.boite("CableBleu", (x - s * 0.015, y, z), (0.016, 0.0098, 0.0122), 0.0024, 3); m.boite("CableBleu", (x - s * 0.013, y + 0.0062, z), (0.012, 0.003, 0.0064), 0.0012)
-    for i in range(3): m.anneau("CableBleu", (x - s * (0.0245 + i * 0.003), y, z), 0.0025, 0.0048 - i * 0.0005, 0.0018, "x", 18)
+    m.boite(couleur, (x - s * 0.015, y, z), (0.016, 0.0098, 0.0122), 0.0024, 3); m.boite(couleur, (x - s * 0.013, y + 0.0062, z), (0.012, 0.003, 0.0064), 0.0012)
+    for i in range(3): m.anneau(couleur, (x - s * (0.0245 + i * 0.003), y, z), 0.0025, 0.0048 - i * 0.0005, 0.0018, "x", 18)
 
 
-def cordon(m, metres):
-    rouleau(m, "CableNoir", 0.052 + metres * 0.003, 3 + metres * 0.8, 0.0036, ((0.092, 0.052, -0.009), (0.094, -0.042, -0.0186)))
+def cordon(m, metres, couleur="CableNoir"):
+    rouleau(m, couleur, 0.052 + metres * 0.003, 3 + metres * 0.8, 0.0036, ((0.092, 0.052, -0.009), (0.094, -0.042, -0.0186)))
     fiche_appareil(m, (0.13, 0.052, -0.009)); fiche_secteur(m, (0.13, -0.042, -0.0186))
 
 
-def reseau(m, metres):
-    rouleau(m, "CableBleu", 0.044 + metres * 0.0016, 3 + metres * 0.45, 0.0027, ((0.076, 0.034, -0.0062), (0.076, -0.03, -0.0062)))
-    fiche_reseau(m, (0.104, 0.034, -0.0062)); fiche_reseau(m, (0.104, -0.03, -0.0062))
+def reseau(m, metres, couleur="CableBleu"):
+    rouleau(m, couleur, 0.044 + metres * 0.0016, 3 + metres * 0.45, 0.0027, ((0.076, 0.034, -0.0062), (0.076, -0.03, -0.0062)))
+    fiche_reseau(m, (0.104, 0.034, -0.0062), couleur=couleur); fiche_reseau(m, (0.104, -0.03, -0.0062), couleur=couleur)
 
 
 # Fiches seules, au bout des câbles branchés : l'origine est la face qui entre dans la prise, tournée vers +X.
@@ -755,7 +755,8 @@ COMPOSANTS = {
     "graphique-8": (carte_graphique, F(nom="8", L=0.225, ep=0.04, P=0.11, n=2, coque="Blanc", acc="Violet", led="LedRose")), "graphique-12": (carte_graphique, F(nom="12", L=0.24, ep=0.044, P=0.112, n=2, acc="Corail")), "graphique-16": (carte_graphique, F(nom="16", L=0.28, ep=0.05, P=0.12, n=3, acc="Violet", rang=2, led="LedRose")),
     "graphique-24": (carte_graphique, F(nom="24 ULTRA", L=0.3, ep=0.056, P=0.126, n=3, acc="Or", coque="NoirMetal", rang=2)), "graphique-32": (carte_graphique, F(nom="32 TITAN", L=0.335, ep=0.062, P=0.132, n=3, acc="Or", coque="Bronze", rang=2, led="LedAmbre")),
     "graphique-pro-48": (carte_graphique, F(nom="PRO 48", L=0.27, ep=0.038, P=0.112, n=1, acc="Or", coque="NoirMetal", soufflante=True)), "graphique-pro-96": (carte_graphique, F(nom="PRO 96", L=0.3, ep=0.04, P=0.114, n=1, acc="Or", coque="Alu", soufflante=True, led="LedAmbre")),
-    **{f"cordon-{n}": (cordon, F(metres=n)) for n in (2, 3, 5)}, **{f"reseau-{n}": (reseau, F(metres=n)) for n in (2, 5, 10)},
+    **{f"cordon-{n}": (cordon, F(metres=n)) for n in (2, 3, 5, 8, 12)}, **{f"reseau-{n}": (reseau, F(metres=n)) for n in (2, 5, 10, 20)},
+    "cordon-corail-3": (cordon, F(metres=3, couleur="CableCorail")), "cordon-blanc-5": (cordon, F(metres=5, couleur="CableBlanc")), "reseau-blanc-5": (reseau, F(metres=5, couleur="CableBlanc")), "reseau-violet-10": (reseau, F(metres=10, couleur="CableViolet")),
     "fiche-secteur": (bout_secteur, F()), "fiche-appareil": (bout_appareil, F()), "fiche-reseau": (bout_reseau, F()),
     "ventilateur": (ventilateur_pied, F()), "climatiseur": (climatiseur, F()), "tableau": (tableau, F()),
 }

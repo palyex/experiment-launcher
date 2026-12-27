@@ -70,7 +70,7 @@ namespace AIIndustry.Tests
         [UnityTest]
         public IEnumerator Le_ventilateur_apparait_une_fois_achete_et_sallume()
         {
-            Transform fan = Game.Space.transform.Find("Ventilateur");
+            Transform fan = Object.FindObjectsByType<EquipmentView>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(view => view.name == "Ventilateur" && view.transform.IsChildOf(Game.Space.transform)).transform;
             Assert.IsFalse(fan.gameObject.activeSelf);
             Toggle("ordinateur");
             Game.Screens.Open(GameScreen.PersonalDesktop);
@@ -93,8 +93,22 @@ namespace AIIndustry.Tests
             yield return Frames(2);
             Assert.Greater(Quaternion.Angle(before, rotor.localRotation), 1f, "L'hélice tourne.");
 
+            // Il se déplace en marche, avec la touche du PC.
+            Assert.AreEqual("Déplacer", Text("invite-troisieme-action"));
+            Vector3 before2 = fan.position;
+            yield return Tap(Keys.rKey);
+            Assert.AreEqual(HandsContent.Device, Profile.Hardware.Hands);
+            yield return StandAndLookAt(new Vector3(0.3f, 0f, 0.7f), new Vector3(-0.4f, 0f, -0.2f));
+            Assert.AreEqual(PlacementState.Valid, Game.Player.Placement.State);
+            yield return Tap(Keys.eKey);
+            Assert.AreEqual(HandsContent.Empty, Profile.Hardware.Hands);
+            Vector3 after = fan.position;
+            Assert.Greater(Vector3.Distance(before2, after), 0.5f);
+            Assert.IsTrue(Device("ventilateur").State.IsRunning);
+
             yield return ReopenGame();
             Assert.IsTrue(Device("ventilateur").State.IsRunning, "Il est toujours là après avoir rouvert le jeu.");
+            Assert.Less(Vector3.Distance(after, Device("ventilateur").transform.position), 0.02f, "Au même endroit.");
         }
 
         [UnityTest]
@@ -113,8 +127,11 @@ namespace AIIndustry.Tests
             Assert.AreEqual("130 W", Text("energie-watts"));
             Click(Root.Q<Button>("energie-acheter-puissance"));
             yield return Frames(2);
+            Assert.AreEqual("sur 600 W", Text("energie-capacite"), "L'électricien doit d'abord venir.");
+            Assert.IsNotNull(Root.Q("energie-electricien"));
+            yield return Frames((int)(EnergyCatalog.ElectricianSeconds * 60) + 20);
             Assert.AreEqual("sur 1 200 W", Text("energie-capacite"));
-            Assert.AreEqual(Money.FromEuros(250), Profile.Wallet.Balance);
+            Assert.IsNull(Root.Q("energie-electricien"));
         }
     }
 }

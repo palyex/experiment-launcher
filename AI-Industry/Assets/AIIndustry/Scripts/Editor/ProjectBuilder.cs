@@ -16,7 +16,7 @@ using Object = UnityEngine.Object;
 namespace AIIndustry.Editor
 {
     /// <summary>
-    /// Menu « AI Industry » : reconstruit la scène de la chambre ou crée le jeu pour Windows.
+    /// Menu « AI Industry » : reconstruit la scène du jeu ou crée le jeu pour Windows.
     /// Reconstruire remplace la scène et les prefabs : vos modifications manuelles y seraient perdues.
     /// </summary>
     public static class ProjectBuilder
@@ -24,11 +24,11 @@ namespace AIIndustry.Editor
         private const string Root = ArtLibrary.Root;
         public const string ScenePath = Root + "/Scenes/Jeu.unity";
 
-        [MenuItem("AI Industry/Reconstruire la chambre...", priority = 20)]
+        [MenuItem("AI Industry/Reconstruire le jeu...", priority = 20)]
         private static void RebuildFromMenu()
         {
-            if (EditorUtility.DisplayDialog("Reconstruire la chambre",
-                    "La scène « Jeu », la chambre et le prefab du joueur vont être recréés. Vos modifications manuelles sur ces éléments seront perdues.",
+            if (EditorUtility.DisplayDialog("Reconstruire le jeu",
+                    "La scène « Jeu », les locaux et le prefab du joueur vont être recréés. Vos modifications manuelles sur ces éléments seront perdues.",
                     "Reconstruire", "Annuler")
                 && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 Rebuild();
@@ -49,8 +49,16 @@ namespace AIIndustry.Editor
             var hardware = new HardwareBuilder(art, products, models);
             var outside = new OutsideBuilder(art, hardware);
 
-            GameObject room = new BedroomBuilder(art, products, hardware, outside).Build().gameObject;
-            PrefabUtility.SaveAsPrefabAssetAndConnect(room, Root + "/Prefabs/Espace_Chambre.prefab", InteractionMode.AutomatedAction);
+            PlayerSpaceView[] spaces =
+            {
+                new BedroomBuilder(art, products, hardware, outside).Build(), new GarageBuilder(art, products, hardware, outside).Build(),
+                new WarehouseBuilder(art, products, hardware, outside).Build(), new DataCenterBuilder(art, products, hardware, outside).Build()
+            };
+            foreach (PlayerSpaceView space in spaces)
+            {
+                space.SetOccupied(space.Premises == Core.Premises.Bedroom);
+                PrefabUtility.SaveAsPrefabAssetAndConnect(space.gameObject, $"{Root}/Prefabs/{space.name}.prefab", InteractionMode.AutomatedAction);
+            }
             PlayerRig player = BuildPlayerPrefab(art, playerConfig, models, hardware);
 
             var volume = new GameObject("Rendu_Image").AddComponent<Volume>();
@@ -60,7 +68,7 @@ namespace AIIndustry.Editor
             GameSounds sounds = BuildSounds(LoadOrCreate<SoundLibrary>("Settings/Jeu/Sons.asset"), out OutdoorAmbience ambience);
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
-                .Set("config", gameConfig).Set("playerPrefab", player).Set("space", room.GetComponent<PlayerSpaceView>())
+                .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
                 .Set("sounds", sounds).Set("ambience", ambience);
 
             var interfaceObject = new GameObject("Interface");
@@ -72,7 +80,7 @@ namespace AIIndustry.Editor
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-            Debug.Log("[AI Industry] Chambre reconstruite.");
+            Debug.Log("[AI Industry] Quartier reconstruit.");
         }
 
         [MenuItem("AI Industry/Créer le jeu pour Windows (version d'essai)", priority = 40)]
@@ -213,7 +221,7 @@ namespace AIIndustry.Editor
             {
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 if (importer.npotScale == TextureImporterNPOTScale.None) continue;
-                bool isPhoto = path.Contains("/Produits/") || path.Contains("/Fonds/");
+                bool isPhoto = path.Contains("/Produits/") || path.Contains("/Locaux/") || path.Contains("/Fonds/");
                 importer.npotScale = TextureImporterNPOTScale.None;
                 importer.alphaIsTransparency = true;
                 importer.wrapMode = TextureWrapMode.Clamp;
@@ -225,6 +233,7 @@ namespace AIIndustry.Editor
             Object[] Load(string folder) => paths.Where(path => path.Contains(folder)).Select(path => (Object)AssetDatabase.LoadAssetAtPath<Texture2D>(path)).ToArray();
             InterfaceArt images = LoadOrCreate<InterfaceArt>("Settings/Jeu/ImagesInterface.asset").Set("products", Load("/Produits/"))
                 .Set("wallpapers", new[] { "Crepuscule", "Lagon", "Craie" }.Select(name => Load($"/Fonds/{name}.").Single()).ToArray());
+            images.Set("premises", new[] { "Chambre", "Garage", "Entrepot", "CentreDeDonnees" }.Select(name => Load($"/Locaux/{name}.").Single()).ToArray());
             foreach (Core.ProductDefinition product in Core.ProductCatalog.All)
                 if (images.Product(product.Id) == null) throw new FileNotFoundException($"Aucune photo pour « {product.Id} ».");
             return images;
