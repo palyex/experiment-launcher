@@ -84,21 +84,34 @@ namespace AIIndustry.Editor
                 new Block(new Vector3(width, 0.004f, line), new Vector3(0f, 0.002f, depth / 2f)), new Block(new Vector3(width, 0.004f, line), new Vector3(0f, 0.002f, -depth / 2f)),
                 new Block(new Vector3(line, 0.004f, depth), new Vector3(width / 2f, 0.002f, 0f)), new Block(new Vector3(line, 0.004f, depth), new Vector3(-width / 2f, 0.002f, 0f))), Vector3.zero, _orange);
 
-            Material cardboard = _art.Lit("Carton", new Color32(184, 142, 98, 255), 0.08f, normalMap: "Enduit_Normales", normalScale: 0.2f, tiling: 3f);
-            Material tape = _art.Lit("Ruban_Adhesif", new Color32(208, 180, 134, 255), 0.55f);
-            var size = new Vector3(0.4f, 0.3f, 0.34f);
             for (int slot = 0; slot < Core.PlayerHardware.ParcelSlots; slot++)
             {
                 // Rangée la plus proche de la porte d'abord ; du côté de la porte vers l'autre.
                 int row = slot / 3, column = slot % 3;
                 GameObject place = Group(zone, "Emplacement_" + (slot + 1), new Vector3((column - 1) * 0.58f, 0f, (1 - row) * 0.52f), 180f + (slot * 5 % 7 - 3) * 4f);
-                GameObject box = Box(place, "Colis", size, new Vector3(0f, size.y / 2f, 0f), cardboard, 0.004f, true);
-                Part(box, "Ruban", Blocks("Colis_Ruban", 0f,
-                    new Block(new Vector3(0.05f, 0.001f, size.z + 0.002f), new Vector3(0f, size.y / 2f + 0.0006f, 0f)),
-                    new Block(new Vector3(0.05f, 0.08f, 0.001f), new Vector3(0f, size.y / 2f - 0.039f, -size.z / 2f - 0.0006f))), Vector3.zero, tape);
-                Box(box, "Etiquette", new Vector3(0.1f, 0.001f, 0.07f), new Vector3(0.11f, size.y / 2f + 0.0006f, 0.06f), _white, 0f);
+                GameObject box = Carton(place, "Colis", new Vector3(0.4f, 0.3f, 0.34f), new Vector3(0f, 0.15f, 0f), true);
                 place.AddComponent<ParcelView>().Set("displayName", "Colis").Set("slot", slot).Set("box", box);
             }
+        }
+
+        /// <summary>Pile de cartons tenue devant la caméra du joueur, de plus en plus haute.</summary>
+        public GameObject[] BuildCarriedBoxes(GameObject head) => new[]
+        {
+            Carton(head, "Carton_Bas", new Vector3(0.42f, 0.2f, 0.32f), new Vector3(0f, -0.55f, 0.62f), false),
+            Carton(head, "Carton_Milieu", new Vector3(0.35f, 0.14f, 0.27f), new Vector3(0.02f, -0.38f, 0.63f), false),
+            Carton(head, "Carton_Haut", new Vector3(0.25f, 0.09f, 0.2f), new Vector3(-0.03f, -0.265f, 0.63f), false)
+        };
+
+        private GameObject Carton(GameObject parent, string name, Vector3 size, Vector3 center, bool solid)
+        {
+            Material cardboard = _art.Lit("Carton", new Color32(184, 142, 98, 255), 0.08f, normalMap: "Enduit_Normales", normalScale: 0.2f, tiling: 3f);
+            Material tape = _art.Lit("Ruban_Adhesif", new Color32(208, 180, 134, 255), 0.55f);
+            GameObject box = Box(parent, name, size, center, cardboard, 0.004f, solid);
+            Part(box, "Ruban", Blocks(name + "_Ruban", 0f,
+                new Block(new Vector3(0.05f, 0.001f, size.z + 0.002f), new Vector3(0f, size.y / 2f + 0.0006f, 0f)),
+                new Block(new Vector3(0.05f, size.y * 0.27f, 0.001f), new Vector3(0f, size.y * 0.365f, -size.z / 2f - 0.0006f))), Vector3.zero, tape);
+            Box(box, "Etiquette", new Vector3(0.1f, 0.001f, 0.07f), new Vector3(size.x * 0.27f, size.y / 2f + 0.0006f, size.z * 0.17f), _white, 0f);
+            return box;
         }
 
         /// <summary>Camionnette tournée vers +Z local, qui roule vers l'ouest sur la voie proche des terrains nord.</summary>

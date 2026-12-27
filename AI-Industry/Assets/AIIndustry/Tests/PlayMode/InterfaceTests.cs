@@ -45,7 +45,7 @@ namespace AIIndustry.Tests
         public IEnumerator Le_menu_pause_bloque_le_joueur_puis_le_libere()
         {
             yield return Tap(Keys.escapeKey);
-            Assert.IsTrue(Has("pause", "pause--visible"));
+            Assert.IsTrue(Has("pause", "voile--visible"));
             Assert.AreEqual(1f, Time.timeScale, "Le temps ne doit pas s'arrêter : les autres joueurs continuent.");
 
             Vector3 position = Player.position;
@@ -59,7 +59,7 @@ namespace AIIndustry.Tests
             MoveMouse(Vector2.zero);
 
             Click(Root.Q<Button>("pause-reprendre"));
-            Assert.IsFalse(Has("pause", "pause--visible"));
+            Assert.IsFalse(Has("pause", "voile--visible"));
             Press(Keys.wKey);
             yield return Frames(20);
             Assert.Greater(Vector3.Distance(position, Player.position), 0.3f);
@@ -71,7 +71,7 @@ namespace AIIndustry.Tests
             yield return Tap(Keys.f1Key);
             yield return Tap(Keys.escapeKey);
             Assert.IsFalse(Has("test", "test--visible"));
-            Assert.IsFalse(Has("pause", "pause--visible"));
+            Assert.IsFalse(Has("pause", "voile--visible"));
             Assert.IsTrue(Game.Player.Input.GameplayEnabled);
         }
 

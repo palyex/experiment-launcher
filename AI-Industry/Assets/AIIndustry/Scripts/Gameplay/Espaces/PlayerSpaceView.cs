@@ -24,6 +24,7 @@ namespace AIIndustry.Gameplay
 
         public string DisplayName => displayName;
         public Transform SpawnPoint => spawnPoint;
+        public WorkbenchView Workbench { get; private set; }
 
         /// <summary>Vrai si ce point est à l'intérieur du local.</summary>
         public bool Contains(Vector3 point)
@@ -55,6 +56,7 @@ namespace AIIndustry.Gameplay
             }
             foreach (InfoInteractable info in GetComponentsInChildren<InfoInteractable>(true)) info.Initialize(notifications);
             _hardware = GetComponentsInChildren<HardwareInteractable>(true);
+            Workbench = GetComponentInChildren<WorkbenchView>(true);
             var context = new SpaceContext(owner, profile, gateway, notifications, screens);
             foreach (HardwareInteractable item in _hardware) item.Bind(context);
             _gateway.DeviceChanged += OnDeviceChanged;

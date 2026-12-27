@@ -15,7 +15,6 @@ namespace AIIndustry.Core
         UnknownProduct,
         UnknownItem,
         TooManyParcels,
-        HandsFull,
         HandsEmpty,
         StorageFull,
 
@@ -42,7 +41,19 @@ namespace AIIndustry.Core
         NoDisplay,
         CoolerTooWeak,
         PowerSupplyTooWeak,
-        CableMissing
+        CableMissing,
+
+        // Progression
+        LevelTooLow,
+        PremisesMissing,
+
+        // Atelier IA
+        InvalidName,
+        TrainingInProgress,
+        NothingToCancel,
+        NoComputerRunning,
+        NotEnoughAiMemory,
+        UnknownModel
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

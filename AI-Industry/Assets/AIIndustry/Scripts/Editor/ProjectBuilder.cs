@@ -44,13 +44,14 @@ namespace AIIndustry.Editor
 
             ConfigureLighting(art);
 
-            var hardware = new HardwareBuilder(art);
+            var products = new ProductBuilder(art);
+            ProductModelLibrary models = products.Build(LoadOrCreate<ProductModelLibrary>("Settings/Jeu/ModelesProduits.asset"));
+            var hardware = new HardwareBuilder(art, products, models);
             var outside = new OutsideBuilder(art);
-            ProductModelLibrary models = hardware.BuildProducts(LoadOrCreate<ProductModelLibrary>("Settings/Jeu/ModelesProduits.asset"));
 
             GameObject room = new BedroomBuilder(art, hardware, outside).Build().gameObject;
             PrefabUtility.SaveAsPrefabAssetAndConnect(room, Root + "/Prefabs/Espace_Chambre.prefab", InteractionMode.AutomatedAction);
-            PlayerRig player = BuildPlayerPrefab(art, playerConfig, models);
+            PlayerRig player = BuildPlayerPrefab(art, playerConfig, outside);
 
             var volume = new GameObject("Rendu_Image").AddComponent<Volume>();
             volume.sharedProfile = BuildVolumeProfile();
@@ -66,7 +67,7 @@ namespace AIIndustry.Editor
             var document = interfaceObject.AddComponent<UIDocument>();
             document.panelSettings = BuildPanelSettings();
             document.visualTreeAsset = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Root + "/UI/Interface.uxml");
-            interfaceObject.AddComponent<GameUI>().Set("bootstrap", bootstrap);
+            interfaceObject.AddComponent<GameUI>().Set("bootstrap", bootstrap).Set("art", BuildInterfaceArt());
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -108,7 +109,7 @@ namespace AIIndustry.Editor
             Lightmapping.lightingSettings = null;
         }
 
-        private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config, ProductModelLibrary models)
+        private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config, OutsideBuilder outside)
         {
             var root = new GameObject("Joueur") { layer = LayerMask.NameToLayer("Ignore Raycast") };
             var controller = root.AddComponent<CharacterController>();
@@ -137,10 +138,7 @@ namespace AIIndustry.Editor
             PlayerLook look = root.AddComponent<PlayerLook>().Set("config", config).Set("head", head.transform);
             root.AddComponent<InteractionHighlighter>().Set("highlightMaterial", art.Transparent("Surbrillance", new Color(1f, 0.9f, 0.7f, 0.14f), 0f, false));
             PlayerInteractor interactor = root.AddComponent<PlayerInteractor>().Set("config", config).Set("viewPoint", head.transform);
-            var hand = new GameObject("Main");
-            hand.transform.SetParent(head.transform, false);
-            hand.transform.SetLocalPositionAndRotation(new Vector3(0.21f, -0.17f, 0.46f), Quaternion.Euler(-12f, 28f, 0f));
-            HeldItemView heldItem = root.AddComponent<HeldItemView>().Set("models", models).Set("hand", hand.transform);
+            HeldItemView heldItem = root.AddComponent<HeldItemView>().Set("boxes", outside.BuildCarriedBoxes(head));
             root.AddComponent<PlayerRig>().Set("input", input).Set("motor", motor).Set("look", look)
                 .Set("interactor", interactor).Set("heldItem", heldItem).Set("footsteps", root.AddComponent<Footsteps>()).Set("viewCamera", camera).Set("audioListener", listener);
 
@@ -199,6 +197,31 @@ namespace AIIndustry.Editor
             foreach (VolumeComponent component in profile.components) AssetDatabase.AddObjectToAsset(component, profile);
             EditorUtility.SetDirty(profile);
             return profile;
+        }
+
+        /// <summary>Règle l'import des images de l'interface et réunit les photos et les fonds d'écran.</summary>
+        private static InterfaceArt BuildInterfaceArt()
+        {
+            string[] paths = AssetDatabase.FindAssets("t:Texture2D", new[] { Root + "/UI/Images" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path).ToArray();
+            foreach (string path in paths)
+            {
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                if (importer.npotScale == TextureImporterNPOTScale.None) continue;
+                bool isPhoto = path.Contains("/Produits/") || path.Contains("/Fonds/");
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.alphaIsTransparency = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.mipmapEnabled = !path.Contains("/Fonds/"); // les images réduites restent nettes
+                importer.maxTextureSize = 4096;
+                importer.textureCompression = isPhoto ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+            Object[] Load(string folder) => paths.Where(path => path.Contains(folder)).Select(path => (Object)AssetDatabase.LoadAssetAtPath<Texture2D>(path)).ToArray();
+            InterfaceArt images = LoadOrCreate<InterfaceArt>("Settings/Jeu/ImagesInterface.asset").Set("products", Load("/Produits/"))
+                .Set("wallpapers", new[] { "Crepuscule", "Lagon", "Craie" }.Select(name => Load($"/Fonds/{name}.").Single()).ToArray());
+            foreach (Core.ProductDefinition product in Core.ProductCatalog.All)
+                if (images.Product(product.Id) == null) throw new FileNotFoundException($"Aucune photo pour « {product.Id} ».");
+            return images;
         }
 
         private static PanelSettings BuildPanelSettings()

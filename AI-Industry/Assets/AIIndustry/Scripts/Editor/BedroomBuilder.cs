@@ -369,7 +369,7 @@ namespace AIIndustry.Editor
                 .Set("runningMaterial", _art.Emissive("Ecran_Allume", Color.white, 1.15f, "Ecran")).Set("stoppedMaterial", off);
             Light glow = PointLight(monitor, "Lueur", new Vector3(0f, 0.32f, -0.22f), new Color(0.5f, 0.8f, 0.95f), 0.22f, 1.6f, false);
             monitor.AddComponent<LightDeviceVisual>().Set("device", device).Set("lights", new Object[] { glow });
-            monitor.AddComponent<ShopTerminalView>().Set("displayName", "Écran").Set("computer", device);
+            monitor.AddComponent<ComputerScreenView>().Set("displayName", "Écran").Set("computer", device);
             return device;
         }
 

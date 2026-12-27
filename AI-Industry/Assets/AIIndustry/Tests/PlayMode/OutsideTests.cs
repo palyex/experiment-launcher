@@ -91,14 +91,14 @@ namespace AIIndustry.Tests
         {
             var van = Object.FindFirstObjectByType<DeliveryVan>();
             Assert.IsFalse(van.IsVisible);
-            Game.Gateway.Send(new OrderProductCommand("stockage-256"));
+            Game.Gateway.Send(new OrderCommand("stockage-256"));
             Assert.AreEqual(SoundId.Achat, LastSound);
             Game.Gateway.TryGetProfile(Game.Gateway.LocalPlayer, out IReadOnlyPlayerProfile profile);
             for (int i = 0; i < 600 && profile.Hardware.Items[0].Place == ItemPlace.InTransit; i++) yield return null;
             Assert.AreEqual(SoundId.Livraison, LastSound);
             Assert.IsTrue(van.IsVisible);
             Assert.Less(Mathf.Abs(van.transform.position.x - 1.2f), 0.6f, "Elle est arrêtée devant le parking quand le colis arrive.");
-            CollectionAssert.Contains(Notifications, "Galet 256 livré sur le parking.");
+            CollectionAssert.Contains(Notifications, "Un livreur a déposé vos colis sur le parking.");
             yield return Frames(560);
             Assert.IsFalse(van.IsVisible, "Elle repart ensuite.");
         }

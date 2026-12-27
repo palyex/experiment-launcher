@@ -1,98 +1,72 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
-    <Style src="Interface.uss" />
+    <Style src="Styles/Base.uss" />
+    <Style src="Styles/Icones.uss" />
+    <Style src="Styles/Jeu.uss" />
+    <Style src="Styles/Bureau.uss" />
     <ui:VisualElement name="racine" class="racine" picking-mode="Ignore">
         <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
             <ui:VisualElement class="solde" picking-mode="Ignore">
-                <ui:Label name="lieu" class="solde__lieu" picking-mode="Ignore" />
                 <ui:VisualElement class="solde__ligne" picking-mode="Ignore">
                     <ui:Label name="argent" class="solde__montant" picking-mode="Ignore" />
                     <ui:Label name="variation" class="solde__variation" picking-mode="Ignore" />
                 </ui:VisualElement>
+                <ui:VisualElement class="solde__ligne" picking-mode="Ignore">
+                    <ui:Label name="niveau" class="solde__niveau" picking-mode="Ignore" />
+                    <ui:VisualElement class="jauge jauge--hud" picking-mode="Ignore">
+                        <ui:VisualElement name="experience" class="jauge__plein" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="lieu" class="solde__lieu" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="objectif" class="objectif" picking-mode="Ignore">
+                <ui:Label name="objectif-titre" class="objectif__titre" picking-mode="Ignore" />
+                <ui:Label name="objectif-detail" class="objectif__detail" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="viseur" class="viseur" picking-mode="Ignore" />
             <ui:VisualElement name="invite" class="invite" picking-mode="Ignore">
-                <ui:Label name="invite-touche" class="invite__touche" picking-mode="Ignore" />
-                <ui:Label name="invite-action" class="invite__action" picking-mode="Ignore" />
-                <ui:Label name="invite-objet" class="invite__objet" picking-mode="Ignore" />
+                <ui:VisualElement class="invite__fond" picking-mode="Ignore">
+                    <ui:Label name="invite-touche" class="touche" picking-mode="Ignore" />
+                    <ui:Label name="invite-action" class="invite__action" picking-mode="Ignore" />
+                    <ui:Label name="invite-objet" class="invite__objet" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:Label name="en-main" class="en-main" picking-mode="Ignore" />
-            <ui:VisualElement name="fiche" class="fiche" picking-mode="Ignore">
-                <ui:VisualElement class="fiche__entete" picking-mode="Ignore">
-                    <ui:Label text="Machine de l'établi" class="fiche__titre" picking-mode="Ignore" />
-                    <ui:Label name="fiche-etat" class="fiche__etat" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="montage" class="montage" picking-mode="Ignore" />
+        <ui:VisualElement name="bureau" class="bureau" />
+        <ui:VisualElement name="rangement" class="voile" />
+        <ui:VisualElement name="pause" class="voile">
+            <ui:VisualElement class="feuille feuille--pause">
+                <ui:Label text="Pause" class="feuille__titre" />
+                <ui:VisualElement class="pause__reglage">
+                    <ui:Label text="Sensibilité de la souris" class="pause__libelle" />
+                    <ui:Slider name="sensibilite" class="glissiere" />
+                    <ui:Label name="sensibilite-valeur" class="pause__valeur" />
                 </ui:VisualElement>
-                <ui:VisualElement name="fiche-pieces" picking-mode="Ignore" />
-                <ui:VisualElement class="fiche__piece fiche__piece--total" picking-mode="Ignore">
-                    <ui:Label text="Consommation" class="fiche__nom" picking-mode="Ignore" />
-                    <ui:Label name="fiche-puissance" picking-mode="Ignore" />
+                <ui:VisualElement class="pause__reglage">
+                    <ui:Label text="Volume" class="pause__libelle" />
+                    <ui:Slider name="volume" class="glissiere" />
+                    <ui:Label name="volume-valeur" class="pause__valeur" />
                 </ui:VisualElement>
-                <ui:Label name="fiche-problemes" class="fiche__problemes" picking-mode="Ignore" />
+                <ui:VisualElement class="pause__touches">
+                    <ui:VisualElement class="pause__touche"><ui:Label name="touches-deplacer" class="touche" /><ui:Label text="se déplacer" /></ui:VisualElement>
+                    <ui:VisualElement class="pause__touche"><ui:Label text="Maj" class="touche" /><ui:Label text="courir" /></ui:VisualElement>
+                    <ui:VisualElement class="pause__touche"><ui:Label text="Espace" class="touche" /><ui:Label text="sauter" /></ui:VisualElement>
+                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-interagir" class="touche" /><ui:Label text="utiliser" /></ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="pause__actions">
+                    <ui:Button name="pause-reprendre" text="Reprendre" class="bouton bouton--principal bouton--grand" />
+                    <ui:Button name="pause-quitter" text="Quitter le jeu" class="bouton bouton--sombre bouton--grand" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
-
-        <ui:VisualElement name="boutique" class="fenetre">
-            <ui:VisualElement class="fenetre__cadre">
-                <ui:VisualElement class="fenetre__entete">
-                    <ui:Label text="Boutique" class="fenetre__titre" />
-                    <ui:Label name="boutique-solde" class="fenetre__info" />
-                    <ui:Button name="boutique-fermer" text="Fermer" class="bouton fenetre__fermer" />
-                </ui:VisualElement>
-                <ui:VisualElement class="boutique__corps">
-                    <ui:VisualElement name="boutique-categories" class="boutique__categories" />
-                    <ui:ScrollView name="boutique-produits" class="liste" horizontal-scroller-visibility="Hidden" />
-                </ui:VisualElement>
-                <ui:Label name="boutique-livraisons" class="fenetre__pied" />
-            </ui:VisualElement>
-        </ui:VisualElement>
-
-        <ui:VisualElement name="rangement" class="fenetre">
-            <ui:VisualElement class="fenetre__cadre">
-                <ui:VisualElement class="fenetre__entete">
-                    <ui:Label text="Armoire" class="fenetre__titre" />
-                    <ui:Label name="rangement-nombre" class="fenetre__info" />
-                    <ui:Button name="rangement-fermer" text="Fermer" class="bouton fenetre__fermer" />
-                </ui:VisualElement>
-                <ui:ScrollView name="rangement-objets" class="liste" horizontal-scroller-visibility="Hidden" />
-                <ui:Label text="Un objet renvoyé est remboursé en entier." class="fenetre__pied" />
-            </ui:VisualElement>
-        </ui:VisualElement>
-
-        <ui:VisualElement name="notifications" class="notifications" picking-mode="Ignore" />
-
         <ui:VisualElement name="test" class="test">
-            <ui:Label text="Outil de test" class="test__titre" />
-            <ui:Label text="Absent de la version finale. F1 pour fermer." class="test__aide" />
-            <ui:VisualElement class="test__boutons">
-                <ui:Button name="test-gagner" text="Gagner 100 €" class="bouton" />
-                <ui:Button name="test-depenser" text="Dépenser 150 €" class="bouton" />
-                <ui:Button name="test-recommencer" text="Tout effacer et recommencer" class="bouton" />
-            </ui:VisualElement>
+            <ui:Label text="Outils de test" class="test__titre" />
+            <ui:Button name="test-gagner" text="+100 €" class="bouton bouton--sombre" />
+            <ui:Button name="test-depenser" text="-150 €" class="bouton bouton--sombre" />
+            <ui:Button name="test-niveau" text="Niveau suivant" class="bouton bouton--sombre" />
+            <ui:Button name="test-recommencer" text="Recommencer de zéro" class="bouton bouton--sombre" />
         </ui:VisualElement>
-
-        <ui:VisualElement name="pause" class="pause">
-            <ui:VisualElement class="pause__colonne">
-                <ui:Label text="Pause" class="pause__titre" />
-                <ui:Button name="pause-reprendre" text="Reprendre" class="bouton bouton--principal" />
-                <ui:Button name="pause-quitter" text="Quitter le jeu" class="bouton" />
-
-                <ui:VisualElement class="reglage">
-                    <ui:Label text="Sensibilité de la souris" class="reglage__nom" />
-                    <ui:Label name="sensibilite-valeur" class="reglage__valeur" />
-                </ui:VisualElement>
-                <ui:Slider name="sensibilite" class="curseur" />
-                <ui:VisualElement class="reglage reglage--suite">
-                    <ui:Label text="Volume" class="reglage__nom" />
-                    <ui:Label name="volume-valeur" class="reglage__valeur" />
-                </ui:VisualElement>
-                <ui:Slider name="volume" class="curseur" />
-
-                <ui:VisualElement class="commandes">
-                    <ui:VisualElement class="commande"><ui:Label name="touches-deplacer" class="commande__touche" /><ui:Label text="Se déplacer" class="commande__nom" /></ui:VisualElement>
-                    <ui:VisualElement class="commande"><ui:Label text="Maj" class="commande__touche" /><ui:Label text="Courir" class="commande__nom" /></ui:VisualElement>
-                    <ui:VisualElement class="commande"><ui:Label text="Espace" class="commande__touche" /><ui:Label text="Sauter" class="commande__nom" /></ui:VisualElement>
-                    <ui:VisualElement class="commande"><ui:Label name="touche-interagir" class="commande__touche" /><ui:Label text="Utiliser l'objet visé" class="commande__nom" /></ui:VisualElement>
-                </ui:VisualElement>
-            </ui:VisualElement>
-        </ui:VisualElement>
+        <ui:VisualElement name="notifications" class="notifications" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

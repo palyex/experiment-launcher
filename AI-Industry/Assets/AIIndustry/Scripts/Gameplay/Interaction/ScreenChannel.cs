@@ -5,8 +5,12 @@ namespace AIIndustry.Gameplay
     public enum GameScreen
     {
         None = 0,
-        Shop,
-        Storage
+        /// <summary>Vieil ordinateur du bureau.</summary>
+        PersonalDesktop,
+        /// <summary>Machine montée par le joueur.</summary>
+        WorkbenchDesktop,
+        Storage,
+        Assembly
     }
 
     /// <summary>Permet à un objet du décor de demander l'ouverture d'un écran, sans connaître l'interface.</summary>

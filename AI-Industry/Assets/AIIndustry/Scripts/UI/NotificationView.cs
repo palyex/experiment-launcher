@@ -8,7 +8,7 @@ namespace AIIndustry.UI
     internal sealed class NotificationView
     {
         private const int MaxVisible = 4;
-        private const long DurationMs = 4000;
+        private const long DurationMs = 4200;
         private const long FadeMs = 220;
 
         private readonly VisualElement _container;
@@ -18,45 +18,74 @@ namespace AIIndustry.UI
         {
             _container = root.Q("notifications");
             _game = game;
-            game.Notifications.Posted += Show;
+            game.Notifications.Posted += OnPosted;
             game.Gateway.CommandRejected += OnRejected;
             game.Gateway.HardwareChanged += OnHardwareChanged;
+            game.Gateway.LabChanged += OnLabChanged;
+            game.Gateway.ProgressChanged += OnProgressChanged;
         }
 
         public void Dispose()
         {
-            _game.Notifications.Posted -= Show;
+            _game.Notifications.Posted -= OnPosted;
             _game.Gateway.CommandRejected -= OnRejected;
             _game.Gateway.HardwareChanged -= OnHardwareChanged;
+            _game.Gateway.LabChanged -= OnLabChanged;
+            _game.Gateway.ProgressChanged -= OnProgressChanged;
         }
 
-        private void OnRejected(RejectionReason reason) => Show(RejectionTexts.For(reason));
+        private void OnPosted(string message) => Show(message, "info", "");
+        private void OnRejected(RejectionReason reason) => Show(RejectionTexts.For(reason), "triangle-alert", "notification--refus");
 
         private void OnHardwareChanged(HardwareChanged change)
         {
             if (change.Owner != _game.Gateway.LocalPlayer) return;
+            string name = change.Item?.Product.Name;
             switch (change.Change)
             {
-                case HardwareChange.Ordered: Show($"{change.Item.Product.Name} commandé. Livraison devant la maison."); break;
-                case HardwareChange.Delivered: Show($"{change.Item.Product.Name} livré sur le parking."); break;
-                case HardwareChange.Returned: Show($"{change.Item.Product.Name} renvoyé et remboursé."); break;
-                case HardwareChange.Started: Show("La machine démarre."); break;
+                case HardwareChange.Ordered: Show((name ?? "Commande") + (name != null ? " commandé" : " passée") + ". Livraison devant la maison.", "truck", ""); break;
+                case HardwareChange.Delivered: Show("Un livreur a déposé vos colis sur le parking.", "package", ""); break;
+                case HardwareChange.Unpacked: Show("Colis déballés. Les pièces sont prêtes à monter.", "box", ""); break;
+                case HardwareChange.Returned: Show($"{name} renvoyé et remboursé.", "rotate-ccw", ""); break;
+                case HardwareChange.Started: Show("Votre PC démarre.", "power", "notification--succes"); break;
             }
         }
 
-        private void Show(string message)
+        private void OnLabChanged(LabChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            switch (change.Change)
+            {
+                case LabChange.Started: Show($"Entraînement de {change.Model.Name} lancé.", "sparkles", ""); break;
+                case LabChange.Completed: Show($"{change.Model.Name} est prête, qualité {change.Model.Quality} sur 100.", "badge-check", "notification--succes"); break;
+                case LabChange.Published: Show($"{change.Model.Name} est en ligne.", "cloud-upload", "notification--succes"); break;
+                case LabChange.Withdrawn: Show($"{change.Model.Name} n'est plus en ligne.", "cloud-off", ""); break;
+                case LabChange.Cancelled: Show($"Entraînement de {change.Model.Name} abandonné.", "x", ""); break;
+            }
+        }
+
+        private void OnProgressChanged(ProgressChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer || !change.LevelUp) return;
+            if (_game.Gateway.TryGetProfile(change.Owner, out IReadOnlyPlayerProfile profile))
+                Show($"Niveau {profile.Progress.Level} atteint. Du nouveau matériel vous attend en boutique.", "star", "notification--niveau");
+        }
+
+        private void Show(string message, string icon, string look)
         {
             // Répéter la même action relance le message au lieu de l'empiler.
             for (int i = _container.childCount - 1; i >= 0; i--)
-                if (((Label)_container[i]).text == message) _container.RemoveAt(i);
+                if (_container[i].Q<Label>().text == message) _container.RemoveAt(i);
             while (_container.childCount >= MaxVisible) _container.RemoveAt(0);
 
-            var label = new Label(message) { pickingMode = PickingMode.Ignore };
-            label.AddToClassList("notification");
-            _container.Add(label);
-            label.schedule.Execute(() => label.AddToClassList("notification--visible")).ExecuteLater(20);
-            label.schedule.Execute(() => label.RemoveFromClassList("notification--visible")).ExecuteLater(DurationMs);
-            label.schedule.Execute(label.RemoveFromHierarchy).ExecuteLater(DurationMs + FadeMs);
+            VisualElement card = _container.Box("notification");
+            card.pickingMode = PickingMode.Ignore;
+            if (look.Length > 0) card.AddToClassList(look);
+            card.Icon(icon, "notification__ico");
+            card.Text(message, "notification__texte");
+            card.schedule.Execute(() => card.AddToClassList("notification--visible")).ExecuteLater(20);
+            card.schedule.Execute(() => card.RemoveFromClassList("notification--visible")).ExecuteLater(DurationMs);
+            card.schedule.Execute(card.RemoveFromHierarchy).ExecuteLater(DurationMs + FadeMs);
         }
     }
 }

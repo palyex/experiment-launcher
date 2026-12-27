@@ -15,6 +15,8 @@ namespace AIIndustry.Gameplay
 
         private const string VolumeKey = "AIIndustry.Volume";
 
+        private const string WallpaperKey = "AIIndustry.FondEcran";
+
         private float _mouseSensitivity;
         private float _volume;
 
@@ -33,6 +35,13 @@ namespace AIIndustry.Gameplay
                 AudioListener.volume = _volume = Mathf.Clamp01(value);
                 PlayerPrefs.SetFloat(VolumeKey, _volume);
             }
+        }
+
+        /// <summary>Numéro du fond d'écran de l'ordinateur du jeu.</summary>
+        public int Wallpaper
+        {
+            get => PlayerPrefs.GetInt(WallpaperKey, 0);
+            set => PlayerPrefs.SetInt(WallpaperKey, value);
         }
 
         public float MouseSensitivity

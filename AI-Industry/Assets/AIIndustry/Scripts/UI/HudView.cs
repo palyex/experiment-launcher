@@ -1,27 +1,33 @@
+using System.Linq;
 using AIIndustry.Core;
 using AIIndustry.Gameplay;
 using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
 {
-    /// <summary>Argent, nom du lieu, viseur et invite d'interaction.</summary>
+    /// <summary>Argent, niveau, objectif, viseur et invite d'interaction.</summary>
     internal sealed class HudView
     {
         private const long VariationDurationMs = 1600;
         private const long PlaceRefreshMs = 200;
 
         private readonly LocalGame _game;
+        private readonly IReadOnlyPlayerProfile _profile;
+        private readonly VisualElement _panel;
         private readonly Label _money;
         private readonly Label _variation;
+        private readonly Label _place;
+        private readonly Label _level;
+        private readonly VisualElement _experience;
+        private readonly VisualElement _objective;
+        private readonly Label _objectiveTitle;
+        private readonly Label _objectiveDetail;
         private readonly VisualElement _crosshair;
         private readonly VisualElement _prompt;
         private readonly Label _promptAction;
         private readonly Label _promptObject;
-        private readonly IVisualElementScheduledItem _hideVariation;
-
-        private readonly IReadOnlyPlayerProfile _profile;
         private readonly Label _carried;
-        private readonly Label _place;
+        private readonly IVisualElementScheduledItem _hideVariation;
 
         private Interactable _target;
 
@@ -29,9 +35,15 @@ namespace AIIndustry.UI
         {
             _game = game;
             _profile = profile;
+            _panel = root.Q("hud");
             _carried = root.Q<Label>("en-main");
             _money = root.Q<Label>("argent");
             _variation = root.Q<Label>("variation");
+            _level = root.Q<Label>("niveau");
+            _experience = root.Q("experience");
+            _objective = root.Q("objectif");
+            _objectiveTitle = root.Q<Label>("objectif-titre");
+            _objectiveDetail = root.Q<Label>("objectif-detail");
             _crosshair = root.Q("viseur");
             _prompt = root.Q("invite");
             _promptAction = root.Q<Label>("invite-action");
@@ -44,11 +56,13 @@ namespace AIIndustry.UI
             _place.schedule.Execute(ShowPlace).Every(PlaceRefreshMs);
             root.Q<Label>("invite-touche").text = game.Player.Input.InteractKeyName;
             _money.text = profile.Wallet.Balance.ToString();
-            ShowCarried();
+            Refresh();
 
             game.Gateway.MoneyChanged += OnMoneyChanged;
             game.Gateway.DeviceChanged += OnDeviceChanged;
             game.Gateway.HardwareChanged += OnHardwareChanged;
+            game.Gateway.LabChanged += OnLabChanged;
+            game.Gateway.ProgressChanged += OnProgressChanged;
             game.Player.Interactor.TargetChanged += OnTargetChanged;
         }
 
@@ -57,8 +71,12 @@ namespace AIIndustry.UI
             _game.Gateway.MoneyChanged -= OnMoneyChanged;
             _game.Gateway.DeviceChanged -= OnDeviceChanged;
             _game.Gateway.HardwareChanged -= OnHardwareChanged;
+            _game.Gateway.LabChanged -= OnLabChanged;
+            _game.Gateway.ProgressChanged -= OnProgressChanged;
             _game.Player.Interactor.TargetChanged -= OnTargetChanged;
         }
+
+        public void SetVisible(bool visible) => _panel.Show(visible);
 
         private void OnMoneyChanged(MoneyChanged change)
         {
@@ -82,20 +100,28 @@ namespace AIIndustry.UI
         }
 
         // « Allumer » devient « Éteindre » sans que le joueur ait à détourner le regard.
-        private void OnDeviceChanged(DeviceChanged change) => RefreshPrompt();
-
-        private void OnHardwareChanged(HardwareChanged change)
-        {
-            ShowCarried();
-            RefreshPrompt();
-        }
+        private void OnDeviceChanged(DeviceChanged change) => Refresh();
+        private void OnHardwareChanged(HardwareChanged change) => Refresh();
+        private void OnLabChanged(LabChanged change) => Refresh();
+        private void OnProgressChanged(ProgressChanged change) => Refresh();
 
         private void ShowPlace() => _place.text = _game.Space.Contains(_game.Player.transform.position) ? _game.Space.DisplayName : "Dehors";
 
-        private void ShowCarried()
+        private void Refresh()
         {
-            IReadOnlyHardwareItem item = _profile.Hardware.Carried;
-            _carried.text = item != null ? $"En main : {item.Product.Name}" : "";
+            IReadOnlyPlayerProgress progress = _profile.Progress;
+            _level.text = $"Niveau {progress.Level}";
+            _experience.Fill((progress.Experience - progress.ExperienceForLevel) / (double)(progress.ExperienceForNextLevel - progress.ExperienceForLevel));
+
+            int count = _profile.Hardware.CarriedCount;
+            _carried.text = count == 0 ? "" : $"{count} colis dans les bras. Déballez-les sur l'établi.";
+            _carried.Show(count > 0);
+
+            Objective next = Objectives.For(_profile).FirstOrDefault(objective => !objective.IsDone);
+            _objective.Show(next.Title != null);
+            _objectiveTitle.text = next.Title;
+            _objectiveDetail.text = next.Detail;
+            RefreshPrompt();
         }
 
         private void RefreshPrompt()

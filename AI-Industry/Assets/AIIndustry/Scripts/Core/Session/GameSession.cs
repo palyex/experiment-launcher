@@ -16,6 +16,8 @@ namespace AIIndustry.Core
         public event Action<MoneyChanged> MoneyChanged;
         public event Action<DeviceChanged> DeviceChanged;
         public event Action<HardwareChanged> HardwareChanged;
+        public event Action<LabChanged> LabChanged;
+        public event Action<ProgressChanged> ProgressChanged;
 
         public bool AllowDebugCommands { get; }
 
@@ -33,14 +35,16 @@ namespace AIIndustry.Core
             profile.Wallet.Changed += transaction => MoneyChanged?.Invoke(new MoneyChanged(id, transaction));
             profile.Space.DeviceChanged += (deviceId, state) => DeviceChanged?.Invoke(new DeviceChanged(id, deviceId, state));
             profile.Hardware.Changed += (change, item) => HardwareChanged?.Invoke(new HardwareChanged(id, change, item));
+            profile.Lab.Changed += (change, model) => LabChanged?.Invoke(new LabChanged(id, change, model));
+            profile.Progress.Changed += levelUp => ProgressChanged?.Invoke(new ProgressChanged(id, levelUp));
             return profile;
         }
 
-        /// <summary>Fait passer le temps de la partie : livraisons aujourd'hui, factures et entraînements ensuite.</summary>
+        /// <summary>Fait passer le temps de la partie : livraisons, entraînements et revenus.</summary>
         public void Advance(double seconds)
         {
             if (seconds <= 0) return;
-            foreach (PlayerProfile profile in _players.Values) profile.Hardware.Advance(seconds);
+            foreach (PlayerProfile profile in _players.Values) profile.Advance(seconds);
         }
 
         public bool TryGetPlayer(PlayerId id, out PlayerProfile profile) => _players.TryGetValue(id, out profile);

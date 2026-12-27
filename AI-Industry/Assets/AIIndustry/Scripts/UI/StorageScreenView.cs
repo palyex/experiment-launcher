@@ -5,25 +5,28 @@ using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
 {
-    /// <summary>Contenu de l'armoire : prendre un objet en main, ou le renvoyer à la boutique.</summary>
+    /// <summary>Contenu de l'armoire : toutes les pièces rangées, que l'on peut renvoyer à la boutique.</summary>
     internal sealed class StorageScreenView
     {
         private readonly IGameGateway _gateway;
         private readonly IReadOnlyPlayerProfile _profile;
-        private readonly System.Action _close;
+        private readonly InterfaceArt _art;
         private readonly VisualElement _panel;
-        private readonly ScrollView _items;
+        private readonly VisualElement _items;
         private readonly Label _count;
 
-        public StorageScreenView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, System.Action close)
+        public StorageScreenView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, InterfaceArt art, System.Action close)
         {
             _gateway = game.Gateway;
             _profile = profile;
-            _close = close;
+            _art = art;
             _panel = root.Q("rangement");
-            _items = root.Q<ScrollView>("rangement-objets");
-            _count = root.Q<Label>("rangement-nombre");
-            root.Q<Button>("rangement-fermer").clicked += close;
+            VisualElement window = _panel.Box("feuille");
+            VisualElement header = window.Box("feuille__entete");
+            header.Text("Armoire", "feuille__titre");
+            _count = header.Text("", "feuille__info").Named("rangement-nombre");
+            header.IconButton("x", null, "feuille__fermer", close).Named("rangement-fermer");
+            _items = window.Scroll("feuille__corps").contentContainer.With("grille");
             _gateway.HardwareChanged += OnHardwareChanged;
         }
 
@@ -34,15 +37,13 @@ namespace AIIndustry.UI
         public void SetOpen(bool open)
         {
             IsOpen = open;
-            _panel.EnableInClassList("fenetre--visible", open);
+            _panel.EnableInClassList("voile--visible", open);
             if (open) ShowItems();
         }
 
         private void OnHardwareChanged(HardwareChanged change)
         {
-            if (!IsOpen || change.Owner != _gateway.LocalPlayer) return;
-            if (change.Change == HardwareChange.Taken) _close();
-            else ShowItems();
+            if (IsOpen && change.Owner == _gateway.LocalPlayer) ShowItems();
         }
 
         private void ShowItems()
@@ -51,28 +52,16 @@ namespace AIIndustry.UI
                 .OrderBy(item => item.Product.Category).ThenBy(item => item.Product.Price).ToArray();
             _count.text = $"{stored.Length} sur {PlayerHardware.StorageSlots}";
             _items.Clear();
-            if (stored.Length == 0)
+            if (stored.Length == 0) _items.Text("L'armoire est vide. Les pièces déballées ou démontées arrivent ici.", "vide");
+            foreach (IReadOnlyHardwareItem item in stored)
             {
-                var empty = new Label("L'armoire est vide. Un objet en main, visez-la pour le ranger.");
-                empty.AddToClassList("article__vide");
-                _items.Add(empty);
+                VisualElement card = _items.Box("piece");
+                card.Photo(_art, item.Product, "piece__photo");
+                card.Text(item.Product.Name, "piece__nom");
+                card.Text(HardwareTexts.Name(item.Product.Category), "piece__detail");
+                int id = item.Id;
+                card.Button($"Renvoyer, +{item.Product.Price}", "bouton bouton--sombre piece__action", () => _gateway.Send(new ReturnProductCommand(id))).Named($"renvoyer-{id}");
             }
-            foreach (IReadOnlyHardwareItem item in stored) _items.Add(CreateRow(item));
-        }
-
-        private VisualElement CreateRow(IReadOnlyHardwareItem item)
-        {
-            string specs = $"{HardwareTexts.Name(item.Product.Category)}. {HardwareTexts.Specs(item.Product)}";
-            VisualElement row = ItemRow.Create(item.Product.Name, specs, out _, out VisualElement actions);
-            int id = item.Id;
-            var refund = new Button(() => _gateway.Send(new ReturnProductCommand(id))) { name = $"renvoyer-{id}", text = $"Renvoyer (+{item.Product.Price})" };
-            refund.AddToClassList("bouton");
-            var take = new Button(() => _gateway.Send(new TakeStoredCommand(id))) { name = $"prendre-{id}", text = "Prendre" };
-            take.AddToClassList("bouton");
-            take.AddToClassList("bouton--principal");
-            actions.Add(refund);
-            actions.Add(take);
-            return row;
         }
     }
 }

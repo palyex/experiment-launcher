@@ -1,0 +1,19 @@
+using System;
+using UnityEngine;
+
+namespace AIIndustry.UI
+{
+    /// <summary>Images choisies en cours de partie : photos des produits et fonds d'écran. Les icônes sont dans Icones.uss.</summary>
+    [CreateAssetMenu(menuName = "AI Industry/Images de l'interface", fileName = "ImagesInterface")]
+    public sealed class InterfaceArt : ScriptableObject
+    {
+        [Tooltip("Le nom de chaque image est l'identifiant du produit.")]
+        [SerializeField] private Texture2D[] products = Array.Empty<Texture2D>();
+        [SerializeField] private Texture2D[] wallpapers = Array.Empty<Texture2D>();
+
+        public int WallpaperCount => wallpapers.Length;
+
+        public Texture2D Product(string id) => Array.Find(products, image => image.name == id);
+        public Texture2D Wallpaper(int index) => wallpapers[Mathf.Clamp(index, 0, wallpapers.Length - 1)];
+    }
+}

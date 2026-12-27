@@ -55,7 +55,7 @@ namespace AIIndustry.UI
         public void SetOpen(bool open)
         {
             IsOpen = open;
-            _panel.EnableInClassList("pause--visible", open);
+            _panel.EnableInClassList("voile--visible", open);
         }
 
         private void ShowSensitivity(float value) => _sensitivityValue.text = value.ToString("0.0", French);

@@ -9,9 +9,10 @@ namespace AIIndustry.Core
     {
         Ordered = 0,
         Delivered,
+        /// <summary>Cartons ramassés.</summary>
+        PickedUp,
+        /// <summary>Cartons ouverts et contenu rangé.</summary>
         Unpacked,
-        Stored,
-        Taken,
         Returned,
         Installed,
         Removed,
@@ -24,18 +25,21 @@ namespace AIIndustry.Core
     {
         IReadOnlyList<IReadOnlyHardwareItem> Items { get; }
 
-        /// <summary>Objet dans les mains, ou null.</summary>
-        IReadOnlyHardwareItem Carried { get; }
+        /// <summary>Nombre de cartons dans les bras.</summary>
+        int CarriedCount { get; }
+
+        /// <summary>Vrai dès qu'une machine a démarré une fois : le montage automatique est alors proposé.</summary>
+        bool HasBuiltComputer { get; }
         IReadOnlyComputerBuild Computer { get; }
     }
 
     /// <summary>
-    /// Tout le matériel d'un joueur : commandes, cartons, mains, rangement et machine de l'établi.
+    /// Tout le matériel d'un joueur : commandes, cartons, pièces rangées et machine de l'établi.
     /// </summary>
     public sealed class PlayerHardware : IReadOnlyPlayerHardware
     {
         public const int ParcelSlots = 9;
-        public const int StorageSlots = 16;
+        public const int StorageSlots = 40;
         public const double DeliverySeconds = 8;
 
         private readonly Wallet _wallet;
@@ -43,29 +47,50 @@ namespace AIIndustry.Core
         private readonly ComputerBuild _computer = new ComputerBuild();
         private int _nextId = 1;
 
-        public PlayerHardware(Wallet wallet) => _wallet = wallet;
+        private readonly Func<ProductDefinition, RejectionReason> _checkUnlocked;
 
-        /// <summary>Second paramètre : l'objet concerné, ou null pour les câbles et la mise en marche.</summary>
+        /// <param name="checkUnlocked">Dit si le joueur a le niveau et le local demandés par un produit.</param>
+        public PlayerHardware(Wallet wallet, Func<ProductDefinition, RejectionReason> checkUnlocked)
+        {
+            _wallet = wallet;
+            _checkUnlocked = checkUnlocked;
+        }
+
+        /// <summary>Second paramètre : l'objet concerné, ou null s'il y en a plusieurs ou aucun.</summary>
         public event Action<HardwareChange, IReadOnlyHardwareItem> Changed;
 
         public IReadOnlyList<IReadOnlyHardwareItem> Items => _items;
-        public IReadOnlyHardwareItem Carried => CarriedItem;
+        public int CarriedCount => _items.Count(item => item.Place == ItemPlace.Carried);
+        public bool HasBuiltComputer { get; private set; }
         public IReadOnlyComputerBuild Computer => _computer;
 
-        private HardwareItem CarriedItem => _items.Find(item => item.Place == ItemPlace.Carried);
-
-        public CommandResult Order(string productId)
+        /// <summary>Commande tout un panier, ou rien : un achat refusé ne laisse jamais une commande à moitié passée.</summary>
+        public CommandResult Order(IReadOnlyList<string> productIds)
         {
-            if (!ProductCatalog.TryGet(productId, out ProductDefinition product)) return Rejected(RejectionReason.UnknownProduct);
-            int slot = FreeParcelSlot();
-            if (slot < 0) return Rejected(RejectionReason.TooManyParcels);
-            CommandResult payment = _wallet.Debit(product.Price, TransactionReason.Purchase);
+            if (productIds == null || productIds.Count == 0) return Rejected(RejectionReason.UnknownProduct);
+            if (productIds.Count > ParcelSlots - _items.Count(IsParcel)) return Rejected(RejectionReason.TooManyParcels);
+            var products = new List<ProductDefinition>();
+            Money total = Money.Zero;
+            foreach (string id in productIds)
+            {
+                if (!ProductCatalog.TryGet(id, out ProductDefinition product)) return Rejected(RejectionReason.UnknownProduct);
+                RejectionReason locked = _checkUnlocked(product);
+                if (locked != RejectionReason.None) return Rejected(locked);
+                products.Add(product);
+                total += product.Price;
+            }
+            CommandResult payment = _wallet.Debit(total, TransactionReason.Purchase);
             if (!payment.IsAccepted) return payment;
 
-            HardwareItem item = Add(product, ItemPlace.InTransit);
-            item.ParcelSlot = slot;
-            item.SecondsLeft = DeliverySeconds;
-            return Done(HardwareChange.Ordered, item);
+            HardwareItem last = null;
+            foreach (ProductDefinition product in products)
+            {
+                last = Add(product, ItemPlace.InTransit);
+                last.ParcelSlot = -1; // ne se réserve pas lui-même
+                last.ParcelSlot = FreeParcelSlot();
+                last.SecondsLeft = DeliverySeconds;
+            }
+            return Done(HardwareChange.Ordered, products.Count == 1 ? last : null);
         }
 
         public void Advance(double seconds)
@@ -81,23 +106,25 @@ namespace AIIndustry.Core
             }
         }
 
-        public CommandResult Unpack(int itemId) => TakeInHands(itemId, ItemPlace.Parcel, HardwareChange.Unpacked);
-
-        public CommandResult TakeStored(int itemId) => TakeInHands(itemId, ItemPlace.Stored, HardwareChange.Taken);
-
-        public CommandResult StoreCarried()
+        /// <summary>Ramasse tous les cartons livrés.</summary>
+        public CommandResult PickUpParcels()
         {
-            HardwareItem item = CarriedItem;
-            if (item == null) return Rejected(RejectionReason.HandsEmpty);
-            if (_items.Count(other => other.Place == ItemPlace.Stored) >= StorageSlots) return Rejected(RejectionReason.StorageFull);
-            item.Place = ItemPlace.Stored;
-            return Done(HardwareChange.Stored, item);
+            if (!_items.Exists(item => item.Place == ItemPlace.Parcel)) return Rejected(RejectionReason.UnknownItem);
+            foreach (HardwareItem item in _items) if (item.Place == ItemPlace.Parcel) item.Place = ItemPlace.Carried;
+            return Done(HardwareChange.PickedUp, null);
         }
 
-        /// <summary>
-        /// Rend un composant rangé contre son prix. Remboursement complet tant que le jeu n'offre aucun
-        /// autre revenu : une erreur d'achat bloquerait la partie.
-        /// </summary>
+        /// <summary>Pose et ouvre les cartons portés. Ceux qui ne trouvent pas de place restent dans les bras.</summary>
+        public CommandResult UnpackCarried()
+        {
+            if (CarriedCount == 0) return Rejected(RejectionReason.HandsEmpty);
+            int free = StorageSlots - _items.Count(item => item.Place == ItemPlace.Stored);
+            if (free <= 0) return Rejected(RejectionReason.StorageFull);
+            foreach (HardwareItem item in _items.Where(item => item.Place == ItemPlace.Carried).Take(free).ToArray()) item.Place = ItemPlace.Stored;
+            return Done(HardwareChange.Unpacked, null);
+        }
+
+        /// <summary>Rend une pièce rangée contre son prix : une erreur d'achat ne bloque jamais la partie.</summary>
         public CommandResult ReturnToShop(int itemId)
         {
             HardwareItem item = Find(itemId, ItemPlace.Stored);
@@ -108,20 +135,21 @@ namespace AIIndustry.Core
             return Done(HardwareChange.Returned, item);
         }
 
-        public CommandResult InstallCarried()
+        /// <summary>Monte une pièce rangée dans la machine.</summary>
+        public CommandResult Install(int itemId)
         {
-            HardwareItem item = CarriedItem;
-            if (item == null) return Rejected(RejectionReason.HandsEmpty);
+            HardwareItem item = Find(itemId, ItemPlace.Stored);
+            if (item == null) return Rejected(RejectionReason.UnknownItem);
             CommandResult result = _computer.Install(item);
             return result.IsAccepted ? Done(HardwareChange.Installed, item) : result;
         }
 
+        /// <summary>Démonte une pièce, qui rejoint les pièces rangées. Toujours possible, même si l'armoire est pleine.</summary>
         public CommandResult RemoveComponent(ComponentCategory category)
         {
-            if (CarriedItem != null) return Rejected(RejectionReason.HandsFull);
             CommandResult result = _computer.Remove(category, out HardwareItem item);
             if (!result.IsAccepted) return result;
-            item.Place = ItemPlace.Carried;
+            item.Place = ItemPlace.Stored;
             return Done(HardwareChange.Removed, item);
         }
 
@@ -134,6 +162,7 @@ namespace AIIndustry.Core
         public CommandResult ToggleComputer()
         {
             CommandResult result = _computer.Toggle();
+            if (_computer.IsRunning) HasBuiltComputer = true;
             return result.IsAccepted ? Done(_computer.IsRunning ? HardwareChange.Started : HardwareChange.Stopped, null) : result;
         }
 
@@ -145,6 +174,7 @@ namespace AIIndustry.Core
             foreach (CableKind cable in new[] { CableKind.Motherboard, CableKind.Processor, CableKind.GraphicsCard })
                 if (_computer.IsConnected(cable)) save.cables++;
             save.running = _computer.IsRunning;
+            save.hasBuilt = HasBuiltComputer;
             return save;
         }
 
@@ -162,7 +192,7 @@ namespace AIIndustry.Core
                 var place = (ItemPlace)entry.place;
                 int slot = FreeParcelSlot(entry.slot);
                 if ((place == ItemPlace.InTransit || place == ItemPlace.Parcel) && slot < 0
-                    || place == ItemPlace.Carried && CarriedItem != null
+                    || place == ItemPlace.Carried && CarriedCount >= ParcelSlots
                     || place < ItemPlace.InTransit || place > ItemPlace.Installed) place = ItemPlace.Stored;
 
                 HardwareItem item = Add(product, place == ItemPlace.Installed ? ItemPlace.Stored : place);
@@ -174,6 +204,7 @@ namespace AIIndustry.Core
                 foreach (HardwareItem item in installed.Where(item => item.Product.Category == category)) _computer.Install(item);
             for (int i = 0; i < save.cables; i++) if (!_computer.ConnectNextCable().IsAccepted) break;
             if (save.running) _computer.Toggle();
+            HasBuiltComputer = save.hasBuilt || _computer.IsRunning;
         }
 
         private HardwareItem Add(ProductDefinition product, ItemPlace place)
@@ -183,20 +214,13 @@ namespace AIIndustry.Core
             return item;
         }
 
-        private CommandResult TakeInHands(int itemId, ItemPlace from, HardwareChange change)
-        {
-            HardwareItem item = Find(itemId, from);
-            if (item == null) return Rejected(RejectionReason.UnknownItem);
-            if (CarriedItem != null) return Rejected(RejectionReason.HandsFull);
-            item.Place = ItemPlace.Carried;
-            return Done(change, item);
-        }
-
         private HardwareItem Find(int itemId, ItemPlace place) => _items.Find(item => item.Id == itemId && item.Place == place);
+
+        private static bool IsParcel(HardwareItem item) => item.Place == ItemPlace.InTransit || item.Place == ItemPlace.Parcel;
 
         private int FreeParcelSlot(int preferred = 0)
         {
-            bool IsFree(int slot) => !_items.Exists(item => item.ParcelSlot == slot && (item.Place == ItemPlace.InTransit || item.Place == ItemPlace.Parcel));
+            bool IsFree(int slot) => !_items.Exists(item => item.ParcelSlot == slot && IsParcel(item));
             if (preferred >= 0 && preferred < ParcelSlots && IsFree(preferred)) return preferred;
             for (int slot = 0; slot < ParcelSlots; slot++) if (IsFree(slot)) return slot;
             return -1;

@@ -25,3 +25,6 @@ Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqu
 | Diesel Truck Idling Front.wav | ibirdfilm | https://freesound.org/people/ibirdfilm/sounds/128160/ |
 | Spring Birds Loop with Low-Cut (New Jersey) | hargissssound | https://freesound.org/people/hargissssound/sounds/345852/ |
 | Footstep_Grass_5.wav | GiocoSound | https://freesound.org/people/GiocoSound/sounds/421135/ |
+| Electric screwdriver.wav | tosha73 | https://freesound.org/people/tosha73/sounds/496528/ |
+
+`Demarrage`, `Reussite` et `Niveau` sont des créations originales du projet, fabriquées par `Outils/generer_sons.py`.

@@ -16,6 +16,8 @@ namespace AIIndustry.Core
         public long moneyCents;
         public List<DeviceSave> devices = new List<DeviceSave>();
         public HardwareSave hardware = new HardwareSave();
+        public long experience;
+        public LabSave lab = new LabSave();
     }
 
     [Serializable]
@@ -31,6 +33,7 @@ namespace AIIndustry.Core
         public List<ItemSave> items = new List<ItemSave>();
         public int cables;
         public bool running;
+        public bool hasBuilt;
     }
 
     [Serializable]
@@ -40,5 +43,27 @@ namespace AIIndustry.Core
         public int place;
         public int slot;
         public double secondsLeft;
+    }
+
+    [Serializable]
+    public sealed class LabSave
+    {
+        public List<ModelSave> models = new List<ModelSave>();
+        public bool isTraining;
+        public ModelSave training = new ModelSave();
+        public double workDone;
+    }
+
+    [Serializable]
+    public sealed class ModelSave
+    {
+        public string name;
+        public int kind;
+        public int size;
+        public int data;
+        public int quality;
+        public bool published;
+        public double age;
+        public long earnedCents;
     }
 }

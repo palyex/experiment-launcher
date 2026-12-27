@@ -1,0 +1,31 @@
+// Dessine les icônes et ombres de l'interface.
+//   npm pack lucide-static && tar xzf lucide-static-*.tgz
+//   node generer_icones.js package/icons        -> Assets/AIIndustry/UI/Images/{Icones,Applications,Ombre.png}
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+const lucide = process.argv[2], sortie = path.join(__dirname, '../Assets/AIIndustry/UI/Images');
+const glyphes = `x minus square copy shopping-cart search lock truck check triangle-alert zap cpu memory-stick gpu power box circuit-board fan hard-drive cable star package play cloud-upload cloud-off wallet trash-2 plus arrow-left monitor layers image code mic message-square-text gauge sparkles info house folder-open wand-sparkles shopping-bag plug clock trending-up badge-check rotate-ccw log-out settings chevron-right`.split(' ');
+// Une icône d'application = une plaque de couleur pleine et un objet simple, éclairé par le haut.
+const plaque = (a, b, corps) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><filter id="o" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0a1024" flood-opacity=".32"/></filter></defs><rect x="6" y="6" width="116" height="116" rx="29" fill="url(#g)"/><path d="M35 7.2h58a27.8 27.8 0 0 1 27.8 27.8" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.6"/><g filter="url(#o)">${corps}</g></svg>`;
+const applications = {
+  Boutique: plaque('#ff8a63', '#e4512f', `<path d="M34 50h60l-5 44a8 8 0 0 1-8 7H47a8 8 0 0 1-8-7z" fill="#fff"/><path d="M49 57V43a15 15 0 0 1 30 0v14" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M49 57v-7M79 57v-7" stroke="#e4512f" stroke-width="7" stroke-linecap="round"/><path d="M52 74c5 10 19 10 24 0" fill="none" stroke="#e4512f" stroke-width="6" stroke-linecap="round"/>`),
+  Atelier: plaque('#4c7dff', '#2647d8', `<path d="M64 30 L92 46 V80 L64 97 L36 80 V46Z" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d="M64 63 36 46M64 63l28-17M64 63v34" stroke="#fff" stroke-width="6" stroke-linecap="round"/><g fill="#ffc36b"><circle cx="64" cy="30" r="9"/><circle cx="92" cy="80" r="9"/><circle cx="36" cy="80" r="9"/></g><circle cx="64" cy="63" r="11" fill="#fff"/>`),
+  Terminal: plaque('#3a4356', '#171c29', `<path d="M36 44l20 19-20 19" fill="none" stroke="#7df0b2" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M66 84h27" stroke="#fff" stroke-width="9" stroke-linecap="round"/>`),
+  Moniteur: plaque('#2fc7a4', '#0c8a77', `<path d="M27 68h15l10-27 17 50 11-33 6 10h15" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`),
+  Banque: plaque('#ffce63', '#ee9b1f', `<rect x="30" y="42" width="68" height="50" rx="10" fill="#fff"/><path d="M30 58h68" stroke="#ee9b1f" stroke-width="8"/><rect x="40" y="73" width="20" height="8" rx="4" fill="#ee9b1f"/><circle cx="84" cy="77" r="6" fill="#ee9b1f"/>`),
+  Reglages: plaque('#a3aec4', '#66728c', `<g stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M36 46h56M36 64h56M36 82h56"/></g><g fill="#fff"><circle cx="76" cy="46" r="10"/><circle cx="50" cy="64" r="10"/><circle cx="82" cy="82" r="10"/></g><g fill="#66728c"><circle cx="76" cy="46" r="4.5"/><circle cx="50" cy="64" r="4.5"/><circle cx="82" cy="82" r="4.5"/></g>`),
+  Guide: plaque('#a583ff', '#6a43dc', `<path d="M64 46c-9-8-20-9-31-8v46c11-1 22 0 31 8 9-8 20-9 31-8V38c-11-1-22 0-31 8z" fill="#fff"/><path d="M64 46v46" stroke="#6a43dc" stroke-width="5"/><path d="M42 54c5 0 9 1 13 3M42 66c5 0 9 1 13 3M86 54c-5 0-9 1-13 3M86 66c-5 0-9 1-13 3" stroke="#6a43dc" stroke-width="4" stroke-linecap="round" fill="none"/>`),
+};
+(async () => {
+  const nav = await chromium.launch(), page = await nav.newPage();
+  const image = async (html, taille, fichier) => {
+    fs.mkdirSync(path.dirname(fichier), { recursive: true });
+    await page.setViewportSize({ width: taille, height: taille });
+    await page.setContent(`<style>body{margin:0;background:transparent}svg{display:block;width:${taille}px;height:${taille}px}</style>${html}`);
+    await page.screenshot({ path: fichier, omitBackground: true });
+  };
+  for (const g of glyphes) await image(fs.readFileSync(path.join(lucide, g + '.svg'), 'utf8').replace('currentColor', '#fff'), 64, path.join(sortie, 'Icones', g + '.png'));
+  for (const [nom, svg] of Object.entries(applications)) await image(svg, 192, path.join(sortie, 'Applications', nom + '.png'));
+  // Ombre étirable (bords fixes de 64 pixels) : l'interface de Unity n'a pas d'ombres portées.
+  await image('<div style="position:absolute;inset:48px;border-radius:16px;box-shadow:0 12px 34px rgba(8,12,30,.5),0 2px 8px rgba(8,12,30,.35)"></div>', 160, path.join(sortie, 'Ombre.png'));
+  await nav.close();
+})();

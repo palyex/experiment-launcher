@@ -1,0 +1,191 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using AIIndustry.Core;
+using AIIndustry.Gameplay;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace AIIndustry.UI
+{
+    /// <summary>Terminal : les actions du jeu au clavier, pour ceux qui préfèrent taper.</summary>
+    internal sealed class TerminalApp : DesktopApp
+    {
+        private const int MaxLines = 200;
+
+        private readonly System.Collections.Generic.List<string> _history = new System.Collections.Generic.List<string>();
+        private ScrollView _output;
+        private TextField _input;
+        private int _recall;
+
+        public override string Id => "terminal";
+        public override string Title => "Terminal";
+        public override Vector2 Size => new Vector2(900f, 560f);
+        public override bool IsDark => true;
+
+        protected override void Build(VisualElement body)
+        {
+            body.AddToClassList("terminal");
+            _output = body.Scroll("terminal__sortie").Named("terminal-sortie");
+            VisualElement line = body.Box("terminal__saisie");
+            line.Text("moi@pc:~$", "terminal__invite");
+            _input = new TextField { name = "terminal-saisie" };
+            _input.RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
+            line.Add(_input);
+            body.RegisterCallback<PointerUpEvent>(_ => Focus());
+            Write("Tapez « aide » pour voir les commandes.", "terminal__doux");
+        }
+
+        public override void Focus() => _input.schedule.Execute(() => _input.Focus());
+
+        private void OnKey(KeyDownEvent evt)
+        {
+            if (evt.keyCode == KeyCode.UpArrow || evt.keyCode == KeyCode.DownArrow)
+            {
+                _recall = Mathf.Clamp(_recall + (evt.keyCode == KeyCode.UpArrow ? -1 : 1), 0, _history.Count);
+                _input.value = _recall < _history.Count ? _history[_recall] : "";
+                evt.StopPropagation();
+                return;
+            }
+            if (evt.keyCode != KeyCode.Return && evt.keyCode != KeyCode.KeypadEnter && evt.character != '\n') return;
+            evt.StopPropagation();
+            if (evt.character == '\n' || _input.value.Length == 0) return; // Unity envoie deux événements par touche
+            string text = _input.value;
+            _input.value = "";
+            Run(text);
+            Focus();
+        }
+
+        internal void Run(string text)
+        {
+            Write("moi@pc:~$ " + text, "terminal__commande");
+            string[] words = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0) return;
+            _history.Add(text);
+            _recall = _history.Count;
+            switch (Plain(words[0]))
+            {
+                case "aide":
+                    Write("etat                  résumé de la partie\n" +
+                          "pc                    pièces montées sur l'établi\n" +
+                          "ia                    vos IA et leurs revenus\n" +
+                          "entrainer NOM [texte|image|code|voix] [petite|moyenne|grande|geante] [publiques|triees|expertes]\n" +
+                          "publier NOM           met une IA en ligne\n" +
+                          "retirer NOM           la retire\n" +
+                          "colis                 suit vos livraisons\n" +
+                          "ouvrir APPLICATION    boutique, atelier, moniteur, banque, guide, reglages\n" +
+                          "effacer               vide l'écran");
+                    break;
+                case "etat": WriteStatus(); break;
+                case "pc": WriteComputer(); break;
+                case "ia": WriteModels(); break;
+                case "colis": WriteParcels(); break;
+                case "entrainer": Train(words); break;
+                case "publier": Publish(text, words, true); break;
+                case "retirer": Publish(text, words, false); break;
+                case "ouvrir":
+                    if (words.Length > 1) Context.OpenApp(Plain(words[1]));
+                    else Write("Précisez une application, par exemple : ouvrir boutique", "terminal__erreur");
+                    break;
+                case "effacer": _output.Clear(); break;
+                default: Write($"Commande inconnue : {words[0]}. Tapez « aide ».", "terminal__erreur"); break;
+            }
+        }
+
+        private void WriteStatus()
+        {
+            Write($"argent      {Profile.Wallet.Balance}\nrevenus     {Profile.Lab.IncomePerMinute} par min\nniveau      {Profile.Progress.Level}\npuissance   {HardwareTexts.Compute(Profile.Compute)}\nmémoire IA  {Profile.AiMemory} Go");
+            if (Profile.Lab.Training != null)
+                Write($"{Profile.Lab.Training.Name} {Bar(Profile.Lab.TrainingProgress)} {Math.Floor(Profile.Lab.TrainingProgress * 100)} %, encore {Ui.Duration(Profile.Lab.TrainingSecondsLeft)}", "terminal__succes");
+        }
+
+        private void WriteComputer()
+        {
+            IReadOnlyComputerBuild computer = Profile.Hardware.Computer;
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+                Write($"{HardwareTexts.Name(category),-18}{computer.Installed(category)?.Product.Name ?? "-"}");
+            Write(computer.IsRunning ? "En marche." : computer.FindFaults().Count == 0 ? "Prêt à démarrer." : RejectionTexts.For(computer.FindFaults()[0]), computer.IsRunning ? "terminal__succes" : "terminal__erreur");
+        }
+
+        private void WriteModels()
+        {
+            if (Profile.Lab.Models.Count == 0) Write("Aucune IA. Essayez : entrainer Pixel");
+            foreach (IReadOnlyAiModel model in Profile.Lab.Models)
+                Write($"{model.Name,-26}{AiTexts.Name(model.Kind),-8}{model.Quality,3}/100  {(model.IsPublished ? "en ligne, " + model.IncomePerMinute + " par min" : "hors ligne")}");
+        }
+
+        private void WriteParcels()
+        {
+            IReadOnlyHardwareItem[] parcels = Profile.Hardware.Items.Where(item => item.Place == ItemPlace.InTransit || item.Place == ItemPlace.Parcel).ToArray();
+            if (parcels.Length == 0) Write("Aucune livraison en cours.");
+            foreach (IReadOnlyHardwareItem item in parcels)
+                Write($"{item.Product.Name,-26}{(item.Place == ItemPlace.Parcel ? "sur le parking" : $"en route, {Math.Ceiling(item.SecondsLeft)} s")}");
+        }
+
+        private void Train(string[] words)
+        {
+            if (words.Length < 2)
+            {
+                Write("Donnez un nom, par exemple : entrainer Pixel texte petite publiques", "terminal__erreur");
+                return;
+            }
+            var kind = AiKind.Text;
+            var size = AiSize.Small;
+            var data = AiData.Public;
+            foreach (string word in words.Skip(2))
+                if (!Match(word, ref kind, AiTexts.Name) && !Match(word, ref size, AiTexts.Name) && !Match(word, ref data, AiTexts.Name))
+                {
+                    Write($"Je ne connais pas « {word} ». Tapez « aide ».", "terminal__erreur");
+                    return;
+                }
+            RejectionReason reason = Profile.Lab.CanTrain(words[1], kind, size, data).Reason;
+            Context.Send(new TrainModelCommand(words[1], kind, size, data));
+            if (reason == RejectionReason.None) Write($"Entraînement de {words[1]} lancé.", "terminal__succes");
+            else Write(RejectionTexts.For(reason), "terminal__erreur");
+        }
+
+        private void Publish(string text, string[] words, bool publish)
+        {
+            string name = text.Trim().Substring(words[0].Length).Trim(); // un nom peut contenir des espaces
+            IReadOnlyAiModel model = Profile.Lab.Models.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase));
+            Context.Send(new PublishModelCommand(name, publish));
+            if (model != null && model.IsPublished == publish) Write(publish ? $"{model.Name} est en ligne." : $"{model.Name} est hors ligne.", "terminal__succes");
+            else Write(RejectionTexts.For(RejectionReason.UnknownModel), "terminal__erreur");
+        }
+
+        private static bool Match<T>(string word, ref T value, Func<T, string> nameOf) where T : Enum
+        {
+            foreach (T candidate in Enum.GetValues(typeof(T)))
+                if (Plain(nameOf(candidate)) == Plain(word))
+                {
+                    value = candidate;
+                    return true;
+                }
+            return false;
+        }
+
+        /// <summary>Minuscules sans accents : « Géante » et « geante » sont la même réponse.</summary>
+        private static string Plain(string text)
+        {
+            var result = new StringBuilder();
+            foreach (char c in text.ToLowerInvariant().Normalize(NormalizationForm.FormD))
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) result.Append(c);
+            return result.ToString();
+        }
+
+        private static string Bar(double ratio)
+        {
+            int full = (int)Math.Round(ratio * 24);
+            return "[" + new string('#', full) + new string('.', 24 - full) + "]";
+        }
+
+        private void Write(string text, string look = "terminal__texte")
+        {
+            Label line = _output.Text(text, "terminal__ligne " + look);
+            line.enableRichText = false; // le joueur tape librement
+            while (_output.contentContainer.childCount > MaxLines) _output.contentContainer.RemoveAt(0);
+            _output.schedule.Execute(() => _output.scrollOffset = new Vector2(0f, float.MaxValue)).ExecuteLater(20);
+        }
+    }
+}

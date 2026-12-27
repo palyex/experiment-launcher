@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using AIIndustry.Core;
+using AIIndustry.Gameplay;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace AIIndustry.Editor
+{
+    /// <summary>
+    /// Transforme les modèles faits dans Blender (Art/Composants, voir Outils/blender/composants.py) en prefabs de produits :
+    /// matériaux du jeu, points de fixation, hélices et panneau prêts à l'emploi.
+    /// </summary>
+    internal sealed class ProductBuilder
+    {
+        private const string Models = ArtLibrary.Root + "/Art/Composants", Prefabs = ArtLibrary.Root + "/Prefabs/Produits";
+
+        [Serializable] private sealed class Palette { public Entry[] materiaux; }
+        [Serializable] private sealed class Entry { public string nom; public byte r, v, b; public float metal, lisse, emission; }
+
+        private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
+        private readonly Material[] _lights;
+
+        public ProductBuilder(ArtLibrary art)
+        {
+            var palette = JsonUtility.FromJson<Palette>(File.ReadAllText(Models + "/materiaux.json"));
+            foreach (Entry entry in palette.materiaux)
+            {
+                string name = "Comp_" + entry.nom;
+                var color = new Color32(entry.r, entry.v, entry.b, 255);
+                _materials[entry.nom] =
+                    entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
+                    : entry.nom == "Verre" ? art.Transparent(name, new Color32(120, 140, 156, 46), 0.94f, true)
+                    : entry.nom.StartsWith("Circuit") ? art.Lit(name, Color.white, entry.lisse, texture: entry.nom)
+                    : art.Lit(name, color, entry.lisse, entry.metal);
+            }
+            _lights = palette.materiaux.Where(entry => entry.emission > 0f).Select(entry => _materials[entry.nom]).ToArray();
+        }
+
+        public Material Material(string name) => _materials[name];
+
+        public ProductModelLibrary Build(ProductModelLibrary library)
+        {
+            AssetDatabase.DeleteAsset(Prefabs);
+            AssetDatabase.CreateFolder(ArtLibrary.Root + "/Prefabs", "Produits");
+            // Les gaines de câbles n'ont pas de modèle : elles colorent les câbles de la machine.
+            return library.Set("models", ProductCatalog.All.Where(product => product.Category != ComponentCategory.Cables).Select(product => (Object)Build(product)).ToArray());
+        }
+
+        private ProductModel Build(ProductDefinition product)
+        {
+            GameObject source = Import($"{Models}/{product.Id}.fbx");
+            GameObject imported = Object.Instantiate(source);
+            var root = new GameObject(product.Id);
+            var points = new List<Object>();
+            var rotors = new List<Object>();
+            ProductModel model = root.AddComponent<ProductModel>().Set("productId", product.Id);
+
+            foreach (Transform piece in imported.transform.Cast<Transform>().ToArray())
+            {
+                // Chaque élément reçoit un support sans rotation : le code du jeu n'a pas à connaître les axes de Blender.
+                Transform holder = new GameObject(piece.name).transform;
+                holder.SetParent(root.transform, false);
+                holder.localPosition = piece.position;
+                if (piece.name.StartsWith("Point_")) points.Add(holder);
+                else
+                {
+                    piece.SetParent(holder, true);
+                    piece.name = "Maillage";
+                    if (holder.name.StartsWith("Rotor_")) rotors.Add(holder);
+                    if (holder.name == "Panneau") model.Set("panel", holder);
+                    var renderer = piece.GetComponent<MeshRenderer>();
+                    renderer.sharedMaterials = renderer.sharedMaterials.Select(material => _materials[material.name]).ToArray();
+                }
+            }
+            model.Set("points", points.ToArray()).Set("rotors", rotors.ToArray()).Set("lightMaterials", _lights);
+            if (product.Category == ComponentCategory.Case)
+            {
+                Bounds bounds = root.transform.Find("Corps").GetComponentInChildren<Renderer>().bounds;
+                var collider = root.AddComponent<BoxCollider>();
+                collider.center = bounds.center;
+                collider.size = bounds.size;
+            }
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{Prefabs}/{product.Id}.prefab");
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(imported);
+            return prefab.GetComponent<ProductModel>();
+        }
+
+        private static GameObject Import(string path)
+        {
+            if (!(AssetImporter.GetAtPath(path) is ModelImporter importer)) throw new FileNotFoundException(path);
+            if (!importer.preserveHierarchy)
+            {
+                importer.preserveHierarchy = true; // sinon un modèle d'une seule pièce perd son étage « Corps »
+                importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
+                importer.animationType = ModelImporterAnimationType.None;
+                importer.importTangents = ModelImporterTangents.None;
+                importer.meshCompression = ModelImporterMeshCompression.Low;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        }
+    }
+}

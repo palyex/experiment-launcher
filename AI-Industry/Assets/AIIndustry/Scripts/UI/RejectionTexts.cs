@@ -10,15 +10,15 @@ namespace AIIndustry.UI
             switch (reason)
             {
                 case RejectionReason.NoPower: return "Pas de courant. Allumez d'abord la multiprise.";
+                case RejectionReason.UnknownItem: return "Il n'y a rien à prendre ici.";
                 case RejectionReason.NotEnoughMoney: return "Vous n'avez pas assez d'argent.";
                 case RejectionReason.NotAllowed: return "Vous n'avez pas le droit de faire ça ici.";
 
-                case RejectionReason.TooManyParcels: return "Il n'y a plus de place sur le parking. Déballez d'abord un colis.";
-                case RejectionReason.HandsFull: return "Vous avez déjà un objet en main. Rangez-le dans l'armoire ou montez-le sur l'établi.";
-                case RejectionReason.HandsEmpty: return "Vous n'avez rien en main.";
-                case RejectionReason.StorageFull: return "L'armoire est pleine.";
+                case RejectionReason.TooManyParcels: return "Pas assez de place sur le parking. Ramassez d'abord vos colis.";
+                case RejectionReason.HandsEmpty: return "Vous ne portez aucun colis.";
+                case RejectionReason.StorageFull: return "L'armoire est pleine. Renvoyez des pièces pour faire de la place.";
 
-                case RejectionReason.ComputerRunning: return "Arrêtez la machine avant d'y toucher.";
+                case RejectionReason.ComputerRunning: return "Arrêtez le PC avant d'y toucher.";
                 case RejectionReason.SlotTaken: return "Une pièce occupe déjà cette place. Retirez-la d'abord.";
                 case RejectionReason.BlockedByAnotherPart: return "Retirez d'abord ce qui est monté dessus.";
                 case RejectionReason.NothingToConnect: return "Il n'y a aucun câble à brancher.";
@@ -38,7 +38,17 @@ namespace AIIndustry.UI
                 case RejectionReason.NoDisplay: return "Ce processeur n'affiche rien seul. Ajoutez une carte graphique.";
                 case RejectionReason.CoolerTooWeak: return "Le refroidisseur est trop faible pour ce processeur.";
                 case RejectionReason.PowerSupplyTooWeak: return "L'alimentation ne fournit pas assez de watts.";
-                case RejectionReason.CableMissing: return "Il reste un câble à brancher, à côté de l'alimentation.";
+                case RejectionReason.CableMissing: return "Il reste un câble à brancher.";
+
+                case RejectionReason.LevelTooLow: return "Votre niveau est trop bas pour ce matériel.";
+                case RejectionReason.PremisesMissing: return "Ce matériel demande un local plus grand.";
+
+                case RejectionReason.InvalidName: return "Choisissez un nom de 1 à 24 lettres ou chiffres, que vous n'avez pas déjà utilisé.";
+                case RejectionReason.TrainingInProgress: return "Un entraînement est déjà en cours.";
+                case RejectionReason.NothingToCancel: return "Aucun entraînement n'est en cours.";
+                case RejectionReason.NoComputerRunning: return "Aucun ordinateur n'est allumé pour calculer.";
+                case RejectionReason.NotEnoughAiMemory: return "Vos ordinateurs n'ont pas assez de mémoire pour une IA de cette taille.";
+                case RejectionReason.UnknownModel: return "Cette IA n'existe pas, ou elle est déjà dans cet état.";
                 default: return "Action impossible.";
             }
         }

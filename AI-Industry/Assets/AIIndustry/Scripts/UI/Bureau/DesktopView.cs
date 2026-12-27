@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using AIIndustry.Core;
+using AIIndustry.Gameplay;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace AIIndustry.UI
+{
+    /// <summary>
+    /// Bureau de l'ordinateur, en plein écran : icônes à double-cliquer, fenêtres et barre des tâches.
+    /// Les fenêtres restent ouvertes quand le joueur quitte l'écran, comme sur un vrai ordinateur.
+    /// </summary>
+    internal sealed class DesktopView
+    {
+        private const long TickMs = 250;
+        private const float TaskbarHeight = 64f;
+
+        private readonly LocalGame _game;
+        private readonly IReadOnlyPlayerProfile _profile;
+        private readonly DesktopContext _context;
+        private readonly VisualElement _panel;
+        private readonly VisualElement _desk;
+        private readonly VisualElement _tasks;
+        private readonly Label _machine;
+        private readonly Label _compute;
+        private readonly Label _money;
+        private readonly Label _clock;
+        private readonly List<DesktopApp> _apps = new List<DesktopApp>
+        {
+            new ShopApp(), new LabApp(), new TerminalApp(), new MonitorApp(), new BankApp(), new GuideApp(), new SettingsApp()
+        };
+        private readonly Dictionary<string, Button> _icons = new Dictionary<string, Button>();
+        private readonly Dictionary<string, Button> _taskButtons = new Dictionary<string, Button>();
+        private readonly List<AppWindow> _windows = new List<AppWindow>(); // la dernière est au premier plan
+        private bool _isWorkbench;
+
+        public DesktopView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, InterfaceArt art, Action close)
+        {
+            _game = game;
+            _profile = profile;
+            _context = new DesktopContext(game, profile, art, OpenApp, ShowWallpaper);
+            _panel = root.Q("bureau");
+            _desk = _panel.Box("bureau__plan");
+            VisualElement icons = _desk.Box("bureau__icones");
+            _desk.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.target == _desk || evt.target == icons) SelectIcon(null);
+            });
+
+            VisualElement bar = _panel.Box("taches");
+            _tasks = bar.Box("taches__apps");
+            foreach (DesktopApp app in _apps) AddIcons(icons, app);
+            VisualElement status = bar.Box("taches__etat");
+            _machine = status.Text("", "taches__machine");
+            _compute = status.Text("", "taches__puce").Named("bureau-puissance");
+            _money = status.Text("", "taches__argent").Named("bureau-argent");
+            _clock = status.Text("", "taches__heure");
+            bar.IconButton("log-out", "Quitter", "taches__quitter", close).Named("bureau-quitter");
+
+            ShowWallpaper();
+            game.Gateway.MoneyChanged += OnMoneyChanged;
+            game.Gateway.DeviceChanged += OnDeviceChanged;
+            game.Gateway.HardwareChanged += OnHardwareChanged;
+            game.Gateway.LabChanged += OnLabChanged;
+            game.Gateway.ProgressChanged += OnProgressChanged;
+            _panel.schedule.Execute(Tick).Every(TickMs);
+        }
+
+        public bool IsOpen { get; private set; }
+
+        public void Dispose()
+        {
+            _game.Gateway.MoneyChanged -= OnMoneyChanged;
+            _game.Gateway.DeviceChanged -= OnDeviceChanged;
+            _game.Gateway.HardwareChanged -= OnHardwareChanged;
+            _game.Gateway.LabChanged -= OnLabChanged;
+            _game.Gateway.ProgressChanged -= OnProgressChanged;
+        }
+
+        /// <summary>Choisit l'ordinateur devant lequel le joueur s'assoit.</summary>
+        public void SelectMachine(bool isWorkbench) => _isWorkbench = isWorkbench;
+
+        public void SetOpen(bool open)
+        {
+            IsOpen = open;
+            _panel.EnableInClassList("bureau--visible", open);
+            if (open) Refresh();
+        }
+
+        public void OpenApp(string id)
+        {
+            DesktopApp app = _apps.Find(candidate => candidate.Id == id);
+            if (app == null) return;
+            AppWindow window = _windows.Find(candidate => candidate.App == app);
+            if (window == null)
+            {
+                window = new AppWindow(_desk, app, FirstPlace(app.Size), Focus, Minimize, Close);
+                _windows.Add(window);
+                app.Start(_context, window.Body);
+            }
+            window.SetVisible(true);
+            app.Refresh();
+            Focus(window);
+        }
+
+        private void AddIcons(VisualElement icons, DesktopApp app)
+        {
+            Button icon = icons.Button("", "icone", null).Named($"icone-{app.Id}");
+            icon.Box("icone__image app--" + app.Id).pickingMode = PickingMode.Ignore;
+            icon.Text(app.Title, "icone__nom");
+            icon.RegisterCallback<ClickEvent>(evt =>
+            {
+                SelectIcon(app.Id);
+                if (evt.clickCount == 2) OpenApp(app.Id);
+            });
+            icon.RegisterCallback<NavigationSubmitEvent>(_ => OpenApp(app.Id)); // touche Entrée
+            _icons.Add(app.Id, icon);
+
+            Button task = _tasks.Button("", "tache", () => OnTaskClicked(app.Id)).Named($"tache-{app.Id}");
+            task.tooltip = app.Title;
+            task.Box("tache__image app--" + app.Id).pickingMode = PickingMode.Ignore;
+            task.Box("tache__trait").pickingMode = PickingMode.Ignore;
+            _taskButtons.Add(app.Id, task);
+        }
+
+        private void SelectIcon(string id)
+        {
+            foreach (KeyValuePair<string, Button> icon in _icons) icon.Value.EnableInClassList("icone--choisie", icon.Key == id);
+        }
+
+        /// <summary>Dans la barre des tâches : ouvre, ramène devant, ou réduit si elle y est déjà.</summary>
+        private void OnTaskClicked(string id)
+        {
+            AppWindow window = _windows.Find(candidate => candidate.App.Id == id);
+            if (window != null && window.IsVisible && window == Front) Minimize(window);
+            else OpenApp(id);
+        }
+
+        private AppWindow Front => _windows.FindLast(window => window.IsVisible);
+
+        /// <summary>Au centre, un peu décalée si d'autres fenêtres sont ouvertes.</summary>
+        private Rect FirstPlace(Vector2 size)
+        {
+            Vector2 desk = _panel.panel.visualTree.layout.size - new Vector2(0f, TaskbarHeight);
+            size = Vector2.Min(size, desk - new Vector2(40f, 30f));
+            Vector2 shift = Vector2.one * (_windows.Count % 4) * 34f;
+            Vector2 position = Vector2.Min((desk - size) / 2f + shift, desk - size);
+            return new Rect(Mathf.Round(position.x), Mathf.Round(position.y), size.x, size.y);
+        }
+
+        private void Focus(AppWindow window)
+        {
+            if (Front != window || !window.Element.ClassListContains("fenetre--devant"))
+            {
+                _windows.Remove(window);
+                _windows.Add(window);
+                window.Element.BringToFront();
+                window.App.Focus();
+            }
+            ShowTasks();
+        }
+
+        private void Minimize(AppWindow window)
+        {
+            window.SetVisible(false);
+            ShowTasks();
+        }
+
+        private void Close(AppWindow window)
+        {
+            _windows.Remove(window);
+            window.Element.RemoveFromHierarchy();
+            ShowTasks();
+        }
+
+        private void ShowTasks()
+        {
+            AppWindow front = Front;
+            foreach (AppWindow window in _windows) window.Element.EnableInClassList("fenetre--devant", window == front);
+            foreach (KeyValuePair<string, Button> task in _taskButtons)
+            {
+                task.Value.EnableInClassList("tache--ouverte", _windows.Exists(window => window.App.Id == task.Key));
+                task.Value.EnableInClassList("tache--devant", front != null && front.App.Id == task.Key);
+            }
+        }
+
+        private void ShowWallpaper() => _panel.style.backgroundImage = _context.Art.Wallpaper(_game.Preferences.Wallpaper);
+
+        private void OnMoneyChanged(MoneyChanged change) => Refresh();
+        private void OnDeviceChanged(DeviceChanged change) => Refresh();
+        private void OnHardwareChanged(HardwareChanged change) => Refresh();
+        private void OnLabChanged(LabChanged change) => Refresh();
+        private void OnProgressChanged(ProgressChanged change) => Refresh();
+
+        private void Refresh()
+        {
+            if (!IsOpen) return;
+            _machine.text = _isWorkbench ? "Votre PC" : "Vieil ordinateur";
+            _compute.text = HardwareTexts.Compute(_profile.Compute);
+            _money.text = _profile.Wallet.Balance.ToString();
+            foreach (AppWindow window in _windows.ToArray()) if (window.IsVisible) window.App.Refresh();
+            Tick();
+        }
+
+        private void Tick()
+        {
+            if (!IsOpen) return;
+            _clock.text = DateTime.Now.ToString("HH:mm");
+            foreach (AppWindow window in _windows) if (window.IsVisible) window.App.Tick();
+        }
+    }
+}

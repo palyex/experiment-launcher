@@ -6,7 +6,11 @@ namespace AIIndustry.Core
         StartingCapital = 0,
         Debug = 1,
         Purchase = 2,
-        Refund = 3
+        Refund = 3,
+        /// <summary>Données d'entraînement.</summary>
+        TrainingData = 4,
+        /// <summary>Revenus des IA publiées.</summary>
+        AiRevenue = 5
     }
 
     /// <summary>Un mouvement d'argent, avec le solde qui en résulte.</summary>

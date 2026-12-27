@@ -18,6 +18,7 @@ namespace AIIndustry.Gameplay
                 case ComponentCategory.Storage: return "Stockage";
                 case ComponentCategory.PowerSupply: return "Alimentation";
                 case ComponentCategory.GraphicsCard: return "Carte graphique";
+                case ComponentCategory.Cables: return "Gaines de câbles";
                 default: return category.ToString();
             }
         }
@@ -29,6 +30,19 @@ namespace AIIndustry.Gameplay
                 case CableKind.Motherboard: return "le câble de la carte mère";
                 case CableKind.Processor: return "le câble du processeur";
                 default: return "le câble de la carte graphique";
+            }
+        }
+
+        /// <summary>Puissance de calcul d'un produit ou d'une machine, par exemple « 36 TOPS ».</summary>
+        public static string Compute(int compute) => $"{compute}\u00A0TOPS";
+
+        public static string Name(Premises premises)
+        {
+            switch (premises)
+            {
+                case Premises.Garage: return "Garage";
+                case Premises.Warehouse: return "Entrepôt";
+                default: return "Chambre";
             }
         }
 
@@ -61,6 +75,7 @@ namespace AIIndustry.Gameplay
                     parts.Add($"{product.WattsUsed} W");
                     parts.Add($"longueur {product.LengthMm} mm");
                     break;
+                case ComponentCategory.Cables: parts.Add("Habille les câbles de l'alimentation"); break;
             }
             return string.Join(", ", parts).Replace(" W", "\u00A0W").Replace(" mm", "\u00A0mm").Replace(" Go", "\u00A0Go");
         }

@@ -1,19 +1,82 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AIIndustry.Gameplay
 {
     /// <summary>
-    /// Modèle 3D d'un produit. Son origine est son point de fixation : le même prefab sert
-    /// dans les mains du joueur et dans la machine.
+    /// Modèle 3D d'un produit. Son origine est son point de fixation. En marche, ses ventilateurs tournent,
+    /// ses lumières s'allument et, pour un boîtier, le panneau latéral se referme.
     /// </summary>
     public sealed class ProductModel : MonoBehaviour
     {
+        private const float FanSpeed = 1400f, FanSeconds = 1.6f, PanelSeconds = 0.55f, PanelTravel = 0.3f;
+        private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+
         [Tooltip("Identifiant du produit dans le catalogue.")]
         [SerializeField] private string productId = "";
-        [Tooltip("Boîtier uniquement : emplacement du bouton de démarrage.")]
-        [SerializeField] private Transform powerButtonPoint;
+        [Tooltip("Endroits où d'autres pièces, des vis ou des câbles se fixent. Leur nom commence par « Point_ ».")]
+        [SerializeField] private Transform[] points = Array.Empty<Transform>();
+        [Tooltip("Hélices. Leur nom donne leur axe : « Rotor_x_1 ».")]
+        [SerializeField] private Transform[] rotors = Array.Empty<Transform>();
+        [Tooltip("Boîtier uniquement : panneau latéral amovible.")]
+        [SerializeField] private Transform panel;
+        [Tooltip("Matériaux qui s'éteignent avec la machine.")]
+        [SerializeField] private Material[] lightMaterials = Array.Empty<Material>();
+
+        private readonly List<(Renderer Renderer, int Index)> _lights = new List<(Renderer, int)>();
+        private MaterialPropertyBlock _dark;
+        private Vector3 _panelRest;
+        private bool _running;
+        private float _speed;
+        private float _panelOpen = 1f;
 
         public string ProductId => productId;
-        public Transform PowerButtonPoint => powerButtonPoint;
+
+        /// <summary>Endroit de fixation, par exemple « Motherboard » sur un boîtier. Null s'il n'existe pas.</summary>
+        public Transform Point(string pointName) => Array.Find(points, point => point.name == "Point_" + pointName);
+
+        public void SetRunning(bool running)
+        {
+            _running = running;
+            foreach ((Renderer item, int index) in _lights) item.SetPropertyBlock(running ? null : _dark, index);
+        }
+
+        private void Awake()
+        {
+            _dark = new MaterialPropertyBlock();
+            _dark.SetColor(EmissionColor, Color.black);
+            foreach (Renderer item in GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] materials = item.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++)
+                    if (Array.IndexOf(lightMaterials, materials[i]) >= 0) _lights.Add((item, i));
+            }
+            if (panel != null)
+            {
+                _panelRest = panel.localPosition;
+                panel.gameObject.SetActive(false);
+            }
+            SetRunning(false);
+        }
+
+        private void Update()
+        {
+            _speed = Mathf.MoveTowards(_speed, _running ? FanSpeed : 0f, FanSpeed / FanSeconds * Time.deltaTime);
+            if (_speed > 0f)
+                foreach (Transform rotor in rotors)
+                {
+                    Vector3 axis = rotor.name[6] == 'x' ? transform.right : rotor.name[6] == 'y' ? transform.up : transform.forward;
+                    rotor.Rotate(axis, _speed * Time.deltaTime, Space.World);
+                }
+
+            if (panel == null) return;
+            float target = _running ? 0f : 1f;
+            if (Mathf.Approximately(_panelOpen, target)) return;
+            _panelOpen = Mathf.MoveTowards(_panelOpen, target, Time.deltaTime / PanelSeconds);
+            panel.gameObject.SetActive(_panelOpen < 1f);
+            // Il se retire vers le joueur, du côté ouvert.
+            panel.position = panel.parent.TransformPoint(_panelRest) - transform.forward * (PanelTravel * _panelOpen * _panelOpen);
+        }
     }
 }

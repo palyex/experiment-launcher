@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using System.Linq;
+using AIIndustry.Core;
 using AIIndustry.Gameplay;
 using NUnit.Framework;
 using UnityEngine;
@@ -23,6 +24,7 @@ namespace AIIndustry.Tests
         protected Mouse Pointer { get; private set; }
         protected LocalGame Game { get; private set; }
         protected VisualElement Root { get; private set; }
+        protected IReadOnlyPlayerProfile Profile => Game.Gateway.TryGetProfile(Game.Gateway.LocalPlayer, out IReadOnlyPlayerProfile profile) ? profile : null;
         protected Transform Player => Game.Player.transform;
         protected Transform Head => Game.Player.ViewCamera.transform;
 

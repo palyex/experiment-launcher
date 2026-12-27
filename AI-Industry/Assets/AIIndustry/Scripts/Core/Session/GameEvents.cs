@@ -26,6 +26,32 @@ namespace AIIndustry.Core
         public DeviceState State { get; }
     }
 
+    public readonly struct LabChanged
+    {
+        public LabChanged(PlayerId owner, LabChange change, IReadOnlyAiModel model)
+        {
+            Owner = owner;
+            Change = change;
+            Model = model;
+        }
+
+        public PlayerId Owner { get; }
+        public LabChange Change { get; }
+        public IReadOnlyAiModel Model { get; }
+    }
+
+    public readonly struct ProgressChanged
+    {
+        public ProgressChanged(PlayerId owner, bool levelUp)
+        {
+            Owner = owner;
+            LevelUp = levelUp;
+        }
+
+        public PlayerId Owner { get; }
+        public bool LevelUp { get; }
+    }
+
     public readonly struct HardwareChanged
     {
         public HardwareChanged(PlayerId owner, HardwareChange change, IReadOnlyHardwareItem item)

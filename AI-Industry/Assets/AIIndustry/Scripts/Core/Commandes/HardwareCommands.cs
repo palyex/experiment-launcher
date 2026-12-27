@@ -1,36 +1,26 @@
 namespace AIIndustry.Core
 {
     // Chaque demande ne porte que sur le matériel de celui qui l'envoie : un joueur ne peut pas
-    // désigner celui d'un autre. Les vérifications (argent, mains, compatibilité) sont dans PlayerHardware.
+    // désigner celui d'un autre. Les vérifications (argent, niveau, compatibilité) sont dans PlayerHardware.
 
-    /// <summary>Acheter un produit. Le prix vient du catalogue de la partie, jamais du joueur.</summary>
-    public sealed class OrderProductCommand : IGameCommand
+    /// <summary>Acheter un ou plusieurs produits. Les prix viennent du catalogue de la partie, jamais du joueur.</summary>
+    public sealed class OrderCommand : IGameCommand
     {
-        public OrderProductCommand(string productId) => ProductId = productId;
-        public string ProductId { get; }
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.Order(ProductId);
+        public OrderCommand(params string[] productIds) => ProductIds = productIds;
+        public string[] ProductIds { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.Order(ProductIds);
     }
 
-    /// <summary>Ouvrir un carton livré et prendre son contenu.</summary>
-    public sealed class UnpackParcelCommand : IGameCommand
+    /// <summary>Ramasser tous les cartons livrés.</summary>
+    public sealed class PickUpParcelsCommand : IGameCommand
     {
-        public UnpackParcelCommand(int itemId) => ItemId = itemId;
-        public int ItemId { get; }
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.Unpack(ItemId);
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.PickUpParcels();
     }
 
-    /// <summary>Ranger l'objet tenu.</summary>
-    public sealed class StoreCarriedCommand : IGameCommand
+    /// <summary>Poser et ouvrir les cartons portés.</summary>
+    public sealed class UnpackCarriedCommand : IGameCommand
     {
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.StoreCarried();
-    }
-
-    /// <summary>Reprendre un objet rangé.</summary>
-    public sealed class TakeStoredCommand : IGameCommand
-    {
-        public TakeStoredCommand(int itemId) => ItemId = itemId;
-        public int ItemId { get; }
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.TakeStored(ItemId);
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.UnpackCarried();
     }
 
     /// <summary>Renvoyer un objet rangé et être remboursé.</summary>
@@ -41,13 +31,15 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.ReturnToShop(ItemId);
     }
 
-    /// <summary>Monter l'objet tenu dans la machine.</summary>
-    public sealed class InstallCarriedCommand : IGameCommand
+    /// <summary>Monter une pièce dans la machine de l'établi.</summary>
+    public sealed class InstallItemCommand : IGameCommand
     {
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.InstallCarried();
+        public InstallItemCommand(int itemId) => ItemId = itemId;
+        public int ItemId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.Install(ItemId);
     }
 
-    /// <summary>Démonter une pièce et la prendre en main.</summary>
+    /// <summary>Démonter une pièce et la ranger.</summary>
     public sealed class RemoveComponentCommand : IGameCommand
     {
         public RemoveComponentCommand(ComponentCategory category) => Category = category;
@@ -64,6 +56,6 @@ namespace AIIndustry.Core
     /// <summary>Démarrer ou arrêter la machine de l'établi.</summary>
     public sealed class ToggleComputerCommand : IGameCommand
     {
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.ToggleComputer();
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.ToggleComputer();
     }
 }

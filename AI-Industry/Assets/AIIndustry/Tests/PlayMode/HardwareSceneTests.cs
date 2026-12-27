@@ -11,221 +11,217 @@ using UnityEngine.UIElements;
 
 namespace AIIndustry.Tests
 {
-    /// <summary>Le parcours de la phase 2, joué dans la vraie scène : acheter, déballer, ranger, monter, démarrer.</summary>
+    /// <summary>Le parcours du joueur dans la vraie scène : acheter, porter, monter, démarrer, entraîner.</summary>
     public class HardwareSceneTests : GameSceneTest
     {
         private static readonly Vector3 NearDesk = new Vector3(0.95f, 0f, -0.45f);
         private static readonly Vector3 NearWardrobe = new Vector3(1.1f, 0f, -0.6f);
         private static readonly Vector3 NearBench = new Vector3(1.18f, 0f, 0.88f);
-        private static readonly string[] Starter = { "boitier-compact", "alimentation-400", "carte-mere-a4", "processeur-4", "refroidisseur-s", "memoire-ddr4-8", "stockage-256" };
-
-        private IReadOnlyPlayerHardware Hardware
-        {
-            get
-            {
-                Game.Gateway.TryGetProfile(Game.Gateway.LocalPlayer, out IReadOnlyPlayerProfile profile);
-                return profile.Hardware;
-            }
-        }
 
         private static T Find<T>() where T : Component => Object.FindFirstObjectByType<T>();
-        private static WorkbenchSlotView Slot(ComponentCategory category) =>
-            Object.FindObjectsByType<WorkbenchSlotView>(FindObjectsSortMode.None).Single(slot => slot.Category == category);
+        private static ComputerScreenView Screen(string path) => GameObject.Find(path).GetComponent<ComputerScreenView>();
+        private WorkbenchView Bench => Game.Space.Workbench;
 
-        /// <summary>Vise le centre d'un objet et vérifie que c'est bien lui que le joueur atteint.</summary>
-        private IEnumerator Aim(Interactable target, Vector3 feet)
+        /// <summary>Vise un objet, vérifie que c'est bien lui que le joueur atteint, puis l'utilise.</summary>
+        private IEnumerator UseObject(Interactable target, Vector3 feet)
         {
             yield return StandAndLookAt(feet, target.GetComponentInChildren<Collider>().bounds.center);
             Assert.AreSame(target, Game.Player.Interactor.Target, $"Le joueur devrait viser « {target.DisplayName} ».");
+            yield return Tap(Keys.eKey);
         }
 
-        private IEnumerator OpenShop()
+        private IEnumerator OpenDesktop()
         {
             if (!Device("ordinateur").State.IsRunning) yield return Use("ordinateur", NearDesk);
-            yield return Aim(Find<ShopTerminalView>(), NearDesk);
+            yield return UseObject(Screen("Bureau/Ecran"), NearDesk);
+            Assert.IsTrue(Has("bureau", "bureau--visible"));
+        }
+
+        private IEnumerator OpenBench()
+        {
+            yield return StandAndLookAt(NearBench, GameObject.Find("Etabli/Plateau").GetComponent<Collider>().bounds.center);
+            Assert.AreSame(Bench, Game.Player.Interactor.Target);
             yield return Tap(Keys.eKey);
-            Assert.IsTrue(Has("boutique", "fenetre--visible"));
+            Assert.IsTrue(Has("montage", "montage--visible"));
         }
 
-        private void Buy(string product)
+        private IEnumerator Until(System.Func<bool> condition, string message, int frames = 700)
         {
-            ProductCatalog.TryGet(product, out ProductDefinition definition);
-            Click(Root.Q<Button>($"categorie-{definition.Category}"));
-            Click(Root.Q<Button>($"acheter-{product}"));
+            for (int i = 0; i < frames && !condition(); i++) yield return null;
+            Assert.IsTrue(condition(), message);
         }
 
-        private IEnumerator WaitForDeliveries()
+        private IEnumerator CollectParcels()
         {
-            for (int i = 0; i < 600 && Hardware.Items.Any(item => item.Place == ItemPlace.InTransit); i++) yield return null;
-            Assert.IsFalse(Hardware.Items.Any(item => item.Place == ItemPlace.InTransit), "Tout devrait être livré.");
-        }
-
-        private IEnumerator Unpack(string product)
-        {
-            ProductCatalog.TryGet(product, out ProductDefinition definition);
-            ParcelView parcel = Object.FindObjectsByType<ParcelView>(FindObjectsSortMode.None).Single(view => view.DisplayName == definition.Name);
+            yield return Until(() => Profile.Hardware.Items.All(item => item.Place != ItemPlace.InTransit), "Tout devrait être livré.");
+            ParcelView parcel = Object.FindObjectsByType<ParcelView>(FindObjectsSortMode.None).First(view => view.GetComponentInChildren<Collider>() != null);
             Vector3 box = parcel.GetComponentInChildren<Collider>().bounds.center;
             yield return StandAndLookAt(new Vector3(box.x, 0f, box.z + 0.8f), box);
-            Assert.AreSame(parcel, Game.Player.Interactor.Target, $"Le joueur devrait viser le colis « {definition.Name} ».");
+            Assert.AreEqual("Ramasser", Text("invite-action"));
             yield return Tap(Keys.eKey);
-            Assert.AreEqual(product, Hardware.Carried?.Product.Id);
+            Assert.IsFalse(Profile.Hardware.Items.Any(item => item.Place == ItemPlace.Parcel));
+            Assert.IsNotEmpty(Text("en-main"));
         }
 
-        [UnityTest]
-        public IEnumerator Du_premier_achat_au_PC_qui_demarre()
-        {
-            yield return OpenShop();
-            foreach (string product in Starter) Buy(product);
-            Assert.AreEqual("189 €", Text("argent"));
-            Assert.AreEqual("189 €", Text("boutique-solde"));
-            yield return Tap(Keys.escapeKey);
-            Assert.IsFalse(Has("boutique", "fenetre--visible"));
-            Assert.IsFalse(Has("pause", "pause--visible"));
-            yield return WaitForDeliveries();
-
-            foreach (string product in Starter)
-            {
-                yield return Unpack(product);
-                yield return StandAndLookAt(NearBench, Slot(Hardware.Carried.Product.Category).transform.position);
-                Assert.AreEqual("Monter", Text("invite-action"), product);
-                yield return Tap(Keys.eKey);
-                Assert.IsNull(Hardware.Carried, $"{product} devrait être monté.");
-                Assert.IsNotNull(Slot(Hardware.Items.Single(item => item.Product.Id == product).Product.Category).Model);
-            }
-
-            // Sans câbles, la machine refuse et dit pourquoi
-            yield return Aim(Find<PowerButtonView>(), NearBench);
-            yield return Tap(Keys.eKey);
-            Assert.IsFalse(Hardware.Computer.IsRunning);
-            CollectionAssert.Contains(Notifications, "Il reste un câble à brancher, à côté de l'alimentation.");
-            Assert.IsTrue(Has("fiche", "fiche--visible"));
-            Assert.AreEqual("Incomplète", Text("fiche-etat"));
-            Assert.AreEqual("Facultative", Text("fiche-GraphicsCard"));
-
-            for (int i = 0; i < 2; i++)
-            {
-                yield return Aim(Find<LooseCableView>(), NearBench);
-                yield return Tap(Keys.eKey);
-            }
-            yield return Aim(Find<PowerButtonView>(), NearBench);
-            Assert.AreEqual("Prête à démarrer", Text("fiche-etat"));
-            yield return Tap(Keys.eKey);
-            Assert.IsTrue(Hardware.Computer.IsRunning);
-            Assert.AreEqual("En marche", Text("fiche-etat"));
-            Assert.AreEqual("Ecran_Demarrage", GameObject.Find("Etabli/Ecran_Controle/Dalle").GetComponent<Renderer>().sharedMaterial.name);
-        }
-
-        [UnityTest]
-        public IEnumerator Chaque_piece_montee_peut_etre_visee_puis_retiree()
-        {
-            Give("boitier-standard", "alimentation-650", "carte-mere-a4", "processeur-4", "refroidisseur-s", "memoire-ddr4-8", "stockage-256", "graphique-4");
-            yield return ReopenGame();
-            foreach (ComponentCategory category in new[] { ComponentCategory.GraphicsCard, ComponentCategory.Storage, ComponentCategory.Memory,
-                         ComponentCategory.Cooler, ComponentCategory.Processor, ComponentCategory.Motherboard, ComponentCategory.PowerSupply })
-            {
-                yield return Aim(Slot(category), NearBench);
-                Assert.AreEqual("Retirer", Text("invite-action"));
-                yield return Tap(Keys.eKey);
-                Assert.AreEqual(category, Hardware.Carried?.Product.Category);
-                Assert.IsNotEmpty(Text("en-main"));
-                Assert.AreEqual(1, GameObject.Find("Main").transform.childCount, "L'objet tenu doit être visible.");
-
-                yield return Aim(Find<StorageView>(), NearWardrobe);
-                Assert.AreEqual("Ranger", Text("invite-action"));
-                yield return Tap(Keys.eKey);
-                Assert.IsNull(Hardware.Carried, $"{category} devrait être rangé. Visé : {Game.Player.Interactor.Target}, messages : {string.Join(" | ", Notifications)}");
-            }
-            yield return StandAndLookAt(NearBench, Slot(ComponentCategory.Case).transform.position + new Vector3(0.2f, -0.09f, 0.2f));
-            Assert.AreSame(Slot(ComponentCategory.Case), Game.Player.Interactor.Target);
-            yield return Tap(Keys.eKey);
-            Assert.AreEqual(ComponentCategory.Case, Hardware.Carried?.Product.Category);
-        }
-
-        /// <summary>Écrit une partie où ces produits sont montés sur l'établi, câbles branchés.</summary>
-        private void Give(params string[] products)
+        /// <summary>Écrit une partie avec ce matériel. « place » vaut pour tous les produits.</summary>
+        private void Give(ItemPlace place, params string[] products)
         {
             Object.DestroyImmediate(Find<AutoSave>());
-            var save = new PlayerSave { moneyCents = 100000 };
-            foreach (string product in products) save.hardware.items.Add(new ItemSave { product = product, place = (int)ItemPlace.Installed });
+            var save = new PlayerSave { moneyCents = 100000, experience = 60 * 13 * 12 };
+            for (int i = 0; i < products.Length; i++) save.hardware.items.Add(new ItemSave { product = products[i], place = (int)place, slot = i });
             save.hardware.cables = 3;
             Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
             File.WriteAllText(SavePath, JsonUtility.ToJson(save));
         }
 
         [UnityTest]
-        public IEnumerator Larmoire_rend_un_objet_ou_le_rembourse()
+        public IEnumerator Du_premier_achat_au_PC_qui_demarre()
         {
-            yield return OpenShop();
-            Buy("stockage-256");
-            Buy("memoire-ddr4-8");
-            Click(Root.Q<Button>("boutique-fermer"));
-            yield return WaitForDeliveries();
-            foreach (string product in new[] { "stockage-256", "memoire-ddr4-8" })
-            {
-                yield return Unpack(product);
-                yield return Aim(Find<StorageView>(), NearWardrobe);
-                yield return Tap(Keys.eKey);
-            }
+            yield return OpenDesktop();
+            Click(Root.Q<Button>("icone-boutique"));
+            Click(Root.Q<Button>("kit-recup"));
+            Assert.AreEqual("100 €", Text("panier-total"));
+            Click(Root.Q<Button>("panier-commander"));
+            Assert.AreEqual("400 €", Text("argent"));
+            Assert.AreEqual("400 €", Text("boutique-solde"));
+            Assert.IsNull(Root.Q("panier-commander"), "Le panier se vide une fois la commande passée.");
+            yield return Tap(Keys.escapeKey);
+            Assert.IsFalse(Has("bureau", "bureau--visible"));
+            Assert.IsFalse(Has("pause", "voile--visible"));
+            yield return CollectParcels();
+            Assert.AreEqual(7, Profile.Hardware.CarriedCount);
 
-            yield return Tap(Keys.eKey);
-            Assert.IsTrue(Has("rangement", "fenetre--visible"));
-            Assert.AreEqual("2 sur 16", Text("rangement-nombre"));
-            int refunded = Hardware.Items.Single(item => item.Product.Id == "memoire-ddr4-8").Id;
-            int taken = Hardware.Items.Single(item => item.Product.Id == "stockage-256").Id;
-            Click(Root.Q<Button>($"renvoyer-{refunded}"));
-            Assert.AreEqual("471 €", Text("argent"));
-            Assert.AreEqual("1 sur 16", Text("rangement-nombre"));
-            Click(Root.Q<Button>($"prendre-{taken}"));
-            Assert.IsFalse(Has("rangement", "fenetre--visible"), "Prendre un objet referme l'armoire.");
-            Assert.AreEqual("En main : Galet 256", Text("en-main"));
-            Assert.IsTrue(Game.Player.Input.GameplayEnabled);
+            yield return OpenBench();
+            Assert.AreEqual(0, Profile.Hardware.CarriedCount, "Ouvrir l'établi déballe les colis.");
+            Assert.IsFalse(Game.Player.ViewCamera.enabled, "La vue de montage remplace celle du joueur.");
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder.Take(7))
+            {
+                Button card = Root.Q("montage-cartes").Query<Button>(className: "carte").ToList().Single();
+                Click(card);
+                Assert.IsNotNull(Profile.Hardware.Computer.Installed(category), $"{category} devrait être monté.");
+                Assert.IsTrue(Bench.IsMoving, "La pièce arrive en mouvement.");
+                yield return Until(() => !Bench.IsMoving, "La pièce se pose.");
+                Assert.IsNotNull(Bench.Slot(category).Model);
+            }
+            Assert.AreEqual("En montage", Text("fiche-etat"));
+            for (int i = 0; i < 2; i++)
+            {
+                Click(Root.Q<Button>("montage-brancher"));
+                yield return Until(() => !Bench.IsMoving, "Le câble se branche.");
+                Assert.AreEqual(SoundId.Brancher, Game.Sounds.LastPlayed);
+            }
+            Assert.AreEqual("Prêt à démarrer", Text("fiche-etat"));
+            Click(Root.Q<Button>("montage-demarrer"));
+            Assert.IsTrue(Profile.Hardware.Computer.IsRunning);
+            Assert.AreEqual("En marche", Text("fiche-etat"));
+
+            Click(Root.Q<Button>("montage-utiliser"));
+            Assert.IsTrue(Has("bureau", "bureau--visible"));
+            Assert.IsFalse(Has("montage", "montage--visible"));
+
+            // Dès qu'il est en marche, il s'utilise comme un ordinateur.
+            yield return Tap(Keys.escapeKey);
+            yield return Until(() => Game.Player.ViewCamera.enabled, "La vue revient au joueur.");
+            yield return UseObject(Screen("Etabli/Ecran_Controle"), NearBench);
+            Assert.IsTrue(Has("bureau", "bureau--visible"));
         }
 
         [UnityTest]
-        public IEnumerator La_boutique_demande_un_ordinateur_allume_et_previent_des_incompatibilites()
+        public IEnumerator Le_montage_automatique_monte_tout_puis_chaque_piece_se_retire()
         {
-            yield return Aim(Find<ShopTerminalView>(), NearDesk);
-            yield return Tap(Keys.eKey);
-            Assert.IsFalse(Has("boutique", "fenetre--visible"));
-            CollectionAssert.Contains(Notifications, "L'écran est noir. Allumez l'ordinateur, à droite de l'écran.");
-
-            Give("boitier-compact");
+            Give(ItemPlace.Stored, ProductKit.All[3].ProductIds.Append("cables-corail").ToArray());
+            string json = File.ReadAllText(SavePath).Replace("\"hasBuilt\":false", "\"hasBuilt\":true");
+            File.WriteAllText(SavePath, json);
             yield return ReopenGame();
-            yield return OpenShop();
-            Click(Root.Q<Button>("categorie-Motherboard"));
-            Label[] warnings = Root.Q("boutique-produits").Query<Label>(className: "article__alerte").ToList().ToArray();
-            Assert.AreEqual(1, warnings.Length);
-            Assert.AreEqual("Ne va pas avec votre machine : la carte mère est trop grande pour le boîtier.", warnings[0].text);
+            yield return OpenBench();
+            Click(Root.Q<Button>("montage-auto"));
+            yield return Until(() => Profile.Hardware.Computer.FindFaults().Count == 0 && !Bench.IsMoving, "Tout devrait se monter seul.", 6000);
+            Assert.IsNotNull(Profile.Hardware.Computer.Installed(ComponentCategory.Cables));
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder.Reverse())
+            {
+                Click(Root.Q<Button>($"retirer-{category}"));
+                Assert.IsNull(Profile.Hardware.Computer.Installed(category), category.ToString());
+            }
+            yield return Frames(40);
+            Assert.IsNull(Bench.Slot(ComponentCategory.Case).Model);
+        }
+
+        /// <summary>Le modèle 3D de chaque produit doit tomber en place, dans le boîtier et sur la bonne pièce.</summary>
+        [UnityTest]
+        public IEnumerator Chaque_modele_se_pose_dans_les_limites_du_boitier()
+        {
+            foreach (ProductKit kit in ProductKit.All)
+            {
+                Give(ItemPlace.Installed, kit.ProductIds.ToArray());
+                yield return ReopenGame();
+                Bounds box = BoundsOf(Bench.Slot(ComponentCategory.Case).Model);
+                box.Expand(new Vector3(0.012f, 0.012f, 0.012f));
+                foreach (ComponentCategory category in ComputerBuild.BuildOrder.Skip(1).Where(category => Profile.Hardware.Computer.Installed(category) != null && category != ComponentCategory.Cables))
+                {
+                    Bounds part = BoundsOf(Bench.Slot(category).Model);
+                    Assert.IsTrue(box.Contains(part.min) && box.Contains(part.max), $"{kit.Name} : {category} dépasse du boîtier. {part.min} {part.max} hors de {box.min} {box.max}");
+                }
+            }
+        }
+
+        private static Bounds BoundsOf(ProductModel model)
+        {
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
+            Bounds bounds = renderers[0].bounds;
+            foreach (Renderer item in renderers) bounds.Encapsulate(item.bounds);
+            return bounds;
+        }
+
+        [UnityTest]
+        public IEnumerator Larmoire_deballe_les_colis_et_rembourse()
+        {
+            Give(ItemPlace.Carried, "stockage-256", "memoire-ddr4-8");
+            yield return ReopenGame();
+            yield return UseObject(Find<StorageView>(), NearWardrobe);
+            Assert.AreEqual(0, Profile.Hardware.CarriedCount);
+            yield return Tap(Keys.eKey);
+            Assert.IsTrue(Has("rangement", "voile--visible"));
+            Assert.AreEqual("2 sur 40", Text("rangement-nombre"));
+            int memory = Profile.Hardware.Items.Single(item => item.Product.Id == "memoire-ddr4-8").Id;
+            Click(Root.Q<Button>($"renvoyer-{memory}"));
+            Assert.AreEqual("1 029 €", Text("argent").Replace('\u202F', ' '));
+            Assert.AreEqual("1 sur 40", Text("rangement-nombre"));
+            Click(Root.Q<Button>("rangement-fermer"));
+            Assert.IsTrue(Game.Player.Input.GameplayEnabled);
         }
 
         [UnityTest]
         public IEnumerator Les_neuf_emplacements_de_colis_sont_accessibles()
         {
-            Object.DestroyImmediate(Find<AutoSave>());
-            var save = new PlayerSave { moneyCents = 100 };
-            string[] products = ProductCatalog.All.Take(PlayerHardware.ParcelSlots).Select(product => product.Id).ToArray();
-            for (int i = 0; i < products.Length; i++) save.hardware.items.Add(new ItemSave { product = products[i], place = (int)ItemPlace.Parcel, slot = i });
-            Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
-            File.WriteAllText(SavePath, JsonUtility.ToJson(save));
+            Give(ItemPlace.Parcel, Enumerable.Repeat("stockage-256", PlayerHardware.ParcelSlots).ToArray());
             yield return ReopenGame();
-            foreach (string product in products)
+            foreach (ParcelView parcel in Object.FindObjectsByType<ParcelView>(FindObjectsSortMode.None))
             {
-                yield return Unpack(product);
-                Game.Gateway.Send(new StoreCarriedCommand());
+                Vector3 box = parcel.GetComponentInChildren<Collider>().bounds.center;
+                yield return StandAndLookAt(new Vector3(box.x, 0f, box.z + 0.8f), box);
+                Assert.AreSame(parcel, Game.Player.Interactor.Target);
+                Assert.AreEqual("les 9 colis", Text("invite-objet"));
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Lecran_eteint_ne_souvre_pas()
+        {
+            yield return UseObject(Screen("Bureau/Ecran"), NearDesk);
+            Assert.IsFalse(Has("bureau", "bureau--visible"));
+            CollectionAssert.Contains(Notifications, "L'écran est noir. Allumez l'ordinateur, à droite de l'écran.");
         }
 
         [UnityTest]
         public IEnumerator La_partie_reprend_apres_fermeture()
         {
-            yield return OpenShop();
-            Buy("boitier-compact");
-            yield return WaitForDeliveries();
-            yield return Tap(Keys.escapeKey);
+            Device("ordinateur").Interact(Game.Gateway);
+            Game.Gateway.Send(new OrderCommand("boitier-compact"));
+            yield return CollectParcels();
             yield return ReopenGame();
             Assert.AreEqual("455 €", Text("argent"));
             Assert.IsTrue(Device("ordinateur").State.IsRunning);
-            yield return Unpack("boitier-compact");
+            Assert.AreEqual(1, Profile.Hardware.CarriedCount);
         }
 
         [UnityTest]

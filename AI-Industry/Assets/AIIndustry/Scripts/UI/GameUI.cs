@@ -12,18 +12,19 @@ namespace AIIndustry.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class GameUI : MonoBehaviour
     {
-        private enum Menu { None, Pause, Debug, Shop, Storage }
+        private enum Menu { None, Pause, Debug, Desktop, Storage, Assembly }
 
         [SerializeField] private GameBootstrap bootstrap;
+        [SerializeField] private InterfaceArt art;
 
         private LocalGame _game;
         private HudView _hud;
-        private BuildSheetView _buildSheet;
         private NotificationView _notifications;
         private PauseMenuView _pause;
         private DebugPanelView _debug;
-        private ShopView _shop;
+        private DesktopView _desktop;
         private StorageScreenView _storage;
+        private AssemblyView _assembly;
         private Menu _open;
 
         private void Awake() => bootstrap.Ready += OnGameReady;
@@ -34,10 +35,10 @@ namespace AIIndustry.UI
             if (_game == null) return;
             _game.Screens.Requested -= OnScreenRequested;
             _hud.Dispose();
-            _buildSheet.Dispose();
             _notifications.Dispose();
-            _shop.Dispose();
+            _desktop.Dispose();
             _storage.Dispose();
+            _assembly.Dispose();
         }
 
         private void OnGameReady(LocalGame game)
@@ -45,15 +46,17 @@ namespace AIIndustry.UI
             if (!game.Gateway.TryGetProfile(game.Gateway.LocalPlayer, out IReadOnlyPlayerProfile profile)) return;
             _game = game;
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+            root.Query<Button>().ForEach(button => button.Bare());
             _hud = new HudView(root, game, profile);
-            _buildSheet = new BuildSheetView(root, game, profile);
             _notifications = new NotificationView(root, game);
             _pause = new PauseMenuView(root, game, CloseMenu);
             _debug = new DebugPanelView(root, game, bootstrap.RestartFromZero);
-            _shop = new ShopView(root, game, profile, CloseMenu);
-            _storage = new StorageScreenView(root, game, profile, CloseMenu);
+            _desktop = new DesktopView(root, game, profile, art, CloseMenu);
+            _storage = new StorageScreenView(root, game, profile, art, CloseMenu);
+            _assembly = new AssemblyView(root, game, profile, art, CloseMenu);
             game.Screens.Requested += OnScreenRequested;
-            root.Query<Button>().ForEach(button => button.clicked += PlayClick);
+            // Un seul point d'écoute pour tous les boutons, même ceux créés plus tard.
+            root.RegisterCallback<ClickEvent>(OnClicked, TrickleDown.TrickleDown);
             game.Notifications.Post("Échap : menu et commandes");
         }
 
@@ -66,9 +69,24 @@ namespace AIIndustry.UI
                 Open(_open == Menu.None ? Menu.Debug : Menu.None);
         }
 
-        private void OnScreenRequested(GameScreen screen) => Open(screen == GameScreen.Shop ? Menu.Shop : Menu.Storage);
+        private void OnScreenRequested(GameScreen screen)
+        {
+            switch (screen)
+            {
+                case GameScreen.PersonalDesktop:
+                case GameScreen.WorkbenchDesktop:
+                    _desktop.SelectMachine(screen == GameScreen.WorkbenchDesktop);
+                    Open(Menu.Desktop);
+                    break;
+                case GameScreen.Assembly: Open(Menu.Assembly); break;
+                case GameScreen.Storage: Open(Menu.Storage); break;
+            }
+        }
 
-        private void PlayClick() => _game.Sounds.Play(SoundId.Bouton);
+        private void OnClicked(ClickEvent click)
+        {
+            if (click.target is VisualElement element && (element is Button || element.GetFirstAncestorOfType<Button>() != null)) _game.Sounds.Play(SoundId.Bouton);
+        }
 
         private void CloseMenu() => Open(Menu.None);
 
@@ -77,8 +95,10 @@ namespace AIIndustry.UI
             _open = menu;
             _pause.SetOpen(menu == Menu.Pause);
             _debug.SetOpen(menu == Menu.Debug);
-            _shop.SetOpen(menu == Menu.Shop);
+            _desktop.SetOpen(menu == Menu.Desktop);
             _storage.SetOpen(menu == Menu.Storage);
+            _assembly.SetOpen(menu == Menu.Assembly);
+            _hud.SetVisible(menu != Menu.Desktop && menu != Menu.Assembly);
             _game.Player.Input.SetGameplayEnabled(menu == Menu.None);
         }
     }

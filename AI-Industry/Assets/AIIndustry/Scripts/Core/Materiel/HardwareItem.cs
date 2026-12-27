@@ -6,9 +6,9 @@ namespace AIIndustry.Core
         InTransit = 0,
         /// <summary>Dans son carton, devant la maison.</summary>
         Parcel,
-        /// <summary>Dans les mains du joueur : un seul objet à la fois.</summary>
+        /// <summary>Encore emballé, dans les bras du joueur : il porte tous ses cartons en une fois.</summary>
         Carried,
-        /// <summary>Dans le meuble de rangement.</summary>
+        /// <summary>Déballé et rangé : prêt à être monté.</summary>
         Stored,
         /// <summary>Monté dans la machine de l'établi.</summary>
         Installed

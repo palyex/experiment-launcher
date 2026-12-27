@@ -21,7 +21,11 @@ namespace AIIndustry.Gameplay
         Bouton,
         PasBois,
         PasDur,
-        PasHerbe
+        PasHerbe,
+        Visser,
+        Demarrage,
+        Reussite,
+        Niveau
     }
 
     /// <summary>Associe chaque son à un ou plusieurs enregistrements ; plusieurs évitent l'effet de répétition.</summary>

@@ -24,6 +24,7 @@ namespace AIIndustry.UI
             }
             root.Q<Button>("test-gagner").clicked += () => game.Gateway.Send(new DebugAdjustMoneyCommand(Money.FromEuros(100)));
             root.Q<Button>("test-depenser").clicked += () => game.Gateway.Send(new DebugAdjustMoneyCommand(Money.FromEuros(-150)));
+            root.Q<Button>("test-niveau").clicked += () => game.Gateway.Send(new DebugLevelUpCommand());
             root.Q<Button>("test-recommencer").clicked += restart;
         }
 

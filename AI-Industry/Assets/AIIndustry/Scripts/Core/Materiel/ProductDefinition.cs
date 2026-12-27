@@ -9,7 +9,9 @@ namespace AIIndustry.Core
         Memory,
         Storage,
         PowerSupply,
-        GraphicsCard
+        GraphicsCard,
+        /// <summary>Gaines de couleur, facultatives : l'alimentation est livrée avec des câbles noirs.</summary>
+        Cables
     }
 
     /// <summary>Taille d'une carte mère : une grande ne rentre pas dans un boîtier compact.</summary>
@@ -52,5 +54,14 @@ namespace AIIndustry.Core
 
         /// <summary>Processeur capable d'afficher une image sans carte graphique.</summary>
         public bool HasGraphics { get; internal set; }
+
+        /// <summary>Puissance de calcul pour l'IA : ce qu'une seconde de travail fait avancer.</summary>
+        public int Compute { get; internal set; }
+
+        /// <summary>Niveau à atteindre pour l'acheter.</summary>
+        public int RequiredLevel { get; internal set; } = 1;
+
+        /// <summary>Local à posséder pour l'acheter.</summary>
+        public Premises RequiredPremises { get; internal set; } = Premises.Bedroom;
     }
 }

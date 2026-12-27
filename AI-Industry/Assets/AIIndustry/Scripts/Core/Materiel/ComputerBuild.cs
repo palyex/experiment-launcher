@@ -25,6 +25,12 @@ namespace AIIndustry.Core
 
         int WattsUsed { get; }
 
+        /// <summary>Puissance de calcul des pièces montées.</summary>
+        int Compute { get; }
+
+        /// <summary>Mémoire utilisable par une IA, en Go : celle de la carte graphique, sinon la moitié de la mémoire vive.</summary>
+        int AiMemory { get; }
+
         /// <summary>Dit si ce produit peut être monté maintenant.</summary>
         CommandResult CanInstall(ProductDefinition product);
 
@@ -38,10 +44,10 @@ namespace AIIndustry.Core
     public sealed class ComputerBuild : IReadOnlyComputerBuild
     {
         /// <summary>Ordre dans lequel les pièces se montent ; se démonte dans l'ordre inverse.</summary>
-        internal static readonly ComponentCategory[] BuildOrder =
+        public static readonly IReadOnlyList<ComponentCategory> BuildOrder = new[]
         {
             ComponentCategory.Case, ComponentCategory.PowerSupply, ComponentCategory.Motherboard, ComponentCategory.Processor,
-            ComponentCategory.Cooler, ComponentCategory.Memory, ComponentCategory.Storage, ComponentCategory.GraphicsCard
+            ComponentCategory.Memory, ComponentCategory.Storage, ComponentCategory.Cooler, ComponentCategory.GraphicsCard, ComponentCategory.Cables
         };
 
         private readonly Dictionary<ComponentCategory, HardwareItem> _parts = new Dictionary<ComponentCategory, HardwareItem>();
@@ -74,6 +80,18 @@ namespace AIIndustry.Core
             }
         }
 
+        public int Compute
+        {
+            get
+            {
+                int compute = 0;
+                foreach (HardwareItem part in _parts.Values) compute += part.Product.Compute;
+                return compute;
+            }
+        }
+
+        public int AiMemory => System.Math.Max(Part(ComponentCategory.GraphicsCard)?.Product.Gigabytes ?? 0, (Part(ComponentCategory.Memory)?.Product.Gigabytes ?? 0) / 2);
+
         public CommandResult CanInstall(ProductDefinition product)
         {
             if (IsRunning) return Rejected(RejectionReason.ComputerRunning);
@@ -84,8 +102,12 @@ namespace AIIndustry.Core
             {
                 case ComponentCategory.Processor:
                 case ComponentCategory.Memory:
+                case ComponentCategory.Storage:
                 case ComponentCategory.GraphicsCard:
                     if (!Has(ComponentCategory.Motherboard)) return Rejected(RejectionReason.MissingMotherboard);
+                    break;
+                case ComponentCategory.Cables:
+                    if (!Has(ComponentCategory.PowerSupply)) return Rejected(RejectionReason.MissingPowerSupply);
                     break;
                 case ComponentCategory.Cooler:
                     if (!Has(ComponentCategory.Processor)) return Rejected(RejectionReason.MissingProcessor);
@@ -159,7 +181,7 @@ namespace AIIndustry.Core
 
             bool blocked = category == ComponentCategory.Case && _parts.Count > 1
                 || category == ComponentCategory.Processor && Has(ComponentCategory.Cooler)
-                || category == ComponentCategory.Motherboard && (Has(ComponentCategory.Processor) || Has(ComponentCategory.Memory) || Has(ComponentCategory.GraphicsCard));
+                || category == ComponentCategory.Motherboard && (Has(ComponentCategory.Processor) || Has(ComponentCategory.Memory) || Has(ComponentCategory.Storage) || Has(ComponentCategory.GraphicsCard));
             if (blocked) return Rejected(RejectionReason.BlockedByAnotherPart);
 
             _parts.Remove(category);
