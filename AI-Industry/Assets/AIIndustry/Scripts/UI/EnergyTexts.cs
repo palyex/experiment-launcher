@@ -23,7 +23,7 @@ namespace AIIndustry.UI
             if (!energy.HasPower) return "Le courant est coupé. Remettez-le au tableau électrique, près de la porte.";
             if (energy.IsOverloaded) return "Trop d'appareils en marche. Éteignez-en un, sinon le courant va sauter.";
             if (energy.ComputerSpeed < 1) return $"Votre PC a trop chaud et tourne à {Math.Round(energy.ComputerSpeed * 100)} % de sa vitesse. Rafraîchissez la pièce.";
-            if (profile.Lab.Training == null && energy.WattsWhileTraining > energy.Capacity)
+            if (!profile.Lab.IsTraining && energy.WattsWhileTraining > energy.Capacity)
                 return $"Pendant un entraînement il faudra {Watts(energy.WattsWhileTraining)}. C'est plus que votre installation.";
             isAlert = false;
             return "Tout va bien.";

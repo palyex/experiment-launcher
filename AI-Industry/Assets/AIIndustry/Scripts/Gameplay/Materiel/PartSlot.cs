@@ -7,12 +7,13 @@ namespace AIIndustry.Gameplay
 {
     /// <summary>
     /// Place d'une pièce dans la machine. Elle suit le modèle qui la porte : le processeur se pose sur le support
-    /// de la carte mère choisie. Une pièce ajoutée arrive en vol, se présente, s'enclenche, puis ses vis se serrent.
+    /// de la carte mère choisie. Une pièce ajoutée part de la main du joueur, se présente, s'enclenche, puis ses vis se serrent.
     /// </summary>
     public sealed class PartSlot : MonoBehaviour
     {
-        private const float FlySeconds = 0.42f, SnapSeconds = 0.13f, LeaveSeconds = 0.3f, ScrewSeconds = 0.2f, ScrewDelay = 0.11f;
-        private const float Hover = 0.055f, ScrewTravel = 0.03f;
+        private const float FlySeconds = 0.4f, SnapSeconds = 0.12f, LeaveSeconds = 0.26f, ScrewSeconds = 0.24f, ScrewDelay = 0.16f, FlashSeconds = 0.45f;
+        private const float Hover = 0.06f, ScrewTravel = 0.035f;
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] private ProductModelLibrary models;
         [SerializeField] private ComponentCategory category;
@@ -20,15 +21,24 @@ namespace AIIndustry.Gameplay
         [SerializeField] private PartSlot support;
         [Tooltip("Vis posée sur chaque point « Vis » du modèle.")]
         [SerializeField] private GameObject screw;
+        [Tooltip("Aperçu de la pièce tenue en main, à sa future place.")]
+        [SerializeField] private Material hologram;
 
         private readonly List<Transform> _screws = new List<Transform>();
         private IReadOnlyHardwareItem _shown;
+        private Transform _hand;
+        private Vector3 _fromPosition;
+        private Quaternion _fromRotation;
         private Transform _leaving;
         private Vector3 _leavingStart;
         private float _leaveTime;
         private float _time = float.MaxValue;
         private bool _landed;
         private int _tightened;
+        private ProductModel _preview;
+        private GameObject _flash;
+        private float _flashTime;
+        private MaterialPropertyBlock _tint;
 
         public ComponentCategory Category => category;
         public ProductModel Model { get; private set; }
@@ -39,15 +49,20 @@ namespace AIIndustry.Gameplay
         /// <summary>Son à faire entendre au moment exact où le geste se termine.</summary>
         public event Action<SoundId, Vector3> SoundEmitted;
 
+        /// <summary>Main d'où viennent les pièces et où elles repartent.</summary>
+        public void SetHand(Transform hand) => _hand = hand;
+
         public void Show(IReadOnlyHardwareItem item, bool animate)
         {
-            if (support != null && support.Model != null && support.Model.Point(category.ToString()) is Transform point) transform.position = point.position;
+            Follow();
             if (item == _shown) return;
             _shown = item;
             if (Model != null) TakeAway(animate);
             _screws.Clear();
             Model = item != null ? models.Create(item.Product, transform) : null;
-            _time = Model != null && animate ? 0f : float.MaxValue;
+            // Un boîtier vient d'être posé exactement là : il n'a pas de trajet à faire.
+            bool flies = animate && support != null;
+            _time = Model != null && animate ? flies ? 0f : FlySeconds : float.MaxValue;
             _landed = !animate;
             _tightened = 0;
             if (Model == null) return;
@@ -57,7 +72,32 @@ namespace AIIndustry.Gameplay
                 placed.gameObject.SetActive(!animate);
                 _screws.Add(placed);
             }
-            if (animate) Pose(0f);
+            if (!animate) return;
+            (_fromPosition, _fromRotation) = _hand != null ? (_hand.position, _hand.rotation) : (transform.position + Vector3.up * 0.3f, transform.rotation);
+            Pose(_time);
+        }
+
+        /// <summary>Montre où ira la pièce que le joueur tient, ou rien.</summary>
+        public void Preview(ProductDefinition product)
+        {
+            Follow();
+            if (_preview != null && product != null && _preview.ProductId == product.Id) return;
+            if (_preview != null) Destroy(_preview.gameObject);
+            _preview = product != null ? Copy(product) : null;
+        }
+
+        /// <summary>Se place où la pièce porteuse va se poser, même si elle est encore en vol.</summary>
+        private void Follow()
+        {
+            if (support != null && support.Model != null && support.Model.Point(category.ToString()) is Transform point)
+                transform.position = support.transform.TransformPoint(support.Model.transform.InverseTransformPoint(point.position));
+        }
+
+        private ProductModel Copy(ProductDefinition product)
+        {
+            ProductModel copy = models.Create(product, transform);
+            Hologram.Paint(copy.gameObject, hologram);
+            return copy;
         }
 
         private void TakeAway(bool animate)
@@ -67,7 +107,7 @@ namespace AIIndustry.Gameplay
             if (animate)
             {
                 _leaving = Model.transform;
-                _leavingStart = _leaving.localPosition;
+                _leavingStart = _leaving.position;
                 _leaveTime = 0f;
             }
             else Destroy(Model.gameObject);
@@ -78,14 +118,16 @@ namespace AIIndustry.Gameplay
             if (_leaving != null)
             {
                 _leaveTime += Time.deltaTime / LeaveSeconds;
-                _leaving.localPosition = _leavingStart + new Vector3(0.12f, -0.05f, -0.4f) * (_leaveTime * _leaveTime);
-                _leaving.localScale = Vector3.one * Mathf.Clamp01(1.6f - _leaveTime * 1.4f);
+                Vector3 lifted = _leavingStart + Vector3.up * 0.12f;
+                _leaving.position = _leaveTime < 0.35f ? Vector3.Lerp(_leavingStart, lifted, _leaveTime / 0.35f)
+                    : Vector3.Lerp(lifted, _hand != null ? _hand.position : lifted, (_leaveTime - 0.35f) / 0.65f);
                 if (_leaveTime >= 1f)
                 {
                     Destroy(_leaving.gameObject);
                     _leaving = null;
                 }
             }
+            if (_flash != null) Fade();
             if (Model == null || !IsMoving) return;
             _time += Time.deltaTime;
             Pose(_time);
@@ -98,9 +140,9 @@ namespace AIIndustry.Gameplay
             if (time < FlySeconds)
             {
                 float t = time / FlySeconds, ease = 1f - (1f - t) * (1f - t) * (1f - t);
-                // Du plateau, en bas de l'écran, vers le dessus de sa place, en arc de cercle.
-                model.localPosition = Vector3.Lerp(new Vector3(0.06f, -0.34f, -0.2f), hover, ease) + new Vector3(0f, 0f, -0.12f * Mathf.Sin(ease * Mathf.PI));
-                model.localRotation = Quaternion.Slerp(Quaternion.Euler(24f, -16f, 10f), Quaternion.identity, ease);
+                // De la main vers le dessus de sa place, en arc de cercle.
+                model.position = Vector3.Lerp(_fromPosition, transform.TransformPoint(hover), ease) + Vector3.up * (0.09f * Mathf.Sin(ease * Mathf.PI));
+                model.rotation = Quaternion.Slerp(_fromRotation, transform.rotation, ease);
                 return;
             }
             float snap = Mathf.Clamp01((time - FlySeconds) / SnapSeconds);
@@ -110,6 +152,7 @@ namespace AIIndustry.Gameplay
             {
                 _landed = true;
                 SoundEmitted?.Invoke(category == ComponentCategory.Case || category == ComponentCategory.PowerSupply ? SoundId.Ranger : SoundId.Monter, transform.position);
+                Glow();
             }
 
             float elapsed = time - FlySeconds - SnapSeconds;
@@ -122,6 +165,30 @@ namespace AIIndustry.Gameplay
                 _tightened = i + 1;
                 SoundEmitted?.Invoke(SoundId.Visser, _screws[i].position);
             }
+        }
+
+        /// <summary>Bref éclat à l'instant où la pièce s'enclenche.</summary>
+        private void Glow()
+        {
+            if (_flash != null) Destroy(_flash);
+            _flash = Copy(_shown.Product).gameObject;
+            _flash.transform.localScale = Vector3.one * 1.004f;
+            _flashTime = 0f;
+            Fade();
+        }
+
+        private void Fade()
+        {
+            _flashTime += Time.deltaTime / FlashSeconds;
+            if (_flashTime >= 1f)
+            {
+                Destroy(_flash);
+                _flash = null;
+                return;
+            }
+            _tint ??= new MaterialPropertyBlock();
+            _tint.SetColor(BaseColor, new Color(1f, 1f, 1f, 0.55f * (1f - _flashTime) * (1f - _flashTime)));
+            foreach (Renderer item in _flash.GetComponentsInChildren<Renderer>()) item.SetPropertyBlock(_tint);
         }
     }
 }

@@ -24,7 +24,11 @@ namespace AIIndustry.Gameplay
 
         public string DisplayName => displayName;
         public Transform SpawnPoint => spawnPoint;
-        public WorkbenchView Workbench { get; private set; }
+        /// <summary>PC monté par le joueur, posé où il veut.</summary>
+        public MachineView Machine { get; private set; }
+
+        /// <summary>Limites et prises, telles que la partie les connaît.</summary>
+        public SpaceLayout Layout { get; private set; }
 
         /// <summary>Vrai si ce point est à l'intérieur du local.</summary>
         public bool Contains(Vector3 point)
@@ -35,8 +39,26 @@ namespace AIIndustry.Gameplay
 
         public bool TryGetDevice(string deviceId, out DeviceView device) => _devices.TryGetValue(deviceId, out device);
 
+        public SocketView Socket(string socketId) => System.Array.Find(GetComponentsInChildren<SocketView>(true), socket => socket.SocketId == socketId);
+
         public DeviceDefinition[] CreateDeviceDefinitions() =>
             GetComponentsInChildren<DeviceView>(true).Select(device => device.CreateDefinition()).ToArray();
+
+        public SpaceLayout CreateLayout()
+        {
+            SocketDefinition[] sockets = GetComponentsInChildren<SocketView>(true).Select(socket => socket.CreateDefinition(transform)).ToArray();
+            return Layout = new SpaceLayout(interiorSize.x, interiorSize.z, sockets);
+        }
+
+        /// <summary>Convertit un endroit de la scène dans le repère du local.</summary>
+        public Placement ToPlacement(Vector3 position, float yaw)
+        {
+            Vector3 local = transform.InverseTransformPoint(position);
+            return new Placement(local.x, local.y, local.z, Mathf.Repeat(yaw - transform.eulerAngles.y, 360f));
+        }
+
+        public void Apply(Placement placement, Transform target) => target.SetPositionAndRotation(
+            transform.TransformPoint(new Vector3((float)placement.X, (float)placement.Y, (float)placement.Z)), transform.rotation * Quaternion.Euler(0f, (float)placement.Yaw, 0f));
 
         public void Bind(PlayerId owner, IGameGateway gateway, NotificationChannel notifications, ScreenChannel screens)
         {
@@ -56,8 +78,8 @@ namespace AIIndustry.Gameplay
             }
             foreach (InfoInteractable info in GetComponentsInChildren<InfoInteractable>(true)) info.Initialize(notifications);
             _hardware = GetComponentsInChildren<HardwareInteractable>(true);
-            Workbench = GetComponentInChildren<WorkbenchView>(true);
-            var context = new SpaceContext(owner, profile, gateway, notifications, screens);
+            Machine = GetComponentInChildren<MachineView>(true);
+            var context = new SpaceContext(owner, profile, gateway, notifications, screens, this);
             foreach (HardwareInteractable item in _hardware) item.Bind(context);
             foreach (EnergyView item in GetComponentsInChildren<EnergyView>(true)) item.Bind(context);
             _gateway.DeviceChanged += OnDeviceChanged;

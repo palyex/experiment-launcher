@@ -35,10 +35,12 @@ namespace AIIndustry.UI
             _movements = right.Scroll("banque__liste").Named("banque-mouvements");
         }
 
+        public override void RefreshMoney() => Refresh(); // aucun bouton ici
+
         public override void Refresh()
         {
             _balance.text = Profile.Wallet.Balance.ToString();
-            _income.text = Profile.Lab.IncomePerMinute.IsPositive ? $"+{Profile.Lab.IncomePerMinute} par minute grâce à vos IA" : "Aucun revenu. Publiez une IA pour en gagner.";
+            _income.text = Profile.Lab.IncomePerMinute.IsPositive ? $"+{Profile.Lab.IncomePerMinute} par minute grâce à votre IA" : "Aucun revenu. Entraînez votre IA pour en gagner.";
             IReadOnlyList<Transaction> history = Profile.Wallet.History;
             float[] balances = history.Select(entry => entry.BalanceAfter.Cents / 100f).ToArray();
             _chart.Set(balances, balances.Length > 0 ? balances.Max() * 1.1f : 1f);
@@ -60,7 +62,7 @@ namespace AIIndustry.UI
                 case TransactionReason.Purchase: return "Achat chez Vis & Puces";
                 case TransactionReason.Refund: return "Remboursement";
                 case TransactionReason.TrainingData: return "Données d'entraînement";
-                case TransactionReason.AiRevenue: return "Revenus des IA";
+                case TransactionReason.AiRevenue: return "Revenus de votre IA";
                 case TransactionReason.ElectricityBill: return "Facture d'électricité";
                 case TransactionReason.PowerPlan: return "Puissance électrique";
                 case TransactionReason.Equipment: return "Équipement de la chambre";

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using AIIndustry.Core;
+using AIIndustry.Gameplay;
 
 namespace AIIndustry.UI
 {
@@ -24,23 +25,32 @@ namespace AIIndustry.UI
         public static IReadOnlyList<Objective> For(IReadOnlyPlayerProfile profile)
         {
             IReadOnlyPlayerHardware hardware = profile.Hardware;
+            IReadOnlyComputerBuild computer = hardware.Computer;
+            IReadOnlyAiModel model = profile.Lab.Model;
             bool built = hardware.HasBuiltComputer;
-            bool computerOn = profile.Space.TryGetDevice(PlayerProfile.PersonalComputerId, out DeviceState state) && state.IsRunning;
-            bool Owns(bool unpacked) => ComputerBuild.BuildOrder.Where(category => category != ComponentCategory.GraphicsCard && category != ComponentCategory.Cables)
-                .All(category => hardware.Items.Any(item => item.Product.Category == category && (!unpacked || item.Place == ItemPlace.Stored || item.Place == ItemPlace.Installed)));
+            int version = model?.Version ?? 0;
+            ComponentCategory[] needed = ComputerBuild.BuildOrder.Where(category => !HardwareQueries.IsOptional(category)).ToArray();
+            ComponentCategory[] missing = needed.Where(category => hardware.Items.All(item => item.Product.Category != category)).ToArray();
+            bool onlyCords = missing.Length > 0 && missing.All(ComputerBuild.IsCord);
+            bool atHome = hardware.Items.All(item => item.Place != ItemPlace.InTransit && item.Place != ItemPlace.Parcel);
+            bool interior = computer.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged);
 
             return new[]
             {
-                new Objective("Allumez le vieil ordinateur", "Il est à droite de l'écran, sur le bureau. Visez ensuite l'écran pour l'utiliser.", built || computerOn || hardware.Items.Count > 0),
-                new Objective("Commandez un PC en pièces", "Dans la boutique de l'ordinateur. Le Kit Récup contient tout ce qu'il faut.", built || Owns(false)),
-                new Objective(hardware.CarriedCount > 0 ? "Déballez vos colis" : "Allez chercher vos colis",
-                    hardware.CarriedCount > 0 ? "Posez-les sur l'établi, près de la fenêtre." : "Un livreur les dépose sur le parking, devant la maison.", built || Owns(true)),
-                new Objective("Montez et démarrez votre PC", "Sur l'établi, une pièce après l'autre.", built),
-                new Objective("Entraînez votre première IA", "Avec l'Atelier IA, sur l'un de vos ordinateurs.", profile.Lab.Models.Count > 0),
-                new Objective("Mettez-la en ligne", "Publiée, elle rapporte de l'argent toutes les dix secondes.", profile.Lab.Models.Any(model => model.IsPublished || model.Earned.IsPositive)),
-                new Objective("Atteignez le niveau 3", "Entraîner et publier des IA donne de l'expérience et débloque du matériel.", profile.Progress.Level >= 3),
-                new Objective("Montez un PC de 30 TOPS", "Une meilleure carte graphique entraîne des IA plus grandes, plus vite.", hardware.Computer.IsRunning && hardware.Computer.Compute >= 30),
-                new Objective("Rafraîchissez la chambre", "Un PC puissant chauffe et ralentit. L'application Énergie vend un ventilateur et un climatiseur.", profile.Energy.Owns(Equipment.Fan) || profile.Energy.Owns(Equipment.AirConditioner))
+                new Objective(onlyCords ? "Commandez les câbles" : "Commandez un PC en pièces",
+                    onlyCords ? "Il faut un câble d'alimentation et un câble internet pour brancher le PC." : "Touche B, puis la boutique Vis & Puces. Prenez un kit, un câble d'alimentation et un câble internet.", built || missing.Length == 0),
+                new Objective("Allez chercher vos colis", "Un livreur les dépose sur le parking, devant la maison.", built || missing.Length == 0 && atHome),
+                new Objective(hardware.CarriedCount > 0 ? "Posez vos cartons chez vous" : "Ouvrez vos cartons",
+                    hardware.CarriedCount > 0 ? "Visez le sol, là où vous voulez monter votre PC." : "Ouvrez d'abord celui du boîtier et posez-le par terre.", built || missing.Length == 0 && atHome && hardware.CarriedCount == 0 && computer.Installed(ComponentCategory.Case) != null),
+                new Objective("Montez votre PC", "Ouvrez les autres cartons et visez le boîtier avec chaque pièce. Commencez par l'alimentation et la carte mère.", built || interior),
+                new Objective("Branchez et démarrez le PC", "Un câble va à une prise murale, l'autre à la box internet, près de la porte.", built),
+                new Objective("Créez votre IA", "Dans l'Atelier IA, sur votre PC ou votre tablette.", model != null),
+                new Objective("Sortez la version 1", "Entraînez-la, puis faites-lui passer son test. Vous gagnez de l'argent chaque seconde.", version >= 1),
+                new Objective("Jetez vos cartons vides", "Pliez-les, prenez-en plusieurs, et portez-les au bac devant la maison.", built && hardware.EmptyBoxes.Count == 0),
+                new Objective("Atteignez la version 4", "Chaque version dure plus longtemps et demande plus de mémoire. Il faudra une carte graphique.", version >= 4),
+                new Objective("Montez un PC de 30 TOPS", "Plus votre PC est puissant, plus vous gagnez par minute.", computer.IsRunning && computer.Compute >= 30),
+                new Objective("Rafraîchissez la chambre", "Un PC puissant chauffe et ralentit. L'application Énergie vend un ventilateur et un climatiseur.", profile.Energy.Owns(Equipment.Fan) || profile.Energy.Owns(Equipment.AirConditioner)),
+                new Objective("Atteignez la version 8", "Regardez dans la boutique ce que votre niveau a débloqué.", version >= 8)
             };
         }
     }

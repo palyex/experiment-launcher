@@ -34,6 +34,7 @@ namespace AIIndustry.Editor
                 _materials[entry.nom] =
                     entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
                     : entry.nom == "Verre" ? art.Transparent(name, new Color32(120, 140, 156, 46), 0.94f, true)
+                    : entry.nom == "AluBrosse" ? art.Lit(name, color, entry.lisse, entry.metal, entry.nom)
                     : entry.nom.StartsWith("Circuit") ? art.Lit(name, Color.white, entry.lisse, texture: entry.nom)
                     : art.Lit(name, color, entry.lisse, entry.metal);
             }
@@ -47,10 +48,11 @@ namespace AIIndustry.Editor
             AssetDatabase.DeleteAsset(Prefabs);
             AssetDatabase.CreateFolder(ArtLibrary.Root + "/Prefabs", "Produits");
             // Les gaines de câbles n'ont pas de modèle : elles colorent les câbles de la machine.
+            library.Set("photos", AssetDatabase.FindAssets("t:Texture2D", new[] { ArtLibrary.Root + "/UI/Images/Produits" }).Select(guid => (Object)AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guid))).ToArray());
             return library.Set("models", ProductCatalog.All.Where(product => product.Category != ComponentCategory.Cables).Select(product => (Object)Build(product.Id, product.Category == ComponentCategory.Case)).ToArray());
         }
 
-        /// <summary>Modèle posé une seule fois dans le décor : ventilateur, climatiseur, tableau électrique.</summary>
+        /// <summary>Modèle placé directement dans le décor : ventilateur, climatiseur, tableau électrique, fiches des câbles.</summary>
         public ProductModel Place(string id, GameObject parent)
         {
             var model = (GameObject)PrefabUtility.InstantiatePrefab(Build(id, false).gameObject, parent.transform);
@@ -84,9 +86,12 @@ namespace AIIndustry.Editor
                 }
             }
             model.Set("points", points.ToArray()).Set("rotors", rotors.ToArray()).Set("lightMaterials", _lights);
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>();
+            Bounds bounds = renderers[0].bounds;
+            foreach (Renderer item in renderers) bounds.Encapsulate(item.bounds);
+            model.Set("boundsCenter", bounds.center).Set("boundsSize", bounds.size);
             if (isCase)
             {
-                Bounds bounds = root.transform.Find("Corps").GetComponentInChildren<Renderer>().bounds;
                 var collider = root.AddComponent<BoxCollider>();
                 collider.center = bounds.center;
                 collider.size = bounds.size;

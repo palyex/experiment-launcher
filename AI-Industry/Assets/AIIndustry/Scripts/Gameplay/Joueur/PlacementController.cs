@@ -1,0 +1,175 @@
+using System.Linq;
+using AIIndustry.Core;
+using UnityEngine;
+
+namespace AIIndustry.Gameplay
+{
+    public enum PlacementState
+    {
+        /// <summary>Rien à poser, ou rien à viser.</summary>
+        None = 0,
+        Valid,
+        /// <summary>La place est prise.</summary>
+        Blocked,
+        /// <summary>Hors du local.</summary>
+        Outside
+    }
+
+    /// <summary>
+    /// Pose ce que le joueur tient là où il regarde. Un aperçu transparent montre l'endroit exact :
+    /// vert si la place est libre, rouge sinon.
+    /// </summary>
+    public sealed class PlacementController : MonoBehaviour
+    {
+        private const float KeyTurn = 45f, WheelTurn = 15f, MinSurface = 0.7f, Lift = 0.015f, BodyRadius = 0.2f;
+
+        [SerializeField] private PlayerConfig config;
+        [SerializeField] private Transform viewPoint;
+        [SerializeField] private ProductModelLibrary models;
+        [SerializeField] private CartonView carton;
+        [SerializeField] private Material free;
+        [SerializeField] private Material blocked;
+        [SerializeField] private LayerMask surfaces = ~(1 << 2);
+
+        private readonly Collider[] _hits = new Collider[8];
+        private PlayerInputReader _input;
+        private IGameGateway _gateway;
+        private PlayerSpaceView _space;
+        private PlayerInteractor _interactor;
+        private IReadOnlyPlayerProfile _profile;
+        private GameObject _preview;
+        private Vector3 _size;
+        private float _turn;
+        private Material _painted;
+        private int _changedFrame;
+
+        public PlacementState State { get; private set; }
+
+        public void Initialize(PlayerInputReader input, IGameGateway gateway, PlayerSpaceView space, PlayerInteractor interactor)
+        {
+            _input = input;
+            _gateway = gateway;
+            _space = space;
+            _interactor = interactor;
+            _gateway.TryGetProfile(gateway.LocalPlayer, out _profile);
+            _gateway.HardwareChanged += OnHardwareChanged;
+            BuildPreview();
+        }
+
+        private void OnDestroy()
+        {
+            if (_gateway != null) _gateway.HardwareChanged -= OnHardwareChanged;
+            if (_preview != null) Destroy(_preview);
+        }
+
+        private void OnHardwareChanged(HardwareChanged change)
+        {
+            if (change.Owner == _gateway.LocalPlayer && change.Change != HardwareChange.Delivered && change.Change != HardwareChange.Ordered) BuildPreview();
+        }
+
+        private void BuildPreview()
+        {
+            if (_preview != null) Destroy(_preview);
+            _preview = null;
+            _painted = null;
+            _changedFrame = Time.frameCount;
+            IReadOnlyPlayerHardware hardware = _profile.Hardware;
+            if (hardware.Hands == HandsContent.Empty) return;
+            _preview = new GameObject("Apercu_Pose");
+            switch (hardware.Hands)
+            {
+                case HandsContent.Parcels:
+                    _size = AddCarton().Show(hardware.Items.First(item => item.Place == ItemPlace.Carried).Product.Category, CartonState.Closed, null);
+                    break;
+                case HandsContent.EmptyBoxes:
+                    _size = AddCarton().Show(hardware.EmptyBoxes.First(box => box.IsCarried).Content, CartonState.Open, null);
+                    break;
+                case HandsContent.Computer:
+                    _size = models.Create(hardware.Computer.Installed(ComponentCategory.Case).Product, _preview.transform).Rest(!_space.Machine.IsClosed);
+                    break;
+                default:
+                    ProductModel model = models.Create(hardware.Held.Product, _preview.transform);
+                    if (model != null) _size = model.Rest(true);
+                    break;
+            }
+            _preview.SetActive(false);
+        }
+
+        private CartonView AddCarton()
+        {
+            CartonView copy = Instantiate(carton, _preview.transform, false);
+            copy.gameObject.SetActive(true);
+            return copy;
+        }
+
+        private void OnDisable()
+        {
+            State = PlacementState.None;
+            if (_preview != null) _preview.SetActive(false);
+        }
+
+        // Après le regard et la recherche de la cible : l'aperçu ne traîne pas derrière la souris.
+        private void LateUpdate()
+        {
+            if (_gateway == null) return;
+            State = PlacementState.None;
+            bool isFree = _interactor.Target == null || !_interactor.Target.IsAvailable;
+            if (_preview != null && _input.GameplayEnabled && isFree)
+            {
+                if (_input.TurnPressed) _turn += KeyTurn;
+                _turn += _input.WheelSteps * WheelTurn;
+                State = Find(out Vector3 position, out float yaw);
+                if (State == PlacementState.Valid || State == PlacementState.Blocked)
+                {
+                    _preview.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+                    Paint(State == PlacementState.Valid ? free : blocked);
+                }
+                // La touche qui vient de prendre un objet ne doit pas le reposer aussitôt.
+                if (State == PlacementState.Valid && _input.InteractPressed && Time.frameCount > _changedFrame) _gateway.Send(new PlaceHeldCommand(_space.ToPlacement(position, yaw)));
+            }
+            if (_preview != null) _preview.SetActive(State == PlacementState.Valid || State == PlacementState.Blocked);
+        }
+
+        private void Paint(Material material)
+        {
+            if (_painted == material) return;
+            _painted = material;
+            Hologram.Paint(_preview, material);
+        }
+
+        private PlacementState Find(out Vector3 position, out float yaw)
+        {
+            // L'objet fait face au joueur, à 15 degrés près : tout s'aligne facilement.
+            yaw = Mathf.Round((transform.eulerAngles.y + _turn) / WheelTurn) * WheelTurn;
+            position = default;
+            if (!_space.Contains(transform.position + Vector3.up * 0.5f)) return PlacementState.Outside;
+            if (!FindSurface(out RaycastHit surface)) return PlacementState.None;
+            position = surface.point;
+            if (!_space.Layout.Contains(_space.ToPlacement(position, yaw))) return PlacementState.None;
+            return IsFree(surface, position, Quaternion.Euler(0f, yaw, 0f)) ? PlacementState.Valid : PlacementState.Blocked;
+        }
+
+        /// <summary>Surface horizontale visée. En visant un mur ou le vide, on obtient le sol juste devant.</summary>
+        private bool FindSurface(out RaycastHit surface)
+        {
+            float range = config.InteractionDistance + 0.3f;
+            bool found = Physics.Raycast(viewPoint.position, viewPoint.forward, out surface, range, surfaces, QueryTriggerInteraction.Ignore);
+            if (found && surface.normal.y >= MinSurface) return true;
+            Vector3 above = found ? surface.point + surface.normal * (Mathf.Min(_size.x, _size.z) / 2f + 0.03f) : viewPoint.position + viewPoint.forward * range * 0.8f;
+            return Physics.Raycast(above + Vector3.up * 0.05f, Vector3.down, out surface, 3f, surfaces, QueryTriggerInteraction.Ignore) && surface.normal.y >= MinSurface;
+        }
+
+        private bool IsFree(RaycastHit surface, Vector3 position, Quaternion rotation)
+        {
+            Interactable below = surface.collider.GetComponentInParent<Interactable>();
+            HandsContent hands = _profile.Hardware.Hands;
+            bool isStack = below is RoomItemView item && item.IsStackable && hands == HandsContent.Parcels;
+            if (below != null && !isStack) return false;
+
+            Vector3 away = Quaternion.Inverse(rotation) * (transform.position - position);
+            if (position.y < viewPoint.position.y - 1f && Mathf.Abs(away.x) < _size.x / 2f + BodyRadius && Mathf.Abs(away.z) < _size.z / 2f + BodyRadius) return false; // sur ses pieds
+            Vector3 half = new Vector3(_size.x * 0.48f, Mathf.Max(0.005f, _size.y / 2f - Lift), _size.z * 0.48f);
+            return Physics.OverlapBoxNonAlloc(position + Vector3.up * (half.y + Lift), half, _hits, rotation, surfaces, QueryTriggerInteraction.Ignore) == 0;
+        }
+    }
+}

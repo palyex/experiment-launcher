@@ -19,6 +19,9 @@ namespace AIIndustry.Gameplay
         [Tooltip("Direction dans laquelle les brins sont alignés, côté prise.")]
         [SerializeField] private Vector3 spread = Vector3.up;
         [SerializeField] private Vector3 plugSize = new Vector3(0.01f, 0.05f, 0.016f);
+        [Tooltip("Modèles des fiches, vers +X. Vides : une prise simple est dessinée au bout.")]
+        [SerializeField] private Transform startPlug;
+        [SerializeField] private Transform endPlug;
 
         private readonly List<Vector3> _path = new List<Vector3>();
         private Mesh _mesh;
@@ -94,7 +97,12 @@ namespace AIIndustry.Gameplay
                 }
             }
             var plug = new List<int>();
-            AddBox(vertices, normals, plug, _path[count - 1], plugSize);
+            if (endPlug == null) AddBox(vertices, normals, plug, _path[count - 1], plugSize);
+            else
+            {
+                PlacePlug(startPlug, _path[0], _path[0] - _path[1]);
+                PlacePlug(endPlug, _path[count - 1], _path[count - 1] - _path[count - 2]);
+            }
             _mesh.Clear();
             _mesh.subMeshCount = 2;
             _mesh.SetVertices(vertices);
@@ -102,6 +110,13 @@ namespace AIIndustry.Gameplay
             _mesh.SetTriangles(sleeves, 0);
             _mesh.SetTriangles(plug, 1);
             _mesh.RecalculateBounds();
+        }
+
+        private static void PlacePlug(Transform plug, Vector3 tip, Vector3 direction)
+        {
+            // La face large de la fiche reste horizontale, sauf si le câble arrive par dessous.
+            Vector3 up = Mathf.Abs(direction.normalized.y) > 0.9f ? Vector3.forward : Vector3.up;
+            plug.SetLocalPositionAndRotation(tip, Quaternion.LookRotation(direction, up) * Quaternion.Euler(0f, -90f, 0f));
         }
 
         private static void AddBox(List<Vector3> vertices, List<Vector3> normals, List<int> triangles, Vector3 center, Vector3 size)

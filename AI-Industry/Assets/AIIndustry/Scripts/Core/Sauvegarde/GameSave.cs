@@ -86,12 +86,15 @@ namespace AIIndustry.Core
     [Serializable]
     public sealed class LabSave
     {
-        public List<ModelSave> models = new List<ModelSave>();
+        public bool hasModel;
+        public ModelSave model = new ModelSave();
         public bool isTraining;
-        public ModelSave training = new ModelSave();
+        public bool isReady;
+        public int data;
         public double workDone;
-        /// <summary>IA terminée qui continue d'apprendre, ou vide.</summary>
-        public string refining;
+
+        /// <summary>Lu seulement dans les parties d'avant la 0.5.0, où l'on avait plusieurs IA.</summary>
+        public List<ModelSave> models = new List<ModelSave>();
     }
 
     [Serializable]
@@ -99,12 +102,10 @@ namespace AIIndustry.Core
     {
         public string name;
         public int kind;
-        public int size;
-        public int data;
-        public int quality;
         public int version;
-        public bool published;
-        public double age;
         public long earnedCents;
+
+        /// <summary>Parties d'avant la 0.5.0.</summary>
+        public int size;
     }
 }

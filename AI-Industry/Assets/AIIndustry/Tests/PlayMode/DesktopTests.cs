@@ -98,10 +98,13 @@ namespace AIIndustry.Tests
             Assert.IsNull(Root.Q("article-graphique-2"));
 
             Click(Root.Q<Button>("categorie-GraphicsCard"));
-            for (int i = 0; i < 12; i++) Click(Root.Q<Button>("acheter-graphique-2"));
-            Assert.AreEqual("441 €", Text("panier-total"), "Neuf colis au plus par livraison.");
+            for (int i = 0; i < 15; i++) Click(Root.Q<Button>("acheter-graphique-2"));
+            Assert.AreEqual("588 €", Text("panier-total"), "Douze colis au plus par livraison.");
+            Assert.IsFalse(Root.Q<Button>("panier-commander").enabledSelf);
+            Game.Gateway.Send(new DebugAdjustMoneyCommand(Money.FromEuros(100)));
+            Assert.IsTrue(Root.Q<Button>("panier-commander").enabledSelf, "Le bouton suit le solde sans rouvrir la page.");
             Click(Root.Q<Button>("panier-commander"));
-            Assert.AreEqual("59 €", Text("argent"));
+            Assert.AreEqual("12 €", Text("argent"));
         }
 
         [UnityTest]
@@ -112,34 +115,70 @@ namespace AIIndustry.Tests
             Click(Root.Q<Button>("categorie-GraphicsCard"));
             for (int i = 0; i < 4; i++) Click(Root.Q<Button>("acheter-graphique-4"));
             Assert.IsFalse(Root.Q<Button>("panier-commander").enabledSelf);
-            Assert.IsNotNull(Root.Q(className: "panier__manque"));
+            Assert.IsNotEmpty(Root.Q<Label>(className: "panier__manque").text);
             yield break;
         }
 
         [UnityTest]
-        public IEnumerator On_entraine_puis_on_publie_une_IA_depuis_latelier()
+        public IEnumerator La_boutique_rappelle_les_cables_oublies()
+        {
+            OpenDesktop();
+            Click(Root.Q<Button>("icone-boutique"));
+            Click(Root.Q<Button>("kit-recup"));
+            Assert.IsNotNull(Root.Q("panier-cables"));
+            Click(Root.Q<Button>("panier-ajouter-cables"));
+            Assert.IsNull(Root.Q("panier-cables"));
+            Click(Root.Q<Button>("panier-commander"));
+            Assert.IsTrue(Profile.Hardware.Items.Any(item => item.Product.Category == ComponentCategory.PowerCord));
+            Assert.IsTrue(Profile.Hardware.Items.Any(item => item.Product.Category == ComponentCategory.NetworkCable));
+            yield break;
+        }
+
+        [UnityTest]
+        public IEnumerator La_tablette_souvre_partout_sans_ordinateur()
+        {
+            yield return Tap(Keys.bKey);
+            Assert.IsTrue(Has("bureau", "bureau--visible"));
+            Assert.IsTrue(Has("bureau", "bureau--tablette"));
+            Click(Root.Q<Button>("icone-boutique"));
+            yield return Frames(30);
+            Assert.IsNotNull(Root.Q("fenetre-boutique"), "Elle ne dépend d'aucun ordinateur allumé.");
+            yield return Tap(Keys.escapeKey);
+            Assert.IsTrue(Game.Player.Input.GameplayEnabled);
+        }
+
+        [UnityTest]
+        public IEnumerator Lunique_IA_est_creee_entrainee_testee_puis_amelioree()
         {
             OpenDesktop();
             Click(Root.Q<Button>("icone-atelier"));
             Click(Root.Q<Button>("domaine-Code"));
-            Click(Root.Q<Button>("taille-Medium"));
-            Assert.IsFalse(Root.Q<Button>("atelier-lancer").enabledSelf, "Pas assez de mémoire.");
-            Assert.IsNotEmpty(Text("atelier-probleme"));
-            Click(Root.Q<Button>("taille-Small"));
             Root.Q<TextField>("atelier-nom").value = "Ma première IA";
             yield return Frames(2);
+            Click(Root.Q<Button>("atelier-creer"));
+            Assert.AreEqual("Ma première IA", Text("atelier-ia"));
+            Assert.AreEqual(AiKind.Code, Profile.Lab.Model.Kind);
             Click(Root.Q<Button>("atelier-lancer"));
-            Assert.AreEqual("Ma première IA", Profile.Lab.Training.Name);
-            Time.captureDeltaTime = 0.25f;
-            for (int i = 0; i < 1000 && Profile.Lab.Training != null; i++) yield return null;
-            Time.captureDeltaTime = 1f / 60f;
-            Assert.AreEqual(1, Profile.Lab.Models.Count);
-            Click(Root.Q<Button>("publier-Ma première IA"));
-            Assert.IsTrue(Profile.Lab.Models[0].IsPublished);
-            Assert.IsNotEmpty(Text("atelier-revenu"));
+            Assert.IsTrue(Profile.Lab.IsTraining);
+
             long before = Profile.Wallet.Balance.Cents;
-            yield return Frames(620);
-            Assert.Greater(Profile.Wallet.Balance.Cents, before);
+            yield return Frames(130);
+            Assert.Greater(Profile.Wallet.Balance.Cents, before, "L'entraînement rapporte chaque seconde.");
+            Assert.AreEqual(Profile.Wallet.Balance.ToString().Replace('\u00A0', ' '), Text("argent"));
+            Assert.IsNotEmpty(Text("revenu"));
+
+            Time.captureDeltaTime = 0.25f;
+            for (int i = 0; i < 2000 && !Profile.Lab.IsReadyToTest; i++) yield return null;
+            Time.captureDeltaTime = 1f / 60f;
+            yield return Frames(2);
+            Assert.AreEqual(0, Profile.Lab.Model.Version, "Sans test, la version n'est pas en service.");
+            Click(Root.Q<Button>("atelier-tester"));
+            float limit = Time.realtimeSinceStartup + 10f;
+            while (Profile.Lab.Model.Version == 0 && Time.realtimeSinceStartup < limit) yield return null;
+            Assert.AreEqual(1, Profile.Lab.Model.Version);
+            Assert.AreEqual("Ma première IA passe en version 1", Text("atelier-resultat"));
+            Click(Root.Q<Button>("atelier-continuer"));
+            Assert.AreEqual("Prochaine étape, la version 2", Text("atelier-suivante"));
         }
 
         [UnityTest]
@@ -158,13 +197,17 @@ namespace AIIndustry.Tests
                 field.SendEvent(enter);
             }
 
-            Type("entrainer Pixel image petite");
-            Assert.AreEqual(AiKind.Image, Profile.Lab.Training?.Kind);
-            CollectionAssert.Contains(Lines(), "Entraînement de Pixel lancé.");
+            Type("entrainer");
+            Assert.AreEqual("Créez d'abord votre IA.", Lines().Last());
+            Type("creer Pixel image");
+            Assert.AreEqual(AiKind.Image, Profile.Lab.Model?.Kind);
+            Type("entrainer publiques");
+            Assert.IsTrue(Profile.Lab.IsTraining);
+            CollectionAssert.Contains(Lines(), "Entraînement de la version 1 lancé.");
             Type("bidule");
             CollectionAssert.Contains(Lines(), "Commande inconnue : bidule. Tapez « aide ».");
-            Type("publier Fantome");
-            Assert.IsTrue(Lines().Last().StartsWith("Cette IA n'existe pas"));
+            Type("tester");
+            Assert.AreEqual("Aucune version n'attend son test.", Lines().Last());
             Type("ouvrir banque");
             Assert.IsNotNull(Root.Q("fenetre-banque"));
             Type("effacer");

@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace AIIndustry.UI
 {
     /// <summary>
-    /// Bureau de l'ordinateur, en plein écran : icônes à double-cliquer, fenêtres et barre des tâches.
+    /// Bureau d'un ordinateur ou de la tablette, en plein écran : icônes à double-cliquer, fenêtres et barre des tâches.
     /// Les fenêtres restent ouvertes quand le joueur quitte l'écran, comme sur un vrai ordinateur.
     /// </summary>
     internal sealed class DesktopView
@@ -36,7 +36,7 @@ namespace AIIndustry.UI
         private readonly Dictionary<string, Button> _icons = new Dictionary<string, Button>();
         private readonly Dictionary<string, Button> _taskButtons = new Dictionary<string, Button>();
         private readonly List<AppWindow> _windows = new List<AppWindow>(); // la dernière est au premier plan
-        private bool _isWorkbench;
+        private GameScreen _machineScreen;
 
         public DesktopView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, InterfaceArt art, Action close)
         {
@@ -86,8 +86,12 @@ namespace AIIndustry.UI
             _game.Gateway.ProgressChanged -= OnProgressChanged;
         }
 
-        /// <summary>Choisit l'ordinateur devant lequel le joueur s'assoit.</summary>
-        public void SelectMachine(bool isWorkbench) => _isWorkbench = isWorkbench;
+        /// <summary>Choisit l'appareil que le joueur utilise. Tous montrent les mêmes applications.</summary>
+        public void SelectMachine(GameScreen machine)
+        {
+            _machineScreen = machine;
+            _panel.EnableInClassList("bureau--tablette", machine == GameScreen.Tablet);
+        }
 
         public void SetOpen(bool open)
         {
@@ -145,7 +149,7 @@ namespace AIIndustry.UI
             else OpenApp(id);
         }
 
-        private bool IsMachineRunning => _isWorkbench ? _profile.Hardware.Computer.IsRunning
+        private bool IsMachineRunning => _machineScreen == GameScreen.Tablet ? true : _machineScreen == GameScreen.BuiltDesktop ? _profile.Hardware.Computer.IsRunning
             : _profile.Space.TryGetDevice(PlayerProfile.PersonalComputerId, out DeviceState state) && state.IsRunning;
 
         private AppWindow Front => _windows.FindLast(window => window.IsVisible);
@@ -198,12 +202,24 @@ namespace AIIndustry.UI
 
         private void ShowWallpaper() => _panel.style.backgroundImage = _context.Art.Wallpaper(_game.Preferences.Wallpaper);
 
-        private void OnMoneyChanged(MoneyChanged change) => Refresh();
+        // L'argent bouge chaque seconde : on ne refait que les montants, sinon un bouton changerait sous le clic.
+        private void OnMoneyChanged(MoneyChanged change)
+        {
+            if (!IsOpen) return;
+            ShowMoney();
+            foreach (AppWindow window in _windows) if (window.IsVisible) window.App.RefreshMoney();
+        }
+
         private void OnDeviceChanged(DeviceChanged change) => Refresh();
         private void OnHardwareChanged(HardwareChanged change) => Refresh();
         private void OnLabChanged(LabChanged change) => Refresh();
         private void OnEnergyChanged(EnergyChanged change) => Refresh();
-        private void OnProgressChanged(ProgressChanged change) => Refresh();
+        private void OnProgressChanged(ProgressChanged change)
+        {
+            if (change.LevelUp) Refresh();
+        }
+
+        private void ShowMoney() => _money.text = _profile.Wallet.Balance.ToString();
 
         private void Refresh()
         {
@@ -213,8 +229,8 @@ namespace AIIndustry.UI
                 _close();
                 return;
             }
-            _machine.text = _isWorkbench ? "Votre PC" : "Vieil ordinateur";
-            _money.text = _profile.Wallet.Balance.ToString();
+            _machine.text = _machineScreen == GameScreen.Tablet ? "Tablette" : _machineScreen == GameScreen.BuiltDesktop ? "Votre PC" : "Vieil ordinateur";
+            ShowMoney();
             foreach (AppWindow window in _windows.ToArray()) if (window.IsVisible) window.App.Refresh();
             Tick();
         }

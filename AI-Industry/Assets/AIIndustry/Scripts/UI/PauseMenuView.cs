@@ -22,6 +22,9 @@ namespace AIIndustry.UI
             root.Q<Button>("pause-reprendre").clicked += resume;
             root.Q<Button>("pause-quitter").clicked += Quit;
             root.Q<Label>("touche-interagir").text = game.Player.Input.InteractKeyName;
+            root.Q<Label>("touche-seconde").text = game.Player.Input.SecondaryKeyName;
+            root.Q<Label>("touche-tourner").text = game.Player.Input.TurnKeyName;
+            root.Q<Label>("touche-tablette").text = game.Player.Input.TabletKeyName;
             root.Q<Label>("touches-deplacer").text = game.Player.Input.MoveKeyNames;
 
             _sensitivityValue = root.Q<Label>("sensibilite-valeur");

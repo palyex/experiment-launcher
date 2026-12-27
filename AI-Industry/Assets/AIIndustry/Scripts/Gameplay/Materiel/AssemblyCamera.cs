@@ -3,18 +3,18 @@ using UnityEngine;
 namespace AIIndustry.Gameplay
 {
     /// <summary>
-    /// Vue de dessus de l'établi pendant le montage. Elle part des yeux du joueur et y revient :
+    /// Vue rapprochée du PC quand sa fiche est ouverte. Elle part des yeux du joueur et y revient :
     /// il ne perd jamais le fil de l'endroit où il est.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class AssemblyCamera : MonoBehaviour
     {
-        [Tooltip("Position et direction de la vue de montage.")]
+        [Tooltip("Position et direction de la vue rapprochée.")]
         [SerializeField] private Transform viewPoint;
         [SerializeField, Min(0.05f)] private float seconds = 0.55f;
         [SerializeField] private float fieldOfView = 42f;
 
-        [Tooltip("Éclaire l'établi pendant le montage.")]
+        [Tooltip("Éclaire le PC tant que la vue est ouverte.")]
         [SerializeField] private Light lamp;
 
         private float _lampIntensity;

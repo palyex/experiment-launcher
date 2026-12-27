@@ -58,6 +58,7 @@ namespace AIIndustry.Core
         InvalidName,
         TrainingInProgress,
         NothingToCancel,
+        NothingToTest,
         NoComputerRunning,
         NotEnoughAiMemory,
         UnknownModel,

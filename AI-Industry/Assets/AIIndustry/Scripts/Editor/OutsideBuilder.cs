@@ -17,8 +17,11 @@ namespace AIIndustry.Editor
 
         private readonly Material _asphalt, _grass, _concrete, _facade, _trim, _roof, _hedge, _paint, _orange, _glass, _leaves, _bark;
 
-        public OutsideBuilder(ArtLibrary art) : base(art)
+        private readonly HardwareBuilder _hardware;
+
+        public OutsideBuilder(ArtLibrary art, HardwareBuilder hardware) : base(art)
         {
+            _hardware = hardware;
             _asphalt = art.Lit("Bitume", new Color32(104, 106, 110, 255), 0.12f, texture: "Bitume", tiling: 0.5f);
             _grass = art.Lit("Herbe", new Color32(120, 146, 82, 255), 0.03f, texture: "Herbe", tiling: 0.35f);
             _concrete = art.Lit("Beton", new Color32(196, 192, 184, 255), 0.1f, texture: "Beton", tiling: 0.4f);
@@ -64,6 +67,7 @@ namespace AIIndustry.Editor
                 new Block(new Vector3(0.1f, 0.004f, 4.6f), new Vector3(3.9f - 1.3f, 0f, 0f)), new Block(new Vector3(0.1f, 0.004f, 4.6f), new Vector3(3.9f + 1.15f, 0f, 0f))), new Vector3(0f, Ground + 0.007f, -6.1f), _paint);
 
             BuildDeliveryZone(Group(space, "Livraisons", new Vector3(1.05f, Ground + 0.005f, -3.9f)));
+            BuildTrash(Group(space, "Bac_A_Cartons", new Vector3(0.62f, Ground + 0.005f, -2.52f)));
             BuildVan(Group(space, "Camionnette"));
         }
 
@@ -79,7 +83,7 @@ namespace AIIndustry.Editor
 
         private void BuildDeliveryZone(GameObject zone)
         {
-            const float width = 1.9f, depth = 1.7f, line = 0.07f;
+            const float width = 2.4f, depth = 1.8f, line = 0.07f;
             Part(zone, "Marquage", Blocks("Livraisons_Marquage", 0f,
                 new Block(new Vector3(width, 0.004f, line), new Vector3(0f, 0.002f, depth / 2f)), new Block(new Vector3(width, 0.004f, line), new Vector3(0f, 0.002f, -depth / 2f)),
                 new Block(new Vector3(line, 0.004f, depth), new Vector3(width / 2f, 0.002f, 0f)), new Block(new Vector3(line, 0.004f, depth), new Vector3(-width / 2f, 0.002f, 0f))), Vector3.zero, _orange);
@@ -87,31 +91,42 @@ namespace AIIndustry.Editor
             for (int slot = 0; slot < Core.PlayerHardware.ParcelSlots; slot++)
             {
                 // Rangée la plus proche de la porte d'abord ; du côté de la porte vers l'autre.
-                int row = slot / 3, column = slot % 3;
-                GameObject place = Group(zone, "Emplacement_" + (slot + 1), new Vector3((column - 1) * 0.58f, 0f, (1 - row) * 0.52f), 180f + (slot * 5 % 7 - 3) * 4f);
-                GameObject box = Carton(place, "Colis", new Vector3(0.4f, 0.3f, 0.34f), new Vector3(0f, 0.15f, 0f), true);
-                place.AddComponent<ParcelView>().Set("displayName", "Colis").Set("slot", slot).Set("box", box);
+                int row = slot / 4, column = slot % 4;
+                GameObject place = Group(zone, "Emplacement_" + (slot + 1), new Vector3((column - 1.5f) * 0.56f, 0f, (1 - row) * 0.52f), 180f + (slot * 5 % 7 - 3) * 3f);
+                CartonView box = _hardware.PlaceCarton(place);
+                place.AddComponent<ParcelView>().Set("displayName", "Colis").Set("slot", slot).Set("box", box).Set("body", box.gameObject.AddComponent<BoxCollider>());
             }
         }
 
-        /// <summary>Pile de cartons tenue devant la caméra du joueur, de plus en plus haute.</summary>
-        public GameObject[] BuildCarriedBoxes(GameObject head) => new[]
+        /// <summary>Bac de recyclage à roulettes. Son couvercle s'ouvre vers la maison.</summary>
+        private void BuildTrash(GameObject trash)
         {
-            Carton(head, "Carton_Bas", new Vector3(0.42f, 0.2f, 0.32f), new Vector3(0f, -0.55f, 0.62f), false),
-            Carton(head, "Carton_Milieu", new Vector3(0.35f, 0.14f, 0.27f), new Vector3(0.02f, -0.38f, 0.63f), false),
-            Carton(head, "Carton_Haut", new Vector3(0.25f, 0.09f, 0.2f), new Vector3(-0.03f, -0.265f, 0.63f), false)
-        };
-
-        private GameObject Carton(GameObject parent, string name, Vector3 size, Vector3 center, bool solid)
-        {
-            Material cardboard = _art.Lit("Carton", new Color32(184, 142, 98, 255), 0.08f, normalMap: "Enduit_Normales", normalScale: 0.2f, tiling: 3f);
-            Material tape = _art.Lit("Ruban_Adhesif", new Color32(208, 180, 134, 255), 0.55f);
-            GameObject box = Box(parent, name, size, center, cardboard, 0.004f, solid);
-            Part(box, "Ruban", Blocks(name + "_Ruban", 0f,
-                new Block(new Vector3(0.05f, 0.001f, size.z + 0.002f), new Vector3(0f, size.y / 2f + 0.0006f, 0f)),
-                new Block(new Vector3(0.05f, size.y * 0.27f, 0.001f), new Vector3(0f, size.y * 0.365f, -size.z / 2f - 0.0006f))), Vector3.zero, tape);
-            Box(box, "Etiquette", new Vector3(0.1f, 0.001f, 0.07f), new Vector3(size.x * 0.27f, size.y / 2f + 0.0006f, size.z * 0.17f), _white, 0f);
-            return box;
+            const float width = 0.62f, depth = 0.52f, height = 0.86f, wall = 0.022f;
+            Material body = _art.Lit("Bac_Corps", new Color32(52, 66, 74, 255), 0.42f), lidPaint = _art.Lit("Bac_Couvercle", new Color32(240, 190, 62, 255), 0.42f), dark = _art.Lit("Bac_Interieur", new Color32(18, 22, 26, 255), 0.1f);
+            Part(trash, "Cuve", Blocks("Bac_Cuve", 0.012f,
+                new Block(new Vector3(width, height, wall), new Vector3(0f, 0.08f + height / 2f, -depth / 2f)), new Block(new Vector3(width, height, wall), new Vector3(0f, 0.08f + height / 2f, depth / 2f)),
+                new Block(new Vector3(wall, height, depth), new Vector3(-width / 2f, 0.08f + height / 2f, 0f)), new Block(new Vector3(wall, height, depth), new Vector3(width / 2f, 0.08f + height / 2f, 0f)),
+                new Block(new Vector3(width, 0.03f, depth), new Vector3(0f, 0.095f, 0f)),
+                new Block(new Vector3(width + 0.05f, 0.05f, 0.035f), new Vector3(0f, 0.08f + height - 0.03f, -depth / 2f - 0.012f)),
+                new Block(new Vector3(0.035f, 0.05f, depth + 0.03f), new Vector3(-width / 2f - 0.012f, 0.08f + height - 0.03f, 0f)), new Block(new Vector3(0.035f, 0.05f, depth + 0.03f), new Vector3(width / 2f + 0.012f, 0.08f + height - 0.03f, 0f)),
+                new Block(new Vector3(0.05f, 0.62f, 0.016f), new Vector3(-width / 2f + 0.08f, 0.46f, -depth / 2f - 0.014f)), new Block(new Vector3(0.05f, 0.62f, 0.016f), new Vector3(width / 2f - 0.08f, 0.46f, -depth / 2f - 0.014f))), Vector3.zero, body);
+            Box(trash, "Fond", new Vector3(width - 0.03f, 0.01f, depth - 0.03f), new Vector3(0f, 0.36f, 0f), dark, 0f);
+            GameObject hinge = Group(trash, "Charniere", new Vector3(0f, 0.08f + height + 0.012f, depth / 2f + 0.01f));
+            Part(hinge, "Couvercle", Blocks("Bac_Couvercle", 0.014f,
+                new Block(new Vector3(width + 0.06f, 0.03f, depth + 0.06f), new Vector3(0f, 0.012f, -depth / 2f - 0.012f)), new Block(new Vector3(width - 0.08f, 0.02f, depth - 0.1f), new Vector3(0f, 0.034f, -depth / 2f)),
+                new Block(new Vector3(0.24f, 0.026f, 0.045f), new Vector3(0f, 0.012f, -depth - 0.055f))), Vector3.zero, lidPaint);
+            Part(trash, "Axe", Cable("Bac_Axe", 0.012f, new Vector3(-width / 2f - 0.02f, 0.09f, depth / 2f), new Vector3(width / 2f + 0.02f, 0.09f, depth / 2f)), Vector3.zero, _metal);
+            Mesh tyre = Lathe("Bac_Roue", 28, new Vector2(0f, 0.024f), new Vector2(0.06f, 0.024f), new Vector2(0.088f, 0.02f), new Vector2(0.092f, 0f), new Vector2(0.088f, -0.02f), new Vector2(0.06f, -0.024f), new Vector2(0f, -0.024f));
+            foreach (float side in new[] { -1f, 1f }) Part(trash, side < 0f ? "Roue_Gauche" : "Roue_Droite", tyre, new Vector3(side * (width / 2f + 0.03f), 0.092f, depth / 2f + 0.01f), _black).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            // Carton plié dessiné sur l'avant : on comprend ce qu'il faut y mettre.
+            Material sticker = _art.Lit("Bac_Etiquette", new Color32(238, 240, 240, 255), 0.4f), print = _art.Lit("Carton", new Color32(184, 142, 98, 255), 0.08f, normalMap: "Enduit_Normales", normalScale: 0.2f, tiling: 3f);
+            Box(trash, "Etiquette", new Vector3(0.26f, 0.2f, 0.004f), new Vector3(0f, 0.56f, -depth / 2f - 0.0125f), sticker, 0.001f);
+            Part(trash, "Dessin", Blocks("Bac_Dessin", 0f,
+                new Block(new Vector3(0.12f, 0.08f, 0.002f), new Vector3(0f, -0.018f, 0f)), new Block(new Vector3(0.055f, 0.02f, 0.002f), new Vector3(-0.045f, 0.04f, 0f)), new Block(new Vector3(0.055f, 0.02f, 0.002f), new Vector3(0.045f, 0.04f, 0f))),
+                new Vector3(0f, 0.55f, -depth / 2f - 0.0155f), print);
+            Collider(trash, new Vector3(width + 0.06f, 1f, depth + 0.08f), new Vector3(0f, 0.5f, 0f));
+            GameObject mouth = Group(trash, "Ouverture", new Vector3(0f, 0.42f, 0f));
+            trash.AddComponent<TrashView>().Set("displayName", "Bac à cartons").Set("lid", hinge.transform).Set("mouth", mouth.transform).Set("carton", _hardware.Carton);
         }
 
         /// <summary>Camionnette tournée vers +Z local, qui roule vers l'ouest sur la voie proche des terrains nord.</summary>

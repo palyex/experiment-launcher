@@ -15,7 +15,10 @@ namespace AIIndustry.UI
                 case RejectionReason.NotAllowed: return "Vous n'avez pas le droit de faire ça ici.";
 
                 case RejectionReason.TooManyParcels: return "Pas assez de place sur le parking. Ramassez d'abord vos colis.";
-                case RejectionReason.HandsEmpty: return "Vous ne portez aucun colis.";
+                case RejectionReason.HandsEmpty: return "Vous n'avez rien dans les mains.";
+                case RejectionReason.HandsFull: return "Vous avez déjà les mains pleines. Posez ce que vous tenez.";
+                case RejectionReason.NothingToThrow: return "Vous n'avez aucun carton vide à jeter.";
+                case RejectionReason.OutsideSpace: return "Posez vos affaires chez vous, pas ici.";
                 case RejectionReason.StorageFull: return "L'armoire est pleine. Renvoyez des pièces pour faire de la place.";
 
                 case RejectionReason.ComputerRunning: return "Arrêtez le PC avant d'y toucher.";
@@ -35,6 +38,11 @@ namespace AIIndustry.UI
                 case RejectionReason.MissingStorage: return "Il manque le stockage.";
                 case RejectionReason.MissingPowerSupply: return "Il manque l'alimentation.";
 
+                case RejectionReason.MissingPowerCord: return "Il manque le câble d'alimentation. Il s'achète dans la boutique.";
+                case RejectionReason.MissingNetworkCable: return "Il manque le câble internet. Il s'achète dans la boutique.";
+                case RejectionReason.CordUnplugged: return "Le PC n'est pas branché. Rapprochez-le d'une prise et rebranchez ses câbles.";
+                case RejectionReason.NoSocketInReach: return "Aucune prise à portée de ce câble. Rapprochez le PC ou prenez un câble plus long.";
+
                 case RejectionReason.NoDisplay: return "Ce processeur n'affiche rien seul. Ajoutez une carte graphique.";
                 case RejectionReason.CoolerTooWeak: return "Le refroidisseur est trop faible pour ce processeur.";
                 case RejectionReason.PowerSupplyTooWeak: return "L'alimentation ne fournit pas assez de watts.";
@@ -43,12 +51,13 @@ namespace AIIndustry.UI
                 case RejectionReason.LevelTooLow: return "Votre niveau est trop bas pour ce matériel.";
                 case RejectionReason.PremisesMissing: return "Ce matériel demande un local plus grand.";
 
-                case RejectionReason.InvalidName: return "Choisissez un nom de 1 à 24 lettres ou chiffres, que vous n'avez pas déjà utilisé.";
-                case RejectionReason.TrainingInProgress: return "Un entraînement est déjà en cours.";
+                case RejectionReason.InvalidName: return "Choisissez un nom de 1 à 24 lettres ou chiffres.";
+                case RejectionReason.TrainingInProgress: return "La version en cours n'est pas terminée.";
                 case RejectionReason.NothingToCancel: return "Aucun entraînement n'est en cours.";
                 case RejectionReason.NoComputerRunning: return "Aucun ordinateur n'est allumé pour calculer.";
-                case RejectionReason.NotEnoughAiMemory: return "Vos ordinateurs n'ont pas assez de mémoire pour une IA de cette taille.";
-                case RejectionReason.UnknownModel: return "Cette IA n'existe pas, ou elle est déjà dans cet état.";
+                case RejectionReason.NotEnoughAiMemory: return "Vos ordinateurs n'ont pas assez de mémoire pour cette version. Il faut une meilleure carte graphique ou plus de mémoire.";
+                case RejectionReason.UnknownModel: return "Créez d'abord votre IA.";
+                case RejectionReason.NothingToTest: return "Aucune version n'attend son test.";
                 case RejectionReason.HighestPlan: return "Vous avez déjà la puissance maximale.";
                 case RejectionReason.AlreadyOwned: return "Vous l'avez déjà.";
                 default: return "Action impossible.";
@@ -69,6 +78,7 @@ namespace AIIndustry.UI
         }
 
         public static bool IsMissingPart(RejectionReason reason) =>
-            reason >= RejectionReason.MissingCase && reason <= RejectionReason.MissingPowerSupply;
+            reason >= RejectionReason.MissingCase && reason <= RejectionReason.MissingPowerSupply
+            || reason == RejectionReason.MissingPowerCord || reason == RejectionReason.MissingNetworkCable;
     }
 }

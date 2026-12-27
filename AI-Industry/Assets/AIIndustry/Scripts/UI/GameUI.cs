@@ -12,7 +12,7 @@ namespace AIIndustry.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class GameUI : MonoBehaviour
     {
-        private enum Menu { None, Pause, Debug, Desktop, Storage, Assembly }
+        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet }
 
         [SerializeField] private GameBootstrap bootstrap;
         [SerializeField] private InterfaceArt art;
@@ -24,7 +24,7 @@ namespace AIIndustry.UI
         private DebugPanelView _debug;
         private DesktopView _desktop;
         private StorageScreenView _storage;
-        private AssemblyView _assembly;
+        private ComputerSheetView _sheet;
         private Menu _open;
 
         private void Awake() => bootstrap.Ready += OnGameReady;
@@ -38,7 +38,7 @@ namespace AIIndustry.UI
             _notifications.Dispose();
             _desktop.Dispose();
             _storage.Dispose();
-            _assembly.Dispose();
+            _sheet.Dispose();
         }
 
         private void OnGameReady(LocalGame game)
@@ -53,18 +53,18 @@ namespace AIIndustry.UI
             _debug = new DebugPanelView(root, game, bootstrap.RestartFromZero);
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
             _storage = new StorageScreenView(root, game, profile, art, CloseMenu);
-            _assembly = new AssemblyView(root, game, profile, art, CloseMenu);
+            _sheet = new ComputerSheetView(root, game, profile, CloseMenu);
             game.Screens.Requested += OnScreenRequested;
             // Un seul point d'écoute pour tous les boutons, même ceux créés plus tard.
             root.RegisterCallback<ClickEvent>(OnClicked, TrickleDown.TrickleDown);
-            game.Notifications.Post("Échap : menu et commandes");
         }
 
         private void Update()
         {
             if (_game == null) return;
 
-            if (_game.Player.Input.PausePressed) Open(_open == Menu.None ? Menu.Pause : Menu.None);
+            if (_open == Menu.None && _game.Player.Input.TabletPressed) _game.Screens.Open(GameScreen.Tablet);
+            else if (_game.Player.Input.PausePressed) Open(_open == Menu.None ? Menu.Pause : Menu.None);
             else if (_game.Player.Input.DebugPressed && _game.Gateway.AllowDebugCommands && (_open == Menu.None || _open == Menu.Debug))
                 Open(_open == Menu.None ? Menu.Debug : Menu.None);
         }
@@ -74,11 +74,12 @@ namespace AIIndustry.UI
             switch (screen)
             {
                 case GameScreen.PersonalDesktop:
-                case GameScreen.WorkbenchDesktop:
-                    _desktop.SelectMachine(screen == GameScreen.WorkbenchDesktop);
+                case GameScreen.BuiltDesktop:
+                case GameScreen.Tablet:
+                    _desktop.SelectMachine(screen);
                     Open(Menu.Desktop);
                     break;
-                case GameScreen.Assembly: Open(Menu.Assembly); break;
+                case GameScreen.ComputerSheet: Open(Menu.ComputerSheet); break;
                 case GameScreen.Storage: Open(Menu.Storage); break;
             }
         }
@@ -97,8 +98,8 @@ namespace AIIndustry.UI
             _debug.SetOpen(menu == Menu.Debug);
             _desktop.SetOpen(menu == Menu.Desktop);
             _storage.SetOpen(menu == Menu.Storage);
-            _assembly.SetOpen(menu == Menu.Assembly);
-            _hud.SetVisible(menu != Menu.Desktop && menu != Menu.Assembly);
+            _sheet.SetOpen(menu == Menu.ComputerSheet);
+            _hud.SetVisible(menu != Menu.Desktop && menu != Menu.ComputerSheet);
             _game.Player.Input.SetGameplayEnabled(menu == Menu.None);
         }
     }

@@ -37,7 +37,6 @@ namespace AIIndustry.Editor
             BuildBed(Group(root, "Lit", new Vector3(-1.66f, 0f, 0.86f)));
             BuildNightstand(Group(root, "Chevet", new Vector3(-0.88f, 0f, 1.66f)));
             BuildWardrobe(Group(root, "Armoire", new Vector3(1.66f, 0f, -1.59f), 180f));
-            BuildBoxes(Group(root, "Cartons", new Vector3(-1.84f, 0f, -1.5f)));
             BuildDecoration(Group(root, "Decoration"));
             BuildDesk(Group(root, "Bureau", new Vector3(1.79f, 0f, 0.1f), 90f));
             BuildChair(Group(root, "Chaise", new Vector3(1.12f, 0f, 0.3f), 68f));
@@ -46,7 +45,8 @@ namespace AIIndustry.Editor
             BuildCooling(root);
             BuildAmbience(Group(root, "Ambiance"));
             _outside.BuildPlayerPlot(root);
-            _hardware.BuildWorkbench(Group(root, "Etabli", new Vector3(1.55f, 0f, 1.5f)));
+            _hardware.BuildMachine(Group(root, "PC_Du_Joueur"));
+            _hardware.BuildRoomItems(Group(root, "Objets_Poses"));
 
             var spawn = new GameObject("Point_Depart");
             spawn.transform.SetParent(root.transform, false);
@@ -216,24 +216,6 @@ namespace AIIndustry.Editor
             parent.AddComponent<StorageView>().Set("displayName", "Armoire");
         }
 
-        private void BuildBoxes(GameObject parent)
-        {
-            Material cardboard = _art.Lit("Carton", new Color32(184, 142, 98, 255), 0.08f, normalMap: "Enduit_Normales", normalScale: 0.2f, tiling: 3f);
-            Material tape = _art.Lit("Ruban_Adhesif", new Color32(208, 180, 134, 255), 0.55f);
-            CardboardBox(parent, "Carton_Grand", new Vector3(0.52f, 0.38f, 0.42f), new Vector3(0f, 0.19f, 0f), 6f, cardboard, tape);
-            CardboardBox(parent, "Carton_Moyen", new Vector3(0.38f, 0.28f, 0.32f), new Vector3(-0.03f, 0.52f, 0.01f), -11f, cardboard, tape);
-        }
-
-        private void CardboardBox(GameObject parent, string name, Vector3 size, Vector3 center, float yaw, Material cardboard, Material tape)
-        {
-            GameObject box = Box(parent, name, size, center, cardboard, 0.005f, true);
-            box.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            Part(box, "Ruban", Blocks(name + "_Ruban", 0f,
-                new Block(new Vector3(size.x + 0.002f, 0.001f, 0.05f), new Vector3(0f, size.y / 2f + 0.0006f, 0f)),
-                new Block(new Vector3(0.001f, 0.09f, 0.05f), new Vector3(size.x / 2f + 0.0006f, size.y / 2f - 0.044f, 0f)),
-                new Block(new Vector3(0.001f, 0.09f, 0.05f), new Vector3(-size.x / 2f - 0.0006f, size.y / 2f - 0.044f, 0f))), Vector3.zero, tape);
-        }
-
         private void BuildDecoration(GameObject parent)
         {
             GameObject rug = Part(parent, "Tapis", Picture("Tapis", 1.75f, 1.2f), new Vector3(-0.15f, 0.009f, 0.1f),
@@ -358,7 +340,7 @@ namespace AIIndustry.Editor
             Collider(tower, new Vector3(0.2f, 0.42f, 0.44f), new Vector3(0f, 0.21f, 0f));
             DeviceView device = Device(tower, "ordinateur", "Vieil ordinateur", powerStrip, false, false, 130);
             Glow(led, device, "Voyant_Vert", new Color32(120, 255, 150, 255), 3f, _black);
-            tower.AddComponent<LoopDeviceVisual>().Set("device", device).Set("loop", Loop(tower, "Souffle", "BoucleVentilateur", 0.22f, 2.5f, 0.5f, 0.6f, 8f));
+            tower.AddComponent<LoopDeviceVisual>().Set("device", device).Set("loop", Loop(tower, "Souffle", "BoucleVentilateur", 0.09f, 2.5f, 0.5f, 0.6f, 5f));
 
             // L'écran suit l'ordinateur : il s'allume et s'éteint avec lui.
             GameObject monitor = Group(desk, "Ecran", new Vector3(-0.12f, 0.75f, 0.14f));
@@ -417,9 +399,10 @@ namespace AIIndustry.Editor
         {
             GameObject group = Group(root, "Electricite");
             WallSocket(group, "Prise_Est", new Vector3(HalfX, 0.28f, -1.02f), 90f);
-            WallSocket(group, "Prise_Nord", new Vector3(-0.55f, 0.28f, HalfZ), 0f);
-            WallSocket(group, "Prise_Ouest", new Vector3(-HalfX, 0.28f, -0.62f), -90f);
-            WallSocket(group, "Prise_Etabli", new Vector3(HalfX, 1.02f, 1.3f), 90f);
+            _hardware.MakeSocket(WallSocket(group, "Prise_Nord", new Vector3(-0.3f, 0.28f, HalfZ), 0f), "prise-nord");
+            _hardware.MakeSocket(WallSocket(group, "Prise_Ouest", new Vector3(-HalfX, 0.28f, -0.62f), -90f), "prise-ouest");
+            _hardware.MakeSocket(WallSocket(group, "Prise_Nord_Est", new Vector3(HalfX, 0.28f, 1.5f), 90f), "prise-nord-est");
+            _hardware.BuildInternetBox(Group(group, "Box_Internet", new Vector3(0.42f, 0.62f, -HalfZ), 180f));
 
             // Multiprise au sol, entre le bureau et l'armoire
             GameObject strip = Group(group, "Multiprise", new Vector3(1.86f, 0f, -0.96f), 90f);
@@ -449,8 +432,6 @@ namespace AIIndustry.Editor
             CablePart(cables, "Cable_Ordinateur", 0.004f, _black, Socket(1) + Vector3.up * 0.03f, new Vector3(1.92f, 0.13f, -1.0f), new Vector3(2.08f, 0.05f, -0.86f), new Vector3(2.13f, 0.2f, -0.6f), new Vector3(2.165f, 0.7f, -0.46f), new Vector3(2.13f, 0.84f, -0.42f), new Vector3(2.05f, 0.84f, -0.42f));
             CablePart(cables, "Cable_Ecran", 0.004f, _black, Socket(2) + Vector3.up * 0.03f, new Vector3(1.94f, 0.12f, -0.9f), new Vector3(2.05f, 0.02f, -0.74f), new Vector3(2.12f, 0.12f, -0.3f), new Vector3(2.165f, 0.6f, 0.05f), new Vector3(2.155f, 0.9f, 0.2f), new Vector3(1.99f, 0.98f, 0.22f));
             CablePart(cables, "Cable_Lampe", 0.0035f, _black, Socket(3) + Vector3.up * 0.03f, new Vector3(1.93f, 0.1f, -0.8f), new Vector3(2.02f, 0.012f, -0.6f), new Vector3(2.1f, 0.05f, 0.1f), new Vector3(2.165f, 0.4f, 0.55f), new Vector3(2.15f, 0.77f, 0.66f), new Vector3(2.02f, 0.757f, 0.69f));
-            Part(cables, "Fiche_Etabli", plug, new Vector3(HalfX - 0.012f, 1.02f, 1.3f), _black).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            CablePart(cables, "Cable_Etabli", 0.004f, _black, new Vector3(HalfX - 0.045f, 1.02f, 1.3f), new Vector3(2.12f, 0.98f, 1.4f), new Vector3(2.12f, 0.83f, 1.6f), new Vector3(2.0f, 0.806f, 1.735f), new Vector3(1.05f, 0.806f, 1.735f), new Vector3(0.975f, 0.806f, 1.66f), new Vector3(0.975f, 0.83f, 1.36f), new Vector3(0.995f, 0.87f, 1.33f));
         }
 
         /// <summary>Tableau électrique : levier du disjoncteur général et rangée de voyants qui montre la consommation.</summary>
@@ -526,12 +507,13 @@ namespace AIIndustry.Editor
             Glow(shade, device, "Globe_Allume", new Color32(255, 230, 190, 255), 1.9f, _shade);
         }
 
-        private void WallSocket(GameObject parent, string name, Vector3 position, float yaw)
+        private GameObject WallSocket(GameObject parent, string name, Vector3 position, float yaw)
         {
             GameObject socket = Group(parent, name, position, yaw);
             Part(socket, "Plaque", Blocks(name + "_Plaque", 0.004f, new Block(new Vector3(0.084f, 0.084f, 0.01f), new Vector3(0f, 0f, -0.005f))), Vector3.zero, _white);
             Part(socket, "Creux", Lathe(name + "_Creux", 28, new Vector2(0f, 0f), new Vector2(0.02f, 0f), new Vector2(0.022f, 0.002f), new Vector2(0.026f, 0.002f), new Vector2(0.027f, 0f)), new Vector3(0f, 0f, -0.0102f), _art.Lit("Prise_Creux", new Color32(150, 148, 142, 255), 0.3f))
                 .transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            return socket;
         }
 
         // ---------- Lumière du jour et extérieur ----------

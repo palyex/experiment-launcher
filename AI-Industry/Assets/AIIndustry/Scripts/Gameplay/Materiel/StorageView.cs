@@ -2,17 +2,19 @@ using AIIndustry.Core;
 
 namespace AIIndustry.Gameplay
 {
-    /// <summary>L'armoire : on y range le contenu des cartons portés ; les mains vides, on l'ouvre pour voir ses pièces.</summary>
+    /// <summary>L'armoire : on y range la pièce tenue en main ; les mains vides, on l'ouvre pour prendre une pièce.</summary>
     public sealed class StorageView : HardwareInteractable
     {
-        public override string ActionText => Hardware.CarriedCount > 0 ? "Déballer" : "Ouvrir";
-        public override string DisplayName => Hardware.CarriedCount > 0 ? "les colis dans l'armoire" : "l'armoire";
+        private bool IsStoring => Hardware.Hands == HandsContent.Part;
+
+        public override bool IsAvailable => IsStoring || Hardware.Hands == HandsContent.Empty;
+        public override string ActionText => IsStoring ? "Ranger" : "Ouvrir";
+        public override string DisplayName => IsStoring ? HardwareTexts.WithArticle(Hardware.Held.Product.Category) : "l'armoire";
 
         public override void Interact(IGameGateway gateway)
         {
-            if (Hardware.CarriedCount > 0) gateway.Send(new UnpackCarriedCommand());
-            // Pleine, elle s'ouvre quand même : on peut revendre une pièce pour faire de la place.
-            if (Hardware.CarriedCount == 0 || Hardware.IsStorageFull()) Context.Screens.Open(GameScreen.Storage);
+            if (IsStoring) gateway.Send(new StoreHeldCommand());
+            else Context.Screens.Open(GameScreen.Storage);
         }
     }
 }

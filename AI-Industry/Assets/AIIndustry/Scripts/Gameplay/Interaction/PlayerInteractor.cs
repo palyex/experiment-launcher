@@ -37,16 +37,17 @@ namespace AIIndustry.Gameplay
 
             // Curseur libre = un menu est ouvert : on ne vise plus rien.
             SetTarget(_input.GameplayEnabled ? FindTarget() : null);
-            if (Target != null && _input.InteractPressed) Target.Interact(_gateway);
+            if (Target == null) return;
+            if (_input.InteractPressed && Target.IsAvailable) Target.Interact(_gateway);
+            else if (_input.SecondaryPressed && Target.SecondaryText != null) Target.InteractSecondary(_gateway);
         }
 
         private Interactable FindTarget()
         {
             // Le premier obstacle arrête le rayon : on n'interagit pas à travers un mur ou un meuble.
-            return Physics.Raycast(viewPoint.position, viewPoint.forward, out RaycastHit hit,
-                config.InteractionDistance, interactionMask, QueryTriggerInteraction.Ignore)
-                ? hit.collider.GetComponentInParent<Interactable>()
-                : null;
+            if (!Physics.Raycast(viewPoint.position, viewPoint.forward, out RaycastHit hit, config.InteractionDistance, interactionMask, QueryTriggerInteraction.Ignore)) return null;
+            Interactable found = hit.collider.GetComponentInParent<Interactable>();
+            return found != null && (found.IsAvailable || found.SecondaryText != null) ? found : null;
         }
 
         private void SetTarget(Interactable target)

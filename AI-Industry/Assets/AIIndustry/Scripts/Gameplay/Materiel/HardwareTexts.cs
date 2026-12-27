@@ -19,7 +19,24 @@ namespace AIIndustry.Gameplay
                 case ComponentCategory.PowerSupply: return "Alimentation";
                 case ComponentCategory.GraphicsCard: return "Carte graphique";
                 case ComponentCategory.Cables: return "Gaines de câbles";
+                case ComponentCategory.PowerCord: return "Câble d'alimentation";
+                case ComponentCategory.NetworkCable: return "Câble internet";
                 default: return category.ToString();
+            }
+        }
+
+        /// <summary>Avec son article, pour une phrase : « la carte mère ».</summary>
+        public static string WithArticle(ComponentCategory category)
+        {
+            string name = Name(category).ToLowerInvariant();
+            switch (category)
+            {
+                case ComponentCategory.Motherboard:
+                case ComponentCategory.Memory:
+                case ComponentCategory.GraphicsCard: return "la " + name;
+                case ComponentCategory.PowerSupply: return "l'" + name;
+                case ComponentCategory.Cables: return "les " + name;
+                default: return "le " + name;
             }
         }
 
@@ -75,6 +92,8 @@ namespace AIIndustry.Gameplay
                     parts.Add($"{product.WattsUsed} W");
                     parts.Add($"longueur {product.LengthMm} mm");
                     break;
+                case ComponentCategory.PowerCord: parts.Add($"{product.LengthMm / 1000} m, du PC à une prise murale"); break;
+                case ComponentCategory.NetworkCable: parts.Add($"{product.LengthMm / 1000} m, du PC à la box internet"); break;
                 case ComponentCategory.Cables: parts.Add("Habille les câbles de l'alimentation"); break;
             }
             return string.Join(", ", parts).Replace(" W", "\u00A0W").Replace(" mm", "\u00A0mm").Replace(" Go", "\u00A0Go");

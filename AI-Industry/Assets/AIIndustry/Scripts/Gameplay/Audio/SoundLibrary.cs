@@ -26,7 +26,11 @@ namespace AIIndustry.Gameplay
         Demarrage,
         Reussite,
         Niveau,
-        Disjoncteur
+        Disjoncteur,
+        /// <summary>Un carton vide que l'on plie.</summary>
+        Plier,
+        /// <summary>Des cartons qui tombent dans la poubelle.</summary>
+        Jeter
     }
 
     /// <summary>Associe chaque son à un ou plusieurs enregistrements ; plusieurs évitent l'effet de répétition.</summary>

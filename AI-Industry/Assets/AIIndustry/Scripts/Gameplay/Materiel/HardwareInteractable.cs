@@ -2,7 +2,7 @@ using AIIndustry.Core;
 
 namespace AIIndustry.Gameplay
 {
-    /// <summary>Base des objets liés au matériel du joueur : armoire, livraisons, établi, écrans.</summary>
+    /// <summary>Base des objets liés au matériel du joueur : armoire, livraisons, PC, prises, écrans.</summary>
     public abstract class HardwareInteractable : Interactable
     {
         protected SpaceContext Context { get; private set; }

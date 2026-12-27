@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
 {
-    /// <summary>Contenu de l'armoire : toutes les pièces rangées, que l'on peut renvoyer à la boutique.</summary>
+    /// <summary>Contenu de l'armoire : toutes les pièces rangées, à reprendre en main ou à renvoyer à la boutique.</summary>
     internal sealed class StorageScreenView
     {
         private readonly IGameGateway _gateway;
@@ -14,12 +14,14 @@ namespace AIIndustry.UI
         private readonly VisualElement _panel;
         private readonly VisualElement _items;
         private readonly Label _count;
+        private readonly System.Action _close;
 
         public StorageScreenView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, InterfaceArt art, System.Action close)
         {
             _gateway = game.Gateway;
             _profile = profile;
             _art = art;
+            _close = close;
             _panel = root.Q("rangement");
             VisualElement window = _panel.Box("feuille");
             VisualElement header = window.Box("feuille__entete");
@@ -43,7 +45,9 @@ namespace AIIndustry.UI
 
         private void OnHardwareChanged(HardwareChanged change)
         {
-            if (IsOpen && change.Owner == _gateway.LocalPlayer) ShowItems();
+            if (!IsOpen || change.Owner != _gateway.LocalPlayer) return;
+            if (change.Change == HardwareChange.Taken) _close(); // la pièce est dans la main
+            else ShowItems();
         }
 
         private void ShowItems()
@@ -52,7 +56,7 @@ namespace AIIndustry.UI
                 .OrderBy(item => item.Product.Category).ThenBy(item => item.Product.Price).ToArray();
             _count.text = $"{stored.Length} sur {PlayerHardware.StorageSlots}";
             _items.Clear();
-            if (stored.Length == 0) _items.Text("L'armoire est vide. Les pièces déballées ou démontées arrivent ici.", "vide");
+            if (stored.Length == 0) _items.Text("L'armoire est vide. Tenez une pièce et visez l'armoire pour l'y ranger.", "vide");
             foreach (IReadOnlyHardwareItem item in stored)
             {
                 VisualElement card = _items.Box("piece");
@@ -60,6 +64,7 @@ namespace AIIndustry.UI
                 card.Text(item.Product.Name, "piece__nom");
                 card.Text(HardwareTexts.Name(item.Product.Category), "piece__detail");
                 int id = item.Id;
+                card.IconButton("hand", "Prendre", "bouton bouton--principal piece__action", () => _gateway.Send(new TakeItemCommand(id))).Named($"prendre-{id}");
                 card.Button($"Renvoyer, +{item.Product.Price}", "bouton bouton--sombre piece__action", () => _gateway.Send(new ReturnProductCommand(id))).Named($"renvoyer-{id}");
             }
         }

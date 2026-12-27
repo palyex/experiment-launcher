@@ -26,21 +26,35 @@ namespace AIIndustry.UI
         private readonly VisualElement _prompt;
         private readonly Label _promptAction;
         private readonly Label _promptObject;
-        private readonly Label _carried;
+        private readonly VisualElement _primary;
+        private readonly VisualElement _secondary;
+        private readonly Label _secondaryAction;
+        private readonly VisualElement _hands;
+        private readonly Label _handsText;
+        private readonly VisualElement _handsKeys;
+        private readonly Label _income;
+        private Interactable _target;
+        private string _handsState;
         private readonly IVisualElementScheduledItem _hideVariation;
         private readonly VisualElement _power;
         private readonly VisualElement _heat;
         private readonly Label _watts;
         private readonly Label _temperature;
 
-        private Interactable _target;
-
         public HudView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile)
         {
             _game = game;
             _profile = profile;
             _panel = root.Q("hud");
-            _carried = root.Q<Label>("en-main");
+            _hands = root.Q("en-main");
+            _handsText = root.Q<Label>("en-main-texte");
+            _handsKeys = root.Q("en-main-touches");
+            _income = root.Q<Label>("revenu");
+            _primary = root.Q("invite-principale");
+            _secondary = root.Q("invite-seconde");
+            _secondaryAction = root.Q<Label>("invite-seconde-action");
+            root.Q<Label>("invite-seconde-touche").text = game.Player.Input.SecondaryKeyName;
+            root.Q<Label>("raccourci-tablette").text = game.Player.Input.TabletKeyName;
             _money = root.Q<Label>("argent");
             _variation = root.Q<Label>("variation");
             _level = root.Q<Label>("niveau");
@@ -92,6 +106,7 @@ namespace AIIndustry.UI
 
             Money amount = change.Transaction.Amount;
             _money.text = change.Transaction.BalanceAfter.ToString();
+            if (change.Transaction.Reason == TransactionReason.AiRevenue) return; // chaque seconde : le gain par minute suffit
             _variation.text = amount.IsPositive ? $"+{amount}" : amount.ToString();
             _variation.EnableInClassList("solde__variation--gain", amount.IsPositive);
             _variation.EnableInClassList("solde__variation--perte", amount.IsNegative);
@@ -123,6 +138,11 @@ namespace AIIndustry.UI
             bool slowed = energy.ComputerSpeed < 1;
             _temperature.text = slowed ? $"PC {EnergyTexts.Degrees(energy.ComputerTemperature)}" : EnergyTexts.Degrees(energy.RoomTemperature);
             _heat.EnableInClassList("mesure--alerte", slowed);
+            Money income = _profile.Lab.IncomePerMinute;
+            _income.text = income.IsPositive ? $"+{income} par min" : "";
+            _income.Show(income.IsPositive);
+            ShowHands();
+            RefreshPrompt();
         }
 
         private void Refresh()
@@ -130,10 +150,6 @@ namespace AIIndustry.UI
             IReadOnlyPlayerProgress progress = _profile.Progress;
             _level.text = $"Niveau {progress.Level}";
             _experience.Fill((progress.Experience - progress.ExperienceForLevel) / (double)(progress.ExperienceForNextLevel - progress.ExperienceForLevel));
-
-            int count = _profile.Hardware.CarriedCount;
-            _carried.text = count == 0 ? "" : $"{count} colis dans les bras. Déballez-les sur l'établi.";
-            _carried.Show(count > 0);
 
             Objective next = Objectives.For(_profile).FirstOrDefault(objective => !objective.IsDone);
             _objective.Show(next.Title != null);
@@ -145,8 +161,55 @@ namespace AIIndustry.UI
         private void RefreshPrompt()
         {
             if (_target == null) return;
+            string second = _target.SecondaryText;
+            _primary.Show(_target.IsAvailable);
+            _secondary.Show(second != null);
             _promptAction.text = _target.ActionText;
             _promptObject.text = _target.DisplayName;
+            _secondaryAction.text = second ?? "";
+        }
+
+        /// <summary>Ce que le joueur tient, et ce qu'il peut en faire là où il regarde.</summary>
+        private void ShowHands()
+        {
+            IReadOnlyPlayerHardware hardware = _profile.Hardware;
+            HandsContent hands = hardware.Hands;
+            _hands.Show(hands != HandsContent.Empty);
+            if (hands == HandsContent.Empty)
+            {
+                _handsState = null;
+                return;
+            }
+            PlacementState place = _game.Player.Placement.State;
+            int empty = hardware.EmptyBoxes.Count(box => box.IsCarried);
+            string content = hands == HandsContent.Part ? hardware.Held.Product.Name
+                : hands == HandsContent.Computer ? "Votre PC"
+                : hands == HandsContent.EmptyBoxes ? empty == 1 ? "1 carton plié" : $"{empty} cartons pliés"
+                : hardware.CarriedCount == 1 ? "1 carton" : $"{hardware.CarriedCount} cartons";
+            string state = content + place;
+            if (state == _handsState) return;
+            _handsState = state;
+            _handsText.text = content;
+            _handsKeys.Clear();
+            PlayerInputReader input = _game.Player.Input;
+            switch (place)
+            {
+                case PlacementState.Valid:
+                    Key(input.InteractKeyName, "poser ici");
+                    Key(input.TurnKeyName, "tourner");
+                    break;
+                case PlacementState.Blocked:
+                    _handsKeys.Text("Pas la place ici", "en-main__alerte");
+                    Key(input.TurnKeyName, "tourner");
+                    break;
+                case PlacementState.Outside: _handsKeys.Text(hands == HandsContent.EmptyBoxes ? "Le bac est devant la maison" : "Rentrez chez vous pour poser", "en-main__alerte"); break;
+            }
+        }
+
+        private void Key(string key, string action)
+        {
+            _handsKeys.Text(key, "touche");
+            _handsKeys.Text(action, "en-main__action");
         }
     }
 }

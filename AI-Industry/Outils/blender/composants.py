@@ -27,6 +27,8 @@ MATERIAUX = {
     "Puce": ((16, 17, 20), 0.0, 0.32, 0), "Pate": ((158, 162, 168), 0.0, 0.7, 0), "Etiquette": ((240, 241, 243), 0.0, 0.6, 0),
     "Beige": ((205, 193, 164), 0.0, 0.6, 0), "BeigeFonce": ((168, 156, 130), 0.0, 0.6, 0), "Tole": ((150, 153, 154), 0.8, 0.5, 0), "Violet": ((104, 78, 196), 0.2, 0.36, 0), "Bronze": ((132, 98, 70), 0.9, 0.36, 0),
     "Led": ((112, 176, 255), 0.0, 0.4, 5), "LedAmbre": ((255, 176, 84), 0.0, 0.4, 5), "LedRose": ((255, 96, 168), 0.0, 0.4, 5), "Verre": ((120, 140, 156), 0.0, 0.04, 0),
+    "Vert": ((74, 168, 116), 0.0, 0.42, 0), "Rose": ((226, 122, 158), 0.0, 0.42, 0), "AluBrosse": ((196, 201, 207), 0.95, 0.34, 0), "Caoutchouc": ((18, 19, 21), 0.0, 0.85, 0), "CableNoir": ((26, 27, 30), 0.0, 0.62, 0), "CableBleu": ((44, 104, 214), 0.0, 0.5, 0),
+    "Translucide": ((214, 222, 230), 0.0, 0.18, 0),
 }
 
 
@@ -43,7 +45,7 @@ def materiau(nom):
     p = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"); c = (*[lin(v) for v in rgb], 1)
     p.inputs["Base Color"].default_value, p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = c, metal, rugosite
     if emission: p.inputs["Emission Color"].default_value, p.inputs["Emission Strength"].default_value = c, 2.2
-    if nom.startswith("Circuit"):
+    if nom.startswith("Circuit") or nom == "AluBrosse":
         t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(str(RACINE / f"Art/Textures/{nom}.png"), check_existing=True); m.node_tree.links.new(t.outputs[0], p.inputs["Base Color"])
     if nom == "Verre": p.inputs["Transmission Weight"].default_value = 1.0; p.inputs["Alpha"].default_value = 0.22
     return m
@@ -74,6 +76,13 @@ def texture_circuit(nom, fond, piste, graine):
                     d.line(pts, fill=piste, width=ep, joint="curve")
                     for u, v in (pts[0], pts[3]): d.ellipse((u - 6, v - 6, u + 6, v + 6), fill=tuple(min(255, c + 40) for c in piste)); d.ellipse((u - 2, v - 2, u + 2, v + 2), fill=(8, 10, 12))
     img.resize((1024, 1024), Image.LANCZOS).save(RACINE / f"Art/Textures/{nom}.png", optimize=True)
+
+
+def texture_brosse():
+    """Aluminium brossé : fines rayures horizontales, presque blanches pour teinter le métal sans l'assombrir."""
+    from PIL import Image
+    g = np.random.default_rng(5); n = 512; raies = g.normal(0, 1, (n, n)); f = np.fft.rfft(raies, axis=1); f *= np.exp(-np.arange(f.shape[1]) / 7.0); raies = np.fft.irfft(f, n, axis=1); raies /= raies.std()
+    img = np.clip(222 + raies * 11, 150, 255).astype(np.uint8); Image.fromarray(np.stack([img] * 3, -1)).save(RACINE / "Art/Textures/AluBrosse.png", optimize=True)
 
 
 class Modele:
@@ -131,6 +140,85 @@ class Modele:
              "x": Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")}[face]
         ob.data.transform(Matrix.Translation((c[0], c[2], c[1])) @ r); return ob
 
+    # ---------- Petits détails, communs à tous les composants ----------
+
+    def maille(self, mat, c, t, pas=0.007, fil=0.0012, epaisseur=0.001, axe="x", rond=False):
+        """Grille en nid d'abeille, vraiment percée. t : (largeur, hauteur) selon les deux axes de la face."""
+        bm = bmesh.new(); r = pas / math.sqrt(3); l, h = t[0] / 2, t[1] / 2; cache = {}
+        def som(x, y, z=0):
+            k = (round(x, 6), round(y, 6), z)
+            if k not in cache: cache[k] = bm.verts.new((x, y, z))
+            return cache[k]
+        for j in range(-int(h / (r * 1.5)) - 1, int(h / (r * 1.5)) + 2):
+            for i in range(-int(l / pas) - 1, int(l / pas) + 2):
+                x, y = (i + 0.5 * (j % 2)) * pas, j * r * 1.5
+                if (x * x + y * y > (l - pas * 0.3) ** 2) if rond else (abs(x) > l - pas * 0.45 or abs(y) > h - r * 0.8): continue
+                e = [(x + r * math.sin(a * math.pi / 3), y + r * math.cos(a * math.pi / 3)) for a in range(6)]; k = 1 - fil / pas
+                d = [(x + (u - x) * k, y + (v - y) * k) for u, v in e]
+                for a in range(6): b = (a + 1) % 6; bm.faces.new((som(*e[a]), som(*e[b]), som(*d[b]), som(*d[a])))
+        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=epaisseur)
+        m = {"x": Matrix(((0, 0, 1), (1, 0, 0), (0, 1, 0))), "z": Matrix(((1, 0, 0), (0, 0, 1), (0, 1, 0))), "y": Matrix.Identity(3)}[axe]
+        bmesh.ops.transform(bm, matrix=m.to_4x4(), verts=bm.verts); bmesh.ops.translate(bm, vec=(c[0], c[2], c[1]), verts=bm.verts); return self._objet(bm, mat, lisse=False)
+
+    def _face(self, axe, sens):
+        """Repère d'une face : (largeur, hauteur, sortie) vers le repère du jeu."""
+        if axe == "x": return (lambda c, u, v, w: (c[0] + sens * w, c[1] + v, c[2] + u)), (lambda u, v, w: (w, v, u))
+        if axe == "y": return (lambda c, u, v, w: (c[0] + u, c[1] + sens * w, c[2] + v)), (lambda u, v, w: (u, w, v))
+        return (lambda c, u, v, w: (c[0] + u, c[1] + v, c[2] + sens * w)), (lambda u, v, w: (u, v, w))
+
+    def vis(self, c, r=0.003, axe="z", sens=-1, mat="Acier"):
+        pos, dim = self._face(axe, sens); self.cyl(mat, pos(c, 0, 0, r * 0.25), r, r * 0.5, axe, 20, biseau=r * 0.16)
+        for a, b in ((1.15, 0.2), (0.2, 1.15)): self.boite("Puce", pos(c, 0, 0, r * 0.5), dim(r * a, r * b, r * 0.06), 0)
+
+    def cadre(self, mat, c, l, h, bord, prof, axe="x", sens=-1):
+        """Pourtour d'une prise : quatre côtés et un fond sombre, donc un vrai creux."""
+        pos, dim = self._face(axe, sens)
+        for s in (-1, 1): self.boite(mat, pos(c, s * (l - bord) / 2, 0, prof / 2), dim(bord, h, prof), bord * 0.25, 1); self.boite(mat, pos(c, 0, s * (h - bord) / 2, prof / 2), dim(l, bord, prof), bord * 0.25, 1)
+        self.boite("Puce", pos(c, 0, 0, 0.0003), dim(l - bord, h - bord, 0.0006), 0)
+
+    def prise(self, c, genre, axe="x", sens=-1):
+        pos, dim = self._face(axe, sens); p = 0.007
+        if genre in ("usb", "usb3"):
+            self.cadre("Alu", c, 0.0145, 0.0066, 0.0007, p, axe, sens); self.boite("Bleu" if genre == "usb3" else "Puce", pos(c, 0, 0.0011, p * 0.5), dim(0.0112, 0.0019, p * 0.95), 0.0002, 1)
+            for i in range(4): self.boite("Or", pos(c, -0.0039 + i * 0.0026, 0.0001, p * 0.5), dim(0.0013, 0.0003, p * 0.8), 0)
+        elif genre == "usbc": self.cadre("Alu", c, 0.0096, 0.004, 0.0007, p, axe, sens); self.boite("Puce", pos(c, 0, 0, p * 0.45), dim(0.0062, 0.0009, p * 0.9), 0.0002)
+        elif genre == "reseau":
+            self.cadre("Alu", c, 0.0165, 0.0138, 0.0012, p, axe, sens); self.boite("Noir", pos(c, 0, 0.0046, p * 0.5), dim(0.0142, 0.0026, p * 0.98), 0.0002)
+            for i in range(8): self.boite("Or", pos(c, -0.0043 + i * 0.00123, -0.0040, p * 0.45), dim(0.0005, 0.0016, p * 0.8), 0)
+            for s, m in ((-1, "LedAmbre"), (1, "Vert")): self.boite(m, pos(c, s * 0.0055, 0.0046, p), dim(0.0028, 0.0016, 0.0005), 0.0002)
+        elif genre == "video": self.cadre("Alu", c, 0.0165, 0.0062, 0.0009, p, axe, sens); self.boite("Puce", pos(c, 0, 0.0004, p * 0.45), dim(0.0122, 0.0013, p * 0.9), 0.0002)
+        elif genre == "ecran":
+            self.boite("Alu", pos(c, 0, 0, 0.001), dim(0.031, 0.0125, 0.002), 0.0015); self.boite("Bleu", pos(c, 0, 0, 0.003), dim(0.017, 0.0088, 0.005), 0.002, 3)
+            for j in range(3):
+                for i in range(5): self.boite("Puce", pos(c, -0.0056 + i * 0.0028, -0.0024 + j * 0.0024, 0.0056), dim(0.001, 0.001, 0.0003), 0)
+            for t in (-1, 1): self.cyl("Acier", pos(c, t * 0.0125, 0, 0.0035), 0.0022, 0.005, axe, 6)
+
+    def jack(self, c, couleur, axe="x", sens=-1):
+        pos, _ = self._face(axe, sens); self.anneau(couleur, pos(c, 0, 0, 0.003), 0.0021, 0.0042, 0.006, axe, 24); self.anneau("Alu", pos(c, 0, 0, 0.0061), 0.0019, 0.0026, 0.0006, axe, 20); self.cyl("Puce", pos(c, 0, 0, 0.001), 0.0022, 0.002, axe, 16)
+
+    def code_barres(self, c, l, h, axe="z", sens=-1, graine=1):
+        import random; g = random.Random(graine); pos, dim = self._face(axe, sens); x = -l / 2
+        while x < l / 2 - 0.0005: e = g.choice((0.0003, 0.0005, 0.0008)); self.boite("Puce", pos(c, x + e / 2, 0, 0), dim(e, h, 0.00015), 0); x += e + g.choice((0.0004, 0.0006, 0.0009))
+
+    def lignes(self, mat, c, l, n, pas, axe="z", sens=-1, h=0.0006, graine=2):
+        """Petits caractères illisibles à cette taille : des traits de longueurs différentes."""
+        import random; g = random.Random(graine); pos, dim = self._face(axe, sens)
+        for i in range(n): k = g.uniform(0.55, 1) * l; self.boite(mat, pos(c, (k - l) / 2, -i * pas, 0), dim(k, h, 0.00012), 0)
+
+    def puce(self, c, l, h, e=0.0014, pattes=0, marque=True):
+        """Circuit intégré : corps, repère du premier contact, pattes, gravure."""
+        self.boite("Puce", (c[0], c[1], c[2] - e / 2), (l, h, e), min(l, h) * 0.04, 1); self.cyl("Gris", (c[0] - l * 0.38, c[1] + h * 0.36, c[2] - e), min(l, h) * 0.05, 0.0001, "z", 10)
+        if marque: self.lignes("Gris", (c[0] + l * 0.02, c[1] + h * 0.1, c[2] - e - 0.0001), l * 0.6, 3, h * 0.16, h=h * 0.05, graine=int(l * 1e5 + h * 1e4))
+        for i in range(pattes):
+            for s in (-1, 1): self.boite("Alu", (c[0] - l / 2 + l * (i + 0.5) / pattes, c[1] + s * (h / 2 + 0.0005), c[2] - e * 0.2), (l / pattes * 0.45, 0.0012, 0.0004), 0)
+
+    def broches(self, c, colonnes, rangs, pas=0.00254, corps="Puce", muret=True):
+        """Connecteur à broches dorées, comme ceux de la façade ou des ventilateurs."""
+        l, h = colonnes * pas, rangs * pas; self.boite(corps, (c[0], c[1], c[2] - 0.0012), (l, h, 0.0024), 0.0002, 1)
+        for i in range(colonnes):
+            for j in range(rangs): self.boite("Or", (c[0] - l / 2 + (i + 0.5) * pas, c[1] - h / 2 + (j + 0.5) * pas, c[2] - 0.0045), (0.00065, 0.00065, 0.006), 0)
+        if muret: self.boite(corps, (c[0], c[1] + h / 2 + 0.0004, c[2] - 0.0035), (l * 0.6, 0.0008, 0.007), 0)
+
     def _convertir(self, courbe, mat):
         ob = bpy.data.objects.new("c", courbe); bpy.context.collection.objects.link(ob); bpy.context.view_layer.update()
         me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob)
@@ -147,7 +235,7 @@ class Modele:
             for su in (-1, 1):
                 for sv in (-1, 1):
                     self.boite(cadre, pos(su * r * 0.87, sv * r * 0.87, 0), dim(r * 0.26, r * 0.26, epaisseur), r * 0.05)
-                    self.cyl("Acier", pos(su * r * 0.88, sv * r * 0.88, sens * epaisseur * 0.5), r * 0.05, 0.0012, axe, 12)
+                    self.boite("Caoutchouc", pos(su * r * 0.87, sv * r * 0.87, sens * epaisseur * 0.5), dim(r * 0.24, r * 0.24, 0.001), r * 0.05); self.vis(pos(su * r * 0.88, sv * r * 0.88, sens * epaisseur * 0.52), r * 0.055, axe, sens)
             for a in range(3):
                 an = a * 2 * math.pi / 3 + 0.5; self.boite(cadre, pos(math.cos(an) * r * 0.62, math.sin(an) * r * 0.62, -sens * epaisseur * 0.4), dim(r * 0.05, r * 0.05, 0.002), 0)
         else: self.anneau(cadre, c, ri, r, epaisseur, axe)
@@ -173,10 +261,11 @@ class Modele:
         self.cyl(pale, (0, 0, 0), rm, epaisseur * 0.8, axe, 32, biseau=0.001, cible=formes)
         d = sens * epaisseur * 0.41
         self.cyl("Alu", (0, 0, d) if axe == "z" else (0, d, 0) if axe == "y" else (d, 0, 0), rm * 0.66, 0.0006, axe, 32, cible=formes)
+        d += sens * 0.0004; self.cyl("Noir", (0, 0, d) if axe == "z" else (0, d, 0) if axe == "y" else (d, 0, 0), rm * 0.4, 0.0004, axe, 24, cible=formes)
         self.rotors.append((c, axe, formes))
 
     def condensateurs(self, points):
-        for x, y in points: self.cyl("Alu", (x, y, -0.0058), 0.003, 0.0085, "z", 14, biseau=0.0004); self.cyl("Noir", (x, y, -0.0021), 0.0032, 0.0012, "z", 14)
+        for x, y in points: self.cyl("Alu", (x, y, -0.0058), 0.003, 0.0085, "z", 14, biseau=0.0004); self.cyl("Noir", (x, y, -0.0021), 0.0032, 0.0012, "z", 14); self.boite("Puce", (x, y + 0.0016, -0.01008), (0.0044, 0.0014, 0.0001), 0)
 
 
 # ---------- Les composants ----------
@@ -189,7 +278,18 @@ def boitier(m, lx, hy, corps="NoirMetal", cadre="Noir", board=0.305, facade="gri
     yb = hy - board - 0.018
     for i in range(7 if grand else 4): m.boite("Acier", (t / 2, yb + 0.012 + i * 0.0203, -0.02), (0.0014, 0.0165, 0.12), 0.0002)
     m.boite(interieur, (t / 2, yb + board * 0.5, -0.09), (t, board * 0.92, 0.02))
-    m.ventilateur((0.016, hy - (0.085 if grand else 0.075), -0.035), 0.12 if grand else 0.092, "x", 1, led=eclaire, pale=pale, cadre="Noir" if facade != "ancien" else "Gris", pales=9 if facade != "ancien" else 7)
+    va = 0.12 if grand else 0.092; vy = hy - (0.085 if grand else 0.075); m.maille(interieur, (0.0012, vy, -0.035), (va, va), 0.0075, 0.0016, 0.0012, "x", True); m.anneau(interieur, (0.0015, vy, -0.035), va / 2 - 0.004, va / 2 + 0.002, 0.003, "x", 64)
+    for su in (-1, 1):
+        for sv in (-1, 1): m.vis((-0.0002, vy + su * va * 0.44, -0.035 + sv * va * 0.44), 0.0032, "x", -1)
+    # fixation des cartes : vis à main moletées ; vis du panneau ; vis de l'alimentation
+    for i in range(7 if grand else 4): m.vis((0.004, yb + 0.012 + i * 0.0203, -0.088), 0.0028, "x", 1)
+    for y in (0.05, hy - 0.05): m.cyl(fin if facade != "ancien" else "Acier", (-0.004, y, z1 + 0.009), 0.0055, 0.008, "x", 20, biseau=0.0008); m.anneau("Noir", (-0.004, y, z1 + 0.009), 0.0054, 0.006, 0.003, "x", 20)
+    for y, z in ((0.012, -0.047), (0.012, 0.085), (0.088, 0.085), (0.088, -0.047)): m.vis((-0.0002, y, z), 0.0032, "x", -1)
+    # nervures embouties de la tôle, œillets d'attache-câbles, filtre à poussière du dessous
+    for i in range(3 if grand else 2): m.boite(interieur, (lx * 0.42, 0.02 + (hy - 0.05) * (i + 0.5) / (3 if grand else 2), z0 - t - 0.0002), (lx * 0.5, 0.006, 0.0012), 0.0005)
+    for i in range(5): m.boite(interieur, (0.312, 0.13 + i * 0.05, z0 - t - 0.002), (0.012, 0.004, 0.003), 0.0008)
+    m.maille("Noir", (0.082, -0.001, 0.02), (0.13, 0.13), 0.005, 0.0012, 0.001, "y"); m.boite("Noir", (0.158, -0.0015, 0.02), (0.012, 0.003, 0.05), 0.001)
+    m.ventilateur((0.016, vy, -0.035), va, "x", 1, led=eclaire, pale=pale, cadre="Noir" if facade != "ancien" else "Gris", pales=9 if facade != "ancien" else 7)
     xf = lx + av * 0.985
     if facade == "ancien":
         # tour de bureau des années 2000 : baies, lecteur, boutons, plastique jauni
@@ -206,8 +306,9 @@ def boitier(m, lx, hy, corps="NoirMetal", cadre="Noir", board=0.305, facade="gri
         n = ventilos; d = min(0.12, (hy - 0.04) / n * 0.97); pas = (hy - 0.05) / n
         for i in range(n): m.ventilateur((lx - 0.012, 0.03 + pas * (i + 0.5), mz), d, "x", -1, led=eclaire, cadre="Noir" if cadre != "Blanc" else "Blanc", pale=pale)
         if facade == "grille":
-            f = int((hy - 0.05) / 0.0092)
-            for i in range(f): m.boite("NoirMetal" if cadre == "Noir" else "Gris", (xf, 0.03 + (hy - 0.06) * i / (f - 1), mz), (0.0016, 0.0032, pz * 0.86), 0.0004, 1)
+            m.maille("NoirMetal" if cadre == "Noir" else "Blanc", (xf + 0.0005, hy / 2, mz), (pz * 0.88, hy - 0.035), 0.0085, 0.0021, 0.0014, "x")
+            for s in (-1, 1): m.boite(fin, (xf + 0.0012, hy / 2, mz + s * pz * 0.445), (0.0022, hy - 0.03, 0.0016), 0.0005)
+            m.boite("Noir" if cadre == "Noir" else "Gris", (xf + 0.0012, 0.026, mz), (0.002, 0.012, 0.05), 0.0008); m.texte("Alu", "VIREO", (xf + 0.0024, 0.026, mz), 0.0085, "x", 0.0002)
         elif facade == "lames":
             f = 11
             for i in range(f): m.boite("Bronze" if fin == "Or" else "Alu", (xf + 0.002, hy / 2, z1 + 0.018 + (pz - 0.036) * i / (f - 1)), (0.010, hy - 0.03, 0.005), 0.0016)
@@ -216,7 +317,8 @@ def boitier(m, lx, hy, corps="NoirMetal", cadre="Noir", board=0.305, facade="gri
             for i in range(14): m.boite("Puce", (xf + 0.0005, 0.035 + i * 0.006, mz), (0.003, 0.0022, 0.07), 0.0004)
         if eclaire: m.boite(m.led, (xf + 0.001, hy / 2, z1 + 0.008), (0.0014, hy - 0.05, 0.0024), 0.0003)
     m.boite("Noir" if facade != "ancien" else "BeigeFonce", (lx + av * 0.5, hy, mz), (av * 0.6, 0.002, 0.13), 0.0004)
-    for i, l in enumerate((0.012, 0.012, 0.006)): m.boite("Puce", (lx + av * 0.5, hy + 0.0012, mz + 0.03 - i * 0.022), (0.005, 0.0008, l), 0.0002)
+    for i, g in enumerate(("usb3", "usb3", "usbc")): m.prise((lx + av * 0.5, hy - 0.0052, mz + 0.03 - i * 0.022), g, "y", 1)
+    m.jack((lx + av * 0.5 - 0.011, hy - 0.005, mz + 0.03), "Noir", "y", 1); m.cyl("Alu", (lx + av * 0.5, hy + 0.0014, mz - 0.05), 0.0065, 0.003, "y", 32, biseau=0.0008); m.anneau(m.led if eclaire else "Noir", (lx + av * 0.5, hy + 0.0012, mz - 0.05), 0.0068, 0.008, 0.0014, "y", 32)
     # tôle : passe-câbles à bord de caoutchouc et entretoises en laiton
     for y in ((0.16, 0.25, 0.34) if grand else (0.15, 0.25)): m.boite("Puce", (0.012 + 0.244 + 0.024, y + 0.03, z0 - t - 0.0006), (0.026, 0.064, 0.0012), 0.0005); m.boite("Noir", (0.012 + 0.244 + 0.024, y + 0.03, z0 - t - 0.0016), (0.018, 0.054, 0.0012), 0.0005)
     for x, y in ((0.008, 0.012), (0.118, 0.012), (0.22, 0.012), (0.008, board - 0.012), (0.12, board - 0.007), (0.226, board - 0.012)): m.cyl("Or", (0.012 + x, yb + y, z0 - t - 0.006), 0.003, 0.012, "z", 6)
@@ -242,10 +344,22 @@ def alimentation(m, watts, coque="Noir", acc="Bleu", prises=4, fond="Etiquette",
     m.boite(fond, (-0.004, 0.004, -0.0752), (0.112, 0.056, 0.0005), 0.001); m.boite(acc, (-0.004, -0.0195, -0.0755), (0.112, 0.009, 0.0006), 0.0003)
     m.texte(encre, "VOLTA", (-0.026, 0.016, -0.0756), 0.017); m.texte(acc, str(watts), (0.034, 0.016, -0.0756), 0.017); m.texte(encre, "ALIMENTATION  %s" % ("230 V" if prises < 3 else "MODULAIRE  80+"), (-0.004, -0.004, -0.0756), 0.006)
     m.ventilateur((0, 0.0385, 0), 0.128, "y", 1, pales=7, epaisseur=0.012, carre=False)
+    # étiquette : tableau des tensions, code-barres, sceau ; face arrière : grille, prise secteur, interrupteur
+    for i in range(4): m.boite(encre, (-0.028, -0.0088 - i * 0.0018, -0.0755), (0.05, 0.0002, 0.0002), 0)
+    m.lignes(encre, (0.018, -0.0088, -0.0756), 0.03, 3, 0.0022); m.code_barres((0.04, 0.0265, -0.0756), 0.022, 0.006)
+    for x, y in ((-0.069, 0.037), (0.069, 0.037), (-0.069, -0.037), (0.069, -0.037)): m.vis((x, y, -0.0751), 0.0026)
+    m.maille("NoirMetal" if coque != "Tole" else "Acier", (-0.0756, 0.002, 0.024), (0.092, 0.074), 0.0058, 0.0013, 0.001, "x"); m.boite("Puce", (-0.0751, 0.002, 0.024), (0.0004, 0.074, 0.092), 0)
+    m.boite("Puce", (-0.0755, -0.012, -0.048), (0.0012, 0.03, 0.034), 0.001); m.cadre("Noir", (-0.0752, -0.012, -0.048), 0.028, 0.022, 0.0028, 0.0035, "x", -1)
+    for z, y in ((-0.055, -0.0145), (-0.041, -0.0145), (-0.048, -0.0085)): m.boite("Alu", (-0.0768, y, z), (0.003, 0.0042, 0.0018), 0.0002)
+    m.boite("Noir", (-0.076, 0.022, -0.048), (0.002, 0.016, 0.022), 0.0012); m.boite("Corail" if prises < 3 else "Puce", (-0.0776, 0.022, -0.048), (0.003, 0.0125, 0.0185), 0.0012, rot=Matrix.Rotation(0.09, 3, "Z")); m.boite("Etiquette", (-0.0793, 0.022, -0.053), (0.0002, 0.005, 0.0008), 0); m.anneau("Etiquette", (-0.0791, 0.022, -0.043), 0.0014, 0.0021, 0.0003, "x", 16)
+    for i in range(9): m.boite("Puce", (-0.02 + i * 0.011, 0.0, 0.0752), (0.005, 0.05, 0.0006), 0.0002)
     for r in (0.02, 0.034, 0.048, 0.062): m.anneau("Acier", (0, 0.0462, 0), r - 0.0007, r + 0.0007, 0.0014, "y", 40)
     for a in range(4): m.boite("Acier", (0, 0.0462, 0), (0.126, 0.0012, 0.0014), 0, rot=Matrix.Rotation(a * math.pi / 4, 3, "Z"))
     for i in range(prises): m.boite("Puce", (0.0752, -0.018 + (i % 2) * 0.026, -0.05 + (i // 2) * 0.042), (0.002, 0.016, 0.034), 0.0008)
-    m.points = {"Sortie": (0.077, 0.01, -0.03)}
+    for i in range(prises):
+        for a in range(6):
+            for b in range(2): m.boite("Noir", (0.0766, -0.018 + (i % 2) * 0.026 - 0.0036 + b * 0.0072, -0.05 + (i // 2) * 0.042 - 0.0125 + a * 0.005), (0.001, 0.0042, 0.0038), 0.0003, 1)
+    m.points = {"Sortie": (0.077, 0.01, -0.03), "Secteur": (-0.079, -0.012, -0.048)}
 
 
 def carte_mere(m, grand, pcb="CircuitVert", acc="Alu", gamme=1, nom="A4-M", led="Led", ruban="Bleu"):
@@ -254,7 +368,12 @@ def carte_mere(m, grand, pcb="CircuitVert", acc="Alu", gamme=1, nom="A4-M", led=
     m.boite(pcb, (l / 2, h / 2, -0.0008), (l, h, 0.0016), 0.0004, 1)
     sx = 0.098
     # support du processeur
-    m.boite("Noir", (sx, sy, -0.003), (0.056, 0.058, 0.0035), 0.0008); m.boite("Alu", (sx, sy, -0.0045), (0.048, 0.05, 0.0012), 0.0006); m.boite("Or", (sx, sy, -0.0052), (0.038, 0.038, 0.0004), 0)
+    m.boite("Noir", (sx, sy, -0.003), (0.056, 0.058, 0.0035), 0.0008); m.boite("Alu", (sx, sy, -0.0045), (0.048, 0.05, 0.0012), 0.0006); m.boite("Noir", (sx, sy, -0.0052), (0.038, 0.038, 0.0004), 0)
+    for i in range(17):
+        for j in range(17):
+            if 5 < i < 11 and 5 < j < 11: continue
+            m.boite("Or", (sx - 0.0168 + i * 0.0021, sy - 0.0168 + j * 0.0021, -0.0055), (0.0011, 0.0011, 0.0004), 0)
+    for i in range(12): m.boite("Gris", (sx - 0.0036 + (i % 4) * 0.0024, sy - 0.0024 + (i // 4) * 0.0024, -0.0055), (0.0015, 0.0009, 0.0006), 0)
     m.tuyau("Acier", [(sx + 0.031, sy + 0.024, -0.005), (sx + 0.031, sy - 0.026, -0.005), (sx + 0.026, sy - 0.031, -0.0055)], 0.0008)
     for dx in (-1, 1):
         for dy in (-1, 1): m.cyl("Acier", (sx + dx * 0.04, sy + dy * 0.04, -0.0025), 0.0045, 0.003, "z", 20)
@@ -270,7 +389,29 @@ def carte_mere(m, grand, pcb="CircuitVert", acc="Alu", gamme=1, nom="A4-M", led=
     m.condensateurs([(sx - 0.026 + i * 0.0085, sy - 0.047) for i in range(7)])
     # prises arrière
     m.boite("Noir" if grand else "Acier", (0.012, sy + 0.002, -0.019), (0.026, 0.13, 0.036), 0.0015)
-    for i, (c, th) in enumerate((("Bleu", 0.012), ("Bleu", 0.012), ("Puce", 0.02), ("Corail", 0.012), ("Puce", 0.016))): m.boite(c, (-0.0018, sy + 0.048 - i * 0.023, -0.018), (0.004, th, 0.016), 0.0005)
+    m.boite("Acier" if gamme < 2 else "NoirMetal", (-0.0012, sy + 0.002, -0.018), (0.001, 0.142, 0.04), 0.0004)
+    genres = [("usb", "usb"), ("ecran",), ("usb3", "usb3"), ("reseau",), "jacks"] if gamme == 0 else [("usb3", "usb3"), ("video",), ("usb3", "usb3"), ("reseau",), ("usbc", "usb3"), "jacks"]
+    for i, g in enumerate(genres):
+        y = sy + 0.058 - i * (0.0265 if gamme == 0 else 0.0222)
+        if g == "jacks":
+            for j, col in enumerate(("Bleu", "Vert", "Rose")): m.jack((-0.0014, y - 0.002, -0.0065 - j * 0.0105), col)
+        elif g[0] == "ecran": 
+            m.boite("Alu", (-0.002, y, -0.018), (0.0014, 0.031, 0.0125), 0.001); m.boite("Bleu", (-0.0045, y, -0.018), (0.005, 0.017, 0.0088), 0.002, 3)
+        elif g[0] == "reseau": reseau = (-0.0084, y, -0.014); m.prise((-0.0014, y, -0.014), "reseau")
+        else:
+            for j, k in enumerate(g): m.prise((-0.0014, y + (0.0044 - j * 0.0088) * (len(g) > 1), -0.013), k); m.prise((-0.0014, y + (0.0044 - j * 0.0088) * (len(g) > 1), -0.029), k)
+    # sérigraphie, puces, connecteurs secondaires
+    blanc = "Etiquette"
+    m.texte(blanc, "VIREO", (0.205, 0.019, -0.0017), 0.0085, relief=0.00004); m.texte(blanc, "REV 2.1  CE", (0.205, 0.0118, -0.0017), 0.0032, relief=0.00004)
+    for x, y, tx in ((0.178, sy - 0.078, "DDR"), (0.222, sy + 0.02, "ATX PWR"), (0.056, h - 0.0135, "CPU 12V"), (sx, sy - 0.034, "SOCKET " + ("C6" if "C6" in nom else nom[:2])), (0.06, 0.0125, "F AUDIO"), (0.12, 0.0125, "USB 2.0")): m.texte(blanc, tx, (x, y, -0.0017), 0.0028, relief=0.00004)
+    for x, y, a, b in ((0.03, 0.03, 0.007, 0.007), (0.03, 0.052 if grand else 0.06, 0.01, 0.007), (0.052, h - 0.045, 0.006, 0.006), (0.15, h - 0.02, 0.008, 0.005)): m.puce((x, y, -0.0016), a, b, 0.0012, 5)
+    for x, y, k in ((0.15, h - 0.008, 4), (0.175, h - 0.008, 4), (l - 0.02, sy - 0.062, 4), (0.046, 0.03, 4)): m.broches((x, y, -0.0016), k, 1)
+    m.broches((l - 0.025, 0.0068, -0.0016), 5, 2, muret=False); m.boite("Bleu", (l - 0.007, sy - 0.056, -0.006), (0.009, 0.022, 0.009), 0.0006)
+    if gamme: m.cyl("Alu", (0.15, 0.03 if not grand else 0.05, -0.0032), 0.0098, 0.0034, "z", 32, biseau=0.0006); m.texte("Gris", "CR2032", (0.15, 0.03 if not grand else 0.05, -0.005), 0.0036, relief=0.00004)
+    for i in range(6): m.boite("Or", (0.166 + i * 0.0032, 0.026, -0.00175), (0.0016, 0.0016, 0.0003), 0)
+    if gamme >= 2:
+        m.boite("Puce", (l - 0.014, h - 0.02, -0.0035), (0.014, 0.009, 0.004), 0.0005); m.texte("LedAmbre" if led == "LedAmbre" else "Led", "A0", (l - 0.014, h - 0.02, -0.0056), 0.0062, relief=0.00005)
+        for i, k in enumerate(("Acier", "Corail")): m.boite(k, (l - 0.012 - i * 0.011, h - 0.034, -0.0032), (0.007, 0.007, 0.0032), 0.001)
     # mémoire
     for i in range(4 if gamme >= 2 else 2):
         x = 0.166 + i * 0.0095
@@ -303,22 +444,36 @@ def carte_mere(m, grand, pcb="CircuitVert", acc="Alu", gamme=1, nom="A4-M", led=
     for x in (0.06, 0.09, 0.12, 0.15): m.boite("Puce", (x, 0.006, -0.0055), (0.02, 0.0055, 0.008), 0.0005)
     # petits composants
     import random; g = random.Random(4 + grand)
-    for _ in range(70):
+    for _ in range(230):
         x, y = g.uniform(0.045, l - 0.02), g.uniform(0.014, h - 0.02)
         if abs(x - sx) < 0.062 and abs(y - sy) < 0.066 or x > 0.156 and abs(y - sy) < 0.085 or abs(y - py) < 0.009 or abs(y - my) < 0.015: continue
-        a = g.choice((0.0022, 0.0035, 0.006)); m.boite(g.choice(("Puce", "Gris", "Puce", "Or")), (x, y, -0.0024), (a, g.choice((0.002, 0.0035)), 0.0016), 0)
+        genre = g.random(); a, b = ((0.0016, 0.0008), (0.0008, 0.0016))[g.random() < 0.5]
+        if genre < 0.86:   # résistances et condensateurs de surface, à deux bouts métallisés
+            e = 0.0007; m.boite("Bronze" if genre < 0.45 else "Puce", (x, y, -0.0016 - e / 2), (a, b, e), 0)
+            for t in (-1, 1): m.boite("Alu", (x + t * a * 0.42 * (a > b), y + t * b * 0.42 * (b > a), -0.0016 - e / 2 - 0.00004), (a * (0.26 if a > b else 1.05), b * (0.26 if b > a else 1.05), e), 0)
+        else: m.puce((x, y, -0.0016), g.choice((0.003, 0.0045)), g.choice((0.003, 0.004)), 0.001, 3, False)
     for x, y in ((0.008, 0.012), (0.118, 0.012), (0.22, 0.012), (0.12, h - 0.007), (0.226, h - 0.012)): m.anneau("Acier", (x, y, -0.0018), 0.0018, 0.0036, 0.0004, "z", 20)
     m.points = {"Processor": (sx, sy, -0.0052), "Cooler": (sx, sy, -0.0102), "Memory": (0.1755 if gamme >= 2 else 0.166, sy, -0.0055), "Storage": (0.111, my, -0.0048),
-                "GraphicsCard": (0.0, py, -0.0065), "Prise24": (l - 0.0055, sy - 0.012, -0.013), "Prise8": (0.034, h - 0.0085, -0.013),
+                "GraphicsCard": (0.0, py, -0.0065), "Prise24": (l - 0.0055, sy - 0.012, -0.013), "Prise8": (0.034, h - 0.0085, -0.013), "Reseau": reseau,
                 "Vis1": (0.008, 0.012, -0.002), "Vis2": (0.22, 0.012, -0.002), "Vis3": (0.12, h - 0.007, -0.002), "Vis4": (0.226, h - 0.012, -0.002)}
 
 
 def processeur(m, nom, support, ligne="Puce", large=False):
-    m.boite("CircuitVert", (0, 0, -0.0006), (0.04, 0.04, 0.0012), 0.0002, 1); m.boite("Alu", (0, 0, -0.0026), (0.031, 0.031, 0.0028), 0.0012, 3)
+    m.boite("CircuitVert", (0, 0, -0.0006), (0.04, 0.04, 0.0012), 0.0002, 1); m.boite("AluBrosse", (0, 0, -0.0026), (0.031, 0.031, 0.0028), 0.0012, 3)
     m.boite("Alu", (0, 0, -0.0018), (0.036, 0.022, 0.0012), 0.0004)
     m.texte("Puce", "NIVOR", (0, 0.0052, -0.0041), 0.0065, relief=0.00006); m.texte(ligne, nom, (0, -0.0035, -0.0041), 0.0085, relief=0.00006); m.texte("Puce", support + "  FABRIQUÉ EN 2026", (0, -0.0105, -0.0041), 0.0026, relief=0.00006)
     for i in range(6): m.boite("Or", (-0.0175 + (i % 2) * 0.0016, 0.014 - i * 0.0055, -0.0013), (0.0012, 0.0024, 0.0003), 0)
     m.cyl("Or", (-0.017, -0.017, -0.0013), 0.0013, 0.0003, "z", 3)
+    m.lignes("Puce", (-0.004, -0.0125, -0.0041), 0.014, 2, 0.0011, h=0.0004)
+    import random; g = random.Random(len(nom))
+    for i in range(6):
+        for j in range(6):
+            if g.random() < 0.55 or i in (0, 5) and j in (0, 5): m.boite("Puce", (0.0098 + i * 0.0006, -0.0136 + j * 0.0006, -0.0041), (0.0006, 0.0006, 0.0001), 0)
+    for x in (-1, 1):
+        for i in range(7): m.boite("Bronze", (x * 0.0182, -0.0085 + i * 0.0028, -0.0015), (0.0009, 0.0016, 0.0007), 0); m.boite("Alu", (x * 0.0182, -0.0085 + i * 0.0028 + 0.0007, -0.0015), (0.00095, 0.0003, 0.00075), 0)
+    for i in range(24):
+        for j in range(24):
+            if abs(i - 11.5) > 5 or abs(j - 11.5) > 5: m.boite("Or", (-0.0184 + i * 0.0016, -0.0184 + j * 0.0016, 0.00005), (0.001, 0.001, 0.0002), 0)
 
 
 def refroidisseur(m, tours, hauteur=1.0, socle="Cuivre", ailettes="Alu", pale="Gris", eclaire=False, led="Led", sommet="NoirMetal", petit=False):
@@ -330,10 +485,11 @@ def refroidisseur(m, tours, hauteur=1.0, socle="Cuivre", ailettes="Alu", pale="G
         m.cyl("Alu", (0, 0, -0.022), 0.017, 0.032, "z", 40)
         for a in (0.785, 2.356, 3.927, 5.498):
             x, y = 0.0565 * math.cos(a), 0.0565 * math.sin(a); m.boite("Noir", (x * 0.86, y * 0.86, -0.012), (0.03, 0.008, 0.005), 0.001, rot=Matrix.Rotation(-a, 3, "Y")); m.cyl("Noir", (x, y, -0.008), 0.005, 0.02, "z", 20); m.cyl("Acier", (x, y, -0.019), 0.0032, 0.003, "z", 12)
+        m.tuyau("CableNoir", [(0.03, 0.03, -0.045), (0.045, 0.036, -0.03), (0.05, 0.02, -0.018), (0.046, 0.0, -0.012)], 0.0012); m.boite("Etiquette", (0.046, -0.004, -0.011), (0.0045, 0.01, 0.006), 0.0005)
         m.ventilateur((0, 0, -0.047), 0.08 if petit else 0.09, "z", -1, pales=7, epaisseur=0.018, pale=pale)
     else:
         m.boite("Cuivre", (0, 0, -0.004), (0.036, 0.036, 0.008), 0.001); m.boite("Alu", (0, 0, -0.012), (0.038, 0.04, 0.01), 0.002)
-        for s in (-1, 1): m.boite("Acier", (0, s * 0.036, -0.009), (0.012, 0.036, 0.003), 0.0008); m.cyl("Acier", (0, s * 0.048, -0.013), 0.0045, 0.012, "z", 20)
+        for s in (-1, 1): m.boite("Acier", (0, s * 0.036, -0.009), (0.012, 0.036, 0.003), 0.0008); m.cyl("Acier", (0, s * 0.048, -0.013), 0.0032, 0.012, "z", 20); m.vis((0, s * 0.048, -0.019), 0.0052); [m.anneau("Alu", (0, s * 0.048, -0.0105 - k * 0.0018), 0.0036, 0.0046, 0.0007, "z", 18) for k in range(4)]
         n = int(34 * hauteur); fin = -0.036 - n * 0.0029; dec = 0.0 if tours == 1 else 0.036
         for cx in ((0.0,) if tours == 1 else (-dec, dec)):
             for i in range(n):
@@ -341,9 +497,10 @@ def refroidisseur(m, tours, hauteur=1.0, socle="Cuivre", ailettes="Alu", pale="G
                 for y in (-0.061, 0.061): m.boite(ailettes, (cx, y * 0.965, -0.0353 - i * 0.0029), (0.03, 0.0006, 0.0018), 0)
             for k, y in enumerate((-0.045, -0.026, 0.026, 0.045)):
                 e = 0.012 * (-1) ** k; m.tuyau(socle, [(e * 0.4, y * 0.25, -0.01), (cx * 0.5 + e * 0.6, y * 0.6, -0.018), (cx + e, y, -0.032), (cx + e, y, fin + 0.001)], 0.003); m.cyl(socle, (cx + e, y, fin - 0.004), 0.003, 0.006, "z", 16, r2=0.0015)
-            m.boite(sommet, (cx, 0, fin), (0.05, 0.121, 0.004), 0.0015); m.texte("Etiquette", "BRISE", (cx, 0, fin - 0.0022), 0.013)
+            m.boite("AluBrosse" if sommet == "NoirMetal" and not eclaire else sommet, (cx, 0, fin), (0.05, 0.121, 0.004), 0.0015); [m.vis((cx + a * 0.019, b * 0.052, fin - 0.002), 0.0022) for a in (-1, 1) for b in (-1, 1)]; [m.boite("Puce", (cx, 0.034 + k * 0.004, fin - 0.0021), (0.03, 0.0012, 0.0004), 0.0001, 1) for k in range(3)]; m.texte("Etiquette", "BRISE", (cx, 0, fin - 0.0022), 0.013)
             if eclaire: m.boite(m.led, (cx, -0.018, fin - 0.0023), (0.03, 0.0016, 0.0005), 0)
         mil = (fin - 0.036) / 2 - 0.002
+        for y in (-0.04, 0.04): m.tuyau("Acier", [(0.05 if tours == 1 else 0.086, y * 1.38, mil - 0.03), (0.03 if tours == 1 else 0.066, y * 1.52, mil - 0.02), (0.03 if tours == 1 else 0.066, y * 1.52, mil + 0.02), (0.05 if tours == 1 else 0.086, y * 1.38, mil + 0.03)], 0.0009)
         m.ventilateur((0.036 if tours == 1 else 0, 0, mil), min(0.118, -fin - 0.024), "x", 1, led=eclaire, epaisseur=0.023, pale=pale)
         if tours == 2: m.ventilateur((dec + 0.036, 0, mil), min(0.118, -fin - 0.024), "x", 1, led=eclaire, epaisseur=0.023, pale=pale)
 
@@ -353,7 +510,15 @@ def memoire(m, n, h=0.032, coque=None, acc="Alu", eclaire=False, pas=0.0095, pcb
     for i in range(n):
         x = i * pas; m.boite(pcb, (x, 0, -h / 2), (0.0013, 0.133, h), 0.0002, 1)
         for j in range(30): m.boite("Or", (x, -0.0605 + j * 0.00417, -0.002), (0.0017, 0.0028, 0.0034), 0)
+        m.boite("Puce", (x, 0.0095, -0.0018), (0.0021, 0.0022, 0.0042), 0)                                   # détrompeur
+        for j in range(18):
+            for s in (-1, 1): m.boite("Bronze", (x + s * 0.0008, -0.056 + j * 0.0066, -0.0068), (0.0005, 0.0016, 0.0009), 0)
         if coque is None:
+            m.boite("Puce", (x + 0.0009, 0.002, -0.0245), (0.0008, 0.005, 0.003), 0.0001); m.texte("Puce", "LUMEN", (x + 0.0020, 0.006, -0.0145), 0.0040, "x", 0.00005)
+            for j in range(8):
+                for k in range(3):
+                    for s in (-1, 1): m.boite("Gris", (x + s * 0.0017, -0.054 + j * 0.0154 - 0.001, -0.0135 - k * 0.0022), (0.0001, 0.0052 - k * 0.001, 0.0006), 0)
+            for j in range(9): m.boite("Puce", (x + 0.0020, -0.006 + j * 0.0014, -0.0215), (0.0001, 0.0006 + 0.0003 * (j % 2), 0.0035), 0)
             for j in range(8):
                 for s in (-1, 1): m.boite("Puce", (x + s * 0.0011, -0.054 + j * 0.0154, -0.017), (0.0011, 0.0095, 0.012), 0.0002)
             m.boite("Etiquette", (x + 0.0018, 0.012, -0.018), (0.0002, 0.045, 0.013), 0); m.boite("Bleu", (x + 0.00195, 0.026, -0.018), (0.0002, 0.012, 0.011), 0)
@@ -368,13 +533,16 @@ def memoire(m, n, h=0.032, coque=None, acc="Alu", eclaire=False, pas=0.0095, pcb
 
 def stockage(m, go, radiateur=None, acc="Bleu"):
     # l'origine est le connecteur ; la barrette part vers +X
-    m.boite("CircuitNoir", (0.04, 0, -0.0005), (0.08, 0.022, 0.001), 0.0002, 1); m.boite("Or", (0.002, 0, -0.0006), (0.004, 0.0195, 0.0014), 0)
+    m.boite("CircuitNoir", (0.04, 0, -0.0005), (0.08, 0.022, 0.001), 0.0002, 1); [m.boite("Or", (0.002, -0.0092 + j * 0.00076, -0.0005), (0.0038, 0.0005, 0.00125), 0) for j in range(25) if not 17 < j < 21]
     if radiateur is None:
         for x, l in ((0.017, 0.012), (0.036, 0.016), (0.058, 0.02)): m.boite("Puce", (x, 0, -0.0018), (l, 0.015, 0.0016), 0.0003)
-        m.boite("Etiquette", (0.047, 0, -0.0027), (0.048, 0.016, 0.0002), 0); m.texte(acc, f"GALET {go}", (0.047, 0, -0.0029), 0.0058, relief=0.00005)
+        m.boite("Etiquette", (0.047, 0, -0.0027), (0.048, 0.016, 0.0002), 0); m.texte(acc, f"GALET {go}", (0.043, 0.0032, -0.0029), 0.0056, relief=0.00005); m.lignes("Puce", (0.036, -0.0015, -0.0029), 0.022, 4, 0.0014, h=0.0005); m.code_barres((0.061, -0.0038, -0.0029), 0.014, 0.0045)
+        import random; g = random.Random(go)
+        for _ in range(26): x, y = g.uniform(0.008, 0.075), g.choice((-1, 1)) * g.uniform(0.0084, 0.0102); m.boite(g.choice(("Bronze", "Puce", "Alu")), (x, y, -0.0013), (0.0013, 0.0007, 0.0007), 0)
     else:
         m.boite(radiateur, (0.041, 0, -0.0045), (0.07, 0.023, 0.007), 0.0012)
         for i in range(9): m.boite("Puce", (0.046 + i * 0.0036, 0, -0.0082), (0.0014, 0.0235, 0.0012), 0)
+        for a in (-1, 1): m.boite(acc, (0.041, a * 0.0116, -0.0045), (0.068, 0.0004, 0.0014), 0); m.vis((0.0085, a * 0.0085, -0.008), 0.0013)
         m.texte(acc, "GALET", (0.024, 0.003, -0.0081), 0.0062, relief=0.0001); m.texte("Etiquette", str(go), (0.024, -0.005, -0.0081), 0.0045, relief=0.0001)
     m.cyl("Acier", (0.0795, 0, -0.0014), 0.003, 0.0012, "z", 16)
 
@@ -387,6 +555,18 @@ def carte_graphique(m, nom, L, ep, P, n, acc="Bleu", coque="Noir", rang=1, pcb="
     if rang: m.boite("NoirMetal" if coque != "Blanc" else "Blanc", (L / 2 + 0.002, 0.0035, zc), (L - 0.004, 0.0028, P), 0.001)        # plaque arrière
     if rang:
         for i in range(6): m.boite("Puce", (L * 0.72 + i * 0.008, 0.0052, zc), (0.003, 0.0006, P * 0.55), 0)
+        m.texte("Etiquette" if coque != "Blanc" else "Puce", "ORÉA", (L * 0.4, 0.0050, zc), P * 0.26, "y", 0.0002)
+        for x in (0.02, L * 0.35, L * 0.62, L - 0.014):
+            for z in (-1, 1): m.vis((x, 0.0049, zc + z * P * 0.42), 0.0026, "y", 1)
+        for x in (-1, 1):
+            for z in (-1, 1): m.vis((L * 0.4 + x * 0.034, 0.0049, zc + z * 0.026), 0.0034, "y", 1)
+    else:
+        # carte nue : le dos montre le circuit, les soudures et la croix de maintien
+        import random; g = random.Random(int(L * 1000))
+        for _ in range(90): m.boite(g.choice(("Bronze", "Puce", "Alu")), (g.uniform(0.012, L - 0.01), 0.0012, zc + g.uniform(-0.42, 0.42) * P), (0.0018, 0.0008, 0.001), 0)
+        for a in (0.785, -0.785): m.boite("Acier", (L * 0.42, 0.0022, zc), (0.062, 0.002, 0.006), 0.0006, rot=Matrix.Rotation(a, 3, "Z"))
+        for x in (-1, 1):
+            for z in (-1, 1): m.vis((L * 0.42 + x * 0.02, 0.0032, zc + z * 0.02), 0.003, "y", 1)
     nb = int((L - 0.02) / 0.0034)                                                                             # radiateur
     for i in range(nb): m.boite("Alu", (0.012 + i * 0.0034, bas * 0.5 + 0.001, zc), (0.0005, ep * 0.6, P - 0.01), 0)
     for k in range(min(4, rang + n)): m.tuyau("Cuivre", [(0.02, bas * 0.45, z0 - P + 0.006 + k * 0.006), (L * 0.5, bas * 0.4, z0 - P + 0.003 + k * 0.006), (L - 0.012, bas * 0.45, z0 - P + 0.006 + k * 0.006)], 0.0028)
@@ -404,6 +584,13 @@ def carte_graphique(m, nom, L, ep, P, n, acc="Bleu", coque="Noir", rang=1, pcb="
         m.ventilateur((cx, yf, zc), d, "y", -1, pales=11, epaisseur=0.012, carre=False, led=rang == 2, cadre="NoirMetal", pale="Gris" if coque != "Blanc" else "Blanc")
         if i:
             for s in (-1, 1): m.boite(coque, (cx - (L - 0.012) / n / 2, yf, zc + s * d * 0.34), (d * 0.34, 0.012, d * 0.3), 0.003)
+    # facettes et vis de la coque, contre-plaque striée
+    for i in range(n + 1):
+        x = min(max(0.006 + (L - 0.012) * i / max(n, 1), 0.009), L - 0.009)
+        for z in (-1, 1): m.vis((x, bas - 0.0005, zc + z * (P / 2 - 0.006)), 0.0022, "y", -1)
+    if rang:
+        for s in (-1, 1):
+            for i in range(5): m.boite(acc if i == 0 else "Puce", (L * 0.5 + s * (L * 0.36 + i * 0.005), bas * 0.52, z0 - P - 0.003), (0.002, ep * 0.34, 0.001), 0, rot=Matrix.Rotation(0.35, 3, "Y"))
     # tranche visible à travers la vitre (-Z)
     zt = z0 - P
     m.boite(coque, (L / 2, bas * 0.52, zt - 0.0008), (L * 0.97, ep * 0.5, 0.004), 0.0014); m.texte("Etiquette" if coque != "Blanc" else "Puce", "ORÉA", (L * 0.24, bas * 0.52, zt - 0.003), ep * 0.3); m.texte(acc, nom, (L * 0.24 + ep * (0.75 + 0.105 * len(nom)), bas * 0.52, zt - 0.003), ep * 0.3)
@@ -411,7 +598,12 @@ def carte_graphique(m, nom, L, ep, P, n, acc="Bleu", coque="Noir", rang=1, pcb="
     m.boite("Puce", (L * 0.82, -0.006, zt - 0.001), (0.0195 + 0.012 * (rang == 2), 0.0115, 0.009), 0.0008)
     # équerre
     m.boite("Acier", (-0.0008, bas * 0.42, zc + 0.002), (0.0012, ep * 0.95, P + 0.004), 0.0002)
-    for i in range(3): m.boite("Puce", (-0.0016, bas * 0.22, zc + 0.028 - i * 0.024), (0.0012, 0.006, 0.016), 0.0004)
+    for i in range(3): m.prise((-0.0012, bas * 0.22, zc + 0.028 - i * 0.024), "video")
+    if ep > 0.033:
+        for i in range(12): m.boite("Puce", (-0.0014, bas * 0.7, zc - P * 0.4 + i * P * 0.07), (0.001, ep * 0.26, 0.0032), 0.0004, 1)
+    for i in range(4 + 2 * (rang == 2)):
+        for j in (-1, 1): m.boite("Noir", (L * 0.82 + (i - (1.5 + (rang == 2))) * 0.0042, -0.006 + j * 0.0026, zt - 0.0056), (0.0032, 0.0036, 0.0006), 0.0003, 1)
+    for j in range(20): m.boite("Puce", (0.054 + j * 0.0042, 0, -0.0045), (0.0011, 0.0018, 0.0112), 0)
     m.points = {"Prise": (L * 0.82, -0.006, zt - 0.0055)}
 
 
@@ -424,6 +616,55 @@ def cables(m, couleur):
         m.boite("Noir", (x, y, -0.0028), (0.022, 0.038, 0.014), 0.0012)
         for i in range(6): m.boite("Puce", (x + (0.0112 if x > 0 else -0.0112), y + (i - 2.5) * 0.0056, -0.0028), (0.0006, 0.004, 0.009), 0)
     for x, y in ((-0.05, 0.034), (0.055, -0.026)): m.boite("Puce", (x, y, -0.012 if x < 0 else -0.022), (0.006, 0.037, 0.016), 0.001)
+
+
+def rouleau(m, couleur, rayon, tours, r, sorties):
+    """Câble enroulé à plat, tenu par une attache : plusieurs tours légèrement décalés."""
+    pts = []; n = int(tours * 14)
+    for i in range(n + 1):
+        a = i * 2 * math.pi / 14; k = i / 14; pts.append((math.cos(a) * (rayon + r * 1.5 * math.sin(k * 2.4)), math.sin(a) * (rayon + r * 1.5 * math.sin(k * 2.4 + 1)) * 0.86, -r - (k % 3) * r * 1.75))
+    (dx, dy, dz), (fx, fy, fz) = sorties
+    m.tuyau(couleur, [(dx, dy, dz), (dx * 0.8 + rayon * 0.25, dy * 0.55, -r * 1.4)] + pts + [(fx * 0.8 + rayon * 0.25, fy * 0.6, -r * 1.4), (fx, fy, fz)], r)
+    m.boite("Caoutchouc", (-rayon, 0, -r * 3), (r * 6.5, 0.014, r * 7.5), 0.0015)
+
+
+def fiche_secteur(m, c, s=1, couleur="CableNoir"):
+    """Fiche à deux broches et trou de terre, tournée vers s * X."""
+    x, y, z = c; m.cyl(couleur, (x, y, z), 0.0185, 0.016, "x", 40, biseau=0.0025); m.cyl(couleur, (x - s * 0.016, y, z), 0.0125, 0.02, "x", 28, r2=0.0165 if s < 0 else 0.0165, biseau=0.001)
+    for i in range(5): m.anneau("Caoutchouc", (x - s * (0.03 + i * 0.004), y, z), 0.003, 0.0068 - i * 0.0005, 0.0024, "x", 20)
+    m.cyl("Puce", (x + s * 0.0081, y, z), 0.014, 0.0006, "x", 32); m.anneau("Alu", (x + s * 0.0084, y - 0.009, z), 0.0022, 0.003, 0.0006, "x", 16)
+    for d in (-1, 1): m.cyl("Alu", (x + s * 0.017, y, z + d * 0.0095), 0.0023, 0.018, "x", 18, biseau=0.0006)
+
+
+def fiche_appareil(m, c, s=1):
+    """Connecteur trois trous, côté ordinateur, tourné vers s * X."""
+    x, y, z = c; m.boite("CableNoir", (x, y, z), (0.024, 0.0155, 0.0215), 0.0028, 3); m.boite("CableNoir", (x - s * 0.017, y, z), (0.018, 0.011, 0.013), 0.003, 3)
+    for i in range(5): m.anneau("Caoutchouc", (x - s * (0.027 + i * 0.004), y, z), 0.003, 0.0062 - i * 0.0004, 0.0024, "x", 20)
+    for d, e in ((-0.006, -0.0018), (0.006, -0.0018), (0, 0.0028)): m.boite("Puce", (x + s * 0.0121, y + e, z + d), (0.0004, 0.0045, 0.0021), 0)
+    for t in (-1, 1): m.lignes("Gris", (x - 0.002, y + 0.001, z + t * 0.0109), 0.01, 2, 0.002, "z", t)
+
+
+def fiche_reseau(m, c, s=1):
+    x, y, z = c; m.boite("Translucide", (x, y, z), (0.021, 0.0082, 0.0116), 0.0006); m.boite("Translucide", (x - s * 0.002, y + 0.0056, z), (0.015, 0.0011, 0.0058), 0.0004, rot=Matrix.Rotation(s * -0.16, 3, "Y"))
+    for i in range(8): m.boite("Or", (x + s * 0.0085, y - 0.0042, z - 0.0043 + i * 0.00123), (0.0042, 0.0004, 0.0006), 0)
+    m.boite("CableBleu", (x - s * 0.015, y, z), (0.016, 0.0098, 0.0122), 0.0024, 3); m.boite("CableBleu", (x - s * 0.013, y + 0.0062, z), (0.012, 0.003, 0.0064), 0.0012)
+    for i in range(3): m.anneau("CableBleu", (x - s * (0.0245 + i * 0.003), y, z), 0.0025, 0.0048 - i * 0.0005, 0.0018, "x", 18)
+
+
+def cordon(m, metres):
+    rouleau(m, "CableNoir", 0.052 + metres * 0.003, 3 + metres * 0.8, 0.0036, ((0.092, 0.052, -0.009), (0.094, -0.042, -0.0186)))
+    fiche_appareil(m, (0.13, 0.052, -0.009)); fiche_secteur(m, (0.13, -0.042, -0.0186))
+
+
+def reseau(m, metres):
+    rouleau(m, "CableBleu", 0.044 + metres * 0.0016, 3 + metres * 0.45, 0.0027, ((0.076, 0.034, -0.0062), (0.076, -0.03, -0.0062)))
+    fiche_reseau(m, (0.104, 0.034, -0.0062)); fiche_reseau(m, (0.104, -0.03, -0.0062))
+
+
+# Fiches seules, au bout des câbles branchés : l'origine est la face qui entre dans la prise, tournée vers +X.
+def bout_secteur(m): fiche_secteur(m, (-0.008, 0, 0))
+def bout_appareil(m): fiche_appareil(m, (-0.006, 0, 0))
+def bout_reseau(m): fiche_reseau(m, (-0.006, 0, 0))
 
 
 # ---------- Équipements de la chambre : posés au sol ou au mur (fond en Z = 0) ----------
@@ -514,6 +755,8 @@ COMPOSANTS = {
     "graphique-8": (carte_graphique, F(nom="8", L=0.225, ep=0.04, P=0.11, n=2, coque="Blanc", acc="Violet", led="LedRose")), "graphique-12": (carte_graphique, F(nom="12", L=0.24, ep=0.044, P=0.112, n=2, acc="Corail")), "graphique-16": (carte_graphique, F(nom="16", L=0.28, ep=0.05, P=0.12, n=3, acc="Violet", rang=2, led="LedRose")),
     "graphique-24": (carte_graphique, F(nom="24 ULTRA", L=0.3, ep=0.056, P=0.126, n=3, acc="Or", coque="NoirMetal", rang=2)), "graphique-32": (carte_graphique, F(nom="32 TITAN", L=0.335, ep=0.062, P=0.132, n=3, acc="Or", coque="Bronze", rang=2, led="LedAmbre")),
     "graphique-pro-48": (carte_graphique, F(nom="PRO 48", L=0.27, ep=0.038, P=0.112, n=1, acc="Or", coque="NoirMetal", soufflante=True)), "graphique-pro-96": (carte_graphique, F(nom="PRO 96", L=0.3, ep=0.04, P=0.114, n=1, acc="Or", coque="Alu", soufflante=True, led="LedAmbre")),
+    **{f"cordon-{n}": (cordon, F(metres=n)) for n in (2, 3, 5)}, **{f"reseau-{n}": (reseau, F(metres=n)) for n in (2, 5, 10)},
+    "fiche-secteur": (bout_secteur, F()), "fiche-appareil": (bout_appareil, F()), "fiche-reseau": (bout_reseau, F()),
     "ventilateur": (ventilateur_pied, F()), "climatiseur": (climatiseur, F()), "tableau": (tableau, F()),
 }
 
@@ -552,7 +795,7 @@ def exporter(nom):
 # ---------- Photos ----------
 
 VUES = {boitier: (0.62, -1.0, 0.34), carte_mere: (0.3, -1.0, 0.3), processeur: (0.34, -1.0, 0.42), refroidisseur: (0.75, -1.0, 0.5), memoire: (0.9, -0.55, 0.32),
-        stockage: (0.35, -1.0, 0.45), alimentation: (0.55, -1.0, 0.55), carte_graphique: (0.4, -0.75, -0.62), cables: (0.2, -1.0, 0.5), ventilateur_pied: (0.45, -1.0, 0.16), climatiseur: (0.4, -1.0, -0.12)}
+        stockage: (0.35, -1.0, 0.45), alimentation: (0.55, -1.0, 0.55), carte_graphique: (0.4, -0.75, -0.62), cables: (0.2, -1.0, 0.5), cordon: (0.25, -1.0, 0.62), reseau: (0.25, -1.0, 0.62), ventilateur_pied: (0.45, -1.0, 0.16), climatiseur: (0.4, -1.0, -0.12)}
 
 
 def zone(nom, position, cible, taille, energie, couleur=(1, 1, 1)):
@@ -588,9 +831,9 @@ def photo(nom):
 
 
 if __name__ == "__main__":
-    action, noms = sys.argv[1], sys.argv[2:] or [n for n in COMPOSANTS if sys.argv[1] == "photos" or not n.startswith("cables")]
+    action, noms = sys.argv[1], sys.argv[2:] or [n for n in COMPOSANTS if not n.startswith("fiche-" if sys.argv[1] == "photos" else "cables")]
     if action == "textures":
-        texture_circuit("CircuitVert", (18, 66, 50), (34, 92, 68), 1); texture_circuit("CircuitNoir", (21, 24, 30), (38, 43, 52), 2)
+        texture_circuit("CircuitVert", (18, 66, 50), (34, 92, 68), 1); texture_circuit("CircuitNoir", (21, 24, 30), (38, 43, 52), 2); texture_brosse()
     elif action == "modeles":
         for n in noms: exporter(n)
         json.dump({"materiaux": [{"nom": n, "r": c[0], "v": c[1], "b": c[2], "metal": me, "lisse": round(1 - ru, 3), "emission": em} for n, (c, me, ru, em) in MATERIAUX.items()]}, open(SORTIE / "materiaux.json", "w"), indent=1)

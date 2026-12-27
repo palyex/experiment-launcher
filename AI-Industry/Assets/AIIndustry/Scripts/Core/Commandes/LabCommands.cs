@@ -1,21 +1,34 @@
 namespace AIIndustry.Core
 {
-    /// <summary>Lancer l'entraînement d'une nouvelle IA.</summary>
-    public sealed class TrainModelCommand : IGameCommand
+    /// <summary>Créer son IA. Chaque joueur n'en a qu'une.</summary>
+    public sealed class CreateModelCommand : IGameCommand
     {
-        public TrainModelCommand(string name, AiKind kind, AiSize size, AiData data)
+        public CreateModelCommand(string name, AiKind kind)
         {
             Name = name;
             Kind = kind;
-            Size = size;
-            Data = data;
         }
 
         public string Name { get; }
         public AiKind Kind { get; }
-        public AiSize Size { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Lab.Create(Name, Kind);
+    }
+
+    public sealed class RenameModelCommand : IGameCommand
+    {
+        public RenameModelCommand(string name) => Name = name;
+
+        public string Name { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Lab.Rename(Name);
+    }
+
+    /// <summary>Entraîner la version suivante.</summary>
+    public sealed class TrainVersionCommand : IGameCommand
+    {
+        public TrainVersionCommand(AiData data) => Data = data;
+
         public AiData Data { get; }
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Lab.Train(Name, Kind, Size, Data);
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Lab.Train(Data);
     }
 
     /// <summary>Abandonner l'entraînement en cours.</summary>
@@ -24,17 +37,9 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Lab.Cancel();
     }
 
-    /// <summary>Mettre une IA en ligne, ou la retirer.</summary>
-    public sealed class PublishModelCommand : IGameCommand
+    /// <summary>Faire passer le test à la version entraînée, pour la mettre en service.</summary>
+    public sealed class TestVersionCommand : IGameCommand
     {
-        public PublishModelCommand(string name, bool published)
-        {
-            Name = name;
-            Published = published;
-        }
-
-        public string Name { get; }
-        public bool Published { get; }
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Lab.SetPublished(Name, Published);
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Lab.Test();
     }
 }

@@ -17,7 +17,6 @@ namespace AIIndustry.Tests
         private GameSession _session;
         private PlayerProfile _alice;
         private List<EnergyChange> _changes;
-        private int _trained;
 
         [SetUp]
         public void NewGame() => Start(500);
@@ -54,7 +53,14 @@ namespace AIIndustry.Tests
             CollectionAssert.IsEmpty(_alice.Hardware.Computer.FindFaults());
         }
 
-        private void Train(AiSize size) => Ok(new TrainModelCommand("Nova", AiKind.Text, size, AiData.Public));
+        /// <summary>Met une IA en service : le PC travaille ensuite pour elle à pleine charge.</summary>
+        private void PutModelToWork()
+        {
+            Ok(new CreateModelCommand("Nova", AiKind.Text));
+            Ok(new TrainVersionCommand(AiData.Public));
+            while (!_alice.Lab.IsReadyToTest) _session.Advance(0.5);
+            Ok(new TestVersionCommand());
+        }
 
         [Test]
         public void Le_disjoncteur_saute_apres_un_delai_et_se_rearme()
@@ -109,7 +115,7 @@ namespace AIIndustry.Tests
             Ok(new ToggleComputerCommand());
             Assert.IsFalse(_alice.Energy.IsOverloaded, "Au repos, il passe.");
             Assert.Greater(_alice.Energy.WattsWhileTraining, _alice.Energy.Capacity);
-            Train(AiSize.Large);
+            PutModelToWork();
             Assert.IsTrue(_alice.Energy.IsOverloaded);
             Ok(new UpgradePowerCommand());
             Assert.AreEqual(1200, _alice.Energy.Capacity);
@@ -180,21 +186,14 @@ namespace AIIndustry.Tests
                 Toggle(EnergyCatalog.DeviceId(item));
             }
             Ok(new ToggleComputerCommand());
+            PutModelToWork();
             double hottest = 0;
             for (int i = 0; i < 600; i++)
             {
-                TrainOneSecond();
+                _session.Advance(1);
                 hottest = System.Math.Max(hottest, _alice.Energy.ComputerTemperature);
             }
             return hottest;
-        }
-
-        /// <summary>Enchaîne les entraînements : la machine reste toujours à pleine charge.</summary>
-        private void TrainOneSecond()
-        {
-            if (_alice.Lab.Training == null && _alice.Hardware.Computer.IsRunning)
-                Ok(new TrainModelCommand("Nova " + _trained++, AiKind.Text, AiSize.Small, AiData.Public));
-            _session.Advance(1);
         }
 
         [Test]
@@ -203,11 +202,12 @@ namespace AIIndustry.Tests
             StartWithComputer(20000, 2, Monster);
             Ok(new ToggleComputerCommand());
             int full = _alice.Compute;
-            for (int i = 0; i < 300 && !_changes.Contains(EnergyChange.Slowed); i++) TrainOneSecond();
-            for (int i = 0; i < 300 && _alice.Compute == full; i++) TrainOneSecond();
+            PutModelToWork();
+            for (int i = 0; i < 300 && !_changes.Contains(EnergyChange.Slowed); i++) _session.Advance(1);
+            for (int i = 0; i < 300 && _alice.Compute == full; i++) _session.Advance(1);
             Assert.Less(_alice.Compute, full);
             Assert.Greater(_alice.Compute, 0);
-            for (int i = 0; i < 300 && _alice.Hardware.Computer.IsRunning; i++) TrainOneSecond();
+            for (int i = 0; i < 300 && _alice.Hardware.Computer.IsRunning; i++) _session.Advance(1);
             CollectionAssert.AreEqual(new[] { EnergyChange.Slowed, EnergyChange.Overheated }, _changes.Where(change => change != EnergyChange.Billed));
             _session.Advance(120);
             Assert.Less(_alice.Energy.ComputerTemperature, 40);

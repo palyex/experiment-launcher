@@ -6,7 +6,7 @@ namespace AIIndustry.Gameplay
 {
     /// <summary>
     /// Modèle 3D d'un produit. Son origine est son point de fixation. En marche, ses ventilateurs tournent,
-    /// ses lumières s'allument et, pour un boîtier, le panneau latéral se referme.
+    /// ses lumières s'allument. Pour un boîtier, le panneau latéral s'ouvre et se referme.
     /// </summary>
     public sealed class ProductModel : MonoBehaviour
     {
@@ -24,14 +24,40 @@ namespace AIIndustry.Gameplay
         [Tooltip("Matériaux qui s'éteignent avec la machine.")]
         [SerializeField] private Material[] lightMaterials = Array.Empty<Material>();
 
+        [Tooltip("Encombrement, dans le repère du modèle.")]
+        [SerializeField] private Vector3 boundsCenter;
+        [SerializeField] private Vector3 boundsSize = Vector3.one * 0.1f;
+
         private readonly List<(Renderer Renderer, int Index)> _lights = new List<(Renderer, int)>();
         private MaterialPropertyBlock _dark;
         private Vector3 _panelRest;
         private bool _running;
+        private bool _closed;
         private float _speed;
         private float _panelOpen = 1f;
 
         public string ProductId => productId;
+
+        /// <summary>Encombrement, dans le repère du modèle.</summary>
+        public Bounds Bounds => new Bounds(boundsCenter, boundsSize);
+
+        /// <summary>Pose le modèle au milieu de son parent, face visible vers le plafond ou debout. Renvoie son encombrement.</summary>
+        public Vector3 Rest(bool lying)
+        {
+            Quaternion rotation = lying ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.identity;
+            Vector3 size = lying ? new Vector3(boundsSize.x, boundsSize.z, boundsSize.y) : boundsSize;
+            transform.SetLocalPositionAndRotation(new Vector3(0f, size.y / 2f, 0f) - rotation * boundsCenter, rotation);
+            return size;
+        }
+
+        /// <summary>Boîtier : remet ou retire le panneau latéral.</summary>
+        public void SetClosed(bool closed, bool animate)
+        {
+            _closed = closed;
+            if (animate || panel == null) return;
+            _panelOpen = closed ? 0f : 1f;
+            PlacePanel();
+        }
 
         /// <summary>Endroit de fixation, par exemple « Motherboard » sur un boîtier. Null s'il n'existe pas.</summary>
         public Transform Point(string pointName) => Array.Find(points, point => point.name == "Point_" + pointName);
@@ -71,9 +97,14 @@ namespace AIIndustry.Gameplay
                 }
 
             if (panel == null) return;
-            float target = _running ? 0f : 1f;
+            float target = _closed ? 0f : 1f;
             if (Mathf.Approximately(_panelOpen, target)) return;
             _panelOpen = Mathf.MoveTowards(_panelOpen, target, Time.deltaTime / PanelSeconds);
+            PlacePanel();
+        }
+
+        private void PlacePanel()
+        {
             panel.gameObject.SetActive(_panelOpen < 1f);
             // Il se retire vers le joueur, du côté ouvert.
             panel.position = panel.parent.TransformPoint(_panelRest) - transform.forward * (PanelTravel * _panelOpen * _panelOpen);

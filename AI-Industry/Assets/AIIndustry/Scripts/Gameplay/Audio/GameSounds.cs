@@ -19,7 +19,7 @@ namespace AIIndustry.Gameplay
             game.Gateway.LabChanged += OnLabChanged;
             game.Gateway.ProgressChanged += OnProgressChanged;
             game.Gateway.CommandRejected += OnRejected;
-            if (game.Space.Workbench != null) game.Space.Workbench.SoundEmitted += OnWorkbenchSound;
+            if (game.Space.Machine != null) game.Space.Machine.SoundEmitted += OnMachineSound;
             game.Screens.Requested += OnScreenRequested;
         }
 
@@ -31,7 +31,7 @@ namespace AIIndustry.Gameplay
             _game.Gateway.LabChanged -= OnLabChanged;
             _game.Gateway.ProgressChanged -= OnProgressChanged;
             _game.Gateway.CommandRejected -= OnRejected;
-            if (_game.Space.Workbench != null) _game.Space.Workbench.SoundEmitted -= OnWorkbenchSound;
+            if (_game.Space.Machine != null) _game.Space.Machine.SoundEmitted -= OnMachineSound;
             _game.Screens.Requested -= OnScreenRequested;
         }
 
@@ -53,17 +53,26 @@ namespace AIIndustry.Gameplay
                 case HardwareChange.Unpacked: _player.Play(SoundId.Deballer); break;
                 case HardwareChange.PickedUp: _player.Play(SoundId.Prendre); break;
                 case HardwareChange.Removed: _player.Play(SoundId.Prendre); break;
+                case HardwareChange.Taken: _player.Play(SoundId.Prendre); break;
+                case HardwareChange.EmptyBoxTaken: _player.Play(SoundId.Plier); break;
+                case HardwareChange.BoxesThrown: _player.Play(SoundId.Jeter); break;
+                case HardwareChange.ComputerLifted: _player.Play(SoundId.Prendre); break;
+                case HardwareChange.Placed: _player.Play(SoundId.Ranger); break;
+                case HardwareChange.ComputerPlaced: _player.Play(SoundId.Ranger); break;
+                case HardwareChange.Stored: _player.Play(SoundId.Armoire); break;
                 case HardwareChange.Started: _player.Play(SoundId.Demarrage); break;
                 case HardwareChange.Stopped: _player.Play(SoundId.Interrupteur); break;
             }
         }
 
         // Pièces, vis et câbles s'entendent au moment du contact, pas au moment du clic.
-        private void OnWorkbenchSound(SoundId sound, Vector3 position) => _player.PlayAt(sound, position);
+        private void OnMachineSound(SoundId sound, Vector3 position) => _player.PlayAt(sound, position);
 
         private void OnLabChanged(LabChanged change)
         {
-            if (change.Owner == _game.Gateway.LocalPlayer && change.Change == LabChange.Completed) _player.Play(SoundId.Reussite);
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            if (change.Change == LabChange.Trained) _player.Play(SoundId.Livraison);
+            else if (change.Change == LabChange.Validated) _player.Play(SoundId.Reussite);
         }
 
         private void OnProgressChanged(ProgressChanged change)

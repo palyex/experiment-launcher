@@ -8,9 +8,12 @@ namespace AIIndustry.Gameplay
         /// <summary>Vieil ordinateur du bureau.</summary>
         PersonalDesktop,
         /// <summary>Machine montée par le joueur.</summary>
-        WorkbenchDesktop,
+        BuiltDesktop,
+        /// <summary>Tablette que le joueur a toujours sur lui.</summary>
+        Tablet,
         Storage,
-        Assembly
+        /// <summary>Fiche du PC monté : pièces, état, réglages.</summary>
+        ComputerSheet
     }
 
     /// <summary>Permet à un objet du décor de demander l'ouverture d'un écran, sans connaître l'interface.</summary>

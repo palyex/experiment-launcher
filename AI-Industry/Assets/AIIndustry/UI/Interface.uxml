@@ -10,6 +10,7 @@
                     <ui:Label name="argent" class="solde__montant" picking-mode="Ignore" />
                     <ui:Label name="variation" class="solde__variation" picking-mode="Ignore" />
                 </ui:VisualElement>
+                <ui:Label name="revenu" class="solde__revenu" picking-mode="Ignore" />
                 <ui:VisualElement class="solde__ligne" picking-mode="Ignore">
                     <ui:Label name="niveau" class="solde__niveau" picking-mode="Ignore" />
                     <ui:VisualElement class="jauge jauge--hud" picking-mode="Ignore">
@@ -34,15 +35,28 @@
             </ui:VisualElement>
             <ui:VisualElement name="viseur" class="viseur" picking-mode="Ignore" />
             <ui:VisualElement name="invite" class="invite" picking-mode="Ignore">
-                <ui:VisualElement class="invite__fond" picking-mode="Ignore">
+                <ui:VisualElement name="invite-principale" class="invite__fond" picking-mode="Ignore">
                     <ui:Label name="invite-touche" class="touche" picking-mode="Ignore" />
                     <ui:Label name="invite-action" class="invite__action" picking-mode="Ignore" />
                     <ui:Label name="invite-objet" class="invite__objet" picking-mode="Ignore" />
                 </ui:VisualElement>
+                <ui:VisualElement name="invite-seconde" class="invite__fond invite__fond--seconde" picking-mode="Ignore">
+                    <ui:Label name="invite-seconde-touche" class="touche" picking-mode="Ignore" />
+                    <ui:Label name="invite-seconde-action" class="invite__action" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
-            <ui:Label name="en-main" class="en-main" picking-mode="Ignore" />
+            <ui:VisualElement name="en-main" class="en-main" picking-mode="Ignore">
+                <ui:Label name="en-main-texte" class="en-main__texte" picking-mode="Ignore" />
+                <ui:VisualElement name="en-main-touches" class="en-main__touches" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="raccourcis" picking-mode="Ignore">
+                <ui:Label name="raccourci-tablette" class="touche" picking-mode="Ignore" />
+                <ui:Label text="Tablette" class="raccourcis__nom" picking-mode="Ignore" />
+                <ui:Label text="Échap" class="touche" picking-mode="Ignore" />
+                <ui:Label text="Menu" class="raccourcis__nom" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement name="montage" class="montage" picking-mode="Ignore" />
+        <ui:VisualElement name="fiche-pc" class="fiche-pc" picking-mode="Ignore" />
         <ui:VisualElement name="bureau" class="bureau" />
         <ui:VisualElement name="rangement" class="voile" />
         <ui:VisualElement name="pause" class="voile">
@@ -62,7 +76,10 @@
                     <ui:VisualElement class="pause__touche"><ui:Label name="touches-deplacer" class="touche" /><ui:Label text="se déplacer" /></ui:VisualElement>
                     <ui:VisualElement class="pause__touche"><ui:Label text="Maj" class="touche" /><ui:Label text="courir" /></ui:VisualElement>
                     <ui:VisualElement class="pause__touche"><ui:Label text="Espace" class="touche" /><ui:Label text="sauter" /></ui:VisualElement>
-                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-interagir" class="touche" /><ui:Label text="utiliser" /></ui:VisualElement>
+                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-interagir" class="touche" /><ui:Label text="utiliser, prendre, poser" /></ui:VisualElement>
+                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-seconde" class="touche" /><ui:Label text="seconde action" /></ui:VisualElement>
+                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-tourner" class="touche" /><ui:Label text="tourner (ou molette)" /></ui:VisualElement>
+                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-tablette" class="touche" /><ui:Label text="ouvrir la tablette" /></ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="pause__actions">
                     <ui:Button name="pause-reprendre" text="Reprendre" class="bouton bouton--principal bouton--grand" />

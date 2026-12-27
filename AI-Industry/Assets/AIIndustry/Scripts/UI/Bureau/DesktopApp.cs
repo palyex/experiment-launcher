@@ -51,6 +51,9 @@ namespace AIIndustry.UI
         /// <summary>La partie a changé, ou la fenêtre vient d'être rouverte.</summary>
         public virtual void Refresh() { }
 
+        /// <summary>Seul le solde a changé. Cela arrive chaque seconde : ne refaire que les montants.</summary>
+        public virtual void RefreshMoney() { }
+
         /// <summary>Appelé quatre fois par seconde tant que la fenêtre est visible.</summary>
         public virtual void Tick() { }
 

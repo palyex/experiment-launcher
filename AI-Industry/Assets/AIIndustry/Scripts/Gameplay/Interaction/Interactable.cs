@@ -33,6 +33,14 @@ namespace AIIndustry.Gameplay
         /// <summary>À appeler quand le modèle 3D de l'objet est remplacé.</summary>
         protected void SetHighlightRenderers(Renderer[] renderers) => highlightRenderers = renderers;
 
+        /// <summary>Faux si l'objet ne sert à rien en ce moment, par exemple une armoire quand on porte des cartons.</summary>
+        public virtual bool IsAvailable => true;
+
+        /// <summary>Verbe de la seconde touche, ou null s'il n'y a pas de seconde action.</summary>
+        public virtual string SecondaryText => null;
+
         public abstract void Interact(IGameGateway gateway);
+
+        public virtual void InteractSecondary(IGameGateway gateway) { }
     }
 }

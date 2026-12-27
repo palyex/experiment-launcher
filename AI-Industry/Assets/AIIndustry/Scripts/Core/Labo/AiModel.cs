@@ -1,3 +1,5 @@
+using System;
+
 namespace AIIndustry.Core
 {
     public enum AiKind
@@ -8,14 +10,6 @@ namespace AIIndustry.Core
         Voice
     }
 
-    public enum AiSize
-    {
-        Small = 0,
-        Medium,
-        Large,
-        Giant
-    }
-
     public enum AiData
     {
         /// <summary>Trouvées partout, gratuites, pleines d'erreurs.</summary>
@@ -24,84 +18,75 @@ namespace AIIndustry.Core
         Expert
     }
 
-    /// <summary>Ce que demande et ce que vaut chaque choix de l'atelier.</summary>
+    /// <summary>
+    /// Ce que demande et ce que vaut chaque version de l'IA. Chaque version demande plus de mémoire et plus de
+    /// calcul que la précédente : il faut de meilleurs PC, puis plusieurs. Tout l'équilibrage est ici.
+    /// </summary>
     public static class AiCatalog
     {
+        // Les durées visées vont d'une minute à une trentaine, avec un PC adapté à la version.
+        private static readonly int[] Memories = { 2, 2, 2, 4, 6, 8, 12, 16, 16, 24, 32, 48, 96, 96, 128, 192, 256, 384, 512, 768 };
+        private static readonly double[] Works =
+        {
+            60, 150, 450, 1500, 3200, 5600, 11500, 22000, 30000, 52000, 100000, 260000, 700000, 900000, 1500000, 2200000, 3600000, 6000000, 9500000, 15000000
+        };
+
+        /// <summary>Part du revenu d'entraînement gagnée quand l'IA sert ses utilisateurs sans apprendre.</summary>
+        public const double ServingShare = 0.5;
+
+        public static int MaxVersion => Works.Length;
+
         /// <summary>Travail total ; divisé par la puissance de calcul, il donne la durée en secondes.</summary>
-        public static int Work(AiSize size) => new[] { 180, 1800, 12000, 70000 }[(int)size];
+        public static double Work(int version) => Works[version - 1];
 
-        /// <summary>Mémoire nécessaire, en Go.</summary>
-        public static int Memory(AiSize size) => new[] { 2, 8, 24, 48 }[(int)size];
+        /// <summary>Mémoire d'IA nécessaire, en Go.</summary>
+        public static int Memory(int version) => Memories[version - 1];
 
-        public static Money DataPrice(AiSize size, AiData data) =>
-            Money.FromEuros(new[] { 0, 25, 80 }[(int)data] * new[] { 1, 4, 14, 50 }[(int)size]);
+        /// <summary>De bonnes données font apprendre plus vite.</summary>
+        public static double Speed(AiData data) => data == AiData.Expert ? 1.7 : data == AiData.Selected ? 1.3 : 1;
 
-        public static int Quality(AiSize size, AiData data) =>
-            (int)System.Math.Round(new[] { 42, 63, 82, 98 }[(int)size] * new[] { 0.7, 0.85, 1.0 }[(int)data]);
+        public static Money DataPrice(int version, AiData data)
+        {
+            if (data == AiData.Public) return Money.Zero;
+            double euros = 3 * Math.Pow(version, 1.5) * (data == AiData.Expert ? 2.6 : 1);
+            return Money.FromEuros((int)Math.Ceiling(euros));
+        }
 
-        public const int MaxVersion = 6, QualityPerVersion = 2;
+        /// <summary>Score au test, qui grandit à chaque version.</summary>
+        public static int Quality(int version) => 20 + 7 * (Math.Max(1, version) - 1);
 
-        /// <summary>Travail pour passer à la version suivante : de plus en plus long.</summary>
-        public static double RefineWork(AiSize size, int version) => Work(size) * (double)version;
+        /// <summary>Centimes gagnés par minute d'entraînement. Un plus gros PC et une meilleure IA rapportent plus.</summary>
+        public static double TrainingIncome(double compute, int quality) => compute <= 0 ? 0 : Math.Pow(compute, 0.6) * quality * 25;
 
-        /// <summary>
-        /// Centimes gagnés par minute pendant qu'une IA apprend : 8 centimes par TOPS et par point de qualité.
-        /// Un plus gros PC et une meilleure IA rapportent donc plus.
-        /// </summary>
-        public static double TrainingIncome(double compute, int quality) => compute * quality * 8;
-
-        public static int Experience(AiSize size) => new[] { 40, 150, 500, 1500 }[(int)size];
+        public static int Experience(int version) => (int)(40 * Math.Pow(version, 1.6));
     }
 
     public interface IReadOnlyAiModel
     {
         string Name { get; }
         AiKind Kind { get; }
-        AiSize Size { get; }
-        AiData Data { get; }
 
-        /// <summary>De 0 à 100.</summary>
-        int Quality { get; }
-        bool IsPublished { get; }
-
-        /// <summary>1 à la fin de l'entraînement, puis une de plus à chaque perfectionnement.</summary>
+        /// <summary>Dernière version validée au test ; 0 tant que la première ne l'est pas.</summary>
         int Version { get; }
-
-        /// <summary>Intérêt du public, de 1 à la sortie vers 0,2 : il faut sortir de nouvelles IA.</summary>
-        double Interest { get; }
-        Money IncomePerMinute { get; }
+        int Quality { get; }
         Money Earned { get; }
     }
 
     public sealed class AiModel : IReadOnlyAiModel
     {
-        private const double HalfLifeSeconds = 480;
-
-        internal AiModel(string name, AiKind kind, AiSize size, AiData data)
+        internal AiModel(string name, AiKind kind)
         {
             Name = name;
             Kind = kind;
-            Size = size;
-            Data = data;
         }
 
-        public string Name { get; }
+        public string Name { get; internal set; }
         public AiKind Kind { get; }
-        public AiSize Size { get; }
-        public AiData Data { get; }
-        public int Version { get; internal set; } = 1;
-        public int Quality => System.Math.Min(100, AiCatalog.Quality(Size, Data) + (Version - 1) * AiCatalog.QualityPerVersion);
-        public bool IsPublished { get; internal set; }
+        public int Version { get; internal set; }
+        public int Quality => AiCatalog.Quality(Version);
         public Money Earned => Money.FromCents((long)EarnedCents);
 
-        /// <summary>Avec les fractions de centime : une IA paie chaque seconde.</summary>
+        /// <summary>Avec les fractions de centime : l'IA paie chaque seconde.</summary>
         internal double EarnedCents { get; set; }
-
-        /// <summary>Secondes écoulées depuis la publication.</summary>
-        internal double Age { get; set; }
-
-        public double Interest => 0.2 + 0.8 * System.Math.Pow(0.5, Age / HalfLifeSeconds);
-        public Money IncomePerMinute => Money.FromCents((long)ExactIncome);
-        internal double ExactIncome => Quality * Quality * 2 * Interest;
     }
 }

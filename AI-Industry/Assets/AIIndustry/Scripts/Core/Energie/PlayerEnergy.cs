@@ -33,7 +33,7 @@ namespace AIIndustry.Core
         /// <summary>Watts consommés en ce moment par tout le local.</summary>
         int WattsUsed { get; }
 
-        /// <summary>Watts consommés en ce moment par le PC de l'établi.</summary>
+        /// <summary>Watts consommés en ce moment par le PC monté.</summary>
         int ComputerWatts { get; }
 
         /// <summary>Watts que demanderaient les appareils allumés pendant un entraînement.</summary>

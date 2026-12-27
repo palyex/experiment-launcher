@@ -64,7 +64,7 @@ namespace AIIndustry.UI
                 VisualElement row = _parts.Box("composant");
                 row.EnableInClassList("composant--absent", part == null);
                 if (part != null) row.Photo(Context.Art, part.Product, "composant__photo");
-                else row.Icon(AssemblyView.CategoryIcon(category), "composant__ico");
+                else row.Icon(ComputerSheetView.CategoryIcon(category), "composant__ico");
                 VisualElement texts = row.Box("composant__textes");
                 texts.Text(part?.Product.Name ?? HardwareTexts.Name(category), "composant__nom");
                 texts.Text(part != null ? HardwareTexts.Specs(part.Product) : HardwareQueries.IsOptional(category) ? "Facultatif" : "Non monté", "composant__detail");
@@ -76,7 +76,7 @@ namespace AIIndustry.UI
             _watts.text = Profile.Hardware.Computer.IsRunning ? EnergyTexts.Watts(Profile.Energy.ComputerWatts) : "Éteint";
             _temperature.text = EnergyTexts.Degrees(Profile.Energy.ComputerTemperature);
             _compute.text = HardwareTexts.Compute(Profile.Compute); // elle baisse quand le PC chauffe
-            bool training = Profile.Lab.Training != null && Profile.Compute > 0;
+            bool training = Profile.Lab.IsTraining && Profile.Compute > 0;
             float target = training ? 0.93f : Profile.Compute > 0 ? 0.06f : 0f;
             float last = _activity.Count > 0 ? _activity[_activity.Count - 1] : target;
             float noise = Profile.Compute > 0 ? (Mathf.PerlinNoise(Time.unscaledTime * 1.9f, 3f) - 0.5f) * 0.09f : 0f;

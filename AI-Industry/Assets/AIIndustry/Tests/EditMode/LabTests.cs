@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace AIIndustry.Tests
 {
-    /// <summary>Entraînement, publication, revenus et niveaux.</summary>
+    /// <summary>Une seule IA, améliorée de version en version : entraînement, test, revenus et niveaux.</summary>
     public class LabTests
     {
         private static readonly PlayerId Alice = new PlayerId(1);
@@ -24,136 +24,130 @@ namespace AIIndustry.Tests
         private RejectionReason Do(IGameCommand command) => _session.Execute(Alice, command).Reason;
         private void Ok(IGameCommand command) => Assert.AreEqual(RejectionReason.None, Do(command), command.GetType().Name);
         private void ToggleComputer() => Ok(new ToggleDeviceCommand(Alice, PlayerProfile.PersonalComputerId));
-        private static TrainModelCommand Small(string name, AiKind kind = AiKind.Text, AiData data = AiData.Public) => new TrainModelCommand(name, kind, AiSize.Small, data);
 
-        private void Finish(TrainModelCommand command)
+        private void CreateRunning()
         {
-            Ok(command);
-            _session.Advance(AiCatalog.Work(AiSize.Small));
-            Assert.IsNull(_alice.Lab.Training);
+            ToggleComputer();
+            Ok(new CreateModelCommand("Pixel", AiKind.Text));
+        }
+
+        /// <summary>Entraîne et teste la version suivante, jusqu'au bout.</summary>
+        private void NextVersion(AiData data = AiData.Public)
+        {
+            int version = _alice.Lab.NextVersion;
+            Ok(new TrainVersionCommand(data));
+            _session.Advance(AiCatalog.Work(version) + 1);
+            Assert.IsTrue(_alice.Lab.IsReadyToTest);
+            Ok(new TestVersionCommand());
+            Assert.AreEqual(version, _alice.Lab.Model.Version);
         }
 
         [Test]
-        public void Le_vieil_ordinateur_suffit_pour_une_petite_IA_gratuite()
+        public void Le_vieil_ordinateur_suffit_pour_la_premiere_version()
         {
-            Assert.AreEqual(RejectionReason.NoComputerRunning, Do(Small("Pixel")));
+            Assert.AreEqual(RejectionReason.UnknownModel, Do(new TrainVersionCommand(AiData.Public)), "Il faut d'abord créer son IA.");
+            Ok(new CreateModelCommand("Pixel", AiKind.Text));
+            Assert.AreEqual(RejectionReason.NoComputerRunning, Do(new TrainVersionCommand(AiData.Public)));
             ToggleComputer();
-            Ok(Small("Pixel"));
-            Assert.AreEqual(RejectionReason.TrainingInProgress, Do(Small("Nova")));
-            _session.Advance(90);
+            Ok(new TrainVersionCommand(AiData.Public));
+            Assert.AreEqual(RejectionReason.TrainingInProgress, Do(new TrainVersionCommand(AiData.Public)));
+            _session.Advance(30);
             Assert.AreEqual(0.5, _alice.Lab.TrainingProgress, 0.001);
             ToggleComputer();
             _session.Advance(500);
             Assert.AreEqual(0.5, _alice.Lab.TrainingProgress, 0.001, "Sans ordinateur allumé, l'entraînement attend.");
             ToggleComputer();
-            _session.Advance(91);
-            Assert.AreEqual("Pixel", _alice.Lab.Models.Single().Name);
+            _session.Advance(31);
+            Assert.AreEqual(0, _alice.Lab.Model.Version, "Elle attend encore son test.");
+            Ok(new TestVersionCommand());
+            Assert.AreEqual(1, _alice.Lab.Model.Version);
             Assert.Greater(_alice.Progress.Experience, 0);
+        }
+
+        [Test]
+        public void On_na_quune_seule_IA()
+        {
+            CreateRunning();
+            Assert.AreEqual(RejectionReason.AlreadyOwned, Do(new CreateModelCommand("Nova", AiKind.Image)));
+            Ok(new RenameModelCommand("Nova"));
+            Assert.AreEqual("Nova", _alice.Lab.Model.Name);
         }
 
         [Test]
         public void Les_demandes_impossibles_sont_refusees_sans_rien_couter()
         {
             ToggleComputer();
-            foreach (string name in new[] { null, "", "   ", "<b>gras</b>", new string('a', AiLab.MaxNameLength + 1) }) Assert.AreEqual(RejectionReason.InvalidName, Do(Small(name)));
-            Assert.AreEqual(RejectionReason.NotEnoughAiMemory, Do(new TrainModelCommand("Nova", AiKind.Text, AiSize.Medium, AiData.Public)));
-            Assert.AreEqual(RejectionReason.UnknownModel, Do(new TrainModelCommand("Nova", (AiKind)42, AiSize.Small, AiData.Public)));
-            Assert.AreEqual(RejectionReason.UnknownModel, Do(new TrainModelCommand("Nova", AiKind.Text, (AiSize)(-1), AiData.Public)));
-            Assert.AreEqual(RejectionReason.UnknownModel, Do(new PublishModelCommand("Fantome", true)));
+            foreach (string name in new[] { null, "", "   ", "<b>gras</b>", new string('a', AiLab.MaxNameLength + 1) }) Assert.AreEqual(RejectionReason.InvalidName, Do(new CreateModelCommand(name, AiKind.Text)));
+            Assert.AreEqual(RejectionReason.UnknownModel, Do(new CreateModelCommand("Nova", (AiKind)42)));
+            Ok(new CreateModelCommand("Nova", AiKind.Text));
+            Assert.AreEqual(RejectionReason.UnknownModel, Do(new TrainVersionCommand((AiData)(-1))));
             Assert.AreEqual(RejectionReason.NothingToCancel, Do(new CancelTrainingCommand()));
+            Assert.AreEqual(RejectionReason.NothingToTest, Do(new TestVersionCommand()));
             Assert.AreEqual(Money.FromEuros(500), _alice.Wallet.Balance);
         }
 
         [Test]
-        public void Une_IA_publiee_rapporte_puis_lasse_le_public()
+        public void LIA_rapporte_chaque_seconde_pendant_lentrainement()
         {
-            ToggleComputer();
-            Finish(Small("Pixel"));
-            Ok(new CancelTrainingCommand()); // on arrête de la perfectionner
-            Money before = _alice.Wallet.Balance;
-            _session.Advance(60);
-            Assert.AreEqual(before, _alice.Wallet.Balance, "Hors ligne, elle ne rapporte rien.");
-            Ok(new PublishModelCommand("pixel", true));
-            Money first = _alice.Lab.IncomePerMinute;
-            Assert.IsTrue(first.IsPositive);
-            _session.Advance(5);
-            Assert.Greater(_alice.Wallet.Balance.Cents, before.Cents);
-            for (int i = 0; i < 60; i++) _session.Advance(60);
-            Assert.Less(_alice.Lab.IncomePerMinute.Cents, first.Cents);
-            Assert.Greater(_alice.Lab.IncomePerMinute.Cents, 0);
-        }
-
-        [Test]
-        public void Une_IA_qui_apprend_rapporte_chaque_seconde()
-        {
-            ToggleComputer();
-            Ok(Small("Pixel"));
-            int quality = _alice.Lab.Training.Quality;
-            Assert.AreEqual((long)AiCatalog.TrainingIncome(PlayerProfile.PersonalCompute, quality), _alice.Lab.TrainingIncomePerMinute.Cents);
+            CreateRunning();
+            Assert.AreEqual(Money.Zero, _alice.Lab.IncomePerMinute, "Elle ne sait encore rien faire.");
+            Ok(new TrainVersionCommand(AiData.Public));
+            Money income = _alice.Lab.IncomePerMinute;
+            Assert.AreEqual((long)AiCatalog.TrainingIncome(PlayerProfile.PersonalCompute, AiCatalog.Quality(1)), income.Cents);
             var payments = 0;
             _session.MoneyChanged += _ => payments++;
-            _session.Advance(60);
-            Assert.AreEqual(60, payments, "Un versement par seconde.");
-            Assert.AreEqual(50000 + _alice.Lab.TrainingIncomePerMinute.Cents, _alice.Wallet.Balance.Cents, 1);
+            _session.Advance(59);
+            Assert.AreEqual(59, payments, "Un versement par seconde.");
+            Assert.AreEqual(50000 + income.Cents * 59 / 60, _alice.Wallet.Balance.Cents, 1);
             Assert.AreEqual(1, _alice.Wallet.History.Count(entry => entry.Reason == TransactionReason.AiRevenue), "La banque n'en fait qu'une ligne.");
             ToggleComputer();
             Assert.AreEqual(Money.Zero, _alice.Lab.IncomePerMinute, "Ordinateur éteint, plus de revenu.");
         }
 
         [Test]
-        public void Un_gros_PC_et_une_meilleure_IA_rapportent_plus()
+        public void En_service_elle_rapporte_moins_que_pendant_un_entrainement()
         {
-            Assert.Greater(AiCatalog.TrainingIncome(100, 50), AiCatalog.TrainingIncome(10, 50));
-            Assert.Greater(AiCatalog.TrainingIncome(100, 80), AiCatalog.TrainingIncome(100, 50));
+            CreateRunning();
+            NextVersion();
+            long serving = _alice.Lab.IncomePerMinute.Cents;
+            Assert.Greater(serving, 0);
+            Ok(new TrainVersionCommand(AiData.Public));
+            Assert.AreEqual(serving / AiCatalog.ServingShare, _alice.Lab.IncomePerMinute.Cents, 2);
+            Ok(new CancelTrainingCommand());
+            Assert.AreEqual(1, _alice.Lab.Model.Version, "Abandonner ne fait pas perdre la version en service.");
         }
 
         [Test]
-        public void Une_IA_terminee_se_perfectionne_et_continue_de_rapporter()
+        public void Chaque_version_demande_plus_et_rapporte_plus()
         {
-            ToggleComputer();
-            Finish(Small("Pixel"));
-            int quality = _alice.Lab.Models[0].Quality;
-            Assert.AreEqual("Pixel", _alice.Lab.Refining.Name);
-            Assert.IsTrue(_alice.Lab.IncomePerMinute.IsPositive);
-            _session.Advance(AiCatalog.Work(AiSize.Small) + 1);
-            Assert.AreEqual(2, _alice.Lab.Models[0].Version);
-            Assert.Greater(_alice.Lab.Models[0].Quality, quality);
-            PlayerSave save = _alice.CreateSave();
-            Start(save);
-            Assert.AreEqual(2, _alice.Lab.Refining.Version);
-            for (int i = 0; i < 100; i++) _session.Advance(60);
-            Assert.AreEqual(AiCatalog.MaxVersion, _alice.Lab.Models[0].Version);
-            Assert.AreEqual(1, _alice.Lab.TrainingProgress);
-            Assert.IsTrue(_alice.Lab.TrainingIncomePerMinute.IsPositive, "Au maximum, elle rapporte toujours.");
-            Ok(Small("Nova"));
-            Assert.IsNull(_alice.Lab.Refining);
-        }
-
-        [Test]
-        public void Une_seule_IA_par_domaine_est_en_ligne()
-        {
-            ToggleComputer();
-            Finish(Small("Pixel"));
-            Finish(Small("Nova"));
-            Finish(Small("Orbe", AiKind.Code));
-            Assert.AreEqual(RejectionReason.InvalidName, Do(Small("PIXEL")), "Un nom ne sert qu'une fois.");
-            Ok(new PublishModelCommand("Pixel", true));
-            Ok(new PublishModelCommand("Orbe", true));
-            Ok(new PublishModelCommand("Nova", true));
-            CollectionAssert.AreEquivalent(new[] { "Nova", "Orbe" }, _alice.Lab.Models.Where(model => model.IsPublished).Select(model => model.Name));
-            Assert.AreEqual(RejectionReason.UnknownModel, Do(new PublishModelCommand("Nova", true)));
-        }
-
-        [Test]
-        public void De_meilleures_donnees_et_une_plus_grande_taille_font_une_meilleure_IA()
-        {
-            foreach (AiSize size in new[] { AiSize.Small, AiSize.Medium, AiSize.Large, AiSize.Giant })
+            for (int version = 2; version <= AiCatalog.MaxVersion; version++)
             {
-                Assert.Less(AiCatalog.Quality(size, AiData.Public), AiCatalog.Quality(size, AiData.Selected));
-                Assert.Less(AiCatalog.Quality(size, AiData.Selected), AiCatalog.Quality(size, AiData.Expert));
-                Assert.LessOrEqual(AiCatalog.Quality(size, AiData.Expert), 100);
-                if (size > AiSize.Small) Assert.Greater(AiCatalog.Quality(size, AiData.Public), AiCatalog.Quality(size - 1, AiData.Public));
+                Assert.Greater(AiCatalog.Work(version), AiCatalog.Work(version - 1));
+                Assert.GreaterOrEqual(AiCatalog.Memory(version), AiCatalog.Memory(version - 1));
+                Assert.Greater(AiCatalog.TrainingIncome(10, AiCatalog.Quality(version)), AiCatalog.TrainingIncome(10, AiCatalog.Quality(version - 1)));
+                Assert.Greater(AiCatalog.DataPrice(version, AiData.Expert).Cents, AiCatalog.DataPrice(version, AiData.Selected).Cents);
             }
+            Assert.Greater(AiCatalog.TrainingIncome(100, 50), AiCatalog.TrainingIncome(10, 50));
+        }
+
+        [Test]
+        public void Il_faut_un_meilleur_PC_pour_aller_plus_loin()
+        {
+            CreateRunning();
+            for (int i = 0; i < 3; i++) NextVersion();
+            Assert.AreEqual(RejectionReason.NotEnoughAiMemory, Do(new TrainVersionCommand(AiData.Public)));
+        }
+
+        [Test]
+        public void De_bonnes_donnees_coutent_et_accelerent()
+        {
+            CreateRunning();
+            Ok(new TrainVersionCommand(AiData.Public));
+            double slow = _alice.Lab.TrainingSecondsLeft;
+            Ok(new CancelTrainingCommand());
+            Ok(new TrainVersionCommand(AiData.Expert));
+            Assert.Less(_alice.Lab.TrainingSecondsLeft, slow);
+            Assert.AreEqual(Money.FromEuros(500) - AiCatalog.DataPrice(1, AiData.Expert), _alice.Wallet.Balance);
         }
 
         [Test]
@@ -166,40 +160,56 @@ namespace AIIndustry.Tests
                 Assert.AreEqual(level, _alice.Progress.Level, experience.ToString());
             }
             Start(null);
-            ToggleComputer();
-            for (int i = 0; i < 3; i++) Finish(Small("IA " + i));
+            CreateRunning();
+            for (int i = 0; i < 2; i++) NextVersion();
             Assert.AreEqual(2, _alice.Progress.Level);
         }
 
         [Test]
-        public void Lentrainement_et_les_IA_survivent_a_la_sauvegarde()
+        public void Lentrainement_et_lIA_survivent_a_la_sauvegarde()
         {
-            ToggleComputer();
-            Finish(Small("Pixel", data: AiData.Selected));
-            Ok(new PublishModelCommand("Pixel", true));
-            Ok(Small("Nova", AiKind.Voice));
+            CreateRunning();
+            NextVersion();
+            Ok(new TrainVersionCommand(AiData.Selected));
             _session.Advance(45);
-            PlayerSave save = _alice.CreateSave();
-            long experience = _alice.Progress.Experience;
-            Start(save);
-            Assert.AreEqual("Nova", _alice.Lab.Training.Name);
-            Assert.AreEqual(0.25, _alice.Lab.TrainingProgress, 0.001);
-            Assert.IsTrue(_alice.Lab.Models.Single().IsPublished);
-            Assert.AreEqual(experience, _alice.Progress.Experience);
+            double progress = _alice.Lab.TrainingProgress;
+            Start(_alice.CreateSave());
+            Assert.AreEqual("Pixel", _alice.Lab.Model.Name);
+            Assert.AreEqual(1, _alice.Lab.Model.Version);
+            Assert.IsTrue(_alice.Lab.IsTraining);
+            Assert.AreEqual(AiData.Selected, _alice.Lab.Data);
+            Assert.AreEqual(progress, _alice.Lab.TrainingProgress, 0.001);
+            _session.Advance(300);
+            Start(_alice.CreateSave());
+            Assert.IsTrue(_alice.Lab.IsReadyToTest);
         }
 
         [Test]
-        public void Une_sauvegarde_trafiquee_ne_cree_pas_dIA_parfaite()
+        public void Les_anciennes_parties_gardent_leur_meilleure_IA()
         {
-            var save = new PlayerSave { moneyCents = 100, experience = -50 };
-            save.lab.models.Add(new ModelSave { name = "Triche", quality = 9999, published = true, age = -10 });
-            save.lab.models.Add(new ModelSave { name = "triche", published = true });
-            save.lab.models.Add(new ModelSave { name = "<size=500>", published = true });
-            save.lab.models.Add(new ModelSave { name = "Hors", kind = 77 });
+            var save = new PlayerSave();
+            save.lab.models.Add(new ModelSave { name = "Pixel", size = 0, earnedCents = 100 });
+            save.lab.models.Add(new ModelSave { name = "Nova", size = 2, kind = 1, earnedCents = 250 });
+            save.lab.models.Add(new ModelSave { name = "<size=500>", size = 3 });
+            save.lab.models.Add(new ModelSave { name = "Hors", size = 77 });
             save.lab.models.Add(null);
             Start(save);
-            Assert.AreEqual(AiCatalog.Quality(AiSize.Small, AiData.Public), _alice.Lab.Models.Single().Quality);
+            Assert.AreEqual("Nova", _alice.Lab.Model.Name);
+            Assert.AreEqual(9, _alice.Lab.Model.Version);
+            Assert.AreEqual(350, _alice.Lab.Model.Earned.Cents);
+        }
+
+        [Test]
+        public void Une_sauvegarde_trafiquee_reste_dans_les_limites()
+        {
+            var save = new PlayerSave { moneyCents = 100, experience = -50 };
+            save.lab = new LabSave { hasModel = true, isTraining = true, workDone = double.NaN, data = 9, model = new ModelSave { name = "Triche", version = 9999, earnedCents = -5 } };
+            Start(save);
+            Assert.AreEqual(AiCatalog.MaxVersion, _alice.Lab.Model.Version);
+            Assert.AreEqual(0, _alice.Lab.NextVersion);
+            Assert.IsFalse(_alice.Lab.IsTraining);
             Assert.AreEqual(1, _alice.Progress.Level);
+            _session.Advance(5);
         }
     }
 }

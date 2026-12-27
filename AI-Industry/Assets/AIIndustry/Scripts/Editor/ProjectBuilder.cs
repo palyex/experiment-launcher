@@ -47,11 +47,11 @@ namespace AIIndustry.Editor
             var products = new ProductBuilder(art);
             ProductModelLibrary models = products.Build(LoadOrCreate<ProductModelLibrary>("Settings/Jeu/ModelesProduits.asset"));
             var hardware = new HardwareBuilder(art, products, models);
-            var outside = new OutsideBuilder(art);
+            var outside = new OutsideBuilder(art, hardware);
 
             GameObject room = new BedroomBuilder(art, products, hardware, outside).Build().gameObject;
             PrefabUtility.SaveAsPrefabAssetAndConnect(room, Root + "/Prefabs/Espace_Chambre.prefab", InteractionMode.AutomatedAction);
-            PlayerRig player = BuildPlayerPrefab(art, playerConfig, outside);
+            PlayerRig player = BuildPlayerPrefab(art, playerConfig, models, hardware);
 
             var volume = new GameObject("Rendu_Image").AddComponent<Volume>();
             volume.sharedProfile = BuildVolumeProfile();
@@ -109,7 +109,7 @@ namespace AIIndustry.Editor
             Lightmapping.lightingSettings = null;
         }
 
-        private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config, OutsideBuilder outside)
+        private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config, ProductModelLibrary models, HardwareBuilder hardware)
         {
             var root = new GameObject("Joueur") { layer = LayerMask.NameToLayer("Ignore Raycast") };
             var controller = root.AddComponent<CharacterController>();
@@ -138,9 +138,14 @@ namespace AIIndustry.Editor
             PlayerLook look = root.AddComponent<PlayerLook>().Set("config", config).Set("head", head.transform);
             root.AddComponent<InteractionHighlighter>().Set("highlightMaterial", art.Transparent("Surbrillance", new Color(1f, 0.9f, 0.7f, 0.14f), 0f, false));
             PlayerInteractor interactor = root.AddComponent<PlayerInteractor>().Set("config", config).Set("viewPoint", head.transform);
-            HeldItemView heldItem = root.AddComponent<HeldItemView>().Set("boxes", outside.BuildCarriedBoxes(head));
+            var hands = new GameObject("Mains");
+            hands.transform.SetParent(head.transform, false);
+            hands.transform.localPosition = new Vector3(0f, -0.3f, 0.6f);
+            HeldItemView heldItem = root.AddComponent<HeldItemView>().Set("models", models).Set("carton", hardware.Carton).Set("carryPoint", hands.transform);
+            PlacementController placement = root.AddComponent<PlacementController>().Set("config", config).Set("viewPoint", head.transform).Set("models", models).Set("carton", hardware.Carton)
+                .Set("free", art.Transparent("Pose_Libre", new Color(0.36f, 0.94f, 0.62f, 0.34f), 0f, false)).Set("blocked", art.Transparent("Pose_Bloquee", new Color(1f, 0.36f, 0.28f, 0.34f), 0f, false));
             root.AddComponent<PlayerRig>().Set("input", input).Set("motor", motor).Set("look", look)
-                .Set("interactor", interactor).Set("heldItem", heldItem).Set("footsteps", root.AddComponent<Footsteps>()).Set("viewCamera", camera).Set("audioListener", listener);
+                .Set("interactor", interactor).Set("heldItem", heldItem).Set("placement", placement).Set("footsteps", root.AddComponent<Footsteps>()).Set("viewCamera", camera).Set("audioListener", listener);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/Joueur.prefab");
             Object.DestroyImmediate(root);

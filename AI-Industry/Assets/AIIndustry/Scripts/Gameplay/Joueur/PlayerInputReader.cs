@@ -22,6 +22,10 @@ namespace AIIndustry.Gameplay
         private InputAction _jump;
         private InputAction _sprint;
         private InputAction _interact;
+        private InputAction _secondary;
+        private InputAction _turn;
+        private InputAction _wheel;
+        private InputAction _tablet;
         private InputAction _pause;
         private InputAction _debug;
 
@@ -34,11 +38,21 @@ namespace AIIndustry.Gameplay
         public bool JumpPressed => _jump.WasPressedThisFrame();
         public bool SprintHeld => _sprint.IsPressed();
         public bool InteractPressed => _interact.WasPressedThisFrame();
+        public bool SecondaryPressed => _secondary.WasPressedThisFrame();
+        public bool TurnPressed => _turn.WasPressedThisFrame();
+
+        /// <summary>Sens de la molette pendant cette image : -1, 0 ou 1.</summary>
+        public int WheelSteps => System.Math.Sign(_wheel.ReadValue<float>());
+        public bool TabletPressed => _tablet.WasPressedThisFrame();
         public bool PausePressed => _pause.WasPressedThisFrame();
         public bool DebugPressed => _debug.WasPressedThisFrame();
 
         /// <summary>Nom de la touche tel qu'il est imprimé sur le clavier du joueur.</summary>
         public string InteractKeyName => _interact.GetBindingDisplayString(0);
+
+        public string SecondaryKeyName => _secondary.GetBindingDisplayString(0);
+        public string TurnKeyName => _turn.GetBindingDisplayString(0);
+        public string TabletKeyName => _tablet.GetBindingDisplayString(0);
 
         /// <summary>« ZQSD » sur un clavier français, « WASD » sur un clavier américain.</summary>
         public string MoveKeyNames
@@ -73,6 +87,10 @@ namespace AIIndustry.Gameplay
             _jump = _gameplay.FindAction("Sauter", true);
             _sprint = _gameplay.FindAction("Courir", true);
             _interact = _gameplay.FindAction("Interagir", true);
+            _secondary = _gameplay.FindAction("Seconde", true);
+            _turn = _gameplay.FindAction("Tourner", true);
+            _wheel = _gameplay.FindAction("Molette", true);
+            _tablet = _gameplay.FindAction("Tablette", true);
             _pause = _system.FindAction("Pause", true);
             _debug = _system.FindAction("Test", true);
         }

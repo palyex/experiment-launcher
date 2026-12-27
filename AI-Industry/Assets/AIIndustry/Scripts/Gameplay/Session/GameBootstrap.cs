@@ -65,7 +65,7 @@ namespace AIIndustry.Gameplay
             var localPlayer = new PlayerId(0);
             var store = new SaveStore(SaveDirectory ?? Application.persistentDataPath);
             _session = new GameSession(allowDebugCommands: TestToolsEnabled);
-            PlayerProfile profile = _session.AddPlayer(localPlayer, config.StartingMoney, space.CreateDeviceDefinitions(), store.Load());
+            PlayerProfile profile = _session.AddPlayer(localPlayer, config.StartingMoney, space.CreateDeviceDefinitions(), store.Load(), space.CreateLayout());
 
             var gateway = new LocalGameGateway(_session, localPlayer);
             var notifications = new NotificationChannel();
@@ -78,7 +78,7 @@ namespace AIIndustry.Gameplay
             SoundPlayer soundPlayer = sounds.GetComponent<SoundPlayer>();
             PlayerRig player = Instantiate(playerPrefab);
             player.name = "Joueur local";
-            player.InitializeLocal(gateway, preferences, space.SpawnPoint, soundPlayer);
+            player.InitializeLocal(gateway, preferences, space, soundPlayer);
 
             Game = new LocalGame(gateway, player, space, preferences, notifications, screens, soundPlayer);
             sounds.Initialize(Game);

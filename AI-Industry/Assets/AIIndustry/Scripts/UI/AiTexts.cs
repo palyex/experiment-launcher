@@ -38,14 +38,15 @@ namespace AIIndustry.UI
             }
         }
 
-        public static string Name(AiSize size)
+        /// <summary>Ce qu'on demande à l'IA pendant son test.</summary>
+        public static string[] Questions(AiKind kind)
         {
-            switch (size)
+            switch (kind)
             {
-                case AiSize.Small: return "Petite";
-                case AiSize.Medium: return "Moyenne";
-                case AiSize.Large: return "Grande";
-                default: return "Géante";
+                case AiKind.Text: return new[] { "Résumer un article de journal", "Écrire un mail de réclamation poli", "Expliquer la photosynthèse à un enfant", "Corriger une dictée", "Trouver l'erreur dans un raisonnement", "Raconter une histoire en cent mots" };
+                case AiKind.Image: return new[] { "Dessiner un chat sur un skateboard", "Compter les doigts d'une main", "Écrire un mot lisible sur une pancarte", "Peindre un coucher de soleil", "Garder le même visage sur deux images", "Imaginer une affiche de concert" };
+                case AiKind.Code: return new[] { "Trier une liste de prénoms", "Réparer un programme qui plante", "Écrire une page web simple", "Expliquer un code de cent lignes", "Accélérer un calcul trop lent", "Traduire un programme dans un autre langage" };
+                default: return new[] { "Lire un texte sans hésiter", "Comprendre un accent du Sud", "Reconnaître une voix au téléphone", "Transcrire une réunion bruyante", "Chanter juste", "Répondre du tac au tac" };
             }
         }
 

@@ -23,6 +23,8 @@ namespace AIIndustry.UI
         private Label _deliveryText;
         private VisualElement _deliveryGauge;
         private Action _show;
+        private Label _shortage;
+        private Button _order;
         private bool _isOrdering;
         private string _state;
 
@@ -57,7 +59,7 @@ namespace AIIndustry.UI
             ScrollView aisles = columns.Scroll("boutique__rayons");
             Aisle(aisles, "accueil", "house", "Accueil", ShowHome);
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
-                Aisle(aisles, category.ToString(), AssemblyView.CategoryIcon(category), HardwareTexts.Name(category), () => ShowAisle(category));
+                Aisle(aisles, category.ToString(), ComputerSheetView.CategoryIcon(category), HardwareTexts.Name(category), () => ShowAisle(category));
 
             _page = columns.Scroll("boutique__page").Named("boutique-page");
 
@@ -83,13 +85,19 @@ namespace AIIndustry.UI
             if (_isOrdering && Profile.Hardware.Items.Any(item => item.Place == ItemPlace.InTransit)) _cart.Clear();
             ShowCart();
 
-            // La page n'est refaite que si le matériel ou le niveau change : l'argent bouge toutes les dix secondes.
+            // La page n'est refaite que si le matériel ou le niveau change : une page refaite pendant un clic le perdrait.
             string state = Profile.Progress.Level + "/" + string.Join(",", Profile.Hardware.Items.Select(item => item.Product.Id + item.Place));
             if (state == _state) return;
             _state = state;
             Vector2 scroll = _page.scrollOffset;
             _show();
             _page.schedule.Execute(() => _page.scrollOffset = scroll);
+        }
+
+        public override void RefreshMoney()
+        {
+            _balance.text = Profile.Wallet.Balance.ToString();
+            if (_cart.Count > 0) ShowPayment();
         }
 
         public override void Tick()
@@ -223,12 +231,13 @@ namespace AIIndustry.UI
             VisualElement verdict = texts.Box("produit__verdict");
             verdict.EnableInClassList("produit__verdict--alerte", locked != null || conflict != null);
             verdict.Icon(locked != null ? "lock" : conflict != null ? "triangle-alert" : "check", "produit__verdict-ico");
-            verdict.Text(locked != null ? $"{locked} demandé" : conflict ?? "Compatible avec votre établi", "produit__verdict-texte").Named("produit-verdict");
+            verdict.Text(locked != null ? $"{locked} demandé" : conflict ?? "Compatible avec votre PC", "produit__verdict-texte").Named("produit-verdict");
             if (locked == null) texts.IconButton("shopping-cart", "Ajouter au panier", "bouton bouton--boutique bouton--grand", () => Add(product)).Named("produit-ajouter");
         }
 
         private static IEnumerable<(string, string)> Details(ProductDefinition product)
         {
+            if (ComputerBuild.IsCord(product.Category)) yield return ("Longueur", $"{product.LengthMm / 1000}\u00A0m");
             if (product.Compute > 0) yield return ("Puissance de calcul", HardwareTexts.Compute(product.Compute));
             if (product.Socket != null) yield return ("Support", product.Socket);
             if (product.MemoryType != null) yield return ("Mémoire", product.MemoryType);
@@ -261,7 +270,7 @@ namespace AIIndustry.UI
             }
         }
 
-        /// <summary>Prévient avant l'achat si la pièce ne va pas avec ce qui est déjà monté sur l'établi.</summary>
+        /// <summary>Prévient avant l'achat si la pièce ne va pas avec ce qui est déjà monté.</summary>
         private string ConflictText(ProductDefinition product)
         {
             RejectionReason reason = Profile.Hardware.Computer.CheckFit(product);
@@ -272,8 +281,9 @@ namespace AIIndustry.UI
 
         private void AddKit(ProductKit kit)
         {
-            _cart.Clear();
-            _cart.AddRange(kit.Products);
+            // Les câbles déjà choisis restent : un kit n'en contient pas.
+            _cart.RemoveAll(product => !ComputerBuild.IsCord(product.Category));
+            _cart.InsertRange(0, kit.Products);
             ShowCart();
         }
 
@@ -309,14 +319,42 @@ namespace AIIndustry.UI
                     ShowCart();
                 });
             }
-            Money total = _cart.Aggregate(Money.Zero, (sum, product) => sum + product.Price);
-            bool canPay = total <= Profile.Wallet.Balance;
+            ProductDefinition[] cords = MissingCords();
+            if (cords.Length > 0)
+            {
+                VisualElement tip = _cartFooter.Box("panier__conseil").Named("panier-cables");
+                tip.Text(cords.Length == 2 ? "Pour brancher ce PC, il faut aussi un câble d'alimentation et un câble internet."
+                    : $"Pour brancher ce PC, il faut aussi {HardwareTexts.WithArticle(cords[0].Category).Replace("le ", "un ")}.", "panier__conseil-texte");
+                tip.IconButton("plus", $"Ajouter, {cords.Aggregate(Money.Zero, (sum, product) => sum + product.Price)}", "bouton bouton--clair", () =>
+                {
+                    foreach (ProductDefinition cord in cords) Add(cord);
+                }).Named("panier-ajouter-cables");
+            }
             VisualElement line = _cartFooter.Box("panier__total");
             line.Text("Total", "panier__total-titre");
-            line.Text(total.ToString(), "panier__total-valeur").Named("panier-total");
-            if (!canPay) _cartFooter.Text($"Il vous manque {total - Profile.Wallet.Balance}.", "panier__manque");
-            Button order = _cartFooter.IconButton("truck", "Commander", "bouton bouton--boutique bouton--grand", Order).Named("panier-commander");
-            order.SetEnabled(canPay);
+            line.Text(Total.ToString(), "panier__total-valeur").Named("panier-total");
+            _shortage = _cartFooter.Text("", "panier__manque");
+            _order = _cartFooter.IconButton("truck", "Commander", "bouton bouton--boutique bouton--grand", Order).Named("panier-commander");
+            ShowPayment();
+        }
+
+        private Money Total => _cart.Aggregate(Money.Zero, (sum, product) => sum + product.Price);
+
+        private void ShowPayment()
+        {
+            bool canPay = Total <= Profile.Wallet.Balance;
+            _shortage.text = canPay ? "" : $"Il vous manque {Total - Profile.Wallet.Balance}.";
+            _shortage.Show(!canPay);
+            _order.SetEnabled(canPay);
+        }
+
+        /// <summary>Le panier contient un boîtier : on rappelle les câbles que le joueur n'a ni commandés ni déjà chez lui.</summary>
+        private ProductDefinition[] MissingCords()
+        {
+            if (_cart.All(product => product.Category != ComponentCategory.Case)) return Array.Empty<ProductDefinition>();
+            return new[] { ComponentCategory.PowerCord, ComponentCategory.NetworkCable }
+                .Where(category => _cart.All(product => product.Category != category) && Profile.Hardware.Items.All(item => item.Product.Category != category))
+                .Select(category => ProductCatalog.All.Where(product => product.Category == category).OrderBy(product => product.Price.Cents).Skip(1).First()).ToArray(); // la longueur du milieu convient presque partout
         }
 
         private void Order()

@@ -68,11 +68,11 @@ namespace AIIndustry.UI
             {
                 case "aide":
                     Write("etat                  résumé de la partie\n" +
-                          "pc                    pièces montées sur l'établi\n" +
-                          "ia                    vos IA et leurs revenus\n" +
-                          "entrainer NOM [texte|image|code|voix] [petite|moyenne|grande|geante] [publiques|triees|expertes]\n" +
-                          "publier NOM           met une IA en ligne\n" +
-                          "retirer NOM           la retire\n" +
+                          "pc                    pièces montées dans votre PC\n" +
+                          "ia                    votre IA, ses versions et ses gains\n" +
+                          "creer NOM [texte|image|code|voix]\n" +
+                          "entrainer [publiques|triees|expertes]   lance la version suivante\n" +
+                          "tester                fait passer le test à la version prête\n" +
                           "energie               courant, facture et températures\n" +
                           "colis                 suit vos livraisons\n" +
                           "ouvrir APPLICATION    boutique, atelier, energie, moniteur, banque, guide, reglages\n" +
@@ -80,12 +80,12 @@ namespace AIIndustry.UI
                     break;
                 case "etat": WriteStatus(); break;
                 case "pc": WriteComputer(); break;
-                case "ia": WriteModels(); break;
+                case "ia": WriteModel(); break;
                 case "energie": WriteEnergy(); break;
                 case "colis": WriteParcels(); break;
                 case "entrainer": Train(words); break;
-                case "publier": Publish(text, words, true); break;
-                case "retirer": Publish(text, words, false); break;
+                case "creer": Create(words); break;
+                case "tester": Send(new TestVersionCommand(), Profile.Lab.IsReadyToTest ? RejectionReason.None : RejectionReason.NothingToTest, () => $"{Profile.Lab.Model.Name} passe en version {Profile.Lab.Model.Version}."); break;
                 case "ouvrir":
                     if (words.Length > 1) Context.OpenApp(Plain(words[1]));
                     else Write("Précisez une application, par exemple : ouvrir boutique", "terminal__erreur");
@@ -98,8 +98,8 @@ namespace AIIndustry.UI
         private void WriteStatus()
         {
             Write($"argent      {Profile.Wallet.Balance}\nrevenus     {Profile.Lab.IncomePerMinute} par min\nniveau      {Profile.Progress.Level}\npuissance   {HardwareTexts.Compute(Profile.Compute)}\nmémoire IA  {Profile.AiMemory} Go");
-            if (Profile.Lab.Training != null)
-                Write($"{Profile.Lab.Training.Name} {Bar(Profile.Lab.TrainingProgress)} {Math.Floor(Profile.Lab.TrainingProgress * 100)} %, encore {Ui.Duration(Profile.Lab.TrainingSecondsLeft)}", "terminal__succes");
+            if (Profile.Lab.IsTraining)
+                Write($"version {Profile.Lab.NextVersion} {Bar(Profile.Lab.TrainingProgress)} {Math.Floor(Profile.Lab.TrainingProgress * 100)} %, encore {Ui.Duration(Profile.Lab.TrainingSecondsLeft)}", "terminal__succes");
         }
 
         private void WriteComputer()
@@ -110,11 +110,11 @@ namespace AIIndustry.UI
             Write(computer.IsRunning ? "En marche." : computer.FindFaults().Count == 0 ? "Prêt à démarrer." : RejectionTexts.For(computer.FindFaults()[0]), computer.IsRunning ? "terminal__succes" : "terminal__erreur");
         }
 
-        private void WriteModels()
+        private void WriteModel()
         {
-            if (Profile.Lab.Models.Count == 0) Write("Aucune IA. Essayez : entrainer Pixel");
-            foreach (IReadOnlyAiModel model in Profile.Lab.Models)
-                Write($"{model.Name,-26}{AiTexts.Name(model.Kind),-8}{model.Quality,3}/100  {(model.IsPublished ? "en ligne, " + model.IncomePerMinute + " par min" : "hors ligne")}");
+            IReadOnlyAiModel model = Profile.Lab.Model;
+            if (model == null) Write("Aucune IA. Essayez : creer Pixel texte");
+            else Write($"nom         {model.Name}\ndomaine     {AiTexts.Name(model.Kind)}\nversion     {model.Version}\nscore       {(model.Version > 0 ? model.Quality.ToString() : "-")}\ngagné       {model.Earned}\nrevenus     {Profile.Lab.IncomePerMinute} par min");
         }
 
         private void WriteEnergy()
@@ -133,35 +133,34 @@ namespace AIIndustry.UI
                 Write($"{item.Product.Name,-26}{(item.Place == ItemPlace.Parcel ? "sur le parking" : $"en route, {Math.Ceiling(item.SecondsLeft)} s")}");
         }
 
-        private void Train(string[] words)
+        private void Create(string[] words)
         {
-            if (words.Length < 2)
+            var kind = AiKind.Text;
+            if (words.Length < 2 || words.Length > 2 && !Match(words[2], ref kind, AiTexts.Name))
             {
-                Write("Donnez un nom, par exemple : entrainer Pixel texte petite publiques", "terminal__erreur");
+                Write("Donnez un nom et un domaine, par exemple : creer Pixel texte", "terminal__erreur");
                 return;
             }
-            var kind = AiKind.Text;
-            var size = AiSize.Small;
-            var data = AiData.Public;
-            foreach (string word in words.Skip(2))
-                if (!Match(word, ref kind, AiTexts.Name) && !Match(word, ref size, AiTexts.Name) && !Match(word, ref data, AiTexts.Name))
-                {
-                    Write($"Je ne connais pas « {word} ». Tapez « aide ».", "terminal__erreur");
-                    return;
-                }
-            RejectionReason reason = Profile.Lab.CanTrain(words[1], kind, size, data).Reason;
-            Context.Send(new TrainModelCommand(words[1], kind, size, data));
-            if (reason == RejectionReason.None) Write($"Entraînement de {words[1]} lancé.", "terminal__succes");
-            else Write(RejectionTexts.For(reason), "terminal__erreur");
+            RejectionReason reason = Profile.Lab.Model != null ? RejectionReason.AlreadyOwned : AiLab.IsValidName(words[1]) ? RejectionReason.None : RejectionReason.InvalidName;
+            Send(new CreateModelCommand(words[1], kind), reason, () => $"{words[1]} est née.");
         }
 
-        private void Publish(string text, string[] words, bool publish)
+        private void Train(string[] words)
         {
-            string name = text.Trim().Substring(words[0].Length).Trim(); // un nom peut contenir des espaces
-            IReadOnlyAiModel model = Profile.Lab.Models.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase));
-            Context.Send(new PublishModelCommand(name, publish));
-            if (model != null && model.IsPublished == publish) Write(publish ? $"{model.Name} est en ligne." : $"{model.Name} est hors ligne.", "terminal__succes");
-            else Write(RejectionTexts.For(RejectionReason.UnknownModel), "terminal__erreur");
+            var data = AiData.Public;
+            if (words.Length > 1 && !Match(words[1], ref data, AiTexts.Name))
+            {
+                Write($"Je ne connais pas « {words[1]} ». Tapez « aide ».", "terminal__erreur");
+                return;
+            }
+            Send(new TrainVersionCommand(data), Profile.Lab.CanTrain(data).Reason, () => $"Entraînement de la version {Profile.Lab.NextVersion} lancé.");
+        }
+
+        private void Send(IGameCommand command, RejectionReason reason, Func<string> success)
+        {
+            Context.Send(command);
+            if (reason == RejectionReason.None) Write(success(), "terminal__succes");
+            else Write(RejectionTexts.For(reason), "terminal__erreur");
         }
 
         private static bool Match<T>(string word, ref T value, Func<T, string> nameOf) where T : Enum

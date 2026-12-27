@@ -10,13 +10,11 @@ using static AIIndustry.Editor.MeshFactory;
 namespace AIIndustry.Editor
 {
     /// <summary>
-    /// Construit l'établi. Repère d'une machine : X de l'arrière vers la façade, Y vers le haut, côté ouvert vers -Z ;
-    /// origine en bas à l'arrière. Sur l'établi elle est couchée, côté ouvert vers le plafond.
+    /// Construit tout ce qui sert au montage : le PC que le joueur pose où il veut, les cartons, les prises et la box.
+    /// Repère d'une machine : X de l'arrière vers la façade, Y vers le haut, côté ouvert vers -Z ; origine en bas à l'arrière.
     /// </summary>
     internal sealed class HardwareBuilder : SceneBuilder
     {
-        private const float CaseBack = 0.1f, BenchTop = 0.8f;
-
         /// <summary>Pièce qui porte chaque catégorie. Dans l'ordre : une pièce qui en porte d'autres vient avant elles.</summary>
         private static readonly (ComponentCategory Part, ComponentCategory? Support)[] Mounts =
         {
@@ -32,79 +30,160 @@ namespace AIIndustry.Editor
 
         private readonly ProductBuilder _products;
         private readonly ProductModelLibrary _models;
-        private readonly Material _steel, _orange;
+        private readonly Material _steel, _hologram, _reachable, _tooFar;
+
+        /// <summary>Prefab du carton de livraison.</summary>
+        public CartonView Carton { get; }
 
         public HardwareBuilder(ArtLibrary art, ProductBuilder products, ProductModelLibrary models) : base(art)
         {
             _products = products;
             _models = models;
             _steel = products.Material("Acier");
-            _orange = products.Material("Corail");
+            _hologram = art.Transparent("Apercu_Piece", new Color(0.45f, 0.72f, 1f, 0.3f), 0f, false);
+            _reachable = art.Emissive("Prise_A_Portee", new Color32(84, 236, 150, 255), 2.4f);
+            _tooFar = art.Emissive("Prise_Trop_Loin", new Color32(255, 78, 58, 255), 2.4f);
+            Carton = BuildCarton();
         }
 
-        public void BuildWorkbench(GameObject bench)
+        // ---------- PC du joueur ----------
+
+        public void BuildMachine(GameObject machine)
         {
-            const float width = 1.2f, depth = 0.52f;
-            Box(bench, "Plateau", new Vector3(width, 0.036f, depth), new Vector3(0f, BenchTop - 0.018f, 0f), _darkWood, 0.005f, true);
-            var legs = new List<Block>
-            {
-                new Block(new Vector3(width - 0.1f, 0.03f, 0.03f), new Vector3(0f, 0.2f, depth / 2f - 0.05f)),
-                new Block(new Vector3(width - 0.1f, 0.05f, 0.02f), new Vector3(0f, 0.74f, -depth / 2f + 0.04f))
-            };
-            foreach (float x in new[] { -width / 2f + 0.05f, width / 2f - 0.05f })
-                foreach (float z in new[] { -depth / 2f + 0.05f, depth / 2f - 0.05f })
-                    legs.Add(new Block(new Vector3(0.045f, BenchTop - 0.036f, 0.045f), new Vector3(x, (BenchTop - 0.036f) / 2f, z)));
-            Collider(Part(bench, "Pietement", Blocks("Etabli_Pietement", 0.004f, legs.ToArray()), Vector3.zero, _metal), new Vector3(width - 0.04f, 0.76f, depth - 0.04f), new Vector3(0f, 0.38f, 0f));
-            GameObject mat = Box(bench, "Tapis_Travail", new Vector3(0.7f, 0.003f, 0.49f), new Vector3(-0.23f, BenchTop + 0.0015f, 0f), _art.Lit("Tapis_Travail", new Color32(44, 70, 84, 255), 0.15f), 0.001f);
-
-            GameObject driver = Group(bench, "Tournevis", new Vector3(0.18f, BenchTop + 0.012f, -0.16f), 24f);
-            Part(driver, "Manche", Lathe("Tournevis_Manche", 16, new Vector2(0f, 0.09f), new Vector2(0.008f, 0.09f), new Vector2(0.012f, 0.07f), new Vector2(0.01f, 0.02f), new Vector2(0.012f, 0f), new Vector2(0f, 0f)), Vector3.zero, _orange).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            Part(driver, "Tige", Cable("Tournevis_Tige", 0.0028f, new Vector3(0f, 0f, 0.09f), new Vector3(0f, 0f, 0.19f)), Vector3.zero, _steel);
-
-            Renderer screen = BuildMonitor(bench, out Material off, out Light glow);
-
-            // Machine couchée : son dos repose sur le tapis.
-            GameObject machine = Group(bench, "Machine", new Vector3(-0.55f, BenchTop + 0.004f + CaseBack, -0.225f));
-            machine.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            GameObject screw = BuildScrew(machine);
+            GameObject place = Group(machine, "Place"), chassis = Group(place, "Chassis");
+            GameObject screw = BuildScrew(chassis);
             var slots = new Dictionary<ComponentCategory, PartSlot>();
             foreach ((ComponentCategory part, ComponentCategory? support) in Mounts)
             {
-                PartSlot slot = Group(machine, "Place_" + part).AddComponent<PartSlot>().Set("models", _models).Set("category", part).Set("screw", screw);
+                PartSlot slot = Group(chassis, "Place_" + part).AddComponent<PartSlot>().Set("models", _models).Set("category", part).Set("screw", screw).Set("hologram", _hologram);
                 if (support != null) slot.Set("support", slots[support.Value]);
                 slots.Add(part, slot);
             }
 
             PowerCable[] cables =
             {
-                PowerCable(machine, "Cable_Carte_Mere", 12, Vector3.up, new Vector3(0.012f, 0.054f, 0.014f)),
-                PowerCable(machine, "Cable_Processeur", 4, Vector3.right, new Vector3(0.02f, 0.011f, 0.014f)),
-                PowerCable(machine, "Cable_Carte_Graphique", 8, Vector3.right, new Vector3(0.038f, 0.011f, 0.014f))
+                PowerCable(chassis, "Cable_Carte_Mere", 12, Vector3.up, new Vector3(0.012f, 0.054f, 0.014f)),
+                PowerCable(chassis, "Cable_Processeur", 4, Vector3.right, new Vector3(0.02f, 0.011f, 0.014f)),
+                PowerCable(chassis, "Cable_Carte_Graphique", 8, Vector3.right, new Vector3(0.038f, 0.011f, 0.014f))
             };
 
-            WorkbenchView view = bench.AddComponent<WorkbenchView>().Set("displayName", "l'établi")
-                .Set("highlightRenderers", new Object[] { mat.GetComponent<Renderer>() })
-                .Set("slots", slots.Values.ToArray()).Set("cables", cables).Set("assemblyCamera", BuildCamera(bench))
-                .Set("screen", screen).Set("screenOff", off).Set("screenGlow", glow)
-                .Set("fan", Loop(machine, "Souffle", "BoucleVentilateur", 0.3f, 2.5f, 0.5f, 0.6f, 9f))
-                .Set("screenOn", _art.Emissive("Ecran_Allume", Color.white, 1.15f, "Ecran"));
+            MachineView view = machine.AddComponent<MachineView>().Set("displayName", "votre PC")
+                .Set("place", place.transform).Set("chassis", chassis.transform)
+                .Set("slots", slots.Values.ToArray()).Set("cables", cables).Set("assemblyCamera", BuildCamera(place))
+                .Set("powerCord", WallCord(machine, "Cordon_Secteur", "fiche-appareil", "fiche-secteur", 0.0038f)).Set("powerSleeve", _products.Material("CableNoir"))
+                .Set("networkCord", WallCord(machine, "Cordon_Internet", "fiche-reseau", "fiche-reseau", 0.0029f)).Set("networkSleeve", _products.Material("CableBleu"))
+                .Set("fan", Loop(chassis, "Souffle", "BoucleVentilateur", 0.11f, 2.5f, 0.5f, 0.5f, 5f));
             SetSleeves(view, ("", "Noir"), ("cables-blancs", "Blanc"), ("cables-corail", "Corail"), ("cables-bleus", "Bleu"), ("cables-or", "Or"));
         }
 
-        private Renderer BuildMonitor(GameObject bench, out Material off, out Light glow)
+        /// <summary>Câble entre le PC et le mur, avec une vraie fiche à chaque bout.</summary>
+        private PowerCable WallCord(GameObject machine, string name, string start, string end, float radius)
         {
-            GameObject monitor = Group(bench, "Ecran_Controle", new Vector3(0.4f, BenchTop, 0.1f), 24f);
-            Part(monitor, "Coque", Blocks("Controle_Coque", 0.005f,
-                new Block(new Vector3(0.2f, 0.01f, 0.13f), new Vector3(0f, 0.005f, 0.02f)),
-                new Block(new Vector3(0.04f, 0.12f, 0.02f), new Vector3(0f, 0.06f, 0.04f)),
-                new Block(new Vector3(0.36f, 0.225f, 0.024f), new Vector3(0f, 0.2f, 0.016f))), Vector3.zero, _black);
-            Collider(monitor, new Vector3(0.36f, 0.31f, 0.04f), new Vector3(0f, 0.155f, 0.02f));
-            off = _art.Lit("Ecran_Eteint", new Color32(12, 13, 16, 255), 0.82f);
-            Renderer screen = Part(monitor, "Dalle", Picture("Controle_Dalle", 0.336f, 0.189f), new Vector3(0f, 0.202f, 0.0034f), off).GetComponent<Renderer>();
-            glow = PointLight(monitor, "Lueur", new Vector3(0f, 0.2f, -0.18f), new Color(0.8f, 0.86f, 1f), 0.03f, 1f, false);
-            monitor.AddComponent<ComputerScreenView>().Set("displayName", "Écran du PC");
-            return screen;
+            PowerCable cable = PowerCable(machine, name, 1, Vector3.up, Vector3.one * 0.01f);
+            return cable.Set("strandRadius", radius).Set("startPlug", _products.Place(start, cable.gameObject).transform).Set("endPlug", _products.Place(end, cable.gameObject).transform);
         }
+
+        // ---------- Prises ----------
+
+        /// <summary>Rend une prise murale utilisable : la plaque est au point (0, 0, 0) et regarde vers -Z.</summary>
+        public void MakeSocket(GameObject socket, string id)
+        {
+            GameObject plug = Group(socket, "Point_Fiche", new Vector3(0f, 0f, -0.0105f));
+            Collider(socket, new Vector3(0.16f, 0.16f, 0.05f), new Vector3(0f, 0f, -0.02f));
+            Marker(socket, id, SocketKind.Power, plug.transform, new Vector3(0f, 0f, -0.011f), 0.062f);
+        }
+
+        /// <summary>Box internet fixée au mur. Son port est dessous, là où arrive le câble bleu.</summary>
+        public void BuildInternetBox(GameObject box)
+        {
+            Part(box, "Coque", Soft("Box_Coque", new Vector3(0.23f, 0.17f, 0.04f), 0.018f), new Vector3(0f, 0f, -0.024f), _products.Material("Blanc"));
+            Part(box, "Bandeau", Blocks("Box_Bandeau", 0.001f, new Block(new Vector3(0.19f, 0.003f, 0.002f), new Vector3(0f, -0.045f, -0.0445f))), Vector3.zero, _products.Material("Gris"));
+            Material on = _art.Emissive("Box_Voyant", new Color32(110, 190, 255, 255), 2.6f);
+            for (int i = 0; i < 4; i++) Box(box, "Voyant_" + (i + 1), new Vector3(0.008f, 0.003f, 0.002f), new Vector3(-0.082f + i * 0.018f, -0.058f, -0.0445f), on, 0f);
+            Part(box, "Port", Blocks("Box_Port", 0.001f, new Block(new Vector3(0.02f, 0.006f, 0.016f), new Vector3(0.05f, -0.085f, -0.024f))), Vector3.zero, _black);
+            CablePart(box, "Fibre", 0.0022f, _white, new Vector3(-0.07f, -0.08f, -0.012f), new Vector3(-0.07f, -0.2f, -0.006f), new Vector3(-0.07f, -0.54f, -0.006f), new Vector3(0.1f, -0.555f, -0.016f), new Vector3(0.55f, -0.555f, -0.016f));
+            GameObject plug = Group(box, "Point_Fiche", new Vector3(0.05f, -0.0885f, -0.024f));
+            plug.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            Collider(box, new Vector3(0.26f, 0.24f, 0.06f), new Vector3(0f, -0.02f, -0.024f));
+            Marker(box, "box-internet", SocketKind.Network, plug.transform, new Vector3(0.05f, -0.092f, -0.024f), 0.024f).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+        }
+
+        /// <summary>Anneau lumineux qui apparaît quand le joueur tient le bon câble.</summary>
+        private GameObject Marker(GameObject socket, string id, SocketKind kind, Transform plug, Vector3 position, float radius)
+        {
+            GameObject marker = Group(socket, "Repere", position);
+            Part(marker, "Anneau", Lathe("Repere_" + id, 48, new Vector2(radius, 0f), new Vector2(radius, 0.004f), new Vector2(radius + 0.007f, 0.004f), new Vector2(radius + 0.007f, 0f)), Vector3.zero, _reachable).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            marker.SetActive(false);
+            socket.AddComponent<SocketView>().Set("displayName", kind == SocketKind.Power ? "Prise" : "Box internet").Set("socketId", id).Set("kind", kind).Set("plugPoint", plug)
+                .Set("marker", marker.transform.GetChild(0).GetComponent<Renderer>()).Set("reachable", _reachable).Set("tooFar", _tooFar);
+            return marker;
+        }
+
+        // ---------- Cartons ----------
+
+        public void BuildRoomItems(GameObject parent)
+        {
+            var root = new GameObject("Objet_Pose");
+            RoomItemView item = root.AddComponent<RoomItemView>().Set("displayName", "Objet posé").Set("models", _models).Set("carton", PlaceCarton(root)).Set("body", root.AddComponent<BoxCollider>());
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(item.gameObject, ArtLibrary.Root + "/Prefabs/ObjetPose.prefab");
+            Object.DestroyImmediate(root);
+            parent.AddComponent<RoomItemsView>().Set("displayName", "Objets posés").Set("prefab", prefab.GetComponent<RoomItemView>());
+        }
+
+        public CartonView PlaceCarton(GameObject parent) => ((GameObject)PrefabUtility.InstantiatePrefab(Carton.gameObject, parent.transform)).GetComponent<CartonView>();
+
+        /// <summary>Carton d'un mètre de côté, mis à la bonne taille par le jeu : fermé, ouvert ou plié.</summary>
+        private CartonView BuildCarton()
+        {
+            Material card = _art.Lit("Carton", new Color32(184, 142, 98, 255), 0.08f, normalMap: "Enduit_Normales", normalScale: 0.2f, tiling: 3f);
+            Material inside = _art.Lit("Carton_Interieur", new Color32(158, 118, 78, 255), 0.05f), edge = _art.Lit("Carton_Tranche", new Color32(132, 96, 62, 255), 0.05f);
+            Material tape = _art.Lit("Ruban_Adhesif", new Color32(208, 180, 134, 255), 0.55f), band = _art.Lit("Ruban_Boutique", new Color32(232, 86, 54, 255), 0.5f);
+            var root = new GameObject("Carton");
+
+            GameObject closed = Group(root, "Ferme");
+            Box(closed, "Boite", Vector3.one, new Vector3(0f, 0.5f, 0f), card, 0.008f);
+            Part(closed, "Fente", Blocks("Carton_Fente", 0f, new Block(new Vector3(0.985f, 0.0015f, 0.008f), new Vector3(0f, 1.0002f, 0f))), Vector3.zero, edge);
+            Part(closed, "Ruban", Blocks("Carton_Ruban", 0f,
+                new Block(new Vector3(1.003f, 0.003f, 0.15f), new Vector3(0f, 1f, 0f)),
+                new Block(new Vector3(0.003f, 0.24f, 0.15f), new Vector3(0.5005f, 0.88f, 0f)), new Block(new Vector3(0.003f, 0.24f, 0.15f), new Vector3(-0.5005f, 0.88f, 0f))), Vector3.zero, tape);
+            Part(closed, "Marque", Blocks("Carton_Marque", 0f,
+                new Block(new Vector3(1.002f, 0.07f, 1.002f), new Vector3(0f, 0.13f, 0f))), Vector3.zero, band);
+
+            const float wall = 0.014f;
+            GameObject open = Group(root, "Ouvert");
+            Part(open, "Parois", Blocks("Carton_Parois", 0f,
+                new Block(new Vector3(1f, 1f, wall), new Vector3(0f, 0.5f, -0.5f + wall / 2f)), new Block(new Vector3(1f, 1f, wall), new Vector3(0f, 0.5f, 0.5f - wall / 2f)),
+                new Block(new Vector3(wall, 1f, 1f), new Vector3(-0.5f + wall / 2f, 0.5f, 0f)), new Block(new Vector3(wall, 1f, 1f), new Vector3(0.5f - wall / 2f, 0.5f, 0f))), Vector3.zero, card);
+            Part(open, "Fond", Blocks("Carton_Fond", 0f, new Block(new Vector3(0.97f, 0.02f, 0.97f), new Vector3(0f, 0.02f, 0f)),
+                new Block(new Vector3(0.972f, 0.97f, 0.002f), new Vector3(0f, 0.49f, 0.5f - wall - 0.001f)), new Block(new Vector3(0.972f, 0.97f, 0.002f), new Vector3(0f, 0.49f, -0.5f + wall + 0.001f)),
+                new Block(new Vector3(0.002f, 0.97f, 0.972f), new Vector3(0.5f - wall - 0.001f, 0.49f, 0f)), new Block(new Vector3(0.002f, 0.97f, 0.972f), new Vector3(-0.5f + wall + 0.001f, 0.49f, 0f))), Vector3.zero, inside);
+            Mesh longFlap = Blocks("Carton_Rabat_Long", 0f, new Block(new Vector3(0.99f, wall, 0.46f), new Vector3(0f, 0f, 0.23f))), shortFlap = Blocks("Carton_Rabat_Court", 0f, new Block(new Vector3(0.97f, wall, 0.3f), new Vector3(0f, 0f, 0.15f)));
+            for (int i = 0; i < 4; i++)
+            {
+                float yaw = i * 90f;
+                GameObject flap = Part(open, "Rabat_" + (i + 1), i % 2 == 0 ? longFlap : shortFlap, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0f, 0.495f) + Vector3.up * 0.995f, card);
+                flap.transform.localRotation = Quaternion.Euler(i % 2 == 0 ? 38f : 24f, yaw, 0f);
+            }
+
+            GameObject flat = Group(root, "Plie");
+            Part(flat, "Feuilles", Blocks("Carton_Feuilles", 0f,
+                new Block(new Vector3(1f, 0.36f, 1f), new Vector3(0f, 0.18f, 0f)), new Block(new Vector3(0.985f, 0.36f, 0.99f), new Vector3(0.006f, 0.64f, 0.004f)),
+                new Block(new Vector3(0.47f, 0.16f, 0.3f), new Vector3(-0.25f, 0.9f, 0.34f)), new Block(new Vector3(0.47f, 0.16f, 0.3f), new Vector3(0.25f, 0.9f, 0.34f))), Vector3.zero, card);
+            Part(flat, "Plis", Blocks("Carton_Plis", 0f,
+                new Block(new Vector3(0.96f, 0.26f, 0.97f), new Vector3(0f, 0.41f, 0f)), new Block(new Vector3(0.006f, 0.02f, 0.99f), new Vector3(0.18f, 0.815f, 0f)), new Block(new Vector3(0.98f, 0.02f, 0.008f), new Vector3(0f, 0.815f, 0.18f))), Vector3.zero, edge);
+
+            // Étiquette de la boutique avec la photo du produit
+            GameObject photo = Part(root, "Photo", Picture("Carton_Photo", 1f, 1f), Vector3.zero, _art.Transparent("Carton_Photo", Color.white, 0.2f, true));
+            Part(photo, "Etiquette", Picture("Carton_Etiquette", 1.06f, 1.06f), new Vector3(0f, 0f, 0.0007f), _products.Material("Etiquette"));
+            foreach (Renderer item in photo.GetComponentsInChildren<Renderer>()) item.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            root.AddComponent<CartonView>().Set("models", _models).Set("shapes", new Object[] { closed.transform, open.transform, flat.transform }).Set("photo", photo.GetComponent<Renderer>());
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, ArtLibrary.Root + "/Prefabs/Carton.prefab");
+            Object.DestroyImmediate(root);
+            return prefab.GetComponent<CartonView>();
+        }
+
+        // ---------- Détails du PC ----------
 
         /// <summary>Vis cruciforme, tête vers -Z. Copiée sur chaque trou de la carte mère.</summary>
         private GameObject BuildScrew(GameObject machine)
@@ -126,19 +205,19 @@ namespace AIIndustry.Editor
             return cable.AddComponent<PowerCable>().Set("strands", strands).Set("strandRadius", 0.002f).Set("spread", spread).Set("plugSize", plug);
         }
 
-        private static AssemblyCamera BuildCamera(GameObject bench)
+        /// <summary>Vue rapprochée du PC. Il est décalé vers la gauche : sa fiche occupe la droite de l'écran.</summary>
+        private static AssemblyCamera BuildCamera(GameObject place)
         {
-            // La machine est décalée en haut à gauche : l'interface occupe la droite et le bas de l'écran.
-            GameObject viewPoint = Group(bench, "Vue_Montage", new Vector3(-0.17f, 2.02f, -0.3f));
-            viewPoint.transform.localRotation = Quaternion.LookRotation(new Vector3(-0.17f, 0.9f, -0.085f) - viewPoint.transform.localPosition, Vector3.up);
-            GameObject holder = Group(bench, "Camera_Montage");
+            GameObject viewPoint = Group(place, "Vue_Rapprochee", new Vector3(0.16f, 1.12f, -0.62f));
+            viewPoint.transform.localRotation = Quaternion.LookRotation(new Vector3(0.16f, 0.12f, 0.02f) - viewPoint.transform.localPosition, Vector3.up);
+            GameObject holder = Group(place, "Camera_Fiche");
             var camera = holder.AddComponent<Camera>();
             camera.nearClipPlane = 0.04f;
             camera.farClipPlane = 60f;
             UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-            // Lampe d'atelier, allumée pendant le montage seulement.
+            // Lampe allumée seulement pendant que la fiche est ouverte.
             GameObject lampHolder = Group(holder, "Lampe");
             lampHolder.transform.localPosition = new Vector3(-0.35f, 0.25f, 0.05f);
             lampHolder.transform.localRotation = Quaternion.LookRotation(new Vector3(0.2f, -0.08f, 1f));
@@ -155,7 +234,7 @@ namespace AIIndustry.Editor
             return holder.AddComponent<AssemblyCamera>().Set("viewPoint", viewPoint.transform).Set("lamp", lamp);
         }
 
-        private void SetSleeves(WorkbenchView view, params (string Product, string Material)[] sleeves)
+        private void SetSleeves(MachineView view, params (string Product, string Material)[] sleeves)
         {
             var serialized = new SerializedObject(view);
             SerializedProperty list = serialized.FindProperty("sleeves");

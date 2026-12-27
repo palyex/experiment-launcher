@@ -45,10 +45,10 @@ namespace AIIndustry.UI
             string name = change.Item?.Product.Name;
             switch (change.Change)
             {
-                case HardwareChange.Ordered: Show((name ?? "Commande") + (name != null ? " commandé" : " passée") + ". Livraison devant la maison.", "truck", ""); break;
+                case HardwareChange.Ordered: Show(name != null ? $"{name}, commande passée. Livraison devant la maison." : "Commande passée. Livraison devant la maison.", "truck", ""); break;
                 case HardwareChange.Delivered: Show("Un livreur a déposé vos colis sur le parking.", "package", ""); break;
-                case HardwareChange.Unpacked: Show("Colis déballés. Les pièces sont prêtes à monter.", "box", ""); break;
                 case HardwareChange.Returned: Show($"{name} renvoyé et remboursé.", "rotate-ccw", ""); break;
+                case HardwareChange.BoxesThrown: Show("Cartons recyclés.", "trash-2", "notification--succes"); break;
                 case HardwareChange.Started: Show("Votre PC démarre.", "power", "notification--succes"); break;
             }
         }
@@ -58,11 +58,11 @@ namespace AIIndustry.UI
             if (change.Owner != _game.Gateway.LocalPlayer) return;
             switch (change.Change)
             {
-                case LabChange.Started: Show($"Entraînement de {change.Model.Name} lancé.", "sparkles", ""); break;
-                case LabChange.Completed: Show($"{change.Model.Name} est prête, qualité {change.Model.Quality} sur 100.", "badge-check", "notification--succes"); break;
-                case LabChange.Published: Show($"{change.Model.Name} est en ligne.", "cloud-upload", "notification--succes"); break;
-                case LabChange.Withdrawn: Show($"{change.Model.Name} n'est plus en ligne.", "cloud-off", ""); break;
-                case LabChange.Cancelled: Show($"Entraînement de {change.Model.Name} abandonné.", "x", ""); break;
+                case LabChange.Created: Show($"{change.Model.Name} est née. Entraînez sa première version.", "sparkles", "notification--succes"); break;
+                case LabChange.Started: Show($"{change.Model.Name} s'entraîne. Vous gagnez de l'argent chaque seconde.", "sparkles", ""); break;
+                case LabChange.Trained: Show($"{change.Model.Name} a fini d'apprendre. Faites-lui passer son test.", "badge-check", "notification--succes"); break;
+                case LabChange.Validated: Show($"{change.Model.Name} passe en version {change.Model.Version}.", "badge-check", "notification--succes"); break;
+                case LabChange.Cancelled: Show("Entraînement abandonné.", "x", ""); break;
             }
         }
 

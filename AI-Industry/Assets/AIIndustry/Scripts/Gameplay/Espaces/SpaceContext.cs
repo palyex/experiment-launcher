@@ -6,13 +6,14 @@ namespace AIIndustry.Gameplay
     public sealed class SpaceContext
     {
         public SpaceContext(PlayerId owner, IReadOnlyPlayerProfile profile, IGameGateway gateway,
-            NotificationChannel notifications, ScreenChannel screens)
+            NotificationChannel notifications, ScreenChannel screens, PlayerSpaceView space)
         {
             Owner = owner;
             Profile = profile;
             Gateway = gateway;
             Notifications = notifications;
             Screens = screens;
+            Space = space;
         }
 
         public PlayerId Owner { get; }
@@ -20,5 +21,6 @@ namespace AIIndustry.Gameplay
         public IGameGateway Gateway { get; }
         public NotificationChannel Notifications { get; }
         public ScreenChannel Screens { get; }
+        public PlayerSpaceView Space { get; }
     }
 }
