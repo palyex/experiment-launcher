@@ -114,44 +114,9 @@ def affiche(l=640, h=900):
     enregistrer("Affiche", cadre)
 
 
-def ecran(l=1280, h=720):
-    y, x = np.mgrid[0:h, 0:l]
-    t = np.clip((x / l + y / h) / 2, 0, 1)[..., None]
-    fond = couleur(20, 34, 52) * (1 - t) + couleur(38, 84, 104) * t
-    img = Image.fromarray((fond * 255).astype(np.uint8)).convert("RGBA")
-    calque = Image.new("RGBA", img.size)
-    d = ImageDraw.Draw(calque)
-    for r in range(180, 900, 90):
-        d.ellipse([l * 0.82 - r, h * 0.9 - r, l * 0.82 + r, h * 0.9 + r], outline=(160, 220, 226, 34), width=3)
-    img = Image.alpha_composite(img, calque)
-    d = ImageDraw.Draw(img)
-    fort = lambda t: ImageFont.truetype(str(RACINE / "UI/Polices/Manrope_700Bold.ttf"), t)
-    moyen = lambda t: ImageFont.truetype(str(RACINE / "UI/Polices/Manrope_500Medium.ttf"), t)
-    d.text((86, 210), "AI INDUSTRY", font=fort(96), fill=(243, 241, 236))
-    d.text((92, 340), "Session ouverte", font=moyen(42), fill=(200, 222, 226))
-    d.text((92, 398), "Aucun logiciel installé", font=moyen(42), fill=(150, 184, 192))
-    d.rectangle([0, h - 56, l, h], fill=(14, 22, 34))
-    d.rounded_rectangle([22, h - 44, 54, h - 12], 7, fill=(255, 196, 84))
-    img.convert("RGB").save(SORTIE / "Ecran.png", optimize=True)
-
-
-def ecran_demarrage(l=1280, h=720):
-    img = Image.new("RGB", (l, h), (14, 22, 24))
-    d = ImageDraw.Draw(img)
-    fort = lambda t: ImageFont.truetype(str(RACINE / "UI/Polices/Manrope_700Bold.ttf"), t)
-    moyen = lambda t: ImageFont.truetype(str(RACINE / "UI/Polices/Manrope_500Medium.ttf"), t)
-    d.text((90, 96), "Vérification du matériel", font=fort(58), fill=(226, 240, 230))
-    for i, piece in enumerate(("Processeur", "Refroidisseur", "Mémoire", "Stockage", "Affichage")):
-        d.text((90, 226 + i * 62), piece, font=moyen(38), fill=(150, 172, 164))
-        d.text((560, 226 + i * 62), "OK", font=fort(38), fill=(142, 214, 148))
-    d.rectangle((90, 574, 1190, 580), fill=(142, 214, 148))
-    d.text((90, 604), "Machine prête. Aucun programme installé.", font=moyen(36), fill=(226, 240, 230))
-    img.save(SORTIE / "Ecran_Demarrage.png", optimize=True)
-
-
 if __name__ == "__main__":
     SORTIE.mkdir(parents=True, exist_ok=True)
-    for f in (plancher, bois, tissu, enduit, tapis, affiche, ecran, ecran_demarrage):
+    for f in (plancher, bois, tissu, enduit, tapis, affiche):
         f()
     sol_exterieur("Bitume", (150, 150, 152), [(1.1, .10), (4, .04), (40, .04)])
     sol_exterieur("Herbe", (170, 176, 150), [(1.3, .13), (5, .07), (35, .07)])

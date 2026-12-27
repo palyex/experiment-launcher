@@ -59,11 +59,13 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Inventaire, transport | **2, fait** | Interactions, catalogue |
 | Assemblage, compatibilité | **2, fait** | Inventaire, catalogue |
 | Sauvegarde | **2, fait** | Toutes les données |
-| Électricité, factures | 3 | Assemblage, argent |
-| Température, refroidissement | 3 | Électricité |
-| Puissance de calcul | 3 | Assemblage, température |
-| Modèles, entraînement | 4 | Puissance de calcul |
-| Contrats, demande, niveau | 4 | Modèles, argent |
+| Puissance de calcul | **3, fait** | Assemblage |
+| Ordinateur utilisable et ses applications | **3, fait** | Toutes les données |
+| Modèles, entraînement, publication | **3, fait** | Puissance de calcul |
+| Niveau, matériel verrouillé | **3, fait** | Modèles, catalogue |
+| Électricité, factures | 4 | Assemblage, argent |
+| Température, refroidissement | 4 | Électricité |
+| Clients, contrats | 4 | Modèles, argent |
 | Déménagement, placement libre | 5 | Argent, niveau, sauvegarde |
 | Parties en ligne | 6 | Tous |
 
@@ -73,8 +75,8 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 |---|---|
 | **1. Base** | On se déplace dans la chambre, on utilise les objets, l'argent s'affiche et se met à jour |
 | **2. Informatique** | On achète des pièces, on les déballe et on monte un PC qui démarre, ou qui explique pourquoi il refuse. On sort dans la rue, où les colis arrivent |
-| **3. Simulation** | Trop de machines font disjoncter ; un PC mal refroidi ralentit puis s'arrête |
-| **4. IA** | On entraîne une IA, on la vend et on en vit : première boucle complète |
+| **3. Ordinateur et IA** | On s'assoit au PC, on entraîne une IA, on la publie et elle finance la suite : première boucle complète |
+| **4. Simulation** | Trop de machines font disjoncter ; un PC mal refroidi ralentit puis s'arrête ; des clients passent commande |
 | **5. Agrandissement** | On emménage dans le garage, puis dans les cinq locaux suivants, avec ses affaires |
 | **6. Multijoueur** | Des amis rejoignent avec un code et visitent les installations des autres |
 | **7. Finitions** | Musique, sons restants, animations, effets, optimisation, tests complets |

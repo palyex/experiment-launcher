@@ -193,12 +193,12 @@ namespace AIIndustry.UI
                 string locked = LockText(product), conflict = ConflictText(product);
                 card.EnableInClassList("article--verrouille", locked != null);
                 if (locked == null && conflict != null) frame.Text("Incompatible", "article__alerte");
+                if (product.Compute > 0) frame.Text(HardwareTexts.Compute(product.Compute), "article__calcul");
                 card.Text(product.Name, "article__nom");
                 card.Text(HardwareTexts.Specs(product), "article__fiche");
                 VisualElement foot = card.Box("article__pied");
                 foot.pickingMode = PickingMode.Ignore;
                 foot.Text(product.Price.ToString(), "prix");
-                if (product.Compute > 0) foot.Text(HardwareTexts.Compute(product.Compute), "article__calcul");
                 if (locked != null) Lock(foot, locked);
                 else foot.IconButton("plus", null, "rond", () => Add(product)).Named($"acheter-{product.Id}");
             }

@@ -70,7 +70,13 @@ namespace AIIndustry.Editor
 
             Material material = LoadOrCreate(name, "Universal Render Pipeline/" + (lit ? "Lit" : "Unlit"));
             material.SetColor("_BaseColor", color);
-            if (lit) material.SetFloat("_Smoothness", smoothness);
+            if (lit)
+            {
+                // Le soleil ferait un point blanc éblouissant sur une vitre ; elle garde les reflets de la pièce.
+                material.SetFloat("_Smoothness", smoothness);
+                material.SetFloat("_SpecularHighlights", 0f);
+                material.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            }
             material.SetFloat("_Surface", 1f);
             material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);

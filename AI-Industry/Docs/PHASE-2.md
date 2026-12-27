@@ -2,6 +2,8 @@
 
 ![Les colis livrés sur le parking](captures/livraison.jpg)
 
+> Ce guide décrit la version 0.2.0. La boutique, le transport et le montage ont changé : voir la [Phase 3](PHASE-3.md).
+
 Les commandes et l'installation d'Unity sont dans le [guide de la Phase 1](PHASE-1.md). Rien de nouveau à installer.
 
 ## Ce que vous pouvez vérifier

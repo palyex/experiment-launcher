@@ -148,7 +148,7 @@ namespace AIIndustry.Editor
             lamp.innerSpotAngle = 30f;
             lamp.range = 3f;
             lamp.color = new Color(1f, 0.97f, 0.92f);
-            lamp.intensity = 2.2f;
+            lamp.intensity = 1.35f;
             lamp.shadows = LightShadows.Soft;
             lamp.shadowNearPlane = 0.1f;
             holder.SetActive(false);
