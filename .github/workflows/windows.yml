@@ -29,6 +29,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p captures && npm i --no-save --prefix tests playwright@1.56 
+          node tests/demarrage.js
           node tests/e2e.js captures
       - name: Clé avec droit d'envoi
         shell: bash
@@ -36,6 +37,18 @@ jobs:
         run: node tests/cle.js accepte
       - run: npm run dist
         working-directory: app
+      - name: Premier VYRA sur un PC neuf
+        shell: pwsh
+        run: |
+          Remove-Item "$env:APPDATA\Experiment Launcher","$env:APPDATA\VYRA" -Recurse -Force -ErrorAction SilentlyContinue
+          Start-Process dist/VYRA-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'VYRA.exe' | Select-Object -First 1
+          $p = Start-Process $exe.FullName -PassThru; Start-Sleep 12; $p.Refresh()
+          Get-Content "$env:APPDATA\Experiment Launcher\demarrage.log" -ErrorAction SilentlyContinue
+          if ($p.HasExited) { throw "Fermé tout de suite sur un PC neuf, code $($p.ExitCode)" }
+          if (-not $p.MainWindowHandle) { throw 'Aucune fenêtre' }; "Fenêtre : $($p.MainWindowTitle)"
+          Stop-Process -Name VYRA -Force; Start-Sleep 2; Start-Process (Get-ChildItem $exe.DirectoryName -Filter 'Uninstall*.exe').FullName -ArgumentList '/S' -Wait; Start-Sleep 5
+          Remove-Item "$env:APPDATA\Experiment Launcher" -Recurse -Force -ErrorAction SilentlyContinue
       - name: Experiment Launcher 1.0.4 devient VYRA chez un joueur déjà installé
         shell: pwsh
         run: |
