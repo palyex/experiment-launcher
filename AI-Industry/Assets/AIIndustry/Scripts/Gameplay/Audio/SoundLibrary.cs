@@ -30,7 +30,22 @@ namespace AIIndustry.Gameplay
         /// <summary>Un carton vide que l'on plie.</summary>
         Plier,
         /// <summary>Des cartons qui tombent dans la poubelle.</summary>
-        Jeter
+        Jeter,
+
+        // Montage : un son par geste.
+        Boitier,
+        Alimentation,
+        CarteMere,
+        Processeur,
+        Barrette,
+        Ventirad,
+        CarteGraphique,
+        Fiche,
+        Panneau,
+        /// <summary>Note de progression, de plus en plus haute.</summary>
+        Carillon,
+        /// <summary>Le PC est complet.</summary>
+        Termine
     }
 
     /// <summary>Associe chaque son à un ou plusieurs enregistrements ; plusieurs évitent l'effet de répétition.</summary>

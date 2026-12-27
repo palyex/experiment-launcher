@@ -22,6 +22,5 @@ def ecrire(nom, a):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f.name, "-c:a", "libvorbis", "-q:a", "5", str(SORTIE / f"{nom}.ogg")], check=True)
 
 
-ecrire("Demarrage", sum(note(f, d, 1.6, 2.2, g, .03) for f, d, g in ((220, 0, .7), (329.63, .09, .6), (440, .18, .6), (659.26, .3, .5))))
 ecrire("Reussite", sum(note(f, d, .8, 1.3, g) for f, d, g in ((587.33, 0, .8), (880, .12, 1))))
 ecrire("Niveau", sum(note(f, d, 1.0, 1.9, g) for f, d, g in ((523.25, 0, .8), (659.26, .1, .8), (783.99, .2, .8), (1046.5, .32, 1), (1318.5, .34, .4))))

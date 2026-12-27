@@ -11,6 +11,7 @@ namespace AIIndustry.Core
     public sealed class SharedGame
     {
         public const int MaxPlayers = 4, TicksPerSecond = 20;
+        private const long MaxMoneyCents = 1000000000000000; // au-delà, une addition pourrait déborder
         private const double TickSeconds = 1.0 / TicksPerSecond;
 
         private enum EntryKind : byte { Ticks, Command, Join, Leave }
@@ -63,6 +64,27 @@ namespace AIIndustry.Core
             writer.Write(save ?? "");
         });
 
+        /// <summary>
+        /// Essaie une progression reçue d'un autre ordinateur dans une partie à part. Ce qu'elle contient d'absurde est ignoré
+        /// à la lecture ; si elle fait échouer le jeu, elle est refusée au lieu d'atteindre la vraie partie.
+        /// </summary>
+        public bool CanRead(string save)
+        {
+            if (save.Length == 0) return true;
+            try
+            {
+                if (!(Read(save) is PlayerSave progress) || progress.version < 1 || progress.version > PlayerSave.CurrentVersion || progress.moneyCents > MaxMoneyCents) return false;
+                var trial = new SharedGame(Seed, _startingMoney, _sites, _readSave);
+                trial.Join(new PlayerId(0), "", save);
+                trial.Tick();
+                return true;
+            }
+            catch (Exception)
+            {
+                return false; // peu importe comment elle échoue : elle vient d'un inconnu
+            }
+        }
+
         /// <summary>Fait avancer la partie d'un ou plusieurs éléments du journal.</summary>
         /// <returns>Faux si une demande acceptée par l'hôte est refusée ici : les deux parties ont divergé.</returns>
         public bool Apply(byte[] entries)
@@ -112,9 +134,11 @@ namespace AIIndustry.Core
             return hash;
         }
 
+        private PlayerSave Read(string save) => SafeJson.IsSafe(save) ? _readSave(save) : throw new InvalidDataException("Partie illisible.");
+
         private void Join(PlayerId id, string name, string save)
         {
-            PlayerSave progress = save.Length > 0 ? _readSave(save) : null;
+            PlayerSave progress = save.Length > 0 ? Read(save) : null;
             if (_players.Count == 0) Session.RestoreWorld(progress); // l'heure et la météo sont celles de l'hôte
             Session.AddPlayer(id, _startingMoney, _sites, progress);
             _players.Add(id);

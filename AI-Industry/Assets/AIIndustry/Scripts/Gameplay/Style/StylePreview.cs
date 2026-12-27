@@ -16,6 +16,9 @@ namespace AIIndustry.Gameplay
         private Camera _camera;
         private RenderTexture _image;
 
+        /// <summary>D'où filmer cet élément.</summary>
+        public Transform Place(StyleTarget target) => places[(int)target];
+
         /// <summary>Allume la caméra et renvoie son image.</summary>
         public RenderTexture Show(StyleTarget target)
         {
@@ -24,7 +27,7 @@ namespace AIIndustry.Gameplay
                 _camera = GetComponent<Camera>();
                 _camera.targetTexture = _image = new RenderTexture(Width, Height, 24, RenderTextureFormat.Default) { name = "Apercu_Style", antiAliasing = 4 };
             }
-            Transform place = places[(int)target];
+            Transform place = Place(target);
             transform.SetPositionAndRotation(place.position, place.rotation);
             _camera.enabled = true;
             return _image;

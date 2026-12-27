@@ -29,7 +29,7 @@ Epic Online Services supprimera cette dernière contrainte : le code suffira par
 - **Rendre visite** vous emmène chez un ami. Vous regardez, vous ne touchez à rien ;
 - **Offrir** envoie de l'argent, à partir du niveau 3 ;
 - le tchat s'ouvre avec **J**, et l'hôte peut exclure quelqu'un ;
-- la progression d'un invité est gardée chez l'hôte. Chez un nouvel hôte, on commence de zéro. La partie solo ne bouge jamais.
+- depuis la 0.10.0, chacun joue avec sa propre partie, la même qu'en solo, et l'enregistre sur son ordinateur.
 
 Les deux joueurs doivent avoir la même version du jeu. Les outils de test (**F1**) sont absents à plusieurs.
 

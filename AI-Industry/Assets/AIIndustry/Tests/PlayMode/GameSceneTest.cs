@@ -40,6 +40,7 @@ namespace AIIndustry.Tests
             Time.captureDeltaTime = 1f / 60f; // durée fixe par image : résultat identique sur tous les ordinateurs
             _saves = Path.Combine(Application.temporaryCachePath, "Tests", System.Guid.NewGuid().ToString());
             GameBootstrap.SaveDirectory = _saves; // ne touche jamais à la vraie partie
+            GameBootstrap.StartsAtTitle = false;
             yield return OpenGame();
         }
 
@@ -52,7 +53,7 @@ namespace AIIndustry.Tests
             yield return OpenGame();
         }
 
-        private IEnumerator OpenGame()
+        protected IEnumerator OpenGame()
         {
             yield return SceneManager.LoadSceneAsync("Jeu");
             yield return null;

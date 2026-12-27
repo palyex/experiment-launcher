@@ -7,12 +7,12 @@ namespace AIIndustry.Gameplay
 {
     /// <summary>
     /// Place d'une pièce dans la machine. Elle suit le modèle qui la porte : le processeur se pose sur le support
-    /// de la carte mère choisie. Une pièce ajoutée part de la main du joueur, se présente, s'enclenche, puis ses vis se serrent.
+    /// de la carte mère choisie. Une pièce ajoutée part de la main du joueur, fait le geste de sa catégorie (PartGesture), puis ses vis se serrent.
     /// </summary>
     public sealed class PartSlot : MonoBehaviour
     {
-        private const float FlySeconds = 0.4f, SnapSeconds = 0.12f, LeaveSeconds = 0.26f, ScrewSeconds = 0.24f, ScrewDelay = 0.16f, FlashSeconds = 0.45f;
-        private const float Hover = 0.06f, ScrewTravel = 0.035f;
+        private const float FlySeconds = 0.36f, LeaveSeconds = 0.26f, ScrewSeconds = 0.24f, ScrewDelay = 0.16f, FlashSeconds = 0.45f;
+        private const float ScrewTravel = 0.035f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         [SerializeField] private ProductModelLibrary models;
@@ -33,7 +33,8 @@ namespace AIIndustry.Gameplay
         private Vector3 _leavingStart;
         private float _leaveTime;
         private float _time = float.MaxValue;
-        private bool _landed;
+        private PartGesture _gesture;
+        private int _stepsDone;
         private int _tightened;
         private ProductModel _preview;
         private GameObject _flash;
@@ -44,10 +45,15 @@ namespace AIIndustry.Gameplay
         public ProductModel Model { get; private set; }
 
         /// <summary>Vrai pendant que la pièce arrive ou se visse.</summary>
-        public bool IsMoving => _time < FlySeconds + SnapSeconds + (_screws.Count > 0 ? ScrewSeconds + ScrewDelay * _screws.Count : 0f);
+        public bool IsMoving => _time < FlySeconds + Gesture.Seconds + (_screws.Count > 0 ? ScrewSeconds + ScrewDelay * _screws.Count : 0f);
 
-        /// <summary>Son à faire entendre au moment exact où le geste se termine.</summary>
+        private PartGesture Gesture => _gesture ??= PartGesture.For(category);
+
+        /// <summary>Son à faire entendre au moment exact du contact.</summary>
         public event Action<SoundId, Vector3> SoundEmitted;
+
+        /// <summary>La pièce touche. Donne la force du choc, de 0 à 1, et si elle est maintenant en place.</summary>
+        public event Action<PartSlot, float, bool> Touched;
 
         /// <summary>Main d'où viennent les pièces et où elles repartent.</summary>
         public void SetHand(Transform hand) => _hand = hand;
@@ -63,7 +69,7 @@ namespace AIIndustry.Gameplay
             // Un boîtier vient d'être posé exactement là : il n'a pas de trajet à faire.
             bool flies = animate && support != null;
             _time = Model != null && animate ? flies ? 0f : FlySeconds : float.MaxValue;
-            _landed = !animate;
+            _stepsDone = animate ? 1 : Gesture.Steps.Length;
             _tightened = 0;
             if (Model == null) return;
             for (int i = 1; Model.Point("Vis" + i) is Transform hole; i++)
@@ -136,26 +142,28 @@ namespace AIIndustry.Gameplay
         private void Pose(float time)
         {
             Transform model = Model.transform;
-            var hover = new Vector3(0f, 0f, -Hover);
             if (time < FlySeconds)
             {
                 float t = time / FlySeconds, ease = 1f - (1f - t) * (1f - t) * (1f - t);
                 // De la main vers le dessus de sa place, en arc de cercle.
-                model.position = Vector3.Lerp(_fromPosition, transform.TransformPoint(hover), ease) + Vector3.up * (0.09f * Mathf.Sin(ease * Mathf.PI));
-                model.rotation = Quaternion.Slerp(_fromRotation, transform.rotation, ease);
+                (Vector3 start, Quaternion tilt) = Gesture.At(0f, out _);
+                model.position = Vector3.Lerp(_fromPosition, transform.TransformPoint(start), ease) + Vector3.up * (0.09f * Mathf.Sin(ease * Mathf.PI));
+                model.rotation = Quaternion.Slerp(_fromRotation, transform.rotation * tilt, ease);
                 return;
             }
-            float snap = Mathf.Clamp01((time - FlySeconds) / SnapSeconds);
-            model.SetLocalPositionAndRotation(hover * (1f - snap * snap), Quaternion.identity);
-            if (snap < 1f) return;
-            if (!_landed)
+            (Vector3 place, Quaternion rotation) = Gesture.At(time - FlySeconds, out int done);
+            model.SetLocalPositionAndRotation(place, rotation);
+            while (_stepsDone < done)
             {
-                _landed = true;
-                SoundEmitted?.Invoke(category == ComponentCategory.Case || category == ComponentCategory.PowerSupply ? SoundId.Ranger : SoundId.Monter, transform.position);
-                Glow();
+                PartGesture.Step step = Gesture.Steps[_stepsDone++];
+                bool isLast = _stepsDone == Gesture.Steps.Length;
+                if (step.Strength > 0f || isLast) Touched?.Invoke(this, step.Strength, isLast);
+                if (step.Sound.HasValue) SoundEmitted?.Invoke(step.Sound.Value, transform.position);
+                if (isLast) Glow();
             }
+            if (done < Gesture.Steps.Length) return;
 
-            float elapsed = time - FlySeconds - SnapSeconds;
+            float elapsed = time - FlySeconds - Gesture.Seconds;
             for (int i = 0; i < _screws.Count; i++)
             {
                 float turn = Mathf.Clamp01((elapsed - i * ScrewDelay) / ScrewSeconds);
@@ -167,8 +175,8 @@ namespace AIIndustry.Gameplay
             }
         }
 
-        /// <summary>Bref éclat à l'instant où la pièce s'enclenche.</summary>
-        private void Glow()
+        /// <summary>Bref éclat blanc de toute la pièce, à l'instant où elle s'enclenche.</summary>
+        public void Glow()
         {
             if (_flash != null) Destroy(_flash);
             _flash = Copy(_shown.Product).gameObject;

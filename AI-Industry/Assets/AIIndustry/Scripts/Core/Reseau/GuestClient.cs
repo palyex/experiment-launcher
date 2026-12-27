@@ -11,8 +11,9 @@ namespace AIIndustry.Core
         private int _host = -1;
 
         /// <param name="createGame">Prépare une partie vide à partir de la graine de l'hôte.</param>
-        /// <param name="key">Identité secrète de l'invité : elle lui rend sa progression à sa prochaine visite.</param>
-        public GuestClient(ITransport transport, string version, string code, string key, string name, Func<int, SharedGame> createGame)
+        /// <param name="key">Identité secrète de l'invité : un joueur exclu ne revient pas sous un autre nom.</param>
+        /// <param name="save">Sa partie solo, qu'il continue chez l'hôte, ou null pour commencer de zéro.</param>
+        public GuestClient(ITransport transport, string version, string code, string key, string name, string save, Func<int, SharedGame> createGame)
         {
             _transport = transport;
             _createGame = createGame;
@@ -25,6 +26,7 @@ namespace AIIndustry.Core
                     writer.Write(code);
                     writer.Write(key);
                     writer.Write(name);
+                    writer.Write(save ?? "");
                 });
             };
             transport.Disconnected += _ => End(Game == null ? FarewellReason.Unreachable : FarewellReason.Closed);

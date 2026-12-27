@@ -74,7 +74,7 @@ namespace AIIndustry.Editor
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends);
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
@@ -188,10 +188,10 @@ namespace AIIndustry.Editor
             Transform Limb(int index) => body.transform.Find("Rotor_x_" + index);
 
             HeldItemView heldItem = root.AddComponent<HeldItemView>().Set("models", models).Set("carton", hardware.Carton).Set("carryPoint", hands);
-            var colors = new[] { new Color32(44, 88, 200, 255), new Color32(222, 88, 58, 255), new Color32(28, 142, 102, 255), new Color32(136, 84, 214, 255) };
+            var colors = new[] { new Color32(84, 148, 255, 255), new Color32(255, 132, 78, 255), new Color32(64, 206, 148, 255), new Color32(180, 124, 255, 255) };
             root.AddComponent<FriendView>().Set("heldItem", heldItem).Set("look", look.gameObject).Set("head", head).Set("body", body.transform)
                 .Set("skull", Limb(1)).Set("leftArm", Limb(2)).Set("rightArm", Limb(3)).Set("leftLeg", Limb(4)).Set("rightLeg", Limb(5))
-                .Set("sweater", products.Material("PullAmi")).Set("sweaters", colors.Select((color, i) => (Object)art.Lit("Pull_Ami_" + (i + 1), color, 0.05f)).ToArray());
+                .Set("sweater", products.Material("PullAmi")).Set("sweaters", colors.Select((color, i) => (Object)art.Lit("Pull_Ami_" + (i + 1), color, 0.32f)).ToArray());
             foreach (Transform item in root.GetComponentsInChildren<Transform>()) item.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/Ami.prefab");
             Object.DestroyImmediate(root);
@@ -204,7 +204,7 @@ namespace AIIndustry.Editor
             var volumes = new Dictionary<SoundId, float>
             {
                 [SoundId.PasBois] = 0.35f, [SoundId.PasDur] = 0.35f, [SoundId.PasHerbe] = 0.3f, [SoundId.Bouton] = 0.35f, [SoundId.Refus] = 0.45f,
-                [SoundId.Achat] = 0.5f, [SoundId.Livraison] = 0.5f, [SoundId.Interrupteur] = 0.7f
+                [SoundId.Achat] = 0.5f, [SoundId.Livraison] = 0.5f, [SoundId.Interrupteur] = 0.7f, [SoundId.Carillon] = 0.3f, [SoundId.Termine] = 0.6f, [SoundId.Visser] = 0.6f, [SoundId.Processeur] = 0.9f, [SoundId.CarteGraphique] = 1f, [SoundId.Alimentation] = 1f
             };
             string[] files = AssetDatabase.FindAssets("t:AudioClip", new[] { Root + "/Audio" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path).ToArray();
             library.Define(((SoundId[])Enum.GetValues(typeof(SoundId))).Select(id => new SoundLibrary.Entry
@@ -233,6 +233,20 @@ namespace AIIndustry.Editor
             var sounds = new GameObject("Sons");
             sounds.AddComponent<SoundPlayer>().Set("library", library);
             return sounds.AddComponent<GameSounds>();
+        }
+
+        /// <summary>Caméra du menu d'accueil, éteinte pendant la partie.</summary>
+        private static TitleCamera BuildTitleCamera()
+        {
+            var holder = new GameObject("Camera_Accueil");
+            var camera = holder.AddComponent<Camera>();
+            camera.enabled = false;
+            camera.fieldOfView = 48f;
+            camera.farClipPlane = 300f;
+            UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = true;
+            data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            return holder.AddComponent<TitleCamera>();
         }
 
         private static VolumeProfile BuildVolumeProfile()

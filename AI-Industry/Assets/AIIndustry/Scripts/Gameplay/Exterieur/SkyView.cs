@@ -120,7 +120,7 @@ namespace AIIndustry.Gameplay
             Draw();
         }
 
-        private bool IsOutside => !_game.Space.Contains(_game.Player.transform.position);
+        private bool IsOutside => _game.IsAtTitle || !_game.Space.Contains(_game.Player.transform.position);
 
         private void Update()
         {

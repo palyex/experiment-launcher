@@ -114,7 +114,7 @@ namespace AIIndustry.UI
             VisualElement host = columns.Box("amis__carte");
             host.Text("Inviter chez vous", "amis__titre");
             host.Text("Votre partie continue où vous en êtes. Vos amis entrent avec un code de cinq lettres, et chacun reçoit sa propre rue, avec son argent et son local.", "amis__texte");
-            host.Text("Vous pourrez vous rendre visite, vous écrire et vous offrir de l'argent. Leur progression est gardée ici pour la prochaine fois.", "amis__texte");
+            host.Text("Vous pourrez vous rendre visite, vous écrire et vous offrir de l'argent. Chacun garde sa progression, la même qu'en solo.", "amis__texte");
             host.Box("amis__vide");
             _open = host.IconButton("users", "Ouvrir ma partie", "bouton bouton--principal bouton--grand", Open).Named("amis-ouvrir");
 

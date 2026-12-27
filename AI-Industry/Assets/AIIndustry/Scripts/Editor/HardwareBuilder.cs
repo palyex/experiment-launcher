@@ -80,7 +80,7 @@ namespace AIIndustry.Editor
 
             MachineView view = machine.AddComponent<MachineView>().Set("displayName", "votre PC")
                 .Set("place", place.transform).Set("chassis", chassis.transform)
-                .Set("slots", slots.Values.ToArray()).Set("cables", cables).Set("assemblyCamera", BuildCamera(place))
+                .Set("slots", slots.Values.ToArray()).Set("cables", cables).Set("assemblyCamera", BuildCamera(place)).Set("sparkle", BuildSparkle(machine))
                 .Set("powerCord", WallCord(machine, "Cordon_Secteur", "fiche-appareil", "fiche-secteur", 0.0038f)).Set("powerSleeve", _products.Material("CableNoir"))
                 .Set("networkCord", WallCord(machine, "Cordon_Internet", "fiche-reseau", "fiche-reseau", 0.0029f)).Set("networkSleeve", _products.Material("CableBleu"))
                 .Set("fan", Loop(chassis, "Souffle", "BoucleVentilateur", 0.11f, 2.5f, 0.5f, 0.5f, 5f));
@@ -213,6 +213,40 @@ namespace AIIndustry.Editor
                 new Block(new Vector3(0.0034f, 0.0007f, 0.0004f), new Vector3(0f, 0f, -0.0018f)), new Block(new Vector3(0.0007f, 0.0034f, 0.0004f), new Vector3(0f, 0f, -0.0018f))), Vector3.zero, _black);
             screw.SetActive(false);
             return screw;
+        }
+
+        /// <summary>Éclats dorés et lueur brève, déplacés là où une pièce s'enclenche.</summary>
+        private AssemblySparkle BuildSparkle(GameObject machine)
+        {
+            GameObject holder = Group(machine, "Eclats");
+            var sparks = holder.AddComponent<ParticleSystem>();
+            sparks.Stop();
+            ParticleSystem.MainModule main = sparks.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 1f;
+            main.maxParticles = 160;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.7f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 1.1f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.003f, 0.008f);
+            main.gravityModifier = 0.35f;
+            ParticleSystem.EmissionModule emission = sparks.emission;
+            emission.enabled = false; // émis à la demande
+            ParticleSystem.ShapeModule shape = sparks.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 58f;
+            shape.radius = 0.04f;
+            ParticleSystem.SizeOverLifetimeModule size = sparks.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+            var renderer = holder.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = _art.Emissive("Eclat", new Color32(255, 206, 128, 255), 3f);
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.mesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Light glow = PointLight(holder, "Lueur", new Vector3(0f, 0f, 0.12f), new Color(1f, 0.86f, 0.62f), 0f, 0.9f, false);
+            return holder.AddComponent<AssemblySparkle>().Set("sparks", sparks).Set("glow", glow);
         }
 
         private PowerCable PowerCable(GameObject machine, string name, int strands, Vector3 spread, Vector3 plug)

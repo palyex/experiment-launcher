@@ -14,7 +14,7 @@ namespace AIIndustry.UI
     internal sealed class DesktopView
     {
         private const long TickMs = 250;
-        private const float TaskbarHeight = 64f;
+        private const float TaskbarHeight = 72f;
 
         private readonly LocalGame _game;
         private readonly IReadOnlyPlayerProfile _profile;
@@ -30,10 +30,14 @@ namespace AIIndustry.UI
         private readonly Action _close;
         private readonly Label _clock;
         private readonly VisualElement _weather;
-        private readonly List<DesktopApp> _apps = new List<DesktopApp>
+        /// <summary>Applications du bureau, rangées par usage.</summary>
+        private readonly (string Title, DesktopApp[] Apps)[] _groups =
         {
-            new ShopApp(), new LabApp(), new ClientsApp(), new EnergyApp(), new PropertyApp(), new StyleApp(), new TerminalApp(), new MonitorApp(), new BankApp(), new GuideApp(), new SettingsApp()
+            ("Construire", new DesktopApp[] { new ShopApp(), new LabApp(), new ClientsApp() }),
+            ("Gérer", new DesktopApp[] { new PropertyApp(), new EnergyApp(), new BankApp(), new StyleApp() }),
+            ("Ordinateur", new DesktopApp[] { new MonitorApp(), new TerminalApp(), new GuideApp(), new SettingsApp() })
         };
+        private readonly List<DesktopApp> _apps = new List<DesktopApp>();
         private readonly Dictionary<string, Button> _icons = new Dictionary<string, Button>();
         private readonly Dictionary<string, Button> _taskButtons = new Dictionary<string, Button>();
         private readonly List<AppWindow> _windows = new List<AppWindow>(); // la dernière est au premier plan
@@ -51,14 +55,22 @@ namespace AIIndustry.UI
             VisualElement icons = _desk.Box("bureau__icones");
             _desk.RegisterCallback<PointerDownEvent>(evt =>
             {
-                if (evt.target == _desk || evt.target == icons) SelectIcon(null);
+                if (!(evt.target is Button)) SelectIcon(null);
             });
 
             _widgets = new DesktopWidgets(_desk, _context);
 
             VisualElement bar = _panel.Box("taches");
             _tasks = bar.Box("taches__apps");
-            foreach (DesktopApp app in _apps) AddIcons(icons, app);
+            foreach ((string title, DesktopApp[] apps) in _groups)
+            {
+                if (_apps.Count > 0) _tasks.Box("taches__separation");
+                VisualElement group = icons.Box("bureau__groupe");
+                group.Text(title, "bureau__rayon");
+                VisualElement row = group.Box("bureau__rangee");
+                foreach (DesktopApp app in apps) AddIcons(row, app);
+                _apps.AddRange(apps);
+            }
             VisualElement status = bar.Box("taches__etat");
             _machine = status.Text("", "taches__machine");
             _compute = status.Text("", "taches__puce").Named("bureau-puissance");

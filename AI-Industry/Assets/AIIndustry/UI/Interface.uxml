@@ -39,6 +39,7 @@
                 <ui:Label name="objectif-titre" class="objectif__titre" picking-mode="Ignore" />
                 <ui:Label name="objectif-detail" class="objectif__detail" picking-mode="Ignore" />
             </ui:VisualElement>
+            <ui:VisualElement name="montage" class="montage" picking-mode="Ignore" />
             <ui:VisualElement name="viseur" class="viseur" picking-mode="Ignore" />
             <ui:VisualElement name="invite" class="invite" picking-mode="Ignore">
                 <ui:VisualElement name="invite-principale" class="invite__fond" picking-mode="Ignore">
@@ -73,9 +74,10 @@
         <ui:VisualElement name="fiche-pc" class="fiche-pc" picking-mode="Ignore" />
         <ui:VisualElement name="bureau" class="bureau" />
         <ui:VisualElement name="rangement" class="voile" />
+        <ui:VisualElement name="accueil" class="accueil" />
         <ui:VisualElement name="pause" class="voile">
             <ui:VisualElement class="feuille feuille--pause">
-                <ui:Label text="Pause" class="feuille__titre" />
+                <ui:Label name="pause-titre" text="Pause" class="feuille__titre" />
                 <ui:VisualElement class="pause__reglage">
                     <ui:Label text="Sensibilité de la souris" class="pause__libelle" />
                     <ui:Slider name="sensibilite" class="glissiere" />
@@ -97,6 +99,7 @@
                     <ui:VisualElement class="pause__touche"><ui:Label name="touche-amis" class="touche" /><ui:Label text="jouer avec des amis" /></ui:VisualElement>
                 </ui:VisualElement>
                 <ui:Button name="pause-amis" text="Jouer avec des amis" class="bouton bouton--sombre bouton--grand" />
+                <ui:Button name="pause-menu" text="Menu principal" class="bouton bouton--sombre bouton--grand pause__menu" />
                 <ui:VisualElement class="pause__actions">
                     <ui:Button name="pause-reprendre" text="Reprendre" class="bouton bouton--principal bouton--grand" />
                     <ui:Button name="pause-quitter" text="Quitter le jeu" class="bouton bouton--sombre bouton--grand" />

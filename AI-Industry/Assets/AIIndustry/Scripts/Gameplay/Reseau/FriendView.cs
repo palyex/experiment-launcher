@@ -41,7 +41,7 @@ namespace AIIndustry.Gameplay
         public Transform Hands => heldItem.CarryPoint;
 
         /// <summary>Point au-dessus de la tête, où s'affiche le nom.</summary>
-        public Vector3 NamePoint => transform.position + Vector3.up * 1.92f;
+        public Vector3 NamePoint => transform.position + Vector3.up * 1.76f;
         public bool IsVisible { get; private set; } = true;
 
         public void Initialize(PlayerId id, IGameGateway gateway)

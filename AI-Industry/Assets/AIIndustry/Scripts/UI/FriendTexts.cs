@@ -15,7 +15,7 @@ namespace AIIndustry.UI
                 case FarewellReason.Kicked: return "Votre ami vous a retiré de sa partie.";
                 case FarewellReason.Unreachable: return "Personne ne répond à cette adresse. Vérifiez-la, et que la partie de votre ami est bien ouverte.";
                 case FarewellReason.OutOfStep: return "Votre partie s'est décalée de celle de votre ami. Rejoignez-le à nouveau.";
-                default: return "Votre ami a fermé sa partie. Votre progression chez lui est gardée.";
+                default: return "Votre ami a fermé sa partie. Vous gardez tout ce que vous avez gagné.";
             }
         }
 

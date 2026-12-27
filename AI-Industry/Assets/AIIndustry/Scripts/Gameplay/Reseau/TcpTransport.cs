@@ -17,7 +17,7 @@ namespace AIIndustry.Gameplay
     public sealed class TcpTransport : ITransport
     {
         public const int DefaultPort = 27960, PortTries = 6;
-        private const int MaxFromGuest = 16 * 1024, MaxFromHost = 64 * 1024 * 1024, MaxLinks = 12, MaxWaitingMessages = 4000, ConnectSeconds = 6;
+        private const int MaxFromGuest = 260 * 1024, MaxFromHost = 64 * 1024 * 1024, MaxLinks = 12, MaxWaitingMessages = 4000, ConnectSeconds = 6;
 
         private sealed class Link
         {

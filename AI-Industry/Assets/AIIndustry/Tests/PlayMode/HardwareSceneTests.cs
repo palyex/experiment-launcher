@@ -160,7 +160,7 @@ namespace AIIndustry.Tests
                 {
                     yield return UseObject(Machine, NearSpot);
                     yield return Until(() => !Machine.IsMoving, "Le câble se branche.");
-                    Assert.AreEqual(SoundId.Brancher, Game.Sounds.LastPlayed);
+                    Assert.AreEqual(SoundId.Fiche, Game.Sounds.LastPlayed);
                 }
                 Send(new OpenBoxCommand(part.Id));
                 yield return UseObject(Machine, NearSpot);
@@ -174,7 +174,7 @@ namespace AIIndustry.Tests
                 yield return UseObject(socket, power ? new Vector3(-0.55f, 0f, 0.85f) : new Vector3(0.42f, 0f, -0.9f));
                 Assert.AreEqual(socket.SocketId, Computer.PluggedInto(category), "On le branche soi-même.");
                 yield return Until(() => !Machine.IsMoving, "La fiche entre dans la prise.");
-                Assert.AreEqual(SoundId.Brancher, Game.Sounds.LastPlayed);
+                Assert.AreEqual(SoundId.Fiche, Game.Sounds.LastPlayed);
             }
             Assert.IsEmpty(Computer.FindFaults());
             yield return Until(() => Machine.IsClosed, "Complet, il se referme.");

@@ -24,7 +24,7 @@ namespace AIIndustry.Gameplay
         public IEnumerable<MachineView> All => _views.Values;
 
         /// <summary>Sons des gestes de montage, au moment du contact.</summary>
-        public event Action<SoundId, Vector3> SoundEmitted;
+        public event Action<SoundId, Vector3, float> SoundEmitted;
 
         public MachineView Find(int computerId) => _views.TryGetValue(computerId, out MachineView view) ? view : null;
 
@@ -45,7 +45,7 @@ namespace AIIndustry.Gameplay
                 else
                 {
                     view = Instantiate(prefab, transform, false);
-                    view.SoundEmitted += (sound, position) => SoundEmitted?.Invoke(sound, position);
+                    view.SoundEmitted += (sound, position, pitch) => SoundEmitted?.Invoke(sound, position, pitch);
                     _views.Add(computer.Id, view);
                     view.Attach(Context, computer, _carrier, _ready);
                 }

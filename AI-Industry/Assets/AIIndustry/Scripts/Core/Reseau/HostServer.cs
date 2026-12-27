@@ -5,16 +5,10 @@ using System.Linq;
 
 namespace AIIndustry.Core
 {
-    /// <summary>Où l'hôte garde la progression de ses invités. La clé vient de l'invité : ne jamais s'en servir comme nom de fichier.</summary>
-    public interface IGuestStore
-    {
-        string Load(string key);
-        void Save(string key, PlayerSave save);
-    }
-
     /// <summary>
     /// L'autorité d'une partie à plusieurs. Les invités n'envoient que des demandes ; il les vérifie avec les règles du jeu,
     /// puis publie dans le journal celles qu'il accepte.
+    /// Chaque joueur arrive avec sa propre partie et repart avec : l'hôte n'en garde rien.
     /// </summary>
     public sealed class HostServer : IDisposable
     {
@@ -31,7 +25,6 @@ namespace AIIndustry.Core
         }
 
         private readonly ITransport _transport;
-        private readonly IGuestStore _store;
         private readonly string _version;
         private readonly Dictionary<int, Guest> _guests = new Dictionary<int, Guest>();
         private readonly HashSet<string> _banned = new HashSet<string>();
@@ -47,10 +40,9 @@ namespace AIIndustry.Core
         private double _codeTries = MaxCodeTries;
 
         /// <param name="save">Progression de l'hôte.</param>
-        public HostServer(ITransport transport, SharedGame game, string version, string code, string hostName, string save, IGuestStore store)
+        public HostServer(ITransport transport, SharedGame game, string version, string code, string hostName, string save)
         {
             _transport = transport;
-            _store = store;
             _version = version;
             Game = game;
             Code = code;
@@ -124,15 +116,8 @@ namespace AIIndustry.Core
             }
         }
 
-        /// <summary>Enregistre la progression des invités présents.</summary>
-        public void SaveGuests()
-        {
-            foreach (Guest guest in _guests.Values) Save(guest);
-        }
-
         public void Dispose()
         {
-            SaveGuests();
             foreach (int peer in _guests.Keys.ToArray()) SayFarewell(peer, FarewellReason.Closed);
             _transport.Dispose();
         }
@@ -144,7 +129,7 @@ namespace AIIndustry.Core
             if (!_guests.TryGetValue(peer, out Guest guest)) return;
             try
             {
-                if (message.Length > Protocol.MaxGuestMessage) throw new InvalidDataException("Message trop long.");
+                if (message.Length > (guest.IsIn ? Protocol.MaxGuestMessage : Protocol.MaxHello)) throw new InvalidDataException("Message trop long.");
                 using var reader = new BinaryReader(new MemoryStream(message));
                 var kind = (Protocol.FromGuest)reader.ReadByte();
                 if (!guest.IsIn)
@@ -187,7 +172,7 @@ namespace AIIndustry.Core
         private void Welcome(int peer, Guest guest, BinaryReader reader)
         {
             string version = Protocol.ReadText(reader, 32), code = Protocol.ReadText(reader, 16), key = Protocol.ReadText(reader, Protocol.MaxKey);
-            string name = NameFor(Protocol.ReadText(reader, 200));
+            string name = NameFor(Protocol.ReadText(reader, 200)), save = Protocol.ReadText(reader, Protocol.MaxHello);
             bool isRightCode = string.Equals(code.Trim(), Code, StringComparison.OrdinalIgnoreCase);
             if (!isRightCode) _codeTries--;
             if (_codeTries < 0) // quelqu'un essaie des codes au hasard : la porte reste fermée un moment
@@ -200,7 +185,8 @@ namespace AIIndustry.Core
             FarewellReason? refusal = version != _version ? FarewellReason.OtherVersion
                 : !isRightCode ? FarewellReason.WrongCode
                 : key.Length < 16 || _banned.Contains(key) || _guests.Values.Any(other => other.IsIn && other.Key == key) ? FarewellReason.Kicked
-                : Game.Players.Count >= SharedGame.MaxPlayers ? FarewellReason.Full : (FarewellReason?)null;
+                : Game.Players.Count >= SharedGame.MaxPlayers ? FarewellReason.Full
+                : !Game.CanRead(save) ? FarewellReason.BadSave : (FarewellReason?)null;
             if (refusal.HasValue)
             {
                 SayFarewell(peer, refusal.Value);
@@ -209,7 +195,7 @@ namespace AIIndustry.Core
             Flush(); // les autres d'abord : l'arrivant reçoit déjà tout le journal
             guest.Id = new PlayerId(_nextId++);
             guest.Key = key;
-            Publish(SharedGame.JoinEntry(guest.Id, name, _store.Load(key)));
+            Publish(SharedGame.JoinEntry(guest.Id, name, save));
             Flush();
             guest.IsIn = true;
             WriteTicks();
@@ -234,14 +220,8 @@ namespace AIIndustry.Core
         private void Remove(int peer)
         {
             if (!_guests.TryGetValue(peer, out Guest guest)) return;
-            Save(guest);
             _guests.Remove(peer);
             if (guest.IsIn) Publish(SharedGame.LeaveEntry(guest.Id));
-        }
-
-        private void Save(Guest guest)
-        {
-            if (guest.IsIn && Game.Has(guest.Id)) _store.Save(guest.Key, Game.Session.CreateSave(guest.Id));
         }
 
         private void SayFarewell(int peer, FarewellReason reason)

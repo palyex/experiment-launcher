@@ -205,3 +205,47 @@
 .amis__bas { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 16px; }
 .amis__bas > .amis__probleme { margin-top: 0; }
 #pause-amis { margin-top: 14px; }
+
+/* Menu d'accueil */
+.accueil { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+.accueil__ombre { position: absolute; left: 0; top: 0; bottom: 0; width: 1150px; background-image: url("../Images/Voile.png"); -unity-background-scale-mode: stretch-to-fill; }
+.accueil__menu { position: absolute; left: 116px; top: 0; bottom: 0; width: 540px; justify-content: center; opacity: 0; translate: -26px 0; transition-property: opacity, translate; transition-duration: 0.55s; transition-timing-function: ease-out; }
+.accueil__menu--visible { opacity: 1; translate: 0 0; }
+.accueil__nom { font-size: 104px; letter-spacing: -5px; -unity-font: var(--police-forte); color: white; margin-left: -5px; }
+.accueil__phrase { margin: -6px 0 46px 0; font-size: 21px; color: rgb(214, 222, 242); }
+.accueil__choix { flex-direction: row; align-items: center; height: 98px; margin-bottom: 14px; padding: 0 30px 0 28px; border-radius: 22px; background-color: rgba(34, 42, 68, 0.92); -unity-text-align: middle-left; transition-property: background-color, translate; transition-duration: 0.14s; }
+.accueil__choix:hover { background-color: rgb(54, 66, 104); translate: 8px 0; }
+.accueil__choix:disabled { opacity: 0.6; }
+.accueil__choix--principal { background-color: var(--ambre); }
+.accueil__choix--principal:hover { background-color: rgb(255, 204, 122); }
+.accueil__ico { width: 32px; height: 32px; margin-right: 24px; flex-shrink: 0; -unity-background-image-tint-color: white; }
+.accueil__titre { font-size: 26px; letter-spacing: -0.5px; -unity-font: var(--police-forte); color: white; }
+.accueil__detail { font-size: 16px; color: rgb(200, 209, 232); }
+.accueil__choix--principal .accueil__ico { -unity-background-image-tint-color: rgb(48, 30, 4); }
+.accueil__choix--principal .accueil__titre { color: rgb(38, 24, 4); }
+.accueil__choix--principal .accueil__detail { color: rgb(92, 60, 12); }
+.accueil__autres { flex-direction: row; margin-top: 12px; }
+.accueil__petit { flex-direction: row; align-items: center; height: 52px; padding: 0 22px 0 18px; margin-right: 12px; border-radius: 14px; font-size: 17px; color: white; }
+.accueil__petit:hover { background-color: rgba(255, 255, 255, 0.16); }
+.accueil__petit > .bouton__ico { width: 20px; height: 20px; }
+.accueil__petit > .bouton__texte { margin-left: 12px; }
+.accueil__version { position: absolute; left: 120px; bottom: 34px; font-size: 14px; color: rgb(178, 188, 214); }
+.accueil__rideau { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgb(8, 10, 18); opacity: 0; transition-property: opacity; transition-duration: 0.4s; }
+.accueil__rideau--ferme { opacity: 1; }
+.pause__menu { margin-top: 12px; }
+
+/* Avancement du montage */
+.montage { position: absolute; top: 30px; left: 0; right: 0; align-items: center; opacity: 0; translate: 0 -18px; transition-property: opacity, translate; transition-duration: 0.22s; }
+.montage--visible { opacity: 1; translate: 0 0; }
+.montage__titre { margin-bottom: 10px; padding: 5px 16px 6px 16px; border-radius: 11px; font-size: 17px; -unity-font: var(--police-forte); background-color: rgba(17, 22, 38, 0.86); }
+.montage__pieces { flex-direction: row; padding: 9px; border-radius: 20px; background-color: rgba(17, 22, 38, 0.86); }
+.montage__case { width: 52px; height: 52px; margin: 0 3px; align-items: center; justify-content: center; border-radius: 14px; border-width: 2px; border-color: rgba(0, 0, 0, 0); background-color: rgb(40, 49, 76); transition-property: scale, background-color; transition-duration: 0.2s; transition-timing-function: ease-out-back; }
+.montage__ico { width: 25px; height: 25px; -unity-background-image-tint-color: rgb(150, 162, 194); }
+.montage__case--facultative { opacity: 0.45; }
+.montage__case--suivante { border-color: var(--ambre); }
+.montage__case--suivante > .montage__ico { -unity-background-image-tint-color: var(--ambre); }
+.montage__case--faite { background-color: rgb(28, 158, 112); }
+.montage__case--faite > .montage__ico { -unity-background-image-tint-color: white; }
+.montage__case--saute { scale: 1.32 1.32; background-color: rgb(110, 224, 164); }
+.montage__gain { margin-top: 12px; padding: 5px 18px 6px 18px; border-radius: 13px; font-size: 24px; -unity-font: var(--police-forte); color: rgb(38, 24, 4); background-color: var(--ambre); opacity: 0; scale: 0.7 0.7; transition-property: opacity, scale; transition-duration: 0.24s; transition-timing-function: ease-out-back; }
+.montage__gain--visible { opacity: 1; scale: 1 1; }

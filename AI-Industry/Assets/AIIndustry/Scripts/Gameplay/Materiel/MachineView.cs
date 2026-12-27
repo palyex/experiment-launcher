@@ -22,7 +22,10 @@ namespace AIIndustry.Gameplay
             public Material material;
         }
 
-        private const float StandSeconds = 0.75f, FloorGap = 0.006f;
+        private const float StandSeconds = 0.75f, FloorGap = 0.006f, LightStep = 0.16f, KickSeconds = 0.16f, KickDepth = 0.004f;
+
+        /// <summary>Notes de la progression, en demi-tons : chaque pièce monte d'un cran, et la dernière prépare l'accord final.</summary>
+        private static readonly int[] Notes = { 0, 2, 4, 7, 9, 12, 14, 16, 19 };
 
         [Header("Machine")]
         [Tooltip("Suit l'endroit où le PC est posé.")]
@@ -33,6 +36,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private PartSlot[] slots = Array.Empty<PartSlot>();
         [SerializeField] private LoopFader fan;
         [SerializeField] private AssemblyCamera assemblyCamera;
+        [SerializeField] private AssemblySparkle sparkle;
 
         [Header("Câbles")]
         [Tooltip("Dans l'ordre : carte mère, processeur, carte graphique.")]
@@ -52,6 +56,10 @@ namespace AIIndustry.Gameplay
         private bool _wasClosed;
         private bool _ready;
         private bool _cordsReady;
+        private bool _wasFinished;
+        private float _kick;
+        private float _kickForce;
+        private ProductModel _box;
 
         public AssemblyCamera Camera => assemblyCamera;
 
@@ -61,8 +69,8 @@ namespace AIIndustry.Gameplay
         /// <summary>Vrai pendant qu'une pièce ou un câble se met en place.</summary>
         public bool IsMoving => slots.Any(slot => slot.IsMoving) || cables.Any(cable => cable.IsMoving) || powerCord.IsMoving || networkCord.IsMoving;
 
-        /// <summary>Sons des gestes, émis au moment du contact.</summary>
-        public event Action<SoundId, Vector3> SoundEmitted;
+        /// <summary>Sons des gestes, émis au moment du contact. Le dernier nombre est la hauteur, ou 0 pour une hauteur naturelle.</summary>
+        public event Action<SoundId, Vector3, float> SoundEmitted;
 
         /// <summary>PC de la partie que cet objet représente.</summary>
         public IReadOnlyComputer Data { get; private set; }
@@ -74,6 +82,7 @@ namespace AIIndustry.Gameplay
         {
             Data = data;
             _ready = _cordsReady = isNew;
+            _wasFinished = !isNew;
             _carrier = carrier;
             foreach (PartSlot slot in slots) slot.SetHand(carrier);
             Bind(context);
@@ -137,13 +146,15 @@ namespace AIIndustry.Gameplay
             ProductDefinition held = Hardware.Held?.Product;
             _isComplete = Computer.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged);
             _isChanging = held != null && !ComputerBuild.IsCord(held.Category) && Computer.CanInstall(held).IsAccepted;
-            foreach (PartSlot slot in slots)
+            for (int i = 0; i < slots.Length; i++)
             {
+                PartSlot slot = slots[i];
                 IReadOnlyHardwareItem part = Computer.Installed(slot.Category);
                 slot.Show(part, _ready);
                 slot.Preview(part == null && held != null && held.Category == slot.Category && Computer.CanInstall(held).IsAccepted ? held : null);
-                if (slot.Model != null) slot.Model.SetRunning(Computer.IsRunning);
+                if (slot.Model != null) slot.Model.SetRunning(Computer.IsRunning, _ready ? 0.5f + i * LightStep : 0f);
             }
+            WatchPanel();
             UpdateClosed(!_ready);
             if (!_ready) Stand(_upright = IsClosed ? 1f : 0f);
             else if (_shownUpright < 0f) Stand(_upright = 0f);
@@ -155,21 +166,80 @@ namespace AIIndustry.Gameplay
 
         private void Awake()
         {
-            foreach (PartSlot slot in slots) slot.SoundEmitted += (sound, position) => SoundEmitted?.Invoke(sound, position);
-            foreach (PowerCable cable in cables) cable.Plugged += position => SoundEmitted?.Invoke(SoundId.Brancher, position);
-            foreach (CordView cord in new[] { powerCord, networkCord }) cord.Plugged += position => SoundEmitted?.Invoke(SoundId.Brancher, position);
+            foreach (PartSlot slot in slots)
+            {
+                slot.SoundEmitted += Emit;
+                slot.Touched += OnTouched;
+            }
+            foreach (PowerCable cable in cables) cable.Plugged += position =>
+            {
+                Shake(0.3f);
+                sparkle.Burst(position, Vector3.up, 0.3f);
+                Emit(SoundId.Fiche, position);
+            };
+            foreach (CordView cord in new[] { powerCord, networkCord }) cord.Plugged += position =>
+            {
+                sparkle.Burst(position, Vector3.up, 0.3f);
+                Emit(SoundId.Fiche, position);
+            };
+        }
+
+        private void Emit(SoundId sound, Vector3 position) => SoundEmitted?.Invoke(sound, position, 0f);
+
+        /// <summary>Une pièce touche : le PC encaisse le choc, et la note de progression monte quand elle est en place.</summary>
+        private void OnTouched(PartSlot slot, float strength, bool isInPlace)
+        {
+            Shake(strength);
+            if (slot.Category == ComponentCategory.Case) return;
+            sparkle.Burst(slot.transform.position, Vector3.up, strength);
+            if (!isInPlace) return;
+            int rank = slots.Count(other => other.Model != null) - 2; // sans le boîtier, à partir de zéro
+            SoundEmitted?.Invoke(SoundId.Carillon, slot.transform.position, Mathf.Pow(2f, Notes[Mathf.Clamp(rank, 0, Notes.Length - 1)] / 12f));
+        }
+
+        private void Shake(float strength)
+        {
+            _kick = 1f;
+            _kickForce = strength;
+        }
+
+        /// <summary>Le bouquet final, une seule fois par PC : il vient de se relever, complet.</summary>
+        private void Celebrate()
+        {
+            if (_wasFinished) return;
+            _wasFinished = true;
+            PartSlot box = Slot(ComponentCategory.Case);
+            box.Glow();
+            sparkle.Burst(chassis.TransformPoint(box.Model.Bounds.center), Vector3.up, 3f);
+            Emit(SoundId.Termine, chassis.position);
+        }
+
+        private void WatchPanel()
+        {
+            ProductModel box = Slot(ComponentCategory.Case).Model;
+            if (box == _box) return;
+            _box = box;
+            if (box != null) box.Closed += () => Emit(SoundId.Panneau, chassis.position);
         }
 
         private void Update()
         {
             if (Context == null) return;
             UpdateClosed(false);
+            if (_kick > 0f)
+            {
+                _kick = Mathf.Max(0f, _kick - Time.deltaTime / KickSeconds);
+                Stand(_upright);
+            }
             // On attend la dernière vis et le dernier câble avant de relever la machine.
             bool wait = IsClosed && _upright <= 0f && (slots.Any(slot => slot.IsMoving) || cables.Any(cable => cable.IsMoving));
             if (!wait) _upright = Mathf.MoveTowards(_upright, IsClosed ? 1f : 0f, Time.deltaTime / StandSeconds);
             if (Mathf.Approximately(_upright, _shownUpright)) return;
             Stand(_upright);
-            if (_upright >= 1f) SoundEmitted?.Invoke(SoundId.Ranger, chassis.position);
+            if (_upright < 1f) return;
+            Shake(0.5f);
+            Emit(SoundId.Ranger, chassis.position);
+            Celebrate();
         }
 
         /// <summary>Suit la partie : posé dans le local, ou dans les bras du joueur.</summary>
@@ -210,7 +280,9 @@ namespace AIIndustry.Gameplay
             Quaternion rotation = Quaternion.Euler(90f * (1f - t), 0f, 0f);
             var edge = new Vector3(bounds.center.x, bounds.min.y, bounds.max.z);
             var floor = new Vector3(0f, FloorGap * (1f - t), Mathf.Lerp(-bounds.size.y / 2f, bounds.size.z / 2f, t));
-            chassis.SetLocalPositionAndRotation(floor - rotation * edge, rotation);
+            // Un choc l'enfonce de quelques millimètres, puis il revient.
+            Vector3 kick = Vector3.down * (KickDepth * _kickForce * Mathf.Sin(_kick * Mathf.PI));
+            chassis.SetLocalPositionAndRotation(floor + kick - rotation * edge, rotation);
         }
 
         // ---------- Câbles entre la machine et le mur ----------

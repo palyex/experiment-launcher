@@ -10,6 +10,7 @@ namespace AIIndustry.Gameplay
     /// </summary>
     public sealed class ProductModel : MonoBehaviour
     {
+        private const float FlickerSeconds = 0.13f;
         private const float FanSpeed = 1400f, FanSeconds = 1.6f, PanelSeconds = 0.55f, PanelTravel = 0.3f;
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
@@ -32,9 +33,14 @@ namespace AIIndustry.Gameplay
         private MaterialPropertyBlock _dark;
         private Vector3 _panelRest;
         private bool _running;
+        private float _lightDelay;
+        private bool _areLightsOn = true;
         private bool _closed;
         private float _speed;
         private float _panelOpen = 1f;
+
+        /// <summary>Le panneau vient de se poser contre le boîtier.</summary>
+        public event Action Closed;
 
         public string ProductId => productId;
 
@@ -62,10 +68,20 @@ namespace AIIndustry.Gameplay
         /// <summary>Endroit de fixation, par exemple « Motherboard » sur un boîtier. Null s'il n'existe pas.</summary>
         public Transform Point(string pointName) => Array.Find(points, point => point.name == "Point_" + pointName);
 
-        public void SetRunning(bool running)
+        /// <param name="lightDelay">À l'allumage, temps avant que ses lumières s'éveillent, en secondes.</param>
+        public void SetRunning(bool running, float lightDelay = 0f)
         {
+            if (running == _running) return;
             _running = running;
-            foreach ((Renderer item, int index) in _lights) item.SetPropertyBlock(running ? null : _dark, index);
+            _lightDelay = running ? lightDelay : 0f;
+            if (_lightDelay <= 0f) ShowLights(running);
+        }
+
+        private void ShowLights(bool on)
+        {
+            if (on == _areLightsOn) return;
+            _areLightsOn = on;
+            foreach ((Renderer item, int index) in _lights) item.SetPropertyBlock(on ? null : _dark, index);
         }
 
         private void Awake()
@@ -83,7 +99,7 @@ namespace AIIndustry.Gameplay
                 _panelRest = panel.localPosition;
                 panel.gameObject.SetActive(false);
             }
-            SetRunning(false);
+            ShowLights(false);
         }
 
         private void Update()
@@ -96,11 +112,19 @@ namespace AIIndustry.Gameplay
                     rotor.Rotate(axis, _speed * Time.deltaTime, Space.World);
                 }
 
+            if (_lightDelay > 0f)
+            {
+                _lightDelay -= Time.deltaTime;
+                // Elles clignotent une fois avant de rester allumées.
+                ShowLights(_lightDelay <= 0f || _lightDelay < FlickerSeconds && _lightDelay > FlickerSeconds * 0.55f);
+            }
+
             if (panel == null) return;
             float target = _closed ? 0f : 1f;
             if (Mathf.Approximately(_panelOpen, target)) return;
             _panelOpen = Mathf.MoveTowards(_panelOpen, target, Time.deltaTime / PanelSeconds);
             PlacePanel();
+            if (_panelOpen <= 0f) Closed?.Invoke();
         }
 
         private void PlacePanel()

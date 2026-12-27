@@ -15,12 +15,21 @@ namespace AIIndustry.UI
 
         private readonly VisualElement _panel;
         private readonly Label _sensitivityValue;
+        private readonly LocalGame _game;
+        private readonly Label _title;
+        private readonly Button _resume;
+        private readonly VisualElement[] _onlyInGame;
 
-        public PauseMenuView(VisualElement root, LocalGame game, System.Action resume, System.Action openFriends)
+        public PauseMenuView(VisualElement root, LocalGame game, System.Action resume, System.Action openFriends, System.Action returnToTitle)
         {
+            _game = game;
             _panel = root.Q("pause");
-            root.Q<Button>("pause-reprendre").clicked += resume;
-            root.Q<Button>("pause-quitter").clicked += Quit;
+            _title = root.Q<Label>("pause-titre");
+            _resume = root.Q<Button>("pause-reprendre");
+            _resume.clicked += resume;
+            root.Q<Button>("pause-menu").clicked += returnToTitle;
+            _onlyInGame = new[] { root.Q("pause-amis"), root.Q("pause-menu"), root.Q("pause-quitter") };
+            root.Q<Button>("pause-quitter").clicked += GameExit.Quit;
             root.Q<Button>("pause-amis").clicked += openFriends;
             root.Q<Label>("touche-interagir").text = game.Player.Input.InteractKeyName;
             root.Q<Label>("touche-seconde").text = game.Player.Input.SecondaryKeyName;
@@ -60,18 +69,12 @@ namespace AIIndustry.UI
         public void SetOpen(bool open)
         {
             IsOpen = open;
+            _title.text = _game.IsAtTitle ? "Réglages" : "Pause";
+            _resume.text = _game.IsAtTitle ? "Retour" : "Reprendre";
+            foreach (VisualElement item in _onlyInGame) item.Show(!_game.IsAtTitle);
             _panel.EnableInClassList("voile--visible", open);
         }
 
         private void ShowSensitivity(float value) => _sensitivityValue.text = value.ToString("0.0", French);
-
-        private static void Quit()
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
-        }
     }
 }

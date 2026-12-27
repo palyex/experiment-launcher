@@ -72,6 +72,7 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Clients, contrats | **0.9.0, fait** | Modèles, argent |
 | Personnalisation | **0.9.0, fait** | Espaces, argent, niveau |
 | Parties à plusieurs (réseau local, adresse directe) | **0.9.0, fait** | Tous |
+| Menu d'accueil, montage animé, une seule partie en solo et à plusieurs | **0.10.0, fait** | Tous |
 | Parties à plusieurs par internet, sans réglage (Epic) | 1.0 | Parties à plusieurs |
 
 ## 4. Feuille de route
@@ -124,7 +125,7 @@ par seconde), les demandes acceptées, les arrivées et les départs. Chaque ord
 | **Arrivée en cours de partie** | L'arrivant reçoit tout le journal et le rejoue |
 | **Des centaines de composants** | Rien à synchroniser pièce par pièce : seules les demandes voyagent |
 | **Déplacements** | Envoyés quinze fois par seconde, hors du journal, puis lissés |
-| **À qui appartient la sauvegarde ?** | Chez l'hôte, un fichier par invité. Une progression solo ne peut pas être importée : elle serait modifiable |
+| **À qui appartient la sauvegarde ?** | À chaque joueur. Il arrive avec sa partie solo et l'enregistre chez lui. L'hôte la relit et l'essaie à part avant d'ouvrir la porte. Il ne peut pas prouver qu'elle n'a pas été modifiée, mais elle n'avantage que son propriétaire dans son propre local ; seuls les dons d'argent en sortent |
 | **L'hôte quitte** | La partie se ferme après sauvegarde |
 
 Chaque joueur a **sa rue**. Rendre visite à un ami recharge la même scène, reliée à son profil au lieu du nôtre.

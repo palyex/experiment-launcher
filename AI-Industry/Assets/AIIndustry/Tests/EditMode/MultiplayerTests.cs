@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using AIIndustry.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -63,17 +64,9 @@ namespace AIIndustry.Tests
             }
         }
 
-        private sealed class MemoryStore : IGuestStore
-        {
-            public readonly Dictionary<string, string> Saves = new Dictionary<string, string>();
-            public string Load(string key) => Saves.TryGetValue(key, out string save) ? save : null;
-            public void Save(string key, PlayerSave save) => Saves[key] = JsonUtility.ToJson(save);
-        }
-
         private const string Version = "1", Code = "ABCDE", AliceKey = "cle-secrete-de-alice", BobKey = "cle-secrete-de-bob";
 
         private MemoryNetwork _network;
-        private MemoryStore _store;
         private HostServer _host;
 
         private static SharedGame NewGame(int seed) => new SharedGame(seed, Money.FromEuros(500), new[]
@@ -85,15 +78,21 @@ namespace AIIndustry.Tests
         public void Open()
         {
             _network = new MemoryNetwork();
-            _store = new MemoryStore();
-            _host = new HostServer(_network.Host, NewGame(7), Version, Code, "Hôte", null, _store);
+            _host = new HostServer(_network.Host, NewGame(7), Version, Code, "Hôte", null);
         }
 
-        private GuestClient Join(string key, string name, string code = Code, string version = Version)
+        private GuestClient Join(string key, string name, string code = Code, string version = Version, string save = null)
         {
-            var guest = new GuestClient(_network.Connect(), version, code, key, name, NewGame);
+            var guest = new GuestClient(_network.Connect(), version, code, key, name, save, NewGame);
             Exchange(guest);
             return guest;
+        }
+
+        private static string Progress(Action<PlayerSave> change)
+        {
+            var save = new PlayerSave { moneyCents = 50000 };
+            change(save);
+            return JsonUtility.ToJson(save);
         }
 
         private void Exchange(params GuestClient[] guests) => Run(0, guests);
@@ -217,7 +216,7 @@ namespace AIIndustry.Tests
             FarewellReason? Try(string code)
             {
                 FarewellReason? reason = null;
-                var guest = new GuestClient(_network.Connect(), Version, code, AliceKey, "Alice", NewGame);
+                var guest = new GuestClient(_network.Connect(), Version, code, AliceKey, "Alice", null, NewGame);
                 guest.Ended += value => reason = value;
                 Exchange(guest);
                 return guest.Game != null ? (FarewellReason?)null : reason;
@@ -238,23 +237,67 @@ namespace AIIndustry.Tests
                 Exchange(guest);
                 return reason;
             }
-            Assert.AreEqual(FarewellReason.WrongCode, Refusal(new GuestClient(_network.Connect(), Version, "ZZZZZ", AliceKey, "Alice", NewGame)));
-            Assert.AreEqual(FarewellReason.OtherVersion, Refusal(new GuestClient(_network.Connect(), "2", Code, AliceKey, "Alice", NewGame)));
+            Assert.AreEqual(FarewellReason.WrongCode, Refusal(new GuestClient(_network.Connect(), Version, "ZZZZZ", AliceKey, "Alice", null, NewGame)));
+            Assert.AreEqual(FarewellReason.OtherVersion, Refusal(new GuestClient(_network.Connect(), "2", Code, AliceKey, "Alice", null, NewGame)));
             for (int i = 0; i < SharedGame.MaxPlayers - 1; i++) Assert.IsNotNull(Join("cle-secrete-numero-" + i, "Ami", "abcde").Game);
-            Assert.AreEqual(FarewellReason.Full, Refusal(new GuestClient(_network.Connect(), Version, Code, AliceKey, "Alice", NewGame)));
+            Assert.AreEqual(FarewellReason.Full, Refusal(new GuestClient(_network.Connect(), Version, Code, AliceKey, "Alice", null, NewGame)));
             CollectionAssert.AreEqual(new[] { "Hôte", "Ami", "Ami 2", "Ami 3" }, _host.Game.Players.Select(_host.Game.NameOf));
         }
 
         [Test]
-        public void La_progression_dun_invite_lattend_chez_lhote()
+        public void Chacun_arrive_avec_sa_partie_et_repart_avec()
         {
-            GuestClient alice = Join(AliceKey, "Alice");
+            GuestClient alice = Join(AliceKey, "Alice", save: Progress(save => save.moneyCents = 123400));
+            Assert.AreEqual(Money.FromEuros(1234), Of(_host.Game, alice.LocalPlayer).Wallet.Balance, "Elle continue sa partie solo.");
+            Assert.AreEqual(Money.FromEuros(500), Of(alice.Game, HostServer.HostId).Wallet.Balance, "Celle de l'hôte ne bouge pas.");
             alice.Submit(new CreateModelCommand("Nova", AiKind.Image));
             Exchange(alice);
+            PlayerSave kept = alice.Game.Session.CreateSave(alice.LocalPlayer);
             alice.Dispose();
             Exchange();
-            Assert.AreEqual(1, _host.Game.Players.Count);
-            Assert.AreEqual("Nova", Of(Join(AliceKey, "Alice").Game, new PlayerId(2)).Lab.Model.Name);
+            Assert.AreEqual("Nova", Of(Join(AliceKey, "Alice", save: JsonUtility.ToJson(kept)).Game, new PlayerId(2)).Lab.Model.Name);
+        }
+
+        [Test]
+        public void Une_partie_illisible_ou_trafiquee_nentre_pas()
+        {
+            foreach (string save in new[] { "{", "pas du json", "[]", "{}x", "null", "{\"premises\":1e300}", "{\"devices\":[{\"id\":1e300}]}", "{\"a\":" + new string('[', 100000), Progress(value => value.version = 99), Progress(value => value.version = 0), Progress(value => value.moneyCents = long.MaxValue) })
+            {
+                FarewellReason? reason = null;
+                var guest = new GuestClient(_network.Connect(), Version, Code, AliceKey, "Alice", save, NewGame);
+                guest.Ended += value => reason = value;
+                Exchange(guest);
+                Assert.AreEqual(FarewellReason.BadSave, reason, save);
+                Assert.AreEqual(1, _host.Game.Players.Count);
+                Run(3);
+            }
+        }
+
+        [Test]
+        public void Des_parties_abimees_au_hasard_ne_font_jamais_planter_lhote()
+        {
+            // Une vraie partie bien remplie, dont on remplace des morceaux par n'importe quoi.
+            GuestClient alice = Join(AliceKey, "Alice");
+            alice.Submit(new CreateModelCommand("Nova", AiKind.Image));
+            foreach (ProductDefinition product in ProductCatalog.All.Where(product => product.RequiredLevel <= 1).Take(3)) alice.Submit(new OrderCommand(product.Id));
+            Exchange(alice);
+            string good = JsonUtility.ToJson(alice.Game.Session.CreateSave(alice.LocalPlayer));
+            Assert.IsTrue(_host.Game.CanRead(good));
+            string[] junk = { "-1", "999999999", "1e300", "1e17", "-1e17", "0.5", "\"x\"", "null", "[]", "{}", "true", "0" };
+            var dice = new System.Random(5);
+            for (int i = 0; i < 400; i++)
+            {
+                MatchCollection values = Regex.Matches(good, "(?<=:)(-?[0-9.]+|true|false|\"[^\"]*\")");
+                Match value = values[dice.Next(values.Count)];
+                string bad = good.Remove(value.Index, value.Length).Insert(value.Index, junk[dice.Next(junk.Length)]);
+                if (!_host.Game.CanRead(bad)) continue;
+                SharedGame game = NewGame(3);
+                Assert.DoesNotThrow(() =>
+                {
+                    game.Apply(SharedGame.JoinEntry(new PlayerId(5), "Alice", bad));
+                    game.Apply(SharedGame.TicksEntry(100));
+                }, bad);
+            }
         }
 
         [Test]
@@ -281,8 +324,7 @@ namespace AIIndustry.Tests
             PlayerSave save = _host.Game.Session.CreateSave(alice.LocalPlayer);
             save.experience = 100000;
             _host.Kick(alice.LocalPlayer);
-            _store.Saves[BobKey] = JsonUtility.ToJson(save);
-            GuestClient bob = Join(BobKey, "Bob");
+            GuestClient bob = Join(BobKey, "Bob", save: JsonUtility.ToJson(save));
             bob.Rejected += reasons.Add;
             bob.Submit(new GiveMoneyCommand(HostServer.HostId, Money.FromEuros(100)));
             bob.Submit(new GiveMoneyCommand(HostServer.HostId, Money.FromEuros(-100)));

@@ -38,8 +38,9 @@ namespace AIIndustry.UI
                 case Travel.Visit: Show(who, $"Chez {friend}", HardwareTexts.Name(PremisesOf(who)), GameBootstrap.TravelSeconds); break;
                 case Travel.Home: Show(who, "Retour chez vous", HardwareTexts.Name(PremisesOf(who)), GameBootstrap.TravelSeconds); break;
                 case Travel.GameOpened: Show(who, "Votre partie est ouverte", $"Vos amis entrent avec le code {shared.Code}.", GameBootstrap.TravelSeconds); break;
-                case Travel.GameJoined: Show(null, $"Partie de {shared.Game.NameOf(HostServer.HostId)}", "Vous avez votre propre rue, à côté de la sienne.", GameBootstrap.TravelSeconds); break;
-                case Travel.GameLeft: Show(null, "Retour dans votre partie", "Vous la retrouvez comme vous l'aviez laissée.", GameBootstrap.TravelSeconds); break;
+                case Travel.GameJoined: Show(null, $"Partie de {shared.Game.NameOf(HostServer.HostId)}", "Votre local, votre argent et votre IA vous suivent.", GameBootstrap.TravelSeconds); break;
+                case Travel.Title: Show(null, "À bientôt", "Votre partie est enregistrée.", GameBootstrap.TravelSeconds); break;
+                case Travel.GameLeft: Show(null, "Retour en solo", "Vous gardez tout ce que vous avez gagné.", GameBootstrap.TravelSeconds); break;
             }
         }
 

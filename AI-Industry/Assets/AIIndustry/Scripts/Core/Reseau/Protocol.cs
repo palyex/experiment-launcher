@@ -16,7 +16,9 @@ namespace AIIndustry.Core
         /// <summary>Personne ne répond à cette adresse.</summary>
         Unreachable,
         /// <summary>Les deux ordinateurs ne sont plus d'accord sur l'état de la partie.</summary>
-        OutOfStep
+        OutOfStep,
+        /// <summary>La partie de l'invité est illisible.</summary>
+        BadSave
     }
 
     /// <summary>Où se tient un joueur et où il regarde. Purement visuel : aucune règle n'en dépend.</summary>
@@ -60,7 +62,7 @@ namespace AIIndustry.Core
     /// <summary>Messages échangés entre l'hôte et ses invités.</summary>
     internal static class Protocol
     {
-        public const int MaxName = 20, MaxChat = 160, MaxKey = 64, MaxGuestMessage = 8192;
+        public const int MaxName = 20, MaxChat = 160, MaxKey = 64, MaxGuestMessage = 8192, MaxHello = 256 * 1024;
 
         public enum FromGuest : byte { Hello, Command, Pose, Chat }
         public enum FromHost : byte { Welcome, Farewell, Entries, Rejected, Pose, Chat, Check }

@@ -12,7 +12,7 @@ namespace AIIndustry.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class GameUI : MonoBehaviour
     {
-        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet, Friends, Moving }
+        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet, Friends, Moving, Title }
 
         [SerializeField] private GameBootstrap bootstrap;
         [SerializeField] private InterfaceArt art;
@@ -28,6 +28,7 @@ namespace AIIndustry.UI
         private MovingView _moving;
         private FriendsPanelView _friends;
         private FriendNamesView _names;
+        private TitleView _title;
         private Menu _open;
 
         private void Awake() => bootstrap.Ready += OnGameReady;
@@ -54,7 +55,8 @@ namespace AIIndustry.UI
             root.Query<Button>().ForEach(button => button.Bare());
             _hud = new HudView(root, game, profile);
             _notifications = new NotificationView(root, game);
-            _pause = new PauseMenuView(root, game, CloseMenu, () => Open(Menu.Friends));
+            _pause = new PauseMenuView(root, game, CloseMenu, () => Open(Menu.Friends), bootstrap.ReturnToTitle);
+            _ = new AssemblyStripView(root, game, profile);
             _debug = new DebugPanelView(root, game, bootstrap.RestartFromZero);
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
             _storage = new StorageScreenView(root, game, profile, art, CloseMenu);
@@ -62,6 +64,12 @@ namespace AIIndustry.UI
             _moving = new MovingView(root, bootstrap, art, () => Open(Menu.Moving));
             _friends = new FriendsPanelView(root, bootstrap, CloseMenu);
             _names = new FriendNamesView(root, game);
+            _title = new TitleView(root, bootstrap, profile, () =>
+            {
+                bootstrap.Play();
+                CloseMenu();
+            }, () => Open(Menu.Friends), () => Open(Menu.Pause));
+            CloseMenu();
             game.Screens.Requested += OnScreenRequested;
             // Un seul point d'écoute pour tous les boutons, même ceux créés plus tard.
             root.RegisterCallback<ClickEvent>(OnClicked, TrickleDown.TrickleDown);
@@ -74,6 +82,11 @@ namespace AIIndustry.UI
         {
             if (_game == null || _open == Menu.Moving) return;
 
+            if (_game.IsAtTitle)
+            {
+                if (_open != Menu.Title && _game.Player.Input.PausePressed) CloseMenu();
+                return;
+            }
             if (_open == Menu.None && _game.Player.Input.TabletPressed)
             {
                 if (_game.IsVisiting) _game.Notifications.Post("Votre tablette est restée chez vous.");
@@ -106,7 +119,8 @@ namespace AIIndustry.UI
             if (click.target is VisualElement element && (element is Button || element.GetFirstAncestorOfType<Button>() != null)) _game.Sounds.Play(SoundId.Bouton);
         }
 
-        private void CloseMenu() => Open(Menu.None);
+        /// <summary>Ferme le menu ouvert : on retrouve la partie, ou le menu d'accueil.</summary>
+        private void CloseMenu() => Open(_game.IsAtTitle ? Menu.Title : Menu.None);
 
         private void Open(Menu menu)
         {
@@ -117,7 +131,8 @@ namespace AIIndustry.UI
             _storage.SetOpen(menu == Menu.Storage);
             _sheet.SetOpen(menu == Menu.ComputerSheet);
             _friends.SetOpen(menu == Menu.Friends);
-            _hud.SetVisible(menu != Menu.Desktop && menu != Menu.ComputerSheet && menu != Menu.Moving);
+            _title.SetOpen(_game.IsAtTitle && menu != Menu.Moving);
+            _hud.SetVisible(!_game.IsAtTitle && menu != Menu.Desktop && menu != Menu.ComputerSheet && menu != Menu.Moving);
             _game.Player.Input.SetGameplayEnabled(menu == Menu.None);
         }
     }

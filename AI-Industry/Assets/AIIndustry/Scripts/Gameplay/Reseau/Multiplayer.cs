@@ -12,7 +12,7 @@ namespace AIIndustry.Gameplay
     /// </summary>
     public sealed class Multiplayer : MonoBehaviour
     {
-        private const float PoseInterval = 1f / 15f, SaveInterval = 15f;
+        private const float PoseInterval = 1f / 15f;
         private const string CodeLetters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sans I, L, O, 0 et 1, qu'on confond
 
         private readonly Dictionary<PlayerId, PlayerPose> _poses = new Dictionary<PlayerId, PlayerPose>();
@@ -22,7 +22,7 @@ namespace AIIndustry.Gameplay
         private TcpTransport _transport;
         private LanDiscovery _discovery;
         private SharedGateway _gateway;
-        private float _nextPose, _nextSave;
+        private float _nextPose;
 
         /// <summary>Partie à plusieurs en cours, ou null en solo.</summary>
         public static Multiplayer Current { get; private set; }
@@ -55,12 +55,12 @@ namespace AIIndustry.Gameplay
 
         /// <summary>Ouvre une partie aux amis.</summary>
         /// <exception cref="SocketException">Le réseau n'est pas disponible.</exception>
-        public static Multiplayer StartHost(string version, string name, string save, Money startingMoney, IReadOnlyList<PremisesSite> sites, string saveDirectory)
+        public static Multiplayer StartHost(string version, string name, string save, Money startingMoney, IReadOnlyList<PremisesSite> sites)
         {
             TcpTransport transport = TcpTransport.Host();
             Multiplayer hub = Create(transport);
             var game = new SharedGame(Environment.TickCount, startingMoney, sites, JsonUtility.FromJson<PlayerSave>);
-            hub._host = new HostServer(transport, game, version, NewCode(), name, save, new GuestStore(saveDirectory));
+            hub._host = new HostServer(transport, game, version, NewCode(), name, save);
             hub._host.Rejected += hub.OnRejected;
             hub._host.PoseReceived += hub.OnPose;
             hub._host.ChatReceived += hub.OnChat;
@@ -71,12 +71,12 @@ namespace AIIndustry.Gameplay
         }
 
         /// <summary>Demande à entrer dans une partie. « joined » ou « refused » est appelé une seule fois.</summary>
-        public static Multiplayer StartJoin(string address, int port, string version, string code, string key, string name, Money startingMoney, IReadOnlyList<PremisesSite> sites,
+        public static Multiplayer StartJoin(string address, int port, string version, string code, string key, string name, string save, Money startingMoney, IReadOnlyList<PremisesSite> sites,
             Action joined, Action<FarewellReason> refused)
         {
             TcpTransport transport = TcpTransport.Join(address, port);
             Multiplayer hub = Create(transport);
-            GuestClient guest = hub._guest = new GuestClient(transport, version, code, key, name, seed => new SharedGame(seed, startingMoney, sites, JsonUtility.FromJson<PlayerSave>));
+            GuestClient guest = hub._guest = new GuestClient(transport, version, code, key, name, save, seed => new SharedGame(seed, startingMoney, sites, JsonUtility.FromJson<PlayerSave>));
             guest.Rejected += hub.OnRejected;
             guest.PoseReceived += hub.OnPose;
             guest.ChatReceived += hub.OnChat;
@@ -154,6 +154,7 @@ namespace AIIndustry.Gameplay
         public void Close()
         {
             if (Current == this) Current = null;
+            if (Game != null) Game.PlayersChanged -= OnPlayersChanged; // les départs qui suivent ne nous ramènent plus chez nous
             _gateway?.Dispose();
             _host?.Dispose();
             _guest?.Dispose();
@@ -174,9 +175,6 @@ namespace AIIndustry.Gameplay
             if (_host == null) return;
             _host.Advance(Time.deltaTime);
             _discovery?.Announce(Game.NameOf(HostServer.HostId), _transport.Port, Game.Players.Count, Time.unscaledTime);
-            if (Time.unscaledTime < _nextSave) return;
-            _nextSave = Time.unscaledTime + SaveInterval;
-            _host.SaveGuests();
         }
 
         private void OnApplicationQuit() => Close();

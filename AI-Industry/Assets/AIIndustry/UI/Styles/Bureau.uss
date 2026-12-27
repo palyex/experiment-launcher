@@ -4,19 +4,25 @@
 .bureau--tablette { border-width: 20px; border-color: rgb(9, 10, 14); border-radius: 46px; }
 .bureau--tablette > .taches { border-bottom-left-radius: 26px; border-bottom-right-radius: 26px; }
 .bureau__plan { flex-grow: 1; overflow: hidden; }
-.bureau__icones { position: absolute; left: 22px; top: 22px; bottom: 18px; width: 268px; flex-wrap: wrap; align-content: flex-start; }
-.icone { width: 124px; height: 117px; margin-bottom: 4px; padding-top: 7px; align-items: center; border-radius: 14px; border-width: 1px; border-color: rgba(0, 0, 0, 0); }
+.bureau__icones { position: absolute; left: 40px; top: 30px; }
+.bureau__groupe { margin-bottom: 14px; align-items: flex-start; }
+.bureau__rayon { margin: 0 0 4px 14px; font-size: 19px; color: white; -unity-font: var(--police-forte); text-shadow: 0 1px 8px rgba(10, 14, 32, 0.6); }
+.bureau__rangee { flex-direction: row; }
+.icone { width: 158px; height: 164px; margin-right: 6px; padding-top: 12px; align-items: center; border-radius: 22px; border-width: 1px; border-color: rgba(0, 0, 0, 0); }
 .icone:hover { background-color: rgba(255, 255, 255, 0.12); }
 .icone--choisie { background-color: rgba(255, 255, 255, 0.24); border-color: rgba(255, 255, 255, 0.42); }
-.icone__image { width: 70px; height: 70px; }
-.icone__nom { margin-top: 6px; padding: 1px 9px 2px 9px; border-radius: 9px; font-size: 15px; color: white; -unity-font: var(--police-forte); background-color: rgba(14, 18, 33, 0.42); }
+.icone__image { width: 104px; height: 104px; transition-property: scale; transition-duration: 0.14s; }
+.icone:hover > .icone__image { scale: 1.06 1.06; }
+.icone:active > .icone__image { scale: 0.95 0.95; }
+.icone__nom { margin-top: 7px; padding: 2px 11px 3px 11px; border-radius: 10px; font-size: 17px; color: white; -unity-font: var(--police-forte); background-color: rgba(14, 18, 33, 0.5); }
 
 /* Barre des tâches */
-.taches { flex-direction: row; align-items: center; height: 64px; padding: 0 14px 0 18px; background-color: rgba(14, 18, 33, 0.94); }
-.taches__apps { flex-direction: row; flex-grow: 1; }
-.tache { width: 54px; height: 54px; margin-right: 4px; border-radius: 12px; align-items: center; justify-content: center; }
+.taches { flex-direction: row; align-items: center; height: 72px; padding: 0 14px 0 18px; background-color: rgba(14, 18, 33, 0.94); }
+.taches__apps { flex-direction: row; align-items: center; flex-grow: 1; }
+.tache { width: 62px; height: 62px; margin-right: 4px; border-radius: 15px; align-items: center; justify-content: center; }
+.taches__separation { width: 1px; height: 34px; margin: 0 12px 0 8px; background-color: rgba(255, 255, 255, 0.16); }
 .tache:hover { background-color: rgb(42, 51, 78); }
-.tache__image { width: 36px; height: 36px; transition-property: scale; transition-duration: 0.12s; }
+.tache__image { width: 46px; height: 46px; transition-property: scale; transition-duration: 0.12s; }
 .tache:active > .tache__image { scale: 0.88; }
 .tache__trait { position: absolute; bottom: 2px; width: 6px; height: 4px; border-radius: 2px; background-color: rgba(255, 255, 255, 0); }
 .tache--ouverte > .tache__trait { background-color: rgba(255, 255, 255, 0.55); }

@@ -66,10 +66,10 @@ namespace AIIndustry.Gameplay
                 case HardwareChange.BoxesThrown: _player.Play(SoundId.Jeter); break;
                 case HardwareChange.ComputerLifted: _player.Play(SoundId.Prendre); break;
                 case HardwareChange.Placed: _player.Play(SoundId.Ranger); break;
-                case HardwareChange.ComputerPlaced: _player.Play(SoundId.Ranger); break;
+                case HardwareChange.ComputerPlaced: _player.Play(SoundId.Boitier); break;
                 case HardwareChange.CableTaken: _player.Play(SoundId.Prendre); break;
                 case HardwareChange.CableDropped: _player.Play(SoundId.Prendre); break;
-                case HardwareChange.Unplugged: _player.Play(SoundId.Brancher); break;
+                case HardwareChange.Unplugged: _player.Play(SoundId.Fiche); break;
                 case HardwareChange.DeviceLifted: _player.Play(SoundId.Prendre); break;
                 case HardwareChange.DevicePlaced: _player.Play(SoundId.Ranger); break;
                 case HardwareChange.Stored: _player.Play(SoundId.Armoire); break;
@@ -79,7 +79,7 @@ namespace AIIndustry.Gameplay
         }
 
         // Pièces, vis et câbles s'entendent au moment du contact, pas au moment du clic.
-        private void OnMachineSound(SoundId sound, Vector3 position) => _player.PlayAt(sound, position);
+        private void OnMachineSound(SoundId sound, Vector3 position, float pitch) => _player.PlayAt(sound, position, 1f, pitch);
 
         private void OnLabChanged(LabChanged change)
         {

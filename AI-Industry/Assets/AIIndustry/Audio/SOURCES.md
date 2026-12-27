@@ -25,10 +25,25 @@ Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqu
 | Diesel Truck Idling Front.wav | ibirdfilm | https://freesound.org/people/ibirdfilm/sounds/128160/ |
 | Spring Birds Loop with Low-Cut (New Jersey) | hargissssound | https://freesound.org/people/hargissssound/sounds/345852/ |
 | Footstep_Grass_5.wav | GiocoSound | https://freesound.org/people/GiocoSound/sounds/421135/ |
-| Electric screwdriver.wav | tosha73 | https://freesound.org/people/tosha73/sounds/496528/ |
 | Rain Slowly Passing TREATED LOOP_Edgewater_06192020.wav | speakwithanimals | https://freesound.org/people/speakwithanimals/sounds/525046/ |
 | night.aiff | patobottos | https://freesound.org/people/patobottos/sounds/178505/ |
 | THUNDER long rumbling - no Rain - 4-CHANNEL-44kHz.wav | BlueDelta | https://freesound.org/people/BlueDelta/sounds/367702/ |
 | Looping Gentle Wind Ambience on an Open Desert Plain.wav | dhallcomposer | https://freesound.org/people/dhallcomposer/sounds/697217/ |
+| Nintendo DS cartridge removal and insertion | rothgarblue | https://freesound.org/people/rothgarblue/sounds/504658/ |
+| Inserting and Removing GBA Cartridge | DexD73 | https://freesound.org/people/DexD73/sounds/677386/ |
+| Attaching Joy-cons to a Nintendo Switch 2 | cb9382 | https://freesound.org/people/cb9382/sounds/876257/ |
+| Putting magnets on a fridge Added a low shelf.wav | GH0STY_XD | https://freesound.org/people/GH0STY_XD/sounds/594451/ |
+| LTT Screwdriver | tannernet | https://freesound.org/people/tannernet/sounds/698699/ |
+| suitcase_click_open_sqeeeek.wav | sqeeeek | https://freesound.org/people/sqeeeek/sounds/381854/ |
+| Mechanical switch (latch) 02 | xkeril | https://freesound.org/people/xkeril/sounds/815493/ |
+| Mechanical1.wav | BMacZero | https://freesound.org/people/BMacZero/sounds/94120/ |
+| comp_cover_02.wav | Noisehag | https://freesound.org/people/Noisehag/sounds/110548/ |
+| Plastic Metal Bang Bass | qubodup | https://freesound.org/people/qubodup/sounds/822566/ |
+| On/Off Button | Fission9 | https://freesound.org/people/Fission9/sounds/693859/ |
+| CPU fan startup and shutdown | Fewes | https://freesound.org/people/Fewes/sounds/170658/ |
+| Clip In.wav | slappy13 | https://freesound.org/people/slappy13/sounds/151778/ |
+| briefcase locks.wav | xyzr_kx | https://freesound.org/people/xyzr_kx/sounds/156649/ |
 
-`Demarrage`, `Reussite` et `Niveau` sont des créations originales du projet, fabriquées par `Outils/generer_sons.py`.
+Les sons du montage (`Barrette`, `Processeur`, `CarteMere`, `CarteGraphique`, `Ventirad`, `Alimentation`, `Boitier`, `Fiche`, `Panneau`, `Visser`, `Demarrage`) superposent plusieurs de ces enregistrements à un coup grave fabriqué. `Carillon` et `Termine` sont des créations originales. Tous sortent de `Outils/monter_sons.py`.
+
+`Reussite` et `Niveau` sont des créations originales du projet, fabriquées par `Outils/generer_sons.py`.

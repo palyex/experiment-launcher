@@ -7,29 +7,9 @@ Les membres sont des pièces à part (« Rotor ») dont l'origine est l'articula
 """
 import math, sys
 import composants as C  # charge Blender
-from mathutils import Vector, noise
 from mobilier import surface
 
 F = dict
-
-
-def lisse(cles, y):
-    """Courbe douce passant par les clés (hauteur, valeurs...)."""
-    if y <= cles[0][0]: return cles[0][1:]
-    for a, b in zip(cles, cles[1:]):
-        if y <= b[0]: t = (y - a[0]) / (b[0] - a[0]); t = t * t * (3 - 2 * t); return tuple(p + (q - p) * t for p, q in zip(a[1:], b[1:]))
-    return cles[-1][1:]
-
-
-def volume(m, mat, cles, n=36, k=40, e=2.3, plis=0.0, graine=1, ferme=True):
-    """Volume habillé : sections ovales (hauteur, centre x, centre z, demi-largeur, demi-profondeur), avec des plis de tissu."""
-    bas, haut = cles[0][0], cles[-1][0]; sg = lambda t: math.copysign(abs(t) ** (2 / e), t); d = Vector((graine * 5.3, 0, graine * 2.1))
-    def f(u, v):
-        a = u * 2 * math.pi; y = bas + (haut - bas) * v; cx, cz, rx, rz = lisse(cles, y)
-        bout = min(1, v * 14, (1 - v) * 14) if ferme else 1; bout = math.sqrt(max(0, 1 - (1 - bout) ** 2)) if ferme else 1
-        p = plis * bout * (noise.noise(Vector((math.cos(a) * 1.6, y * 13, math.sin(a) * 1.6)) + d) + 0.5 * noise.noise(Vector((math.cos(a) * 3, y * 30, math.sin(a) * 3)) + d))
-        return cx + (rx * bout + p) * sg(math.cos(a)), y, cz + (rz * bout + p) * sg(math.sin(a))
-    return surface(m, mat, f, n, k, 0, True)
 
 
 def boule(m, mat, c, r, n=28, k=18):
@@ -38,71 +18,58 @@ def boule(m, mat, c, r, n=28, k=18):
 
 
 def ami(m):
-    # Buste : sweat à capuche, un peu ample
-    volume(m, "PullAmi", [(0.86, 0, 0, 0.158, 0.112), (0.90, 0, 0, 0.172, 0.124), (1.02, 0, 0.004, 0.168, 0.122), (1.22, 0, 0.006, 0.186, 0.126), (1.34, 0, 0, 0.184, 0.112), (1.385, 0, 0, 0.158, 0.1), (1.43, 0, -0.004, 0.11, 0.08), (1.465, 0, -0.004, 0.07, 0.062)], 52, 64, 2.35, 0.006)
-    volume(m, "PullAmi", [(0.845, 0, 0, 0.152, 0.108), (0.875, 0, 0, 0.162, 0.115), (0.905, 0, 0, 0.158, 0.112)], 52, 12, 2.35)
-    def capuche(u, v): a, b = u * 2 * math.pi, v * 2 * math.pi; r = 0.026 + 0.018 * max(0, -math.sin(a)); R = 0.082 + 0.012 * max(0, -math.sin(a)); return (R + r * math.cos(b)) * math.cos(a), 1.452 + r * 0.95 * math.sin(b) - 0.022 * math.sin(a), -0.008 + (R * 0.92 + r * math.cos(b)) * math.sin(a)
-    surface(m, "PullAmi", capuche, 48, 16, 0, True)
-    # Poche, cordons, tee-shirt
-    def poche(u, v): x = (u - 0.5) * (0.2 - 0.05 * v); return x, 0.93 + v * 0.115, 0.1335 + 0.006 * math.sin(math.pi * u) * math.sin(math.pi * v) - x * x * 1.35 - 0.004 * (1 - v)
-    surface(m, "PullAmi", poche, 20, 10, vers=(0, 0, 1)); m.tuyau("PullAmi", [poche(0, 0.02), poche(0, 0.5), poche(0, 1), poche(0.5, 1), poche(1, 1), poche(1, 0.5), poche(1, 0.02)], 0.0032)
-    for s in (-1, 1): m.tuyau("Blanc", [(s * 0.03, 1.44, 0.088), (s * 0.034, 1.39, 0.108), (s * 0.03, 1.33, 0.127), (s * 0.034, 1.285, 0.134)], 0.0034); m.cyl("Alu", (s * 0.034, 1.279, 0.1345), 0.0045, 0.016, "y", 14)
-    volume(m, "Blanc", [(1.44, 0, 0.004, 0.066, 0.062), (1.478, 0, 0.002, 0.058, 0.055)], 32, 6, 2, 0, 1, False)
-    volume(m, "Peau", [(1.42, 0, 0, 0.05, 0.05), (1.56, 0, 0.004, 0.047, 0.05)], 28, 8, 2, 0, 1, False)
-    volume(m, "Jean", [(0.80, 0, 0, 0.13, 0.095), (0.84, 0, 0, 0.15, 0.106), (0.875, 0, 0, 0.15, 0.106)], 44, 12, 2.3)
+    """Bonhomme tout rond, d'une seule couleur : celle du joueur. Grosse tête, corps en goutte, moufles et petits pieds."""
+    def goutte(cles, n=44, k=48, creux=0.0):
+        """Volume lisse fermé en dôme aux deux bouts : (hauteur, centre x, centre z, demi-largeur, demi-profondeur)."""
+        bas, haut = cles[0][0], cles[-1][0]
+        def f(u, v):
+            a = u * 2 * math.pi; y = bas + (haut - bas) * (0.5 - 0.5 * math.cos(math.pi * v)); cx, cz, rx, rz = courbe(cles, y); return cx + rx * math.cos(a), y, cz + rz * math.sin(a)
+        return surface(m, "PullAmi", f, n, k, 0, True)
+
+    def courbe(cles, y):
+        # Catmull-Rom : pas de cassure entre deux clés, contrairement à des paliers
+        i = max(0, min(len(cles) - 2, next((i for i in range(len(cles) - 1) if y <= cles[i + 1][0]), len(cles) - 2)))
+        p = [cles[max(0, i - 1)], cles[i], cles[i + 1], cles[min(len(cles) - 1, i + 2)]]; t = max(0, min(1, (y - p[1][0]) / (p[2][0] - p[1][0]))); h = p[2][0] - p[1][0]; sortie = []
+        for j in range(1, 5):
+            pente = lambda q, r: (r[j] - q[j]) / (r[0] - q[0]) if r[0] != q[0] else 0
+            m1, m2 = pente(p[0], p[2]) * h, pente(p[1], p[3]) * h; t2, t3 = t * t, t * t * t
+            sortie.append(max(0.0, (2 * t3 - 3 * t2 + 1) * p[1][j] + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * p[2][j] + (t3 - t2) * m2) if j > 2 else (2 * t3 - 3 * t2 + 1) * p[1][j] + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * p[2][j] + (t3 - t2) * m2)
+        return sortie
+
+    goutte([(0.40, 0, 0, 0.0, 0.0), (0.412, 0, 0, 0.10, 0.09), (0.45, 0, 0.002, 0.172, 0.15), (0.53, 0, 0.008, 0.222, 0.196), (0.64, 0, 0.012, 0.236, 0.21), (0.78, 0, 0.008, 0.218, 0.188), (0.92, 0, 0.002, 0.194, 0.156), (1.03, 0, 0, 0.166, 0.13), (1.10, 0, 0, 0.125, 0.105), (1.14, 0, 0, 0.06, 0.055), (1.15, 0, 0, 0.0, 0.0)], 56, 72)
 
     def piece(centre, dessine):
         avant = len(m.formes); dessine(); formes = m.formes[avant:]; del m.formes[avant:]; m.rotors.append((centre, "x", formes))
 
     def tete():
-        # Origine à la base du crâne. Visage simple et doux, sans chercher à imiter une vraie personne.
+        # Plus large que haute, joues basses. Origine à la base du cou.
         def crane(u, v):
-            a, b = u * 2 * math.pi, (v - 0.5) * math.pi; x, y, z = math.cos(b) * math.cos(a), math.sin(b), math.cos(b) * math.sin(a)
-            bas = max(0, -y); l = 0.092 * (1 - 0.24 * bas ** 1.5); p = 0.104 * (1 - 0.1 * bas); return x * l, 0.105 + y * 0.128, 0.012 + z * p + 0.012 * bas * max(0, z)
-        surface(m, "Peau", crane, 48, 36, 0, True)
-        boule(m, "Peau", (0, 0.082, 0.119), (0.0135, 0.0165, 0.017), 20, 14)
+            a, b = u * 2 * math.pi, (v - 0.5) * math.pi; y = math.sin(b); joue = 1 + 0.45 * max(0, -y) ** 2 * (1 + y)
+            return 0.292 * joue * math.cos(b) * math.cos(a), 0.262 + 0.268 * y, 0.262 * joue * math.cos(b) * math.sin(a)
+        surface(m, "PullAmi", crane, 64, 44, 0, True)
         for s in (-1, 1):
-            boule(m, "Peau", (s * 0.092, 0.092, 0.004), (0.012, 0.026, 0.018), 18, 14); boule(m, "Oeil", (s * 0.034, 0.112, 0.1035), (0.0105, 0.0145, 0.007), 20, 14); boule(m, "Blanc", (s * 0.034 + 0.0035, 0.1175, 0.1098), (0.0028, 0.0032, 0.0014), 10, 8)
-            m.tuyau("Cheveux", [(s * 0.02, 0.1385, 0.1075), (s * 0.034, 0.1425, 0.1045), (s * 0.05, 0.1385, 0.096)], 0.0036)
-        m.tuyau("Levre", [(-0.023, 0.052, 0.1035), (-0.011, 0.0465, 0.1095), (0, 0.045, 0.1112), (0.011, 0.0465, 0.1095), (0.023, 0.052, 0.1035)], 0.0024)
-        # Cheveux : une coque épaisse et des mèches qui partent sur le côté
-        def coque(u, v):
-            a = u * 2 * math.pi; devant = max(0, math.sin(a)); lim = -0.42 + 0.95 * devant ** 0.7 + 0.1 * abs(math.cos(a)) ** 6
-            b = lim + (math.pi / 2 - lim) * v; q = 1.075 + 0.05 * math.sin(math.pi * min(1, v * 1.4)) + 0.018 * noise.noise(Vector((math.cos(a) * 5, b * 2, math.sin(a) * 5)))
-            return math.cos(b) * math.cos(a) * 0.092 * q, 0.105 + math.sin(b) * 0.128 * q, 0.01 + math.cos(b) * math.sin(a) * 0.104 * q
-        calotte = surface(m, "Cheveux", coque, 64, 26, 0, True); haut = max(calotte.data.polygons, key=lambda p: p.center.z)
-        if haut.normal.z < 0: calotte.data.flip_normals()
-        for i in range(11):
-            t = i / 10; x = -0.07 + t * 0.135; h = 0.2 + 0.018 * math.sin(math.pi * t); ln = 0.056 + 0.012 * math.sin(i * 2.3)
-            def meche(u, v, x=x, h=h, ln=ln, t=t):
-                a = u * 2 * math.pi; r = 0.0175 * math.sin(math.pi * min(1, 0.22 + 0.78 * v)) ** 0.7 * (1 - 0.35 * v)
-                return x + 0.034 * v * v + r * math.cos(a), h + 0.014 * math.sin(math.pi * v) - ln * v * v + r * 0.55 * math.sin(a), 0.045 + 0.074 * math.sin(v * math.pi / 2) * (1 - 0.22 * abs(t - 0.5)) + r * 0.6 * math.sin(a)
-            surface(m, "Cheveux", meche, 14, 14, 0, True)
-    piece((0, 1.505, 0.002), tete)
+            # Yeux posés sur la courbe du visage : deux galets hauts
+            def oeil(u, v, s=s):
+                a, r = u * 2 * math.pi, math.sin(v * math.pi / 2); x, y = s * 0.108 + 0.036 * r * math.cos(a), 0.262 + 0.043 * r * math.sin(a); dy = (y - 0.262) / 0.268
+                return x, y, 0.262 * math.sqrt(max(0, 1 - dy * dy - (x / 0.292) ** 2)) + 0.0015 + 0.008 * math.cos(v * math.pi / 2)
+            surface(m, "Oeil", oeil, 32, 10, vers=(0, 0, 1))
+    piece((0, 1.085, 0), tete)
 
     def bras(s):
+        # L'épaule est noyée dans le corps, la main s'arrondit en moufle avec son pouce
         def f():
-            volume(m, "PullAmi", [(-0.50, s * 0.03, 0.022, 0.04, 0.042), (-0.44, s * 0.028, 0.016, 0.047, 0.05), (-0.26, s * 0.02, 0, 0.051, 0.055), (-0.12, s * 0.008, 0, 0.055, 0.059), (-0.03, -s * 0.004, 0, 0.056, 0.06), (0.012, -s * 0.026, 0, 0.044, 0.054), (0.036, -s * 0.05, 0, 0.026, 0.04)], 32, 54, 2.1, 0.006, 3 + s)
-            volume(m, "PullAmi", [(-0.53, s * 0.031, 0.026, 0.034, 0.037), (-0.51, s * 0.031, 0.024, 0.037, 0.04), (-0.485, s * 0.03, 0.021, 0.035, 0.038)], 28, 8, 2.1)
-            boule(m, "Peau", (s * 0.031, -0.575, 0.034), (0.026, 0.05, 0.036), 22, 16)
-            for i in range(4): m.tuyau("Peau", [(s * 0.034, -0.6, 0.058 - i * 0.0165), (s * 0.03, -0.63, 0.062 - i * 0.0165), (s * 0.014, -0.651, 0.06 - i * 0.0155)], 0.0088)
-            m.tuyau("Peau", [(s * 0.024, -0.565, 0.062), (s * 0.012, -0.59, 0.078), (s * 0.004, -0.615, 0.078)], 0.0098)
+            goutte([(-0.46, s * 0.115, 0.02, 0.0, 0.0), (-0.452, s * 0.115, 0.02, 0.036, 0.042), (-0.41, s * 0.112, 0.02, 0.06, 0.067), (-0.35, s * 0.1, 0.015, 0.06, 0.065), (-0.28, s * 0.084, 0.008, 0.052, 0.055), (-0.15, s * 0.046, 0, 0.053, 0.056), (-0.03, 0, 0, 0.056, 0.06), (0.03, -s * 0.034, 0, 0.034, 0.04), (0.045, -s * 0.045, 0, 0.0, 0.0)], 32, 52)
+            boule(m, "PullAmi", (s * 0.09, -0.365, 0.075), (0.023, 0.04, 0.027), 20, 14)
         return f
-    piece((-0.196, 1.352, 0), bras(-1)); piece((0.196, 1.352, 0), bras(1))
+    piece((-0.148, 0.985, 0), bras(-1)); piece((0.148, 0.985, 0), bras(1))
 
     def jambe(s):
         def f():
-            volume(m, "Jean", [(-0.775, 0, 0.004, 0.056, 0.064), (-0.7, 0, 0, 0.058, 0.066), (-0.42, 0, 0.008, 0.063, 0.068), (-0.14, 0, 0.002, 0.079, 0.088), (0.0, 0, 0, 0.082, 0.098), (0.045, 0, 0, 0.074, 0.09)], 36, 60, 2.2, 0.006, 8 + s)
-            volume(m, "Jean", [(-0.79, 0, 0.004, 0.058, 0.066), (-0.765, 0, 0.004, 0.0615, 0.0695), (-0.74, 0, 0.004, 0.0595, 0.0675)], 36, 8, 2.2)
-            # Basket
-            def tige(u, v): a = u * 2 * math.pi; q = 1 - v; L = 0.066 + 0.068 * q ** 0.6; avance = 0.05 * q ** 0.8; return (0.044 + 0.006 * q) * math.cos(a) * (1 - 0.12 * max(0, math.sin(a)) * q), -0.852 + 0.09 * v ** 0.9, avance + L * math.sin(a)
-            surface(m, "Blanc", tige, 40, 14, 0, True)
-            def semelle(u, v): a, b = u * 2 * math.pi, (v - 0.5) * math.pi; c = max(0, math.cos(b)) ** 0.2; return 0.053 * c * math.cos(a) * (1 - 0.1 * max(0, math.sin(a))), -0.862 + 0.017 * math.sin(b), 0.05 + 0.139 * c * math.sin(a)
-            surface(m, "Etiquette", semelle, 44, 12, 0, True)
-            m.boite("PullAmi", (0, -0.815, -0.064), (0.02, 0.034, 0.012), 0.004, 3)
-            for i in range(4): m.tuyau("Etiquette", [(-0.026, -0.806 - i * 0.011, 0.075 + i * 0.017), (0, -0.79 - i * 0.0115, 0.079 + i * 0.0175), (0.026, -0.806 - i * 0.011, 0.075 + i * 0.017)], 0.0034)
+            goutte([(-0.44, 0, 0, 0.055, 0.055), (-0.40, 0, 0, 0.078, 0.08), (-0.30, 0, 0, 0.079, 0.082), (-0.12, 0, 0, 0.09, 0.096), (0.02, 0, 0, 0.098, 0.105), (0.08, 0, 0, 0.0, 0.0)], 36, 40)
+            def pied(u, v): a, b = u * 2 * math.pi, (v - 0.5) * math.pi; y = math.sin(b); return 0.09 * math.cos(b) * math.cos(a), -0.448 + (0.072 * y if y > 0 else 0.032 * y), 0.042 + 0.136 * math.cos(b) * math.sin(a)
+            surface(m, "PullAmi", pied, 40, 22, 0, True)
         return f
-    piece((-0.082, 0.88, 0), jambe(-1)); piece((0.082, 0.88, 0), jambe(1))
+    piece((-0.105, 0.48, 0), jambe(-1)); piece((0.105, 0.48, 0), jambe(1))
 
 
 OBJETS = {"ami": (ami, F())}

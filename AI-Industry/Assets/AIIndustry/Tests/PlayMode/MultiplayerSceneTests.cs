@@ -21,13 +21,6 @@ namespace AIIndustry.Tests
     {
         private const string FriendKey = "cle-de-test-0123456789";
 
-        private sealed class MemoryStore : IGuestStore
-        {
-            public readonly Dictionary<string, PlayerSave> Saves = new Dictionary<string, PlayerSave>();
-            public string Load(string key) => Saves.TryGetValue(key, out PlayerSave save) ? JsonUtility.ToJson(save) : null;
-            public void Save(string key, PlayerSave save) => Saves[key] = save;
-        }
-
         private readonly List<IDisposable> _opened = new List<IDisposable>();
         private Action _pump;
         private string _name;
@@ -87,7 +80,7 @@ namespace AIIndustry.Tests
 
         private IEnumerator Arrive(string name, Action<GuestClient> arrived)
         {
-            var guest = new GuestClient(TcpTransport.Join("127.0.0.1", Port), Application.version, Multiplayer.Current.Code, FriendKey, name, CreateGame);
+            var guest = new GuestClient(TcpTransport.Join("127.0.0.1", Port), Application.version, Multiplayer.Current.Code, FriendKey, name, null, CreateGame);
             _opened.Add(guest);
             _pump = guest.Poll;
             yield return Until(() => guest.Game != null, "entrer dans la partie");
@@ -194,18 +187,17 @@ namespace AIIndustry.Tests
             Assert.AreEqual(money, Profile.Wallet.Balance, "La partie solo garde tout.");
             yield return Until(() => farewell.HasValue, "prévenir Sam");
             Assert.AreEqual(FarewellReason.Closed, farewell);
-            Assert.AreEqual(1, Directory.GetFiles(Path.Combine(Path.GetDirectoryName(SavePath)!, "amis"), "*.json").Length, "La progression de Sam est gardée.");
+            Assert.IsFalse(Directory.Exists(Path.Combine(Path.GetDirectoryName(SavePath)!, "amis")), "Sam garde sa progression chez lui.");
         }
 
         [UnityTest]
-        public IEnumerator On_entre_chez_un_ami_sans_toucher_a_sa_partie_solo()
+        public IEnumerator On_continue_sa_propre_partie_chez_un_ami()
         {
             Game.Preferences.PlayerName = "Léa";
             Game.Gateway.Send(new OrderCommand("cordon-2"));
             Money solo = Profile.Wallet.Balance;
-            var store = new MemoryStore();
             TcpTransport transport = TcpTransport.Host();
-            var host = new HostServer(transport, CreateGame(7), Application.version, "ABCDE", "Sam", null, store);
+            var host = new HostServer(transport, CreateGame(7), Application.version, "ABCDE", "Sam", null);
             _opened.Add(host);
             _pump = () =>
             {
@@ -225,27 +217,26 @@ namespace AIIndustry.Tests
             Click(Root.Q<Button>("amis-rejoindre"));
             yield return WaitForScene(before, "entrer chez Sam");
             Assert.IsFalse(Multiplayer.Current.IsHost);
-            Assert.AreEqual(Money.FromEuros(500), Profile.Wallet.Balance, "On y commence de zéro.");
-            Assert.IsEmpty(Profile.Hardware.Items);
-            Assert.IsNull(Object.FindFirstObjectByType<AutoSave>(), "La sauvegarde solo n'est pas touchée.");
+            Assert.AreEqual(solo, Profile.Wallet.Balance, "La même progression qu'en solo.");
+            Assert.AreEqual(1, Profile.Hardware.Items.Count);
 
             // La demande part chez l'hôte, et revient acceptée.
             Game.Gateway.Send(new OrderCommand("cordon-2"));
-            Assert.IsEmpty(Profile.Hardware.Items, "Rien ne change avant sa réponse.");
-            yield return Until(() => Profile.Hardware.Items.Count == 1, "recevoir la réponse de l'hôte");
+            Assert.AreEqual(1, Profile.Hardware.Items.Count, "Rien ne change avant sa réponse.");
+            yield return Until(() => Profile.Hardware.Items.Count == 2, "recevoir la réponse de l'hôte");
             Game.Gateway.Send(new OrderCommand(Enumerable.Repeat("graphique-pro-192", 3).ToArray()));
             yield return Until(() => Notifications.Any(text => text.Contains("niveau") || text.Contains("argent") || text.Contains("local")), "être refusé par l'hôte");
-            Assert.AreEqual(1, Profile.Hardware.Items.Count);
+            Assert.AreEqual(2, Profile.Hardware.Items.Count);
+            Money earned = Profile.Wallet.Balance;
             yield return Until(() => host.Game.Fingerprint() == Multiplayer.Current.Game.Fingerprint(), "avoir la même partie des deux côtés");
 
             before = Game;
             host.Kick(Multiplayer.Current.LocalPlayer);
             yield return WaitForScene(before, "revenir en solo");
             Assert.IsNull(Multiplayer.Current);
-            Assert.AreEqual(solo, Profile.Wallet.Balance);
-            Assert.AreEqual(1, Profile.Hardware.Items.Count);
+            Assert.AreEqual(earned, Profile.Wallet.Balance, "Ce qu'on a fait chez son ami nous suit en solo.");
+            Assert.AreEqual(2, Profile.Hardware.Items.Count);
             CollectionAssert.Contains(Notifications, "Votre ami vous a retiré de sa partie.");
-            Assert.AreEqual(1, store.Saves.Count, "Sa progression chez Sam est gardée.");
         }
 
         [UnityTest]
