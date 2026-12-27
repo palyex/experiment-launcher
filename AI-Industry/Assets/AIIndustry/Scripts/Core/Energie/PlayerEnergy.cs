@@ -261,7 +261,7 @@ namespace AIIndustry.Core
             foreach (Equipment equipment in _equipment)
                 if (equipment != Equipment.Fan && IsRunning(equipment)) heat -= Site.AirConditionerWatts + Site.AirConditionerCooling;
             double degrees = Math.Max(0, heat) * Site.DegreesPerWatt;
-            if (_space.TryGetDevice(EnergyCatalog.DoorId, out DeviceState door) && door.IsOn) degrees *= EnergyCatalog.DoorFactor;
+            if (IsOpen(EnergyCatalog.DoorId) || IsOpen(EnergyCatalog.GateId)) degrees *= EnergyCatalog.DoorFactor;
             if (IsRunning(Equipment.Fan)) degrees *= EnergyCatalog.FanFactor;
             RoomTemperature = Approach(RoomTemperature, EnergyCatalog.OutsideTemperature + degrees, seconds / EnergyCatalog.RoomSeconds);
             for (int i = _hardware.All.Count - 1; i >= 0; i--) AdvanceHeat(_hardware.All[i], seconds);
@@ -341,6 +341,8 @@ namespace AIIndustry.Core
 
         private static int Load(IReadOnlyComputer computer, bool training) =>
             computer.Build.IsRunning ? (int)Math.Round(computer.Build.WattsUsed * (training ? 1 : EnergyCatalog.IdleLoad)) : 0;
+
+        private bool IsOpen(string doorId) => _space.TryGetDevice(doorId, out DeviceState door) && door.IsOn;
 
         private bool IsRunning(Equipment equipment) =>
             Owns(equipment) && _space.TryGetDevice(EnergyCatalog.DeviceId(equipment), out DeviceState state) && state.IsRunning;

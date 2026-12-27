@@ -50,6 +50,15 @@ namespace AIIndustry.Gameplay
             }
         }
 
+        /// <summary>« Votre PC » quand il est seul, sinon « PC 1 », « PC 2 »... dans l'ordre où ils ont été posés.</summary>
+        public static string Name(IReadOnlyPlayerHardware hardware, IReadOnlyComputer computer)
+        {
+            if (hardware.Computers.Count < 2) return "Votre PC";
+            int rank = 0;
+            while (rank < hardware.Computers.Count && hardware.Computers[rank] != computer) rank++;
+            return $"PC {rank + 1}";
+        }
+
         /// <summary>Puissance de calcul d'un produit ou d'une machine, par exemple « 36 TOPS ».</summary>
         public static string Compute(int compute) => $"{compute}\u00A0TOPS";
 

@@ -12,7 +12,7 @@ namespace AIIndustry.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class GameUI : MonoBehaviour
     {
-        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet }
+        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet, Moving }
 
         [SerializeField] private GameBootstrap bootstrap;
         [SerializeField] private InterfaceArt art;
@@ -25,6 +25,7 @@ namespace AIIndustry.UI
         private DesktopView _desktop;
         private StorageScreenView _storage;
         private ComputerSheetView _sheet;
+        private MovingView _moving;
         private Menu _open;
 
         private void Awake() => bootstrap.Ready += OnGameReady;
@@ -39,6 +40,7 @@ namespace AIIndustry.UI
             _desktop.Dispose();
             _storage.Dispose();
             _sheet.Dispose();
+            _moving.Dispose();
         }
 
         private void OnGameReady(LocalGame game)
@@ -54,6 +56,7 @@ namespace AIIndustry.UI
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
             _storage = new StorageScreenView(root, game, profile, art, CloseMenu);
             _sheet = new ComputerSheetView(root, game, profile, CloseMenu);
+            _moving = new MovingView(root, game, art, () => Open(Menu.Moving));
             game.Screens.Requested += OnScreenRequested;
             // Un seul point d'écoute pour tous les boutons, même ceux créés plus tard.
             root.RegisterCallback<ClickEvent>(OnClicked, TrickleDown.TrickleDown);
@@ -61,7 +64,7 @@ namespace AIIndustry.UI
 
         private void Update()
         {
-            if (_game == null) return;
+            if (_game == null || _open == Menu.Moving) return;
 
             if (_open == Menu.None && _game.Player.Input.TabletPressed) _game.Screens.Open(GameScreen.Tablet);
             else if (_game.Player.Input.PausePressed) Open(_open == Menu.None ? Menu.Pause : Menu.None);
@@ -74,7 +77,6 @@ namespace AIIndustry.UI
             switch (screen)
             {
                 case GameScreen.PersonalDesktop:
-                case GameScreen.BuiltDesktop:
                 case GameScreen.Tablet:
                     _desktop.SelectMachine(screen);
                     Open(Menu.Desktop);
@@ -99,7 +101,7 @@ namespace AIIndustry.UI
             _desktop.SetOpen(menu == Menu.Desktop);
             _storage.SetOpen(menu == Menu.Storage);
             _sheet.SetOpen(menu == Menu.ComputerSheet);
-            _hud.SetVisible(menu != Menu.Desktop && menu != Menu.ComputerSheet);
+            _hud.SetVisible(menu != Menu.Desktop && menu != Menu.ComputerSheet && menu != Menu.Moving);
             _game.Player.Input.SetGameplayEnabled(menu == Menu.None);
         }
     }

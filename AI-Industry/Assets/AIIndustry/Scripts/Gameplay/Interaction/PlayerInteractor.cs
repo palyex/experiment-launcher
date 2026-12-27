@@ -40,6 +40,7 @@ namespace AIIndustry.Gameplay
             if (Target == null) return;
             if (_input.InteractPressed && Target.IsAvailable) Target.Interact(_gateway);
             else if (_input.SecondaryPressed && Target.SecondaryText != null) Target.InteractSecondary(_gateway);
+            else if (_input.TurnPressed && Target.TertiaryText != null) Target.InteractTertiary(_gateway);
         }
 
         private Interactable FindTarget()
@@ -47,7 +48,7 @@ namespace AIIndustry.Gameplay
             // Le premier obstacle arrête le rayon : on n'interagit pas à travers un mur ou un meuble.
             if (!Physics.Raycast(viewPoint.position, viewPoint.forward, out RaycastHit hit, config.InteractionDistance, interactionMask, QueryTriggerInteraction.Ignore)) return null;
             Interactable found = hit.collider.GetComponentInParent<Interactable>();
-            return found != null && (found.IsAvailable || found.SecondaryText != null) ? found : null;
+            return found != null && (found.IsAvailable || found.SecondaryText != null || found.TertiaryText != null) ? found : null;
         }
 
         private void SetTarget(Interactable target)

@@ -45,11 +45,12 @@ namespace AIIndustry.UI
             string name = change.Item?.Product.Name;
             switch (change.Change)
             {
-                case HardwareChange.Ordered: Show(name != null ? $"{name}, commande passée. Livraison devant la maison." : "Commande passée. Livraison devant la maison.", "truck", ""); break;
+                case HardwareChange.Ordered: Show(name != null ? $"{name}, commande passée. Livraison devant chez vous." : "Commande passée. Livraison devant chez vous.", "truck", ""); break;
                 case HardwareChange.Delivered: Show("Un livreur a déposé vos colis sur le parking.", "package", ""); break;
                 case HardwareChange.Returned: Show($"{name} renvoyé et remboursé.", "rotate-ccw", ""); break;
                 case HardwareChange.BoxesThrown: Show("Cartons recyclés.", "trash-2", "notification--succes"); break;
-                case HardwareChange.Started: Show("Votre PC démarre.", "power", "notification--succes"); break;
+                case HardwareChange.Unplugged: Show("Le câble est trop court : il est sorti de sa prise.", "plug", "notification--refus"); break;
+                case HardwareChange.Started: Show("Le PC démarre.", "power", "notification--succes"); break;
             }
         }
 
@@ -74,12 +75,14 @@ namespace AIIndustry.UI
             {
                 case EnergyChange.Overloaded: Show("Trop d'appareils en marche. Éteignez-en un, sinon le courant va sauter.", "zap", "notification--refus"); break;
                 case EnergyChange.Tripped: Show("Le courant a sauté. Remettez-le au tableau électrique, près de la porte.", "zap", "notification--refus"); break;
-                case EnergyChange.Slowed: Show("Votre PC a trop chaud et ralentit. Rafraîchissez la pièce.", "flame", "notification--refus"); break;
-                case EnergyChange.Recovered: Show("Votre PC a refroidi. Il retrouve toute sa vitesse.", "thermometer", "notification--succes"); break;
-                case EnergyChange.Overheated: Show("Votre PC s'est arrêté pour ne pas griller. Laissez-le refroidir.", "flame", "notification--refus"); break;
+                case EnergyChange.Slowed: Show("Un PC a trop chaud et ralentit. Rafraîchissez la pièce.", "flame", "notification--refus"); break;
+                case EnergyChange.Recovered: Show("Le PC a refroidi. Il retrouve toute sa vitesse.", "thermometer", "notification--succes"); break;
+                case EnergyChange.Overheated: Show("Un PC s'est arrêté pour ne pas griller. Laissez-le refroidir.", "flame", "notification--refus"); break;
                 case EnergyChange.Unpaid: Show("Facture d'électricité impayée. Le reste sera prélevé la prochaine fois.", "receipt", "notification--refus"); break;
+                case EnergyChange.ElectricianCalled: Show("L'électricien est en route.", "plug", ""); break;
+                case EnergyChange.SocketAdded: Show("Une nouvelle prise est posée. Un PC de plus peut s'y brancher.", "plug", "notification--succes"); break;
                 case EnergyChange.Upgraded: Show("Votre installation électrique est plus puissante.", "zap", "notification--succes"); break;
-                case EnergyChange.Installed: Show("Installé dans la chambre. Il ne reste qu'à l'allumer.", "fan", "notification--succes"); break;
+                case EnergyChange.Installed: Show("Installé chez vous. Il ne reste qu'à l'allumer.", "fan", "notification--succes"); break;
             }
         }
 

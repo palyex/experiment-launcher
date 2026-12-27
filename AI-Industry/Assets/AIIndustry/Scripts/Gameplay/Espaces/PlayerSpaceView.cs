@@ -33,8 +33,14 @@ namespace AIIndustry.Gameplay
         public string DisplayName => displayName;
         public Transform SpawnPoint => spawnPoint;
         public Premises Premises => premises;
+
+        /// <summary>Surface au sol, en mètres carrés.</summary>
+        public int Area => Mathf.RoundToInt(interiorSize.x * interiorSize.z);
         /// <summary>PC montés par le joueur, posés où il veut.</summary>
         public MachinesView Machines { get; private set; }
+
+        /// <summary>Mains du joueur, où s'accroche ce qu'il porte.</summary>
+        public Transform Hands { get; private set; }
 
         /// <summary>Limites et prises, telles que la partie les connaît.</summary>
         public SpaceLayout Layout { get; private set; }
@@ -98,6 +104,7 @@ namespace AIIndustry.Gameplay
             _hardware = GetComponentsInChildren<HardwareInteractable>(true);
             Machines = GetComponentInChildren<MachinesView>(true);
             Machines.SetCarrier(hands);
+            Hands = hands;
             var context = new SpaceContext(owner, profile, gateway, notifications, screens, this);
             foreach (HardwareInteractable item in _hardware) item.Bind(context);
             foreach (EnergyView item in GetComponentsInChildren<EnergyView>(true)) item.Bind(context);
@@ -136,6 +143,8 @@ namespace AIIndustry.Gameplay
         {
             if (change.Owner == _owner && change.Change == EnergyChange.SocketAdded) RefreshHardware();
         }
+
+        public EquipmentView Equipment(string deviceId) => _devices.TryGetValue(deviceId, out DeviceView device) ? device.GetComponent<EquipmentView>() : null;
 
         private void RefreshHardware()
         {

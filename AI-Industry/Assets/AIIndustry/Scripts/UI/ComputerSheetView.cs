@@ -19,15 +19,16 @@ namespace AIIndustry.UI
         private readonly Action _close;
         private readonly VisualElement _panel;
         private readonly VisualElement _parts;
+        private readonly Label _name;
         private readonly Label _state;
         private readonly Label _next;
         private readonly Label _watts;
         private readonly VisualElement _wattsGauge;
         private readonly Label _compute;
         private readonly Label _memory;
-        private readonly Button _use;
         private readonly Button _power;
         private readonly Button _move;
+        private MachineView _machine;
 
         public ComputerSheetView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, Action close)
         {
@@ -40,7 +41,7 @@ namespace AIIndustry.UI
             VisualElement sheet = _panel.Box("fiche").Named("fiche");
             VisualElement title = sheet.Box("fiche__entete");
             VisualElement titles = title.Box("fiche__titres");
-            titles.Text("Votre PC", "fiche__titre");
+            _name = titles.Text("", "fiche__titre");
             _state = titles.Text("", "fiche__etat").Named("fiche-etat");
             title.IconButton("x", null, "feuille__fermer", close).Named("fiche-fermer");
             _next = sheet.Text("", "fiche__suite").Named("fiche-suite");
@@ -54,9 +55,8 @@ namespace AIIndustry.UI
             _wattsGauge = sheet.Gauge("fiche__jauge");
 
             VisualElement actions = sheet.Box("fiche__actions");
-            _use = actions.IconButton("monitor", "Utiliser", "bouton bouton--principal", () => _game.Screens.Open(GameScreen.BuiltDesktop)).Named("fiche-utiliser");
-            _power = actions.IconButton("power", " ", "bouton", () => _gateway.Send(new ToggleComputerCommand())).Named("fiche-demarrer");
-            _move = actions.IconButton("move", "Déplacer", "bouton bouton--sombre", () => _gateway.Send(new LiftComputerCommand())).Named("fiche-deplacer");
+            _power = actions.IconButton("power", " ", "bouton", () => _gateway.Send(new ToggleComputerCommand(_machine.Data.Id))).Named("fiche-demarrer");
+            _move = actions.IconButton("move", "Déplacer", "bouton bouton--sombre", () => _gateway.Send(new LiftComputerCommand(_machine.Data.Id))).Named("fiche-deplacer");
 
             _gateway.HardwareChanged += OnHardwareChanged;
         }
@@ -70,9 +70,11 @@ namespace AIIndustry.UI
             if (open == IsOpen) return;
             IsOpen = open;
             _panel.EnableInClassList("fiche-pc--visible", open);
-            if (open) _game.Space.Machine.Camera.Open(_game.Player.ViewCamera);
-            else _game.Space.Machine.Camera.Close();
-            _game.Space.Machine.Refresh(); // le panneau s'ouvre pour montrer l'intérieur
+            if (open) _machine = _game.Space.Machines.Active;
+            if (_machine == null) return; // démonté entre-temps
+            if (open) _machine.Camera.Open(_game.Player.ViewCamera);
+            else _machine.Camera.Close();
+            _machine.Refresh(); // le panneau s'ouvre pour montrer l'intérieur
             if (open) Refresh();
         }
 
@@ -94,13 +96,14 @@ namespace AIIndustry.UI
 
         private void Refresh()
         {
-            IReadOnlyComputerBuild computer = _profile.Hardware.Computer;
+            IReadOnlyComputerBuild computer = _machine.Data.Build;
+            _name.text = HardwareTexts.Name(_profile.Hardware, _machine.Data);
             IReadOnlyList<RejectionReason> faults = computer.FindFaults();
             _state.text = computer.IsRunning ? "En marche" : faults.Count == 0 ? "Prêt à démarrer" : "En montage";
             _state.EnableInClassList("fiche__etat--marche", computer.IsRunning || faults.Count == 0);
             // Une pièce trop faible se signale avant une pièce qui manque encore.
             RejectionReason worst = faults.FirstOrDefault(fault => !RejectionTexts.IsMissingPart(fault) && fault != RejectionReason.CableMissing && fault != RejectionReason.CordUnplugged);
-            _next.text = computer.IsRunning ? "Arrêtez-le pour changer une pièce ou le déplacer." : RejectionTexts.For(worst != RejectionReason.None ? worst : faults.FirstOrDefault());
+            _next.text = computer.IsRunning ? "Arrêtez-le pour changer une pièce." : RejectionTexts.For(worst != RejectionReason.None ? worst : faults.FirstOrDefault());
             _next.Show(computer.IsRunning || faults.Count > 0);
 
             _parts.Clear();
@@ -113,12 +116,10 @@ namespace AIIndustry.UI
             _wattsGauge.Fill(capacity > 0 ? computer.WattsUsed / (double)capacity : 0);
             _wattsGauge.EnableInClassList("jauge__plein--alerte", computer.WattsUsed > capacity);
 
-            _use.Show(computer.IsRunning);
             _power.Q<Label>().text = computer.IsRunning ? "Arrêter" : "Démarrer";
             _power.EnableInClassList("bouton--principal", !computer.IsRunning);
             _power.EnableInClassList("bouton--sombre", computer.IsRunning);
             _power.SetEnabled(computer.IsRunning || faults.Count == 0);
-            _move.Show(!computer.IsRunning);
         }
 
         private void ShowPart(IReadOnlyComputerBuild computer, ComponentCategory category)
@@ -132,7 +133,7 @@ namespace AIIndustry.UI
             bool unplugged = part != null && ComputerBuild.IsCord(category) && computer.PluggedInto(category) == null;
             texts.Text(part == null ? HardwareQueries.IsOptional(category) ? "Facultatif" : "À monter" : unplugged ? part.Product.Name + ", débranché" : part.Product.Name, "ligne__nom");
             if (part != null && !computer.IsRunning)
-                row.IconButton("x", null, "ligne__retirer", () => _gateway.Send(new RemoveComponentCommand(category))).Named($"retirer-{category}");
+                row.IconButton("x", null, "ligne__retirer", () => _gateway.Send(new RemoveComponentCommand(_machine.Data.Id, category))).Named($"retirer-{category}");
         }
 
         public static string CategoryIcon(ComponentCategory category)

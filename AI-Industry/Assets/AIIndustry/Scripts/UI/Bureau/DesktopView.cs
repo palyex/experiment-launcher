@@ -31,7 +31,7 @@ namespace AIIndustry.UI
         private readonly Label _clock;
         private readonly List<DesktopApp> _apps = new List<DesktopApp>
         {
-            new ShopApp(), new LabApp(), new EnergyApp(), new TerminalApp(), new MonitorApp(), new BankApp(), new GuideApp(), new SettingsApp()
+            new ShopApp(), new LabApp(), new EnergyApp(), new PropertyApp(), new TerminalApp(), new MonitorApp(), new BankApp(), new GuideApp(), new SettingsApp()
         };
         private readonly Dictionary<string, Button> _icons = new Dictionary<string, Button>();
         private readonly Dictionary<string, Button> _taskButtons = new Dictionary<string, Button>();
@@ -86,7 +86,7 @@ namespace AIIndustry.UI
             _game.Gateway.ProgressChanged -= OnProgressChanged;
         }
 
-        /// <summary>Choisit l'appareil que le joueur utilise. Tous montrent les mêmes applications.</summary>
+        /// <summary>Choisit l'appareil que le joueur utilise : le vieil ordinateur ou la tablette. Les deux montrent les mêmes applications.</summary>
         public void SelectMachine(GameScreen machine)
         {
             _machineScreen = machine;
@@ -149,8 +149,7 @@ namespace AIIndustry.UI
             else OpenApp(id);
         }
 
-        private bool IsMachineRunning => _machineScreen == GameScreen.Tablet ? true : _machineScreen == GameScreen.BuiltDesktop ? _profile.Hardware.Computer.IsRunning
-            : _profile.Space.TryGetDevice(PlayerProfile.PersonalComputerId, out DeviceState state) && state.IsRunning;
+        private bool IsMachineRunning => _machineScreen == GameScreen.Tablet || _profile.Space.TryGetDevice(PlayerProfile.PersonalComputerId, out DeviceState state) && state.IsRunning;
 
         private AppWindow Front => _windows.FindLast(window => window.IsVisible);
 
@@ -229,7 +228,7 @@ namespace AIIndustry.UI
                 _close();
                 return;
             }
-            _machine.text = _machineScreen == GameScreen.Tablet ? "Tablette" : _machineScreen == GameScreen.BuiltDesktop ? "Votre PC" : "Vieil ordinateur";
+            _machine.text = _machineScreen == GameScreen.Tablet ? "Tablette" : "Vieil ordinateur";
             ShowMoney();
             foreach (AppWindow window in _windows.ToArray()) if (window.IsVisible) window.App.Refresh();
             Tick();

@@ -22,16 +22,29 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Material reachable;
         [SerializeField] private Material tooFar;
 
+        [Tooltip("Ports côte à côte, écartés de « portGap » mètres.")]
+        [SerializeField, Min(1)] private int ports = 1;
+        [SerializeField] private float portGap = 0.017f;
+
         private SocketDefinition _definition;
 
         public string SocketId => socketId;
         public Transform PlugPoint => plugPoint;
-        public override string ActionText => "Brancher";
-        public override string DisplayName => kind == SocketKind.Network ? "à la box internet" : _definition != null && !Hardware.IsFree(_definition) ? "à cette prise, déjà occupée" : "à cette prise";
-        public override bool IsAvailable => HeldCord != null;
 
-        private ProductDefinition HeldCord => Hardware.Held?.Product is ProductDefinition product
-            && product.Category == (kind == SocketKind.Power ? ComponentCategory.PowerCord : ComponentCategory.NetworkCable) ? product : null;
+        private ComponentCategory Cord => kind == SocketKind.Power ? ComponentCategory.PowerCord : ComponentCategory.NetworkCable;
+
+        /// <summary>Le joueur tient par le bout un câble qui va dans ce genre de prise.</summary>
+        private bool IsWanted => Hardware.Hands == HandsContent.CableEnd && Hardware.EndCord == Cord;
+
+        /// <summary>Le joueur tient un câble neuf, pas encore fixé à un PC.</summary>
+        private bool IsTooEarly => Hardware.Held?.Product.Category == Cord;
+
+        private IReadOnlyComputer Plugged => Hardware.Computers.LastOrDefault(computer => !computer.IsCarried && computer.Build.PluggedInto(Cord) == socketId);
+
+        public override string ActionText => IsWanted || IsTooEarly ? "Brancher" : "Débrancher";
+        public override string DisplayName => !IsWanted && !IsTooEarly ? HardwareTexts.WithArticle(Cord)
+            : kind == SocketKind.Network ? "à la box internet" : _definition != null && !Hardware.IsFree(_definition) ? "à cette prise, déjà occupée" : "à cette prise";
+        public override bool IsAvailable => IsWanted || IsTooEarly || Hardware.Hands == HandsContent.Empty && Plugged != null;
 
         public SocketDefinition CreateDefinition(Transform space)
         {
@@ -39,26 +52,22 @@ namespace AIIndustry.Gameplay
             return new SocketDefinition(socketId, kind, local.x, local.y, local.z, extraRank);
         }
 
-        /// <summary>Le PC que ce câble relierait ici : le plus proche de ceux qui l'attendent, ou null.</summary>
-        private IReadOnlyComputer FindComputer(ProductDefinition cord) => Hardware.Computers
-            .Where(computer => !computer.IsCarried && computer.Build.CanInstall(cord).IsAccepted && Hardware.SocketFor(computer, cord, socketId) != null)
-            .OrderBy(computer => SpaceLayout.Distance(_definition, computer.Placement)).FirstOrDefault();
+        /// <summary>Où entre la fiche du PC de ce rang. L'avant sort de la prise.</summary>
+        public Pose PlugPose(int rank) => new Pose(plugPoint.position + plugPoint.right * (rank % ports * portGap), Quaternion.LookRotation(-plugPoint.forward, plugPoint.up));
 
         public override void Refresh()
         {
             _definition ??= Context.Space.Layout.Sockets.First(socket => socket.Id == socketId);
             gameObject.SetActive(Context.Space.Layout.IsInstalled(_definition, Context.Profile.Energy.ExtraSockets));
-            ProductDefinition cord = HeldCord;
-            marker.gameObject.SetActive(cord != null);
-            if (cord == null) return;
-            marker.sharedMaterial = FindComputer(cord) != null ? reachable : tooFar;
+            marker.gameObject.SetActive(IsWanted);
+            if (IsWanted) marker.sharedMaterial = Hardware.SocketFor(Hardware.EndComputer, Hardware.EndComputer.Build.Installed(Cord).Product, socketId) != null ? reachable : tooFar;
         }
 
         public override void Interact(IGameGateway gateway)
         {
-            // Sans PC qui convienne, on demande quand même pour celui en montage : la partie dira ce qui ne va pas.
-            IReadOnlyComputer computer = FindComputer(HeldCord) ?? Hardware.Current;
-            gateway.Send(new InstallHeldCommand(computer?.Id ?? 0, socketId));
+            if (IsWanted) gateway.Send(new PlugEndCommand(socketId));
+            else if (IsTooEarly) Context.Notifications.Post("Fixez d'abord ce câble à votre PC, puis revenez brancher l'autre bout ici.");
+            else gateway.Send(new TakeCableEndCommand(Plugged.Id, Cord));
         }
 
         private void Update()

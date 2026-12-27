@@ -66,6 +66,15 @@ namespace AIIndustry.Tests
             bool isCase = _alice.Hardware.Held.Product.Category == ComponentCategory.Case && Pc.Installed(ComponentCategory.Case) == null;
             RejectionReason reason = Do(isCase ? new PlaceHeldCommand(Corner) : (IGameCommand)new InstallHeldCommand(PcId));
             if (reason != RejectionReason.None) Ok(new StoreHeldCommand());
+            else if (_alice.Hardware.Hands == HandsContent.CableEnd)
+            {
+                // Un câble se fixe au PC, puis son autre bout va à la prise la plus proche.
+                reason = Do(new PlugEndCommand());
+                if (reason == RejectionReason.None) return reason;
+                Ok(new DropCableEndCommand());
+                Ok(new RemoveComponentCommand(PcId, _alice.Hardware.Computers.Last().Build.NextPlug.Value));
+                Ok(new StoreHeldCommand());
+            }
             return reason;
         }
 
@@ -240,32 +249,56 @@ namespace AIIndustry.Tests
             Assert.AreEqual("mur", Pc.PluggedInto(ComponentCategory.PowerCord), "La prise la plus proche est choisie.");
             Assert.AreEqual(RejectionReason.None, TryInstall("reseau-2"));
             Ok(new ToggleComputerCommand(PcId));
-            Assert.AreEqual(RejectionReason.ComputerRunning, Do(new LiftComputerCommand(PcId)));
-            Ok(new ToggleComputerCommand(PcId));
         }
 
         [Test]
-        public void Deplacer_le_PC_debranche_ses_cables()
+        public void Les_cables_suivent_le_PC_tant_quils_sont_assez_longs()
         {
             Build(Starter.Concat(Cords).ToArray());
-            Ok(new LiftComputerCommand(PcId));
-            Ok(new PlaceHeldCommand(new Placement(0.5, 0, 0.5, 0)));
-            Assert.AreEqual(RejectionReason.CordUnplugged, Do(new ToggleComputerCommand(PcId)));
-            Ok(new PlugComputerCommand(PcId));
-            Ok(new PlugComputerCommand(PcId));
-            Assert.AreEqual(RejectionReason.NothingToConnect, Do(new PlugComputerCommand(PcId)));
             Ok(new ToggleComputerCommand(PcId));
+            Ok(new LiftComputerCommand(PcId));
+            Assert.IsTrue(Pc.IsRunning, "On peut le déplacer allumé.");
+            Assert.AreEqual("mur", Pc.PluggedInto(ComponentCategory.PowerCord));
+            Ok(new PlaceHeldCommand(new Placement(0.5, 0, 0.5, 0)));
+            Assert.IsTrue(Pc.IsRunning);
+            CollectionAssert.IsEmpty(Pc.FindFaults());
+
+            Ok(new LiftComputerCommand(PcId));
+            Ok(new PlaceHeldCommand(Far));
+            Assert.IsNull(Pc.PluggedInto(ComponentCategory.PowerCord), "Son câble de 3 m ne va pas jusque là.");
+            Assert.AreEqual("box", Pc.PluggedInto(ComponentCategory.NetworkCable), "Celui de 5 m, si.");
+            Assert.IsFalse(Pc.IsRunning);
+            Assert.AreEqual(RejectionReason.CordUnplugged, Do(new ToggleComputerCommand(PcId)));
         }
 
         [Test]
-        public void On_choisit_sa_prise()
+        public void On_fixe_le_cable_au_PC_puis_on_choisit_sa_prise()
         {
             Build(Starter);
             Buy("cordon-3");
             Ok(new TakeItemCommand(Stored("cordon-3").Id));
-            Assert.AreEqual(RejectionReason.NoSocketInReach, Do(new InstallHeldCommand(PcId, "box")), "Un câble électrique n'entre pas dans la box.");
-            Ok(new InstallHeldCommand(PcId, "mur-2"));
+            Ok(new InstallHeldCommand(PcId));
+            Assert.AreEqual(HandsContent.CableEnd, _alice.Hardware.Hands);
+            Assert.AreEqual(RejectionReason.WrongCable, Do(new PlugEndCommand("box")), "Un câble électrique n'entre pas dans la box.");
+            Assert.AreEqual(RejectionReason.HandsFull, Do(new LiftComputerCommand(PcId)));
+            Ok(new PlugEndCommand("mur-2"));
             Assert.AreEqual("mur-2", Pc.PluggedInto(ComponentCategory.PowerCord));
+            Assert.AreEqual(RejectionReason.HandsEmpty, Do(new PlugEndCommand("mur")));
+        }
+
+        [Test]
+        public void Debrancher_un_PC_allume_larrete_et_on_peut_changer_de_prise()
+        {
+            Build(Starter.Concat(Cords).ToArray());
+            Ok(new ToggleComputerCommand(PcId));
+            Ok(new TakeCableEndCommand(PcId, ComponentCategory.PowerCord));
+            Assert.IsFalse(Pc.IsRunning);
+            Assert.AreEqual(RejectionReason.HandsFull, Do(new TakeCableEndCommand(PcId, ComponentCategory.NetworkCable)));
+            Ok(new DropCableEndCommand());
+            Ok(new TakeCableEndCommand(PcId));
+            Ok(new PlugEndCommand("mur-2"));
+            Assert.AreEqual(RejectionReason.NothingToConnect, Do(new TakeCableEndCommand(PcId)));
+            Ok(new ToggleComputerCommand(PcId));
         }
 
         [Test]

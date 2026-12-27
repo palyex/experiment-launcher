@@ -72,34 +72,64 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.ReturnToShop(ItemId);
     }
 
-    /// <summary>Monter la pièce tenue. Un câble se branche à la prise voulue, ou à la plus proche.</summary>
+    /// <summary>Monter la pièce tenue. Un câble se fixe au PC, et son autre bout reste dans la main.</summary>
     public sealed class InstallHeldCommand : IGameCommand
     {
-        public InstallHeldCommand(int computerId, string socketId = null)
+        public InstallHeldCommand(int computerId) => ComputerId = computerId;
+        public int ComputerId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.InstallHeld(ComputerId);
+    }
+
+    /// <summary>Prendre un câble du PC par le bout, branché ou non. Sans précision, le premier qui n'est pas branché.</summary>
+    public sealed class TakeCableEndCommand : IGameCommand
+    {
+        public TakeCableEndCommand(int computerId, ComponentCategory? cord = null)
         {
             ComputerId = computerId;
-            SocketId = socketId;
+            Cord = cord;
         }
 
         public int ComputerId { get; }
-        public string SocketId { get; }
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.InstallHeld(ComputerId, SocketId);
+        public ComponentCategory? Cord { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.TakeCableEnd(ComputerId, Cord);
     }
 
-    /// <summary>Rebrancher au mur ou à la box les câbles du PC, débranchés en le déplaçant.</summary>
-    public sealed class PlugComputerCommand : IGameCommand
+    /// <summary>Brancher le câble tenu par le bout à la prise voulue, ou à la plus proche.</summary>
+    public sealed class PlugEndCommand : IGameCommand
     {
-        public PlugComputerCommand(int computerId) => ComputerId = computerId;
-        public int ComputerId { get; }
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.PlugNextCord(ComputerId);
+        public PlugEndCommand(string socketId = null) => SocketId = socketId;
+        public string SocketId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.PlugEnd(SocketId);
     }
 
-    /// <summary>Soulever le PC pour le poser ailleurs. Ses câbles se débranchent.</summary>
+    /// <summary>Lâcher le bout du câble. Il reste fixé au PC.</summary>
+    public sealed class DropCableEndCommand : IGameCommand
+    {
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.DropCableEnd();
+    }
+
+    /// <summary>Le PC porté est trop loin de cette prise : son câble en sort. Ne nuit qu'à celui qui le demande.</summary>
+    public sealed class PullOutCommand : IGameCommand
+    {
+        public PullOutCommand(ComponentCategory cord) => Cord = cord;
+        public ComponentCategory Cord { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.PullOut(Cord);
+    }
+
+    /// <summary>Soulever un PC pour le poser ailleurs. Ses câbles le suivent, tant qu'ils sont assez longs.</summary>
     public sealed class LiftComputerCommand : IGameCommand
     {
         public LiftComputerCommand(int computerId) => ComputerId = computerId;
         public int ComputerId { get; }
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.LiftComputer(ComputerId);
+    }
+
+    /// <summary>Soulever un appareil, comme le ventilateur, pour le poser ailleurs.</summary>
+    public sealed class LiftDeviceCommand : IGameCommand
+    {
+        public LiftDeviceCommand(string deviceId) => DeviceId = deviceId;
+        public string DeviceId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.LiftDevice(DeviceId);
     }
 
     /// <summary>Démonter une pièce : elle passe dans la main.</summary>

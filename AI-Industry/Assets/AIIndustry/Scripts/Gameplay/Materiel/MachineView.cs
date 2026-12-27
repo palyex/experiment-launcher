@@ -11,12 +11,13 @@ namespace AIIndustry.Gameplay
     /// une fois complet, son panneau se referme et il se relève. Cette vue montre l'état de la partie et ne décide de rien.
     /// Repère du châssis : X de l'arrière vers la façade, Y vers le haut, côté ouvert vers -Z.
     /// </summary>
+    [DefaultExecutionOrder(50)] // après les mains du joueur : les câbles ne traînent pas d'une image
     public sealed class MachineView : HardwareInteractable
     {
         [Serializable]
         public struct Sleeve
         {
-            [Tooltip("Produit de la catégorie « gaines ». Vide = câbles d'origine.")]
+            [Tooltip("Gaines ou câble de couleur. Vide = câbles d'origine de l'alimentation.")]
             public string productId;
             public Material material;
         }
@@ -37,8 +38,8 @@ namespace AIIndustry.Gameplay
         [Tooltip("Dans l'ordre : carte mère, processeur, carte graphique.")]
         [SerializeField] private PowerCable[] cables = Array.Empty<PowerCable>();
         [SerializeField] private Sleeve[] sleeves = Array.Empty<Sleeve>();
-        [SerializeField] private PowerCable powerCord;
-        [SerializeField] private PowerCable networkCord;
+        [SerializeField] private CordView powerCord;
+        [SerializeField] private CordView networkCord;
         [SerializeField] private Material powerSleeve;
         [SerializeField] private Material networkSleeve;
 
@@ -50,6 +51,7 @@ namespace AIIndustry.Gameplay
         private bool _isCarried;
         private bool _wasClosed;
         private bool _ready;
+        private bool _cordsReady;
 
         public AssemblyCamera Camera => assemblyCamera;
 
@@ -71,7 +73,7 @@ namespace AIIndustry.Gameplay
         public void Attach(SpaceContext context, IReadOnlyComputer data, Transform carrier, bool isNew)
         {
             Data = data;
-            _ready = isNew;
+            _ready = _cordsReady = isNew;
             _carrier = carrier;
             foreach (PartSlot slot in slots) slot.SetHand(carrier);
             Bind(context);
@@ -80,10 +82,14 @@ namespace AIIndustry.Gameplay
         /// <summary>Volume du souffle : plusieurs PC ne doivent pas couvrir tout le reste.</summary>
         public void SetFanLevel(float level) => fan.Level = level;
 
+        /// <summary>Longueur de câble qui reste au joueur, en mètres, s'il tient un câble de ce PC par le bout.</summary>
+        public float LengthLeft => Mathf.Max(0f, Hardware.EndComputer != Data ? 0f : LengthOf(Hardware.EndCord) - Vector3.Distance(HandPose.position, place.position));
+
+        private bool IsBuilding => !Computer.IsRunning && Hardware.Hands == HandsContent.Empty;
+
         public override string DisplayName => Hardware.Hands == HandsContent.Part ? HardwareTexts.WithArticle(Hardware.Held.Product.Category)
-            : Computer.IsRunning ? "votre PC"
-            : Computer.NextCable is CableKind cable ? HardwareTexts.Name(cable)
-            : Computer.NextPlug is ComponentCategory cord ? HardwareTexts.WithArticle(cord) : "votre PC";
+            : IsBuilding && Computer.NextCable is CableKind cable ? HardwareTexts.Name(cable)
+            : IsBuilding && Computer.NextPlug is ComponentCategory cord ? HardwareTexts.WithArticle(cord) : Hardware.Computers.Count > 1 ? "le " + HardwareTexts.Name(Hardware, Data) : "votre PC";
 
         public override bool IsAvailable => Hardware.Hands == HandsContent.Empty || Hardware.Hands == HandsContent.Part;
 
@@ -91,34 +97,39 @@ namespace AIIndustry.Gameplay
         {
             get
             {
-                if (Hardware.Hands == HandsContent.Part) return ComputerBuild.IsCord(Hardware.Held.Product.Category) ? "Brancher" : "Monter";
-                if (Computer.IsRunning) return "Utiliser";
-                if (Computer.NextCable != null || Computer.NextPlug != null) return "Brancher";
+                if (Hardware.Hands == HandsContent.Part) return ComputerBuild.IsCord(Hardware.Held.Product.Category) ? "Fixer" : "Monter";
+                if (Computer.IsRunning) return "Examiner";
+                if (Computer.NextCable != null) return "Brancher";
+                if (Computer.NextPlug != null) return "Prendre";
                 return Computer.FindFaults().Count == 0 ? "Démarrer" : "Examiner";
             }
         }
 
-        public override string SecondaryText => Hardware.Hands == HandsContent.Empty ? "Fiche du PC" : null;
+        public override string SecondaryText => Hardware.Hands == HandsContent.Empty && ActionText != "Examiner" ? "Examiner" : null;
+        public override string TertiaryText => Hardware.Hands == HandsContent.Empty ? "Déplacer" : null;
 
         public PartSlot Slot(ComponentCategory category) => Array.Find(slots, slot => slot.Category == category);
+
+        public CordView Cord(ComponentCategory cord) => cord == ComponentCategory.PowerCord ? powerCord : networkCord;
 
         public override void Interact(IGameGateway gateway)
         {
             if (Hardware.Hands == HandsContent.Part) gateway.Send(new InstallHeldCommand(Data.Id));
-            else if (Computer.IsRunning) Open(GameScreen.BuiltDesktop);
+            else if (Computer.IsRunning) InteractSecondary(gateway);
             else if (Computer.NextCable != null) gateway.Send(new ConnectCableCommand(Data.Id));
-            else if (Computer.NextPlug != null) gateway.Send(new PlugComputerCommand(Data.Id));
+            else if (Computer.NextPlug != null) gateway.Send(new TakeCableEndCommand(Data.Id));
             else if (Computer.FindFaults().Count == 0) gateway.Send(new ToggleComputerCommand(Data.Id));
             else InteractSecondary(gateway);
         }
 
-        public override void InteractSecondary(IGameGateway gateway) => Open(GameScreen.ComputerSheet);
-
-        private void Open(GameScreen screen)
+        /// <summary>Ouvre la fiche. Seul le vieil ordinateur du bureau a un écran : les PC montés calculent, on ne s'en sert pas.</summary>
+        public override void InteractSecondary(IGameGateway gateway)
         {
             Context.Space.Machines.Active = this;
-            Context.Screens.Open(screen);
+            Context.Screens.Open(GameScreen.ComputerSheet);
         }
+
+        public override void InteractTertiary(IGameGateway gateway) => gateway.Send(new LiftComputerCommand(Data.Id));
 
         public override void Refresh()
         {
@@ -137,7 +148,6 @@ namespace AIIndustry.Gameplay
             if (!_ready) Stand(_upright = IsClosed ? 1f : 0f);
             else if (_shownUpright < 0f) Stand(_upright = 0f);
             for (int i = 0; i < cables.Length; i++) ShowCable((CableKind)i, cables[i]);
-            ShowCords();
             fan.SetActive(Computer.IsRunning);
             if (Slot(ComponentCategory.Case).Model is ProductModel box) SetHighlightRenderers(box.GetComponentsInChildren<Renderer>(true));
             _ready = true;
@@ -146,7 +156,8 @@ namespace AIIndustry.Gameplay
         private void Awake()
         {
             foreach (PartSlot slot in slots) slot.SoundEmitted += (sound, position) => SoundEmitted?.Invoke(sound, position);
-            foreach (PowerCable cable in cables.Append(powerCord).Append(networkCord)) cable.Plugged += position => SoundEmitted?.Invoke(SoundId.Brancher, position);
+            foreach (PowerCable cable in cables) cable.Plugged += position => SoundEmitted?.Invoke(SoundId.Brancher, position);
+            foreach (CordView cord in new[] { powerCord, networkCord }) cord.Plugged += position => SoundEmitted?.Invoke(SoundId.Brancher, position);
         }
 
         private void Update()
@@ -158,7 +169,6 @@ namespace AIIndustry.Gameplay
             if (!wait) _upright = Mathf.MoveTowards(_upright, IsClosed ? 1f : 0f, Time.deltaTime / StandSeconds);
             if (Mathf.Approximately(_upright, _shownUpright)) return;
             Stand(_upright);
-            ShowCords();
             if (_upright >= 1f) SoundEmitted?.Invoke(SoundId.Ranger, chassis.position);
         }
 
@@ -205,31 +215,51 @@ namespace AIIndustry.Gameplay
 
         // ---------- Câbles entre la machine et le mur ----------
 
-        private void ShowCords()
+        /// <summary>Main du joueur, quand il tient le bout d'un câble. L'avant part de la fiche vers le câble.</summary>
+        private Pose HandPose => new Pose(_carrier.TransformPoint(new Vector3(0.14f, 0.1f, -0.1f)), Quaternion.LookRotation(_carrier.TransformDirection(new Vector3(0.1f, -0.5f, -0.6f))));
+
+        private float LengthOf(ComponentCategory cord) => (Computer.Installed(cord)?.Product.LengthMm ?? 0) / 1000f;
+
+        // Les câbles suivent le PC porté, la main et les prises : on les remet à jour à chaque image.
+        private void LateUpdate()
         {
-            ShowCord(ComponentCategory.PowerCord, powerCord, powerSleeve, Point(ComponentCategory.PowerSupply, "Secteur"));
-            ShowCord(ComponentCategory.NetworkCable, networkCord, networkSleeve, Point(ComponentCategory.Motherboard, "Reseau"));
+            if (Context == null) return;
+            FollowCord(ComponentCategory.PowerCord, powerCord, powerSleeve, Point(ComponentCategory.PowerSupply, "Secteur"));
+            FollowCord(ComponentCategory.NetworkCable, networkCord, networkSleeve, Point(ComponentCategory.Motherboard, "Reseau"));
+            _cordsReady = true;
         }
 
-        private void ShowCord(ComponentCategory cord, PowerCable cable, Material sleeve, Transform outlet)
+        private void FollowCord(ComponentCategory cord, CordView view, Material basic, Transform outlet)
         {
-            string socketId = Computer.PluggedInto(cord);
-            SocketView socket = socketId != null ? Context.Space.Socket(socketId) : null;
-            if (socket == null || outlet == null || _isCarried)
+            IReadOnlyHardwareItem item = Computer.Installed(cord);
+            if (item == null || outlet == null)
             {
-                cable.Hide();
+                view.Hide();
                 return;
             }
-            Transform frame = cable.transform;
-            Vector3 up = Vector3.up, start = outlet.position, back = -chassis.right, end = socket.PlugPoint.position, away = -socket.PlugPoint.forward;
-            float radius = 0.005f, floor = Context.Space.transform.position.y + radius;
-            Vector3 OnFloor(Vector3 point) => new Vector3(point.x, floor, point.z);
-            Vector3 leave = start + back * 0.08f - up * 0.004f, land = OnFloor(start + back * 0.14f), arrive = OnFloor(end + away * 0.1f);
-            // Un câble posé par terre ne va jamais tout droit.
-            Vector3 along = arrive - land, side = Vector3.Cross(up, along.normalized) * Mathf.Min(0.16f, along.magnitude * 0.12f) * (cord == ComponentCategory.PowerCord ? 1f : -1f);
-            var points = new[] { start, start + back * 0.045f, leave, land, Vector3.Lerp(land, arrive, 0.33f) + side, Vector3.Lerp(land, arrive, 0.7f) - side * 0.6f, arrive, end + away * 0.075f, end + away * 0.045f, end };
-            cable.Show(points.Select(frame.InverseTransformPoint).ToArray(), sleeve, _ready);
+            SocketView socket = Computer.PluggedInto(cord) is string id ? Context.Space.Socket(id) : null;
+            bool inHand = socket == null && Hardware.EndComputer == Data && Hardware.EndCord == cord && _carrier != null;
+            Pose end = socket != null ? socket.PlugPose(Rank(cord, socket.SocketId)) : inHand ? HandPose : default;
+            Material sleeve = sleeves.FirstOrDefault(entry => entry.productId == item.Product.Id).material;
+            view.Follow(new Pose(outlet.position, Quaternion.LookRotation(-chassis.right)), end, (object)socket ?? (inHand ? _carrier : null), LengthOf(cord),
+                Context.Space.transform.position.y, sleeve != null ? sleeve : basic, !_cordsReady);
+            if (Context.Owner == Context.Gateway.LocalPlayer) CheckLength(cord, socket, inHand);
         }
+
+        /// <summary>Un câble n'est pas élastique : trop tiré, il sort de la prise ou échappe à la main.</summary>
+        private void CheckLength(ComponentCategory cord, SocketView socket, bool inHand)
+        {
+            float length = LengthOf(cord);
+            if (_isCarried && socket != null && Vector3.Distance(socket.PlugPoint.position, place.position) > length) Context.Gateway.Send(new PullOutCommand(cord));
+            else if (inHand && Vector3.Distance(HandPose.position, place.position) > length)
+            {
+                Context.Gateway.Send(new DropCableEndCommand());
+                Context.Notifications.Post($"Ce câble de {length:0} m ne va pas plus loin.");
+            }
+        }
+
+        /// <summary>Plusieurs PC partagent la box : chacun a son port, dans l'ordre où ils ont été posés.</summary>
+        private int Rank(ComponentCategory cord, string socketId) => Hardware.Computers.TakeWhile(computer => computer != Data).Count(computer => computer.Build.PluggedInto(cord) == socketId);
 
         // ---------- Câbles de l'alimentation, dans la machine ----------
 

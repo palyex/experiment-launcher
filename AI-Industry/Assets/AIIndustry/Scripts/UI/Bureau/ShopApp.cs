@@ -273,7 +273,7 @@ namespace AIIndustry.UI
         /// <summary>Prévient avant l'achat si la pièce ne va pas avec ce qui est déjà monté.</summary>
         private string ConflictText(ProductDefinition product)
         {
-            RejectionReason reason = Profile.Hardware.Computer.CheckFit(product);
+            RejectionReason reason = Profile.Hardware.Current?.Build.CheckFit(product) ?? RejectionReason.None;
             return reason == RejectionReason.None ? null : "Avec votre PC, " + RejectionTexts.Conflict(reason);
         }
 

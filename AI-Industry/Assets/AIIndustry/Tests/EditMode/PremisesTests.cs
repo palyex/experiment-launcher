@@ -84,15 +84,17 @@ namespace AIIndustry.Tests
             Assert.AreEqual("mur-2", Pc(1).Build.PluggedInto(ComponentCategory.PowerCord));
             Assert.IsNull(Pc(2).Build.PluggedInto(ComponentCategory.PowerCord), "La troisième prise n'est pas encore installée.");
             Assert.AreEqual("box", Pc(2).Build.PluggedInto(ComponentCategory.NetworkCable), "La box accepte tous les PC.");
-            Assert.AreEqual(RejectionReason.NoSocketInReach, Do(new PlugComputerCommand(Pc(2).Id)));
+            Ok(new TakeCableEndCommand(Pc(2).Id));
+            Assert.AreEqual(RejectionReason.NoSocketInReach, Do(new PlugEndCommand()));
+            Assert.AreEqual(RejectionReason.SocketTaken, Do(new PlugEndCommand("mur")));
 
             Money before = _alice.Wallet.Balance, price = _alice.Energy.SocketPrice;
             Ok(new CallElectricianCommand(ElectricianJob.Socket));
             Assert.AreEqual(before - price, _alice.Wallet.Balance);
             Assert.AreEqual(RejectionReason.ElectricianBusy, Do(new CallElectricianCommand(ElectricianJob.Power)));
-            Assert.AreEqual(RejectionReason.NoSocketInReach, Do(new PlugComputerCommand(Pc(2).Id)), "Les travaux ne sont pas finis.");
+            Assert.AreEqual(RejectionReason.NoSocketInReach, Do(new PlugEndCommand()), "Les travaux ne sont pas finis.");
             _session.Advance(EnergyCatalog.ElectricianSeconds);
-            Ok(new PlugComputerCommand(Pc(2).Id));
+            Ok(new PlugEndCommand());
             Assert.AreEqual("mur-3", Pc(2).Build.PluggedInto(ComponentCategory.PowerCord));
             Assert.AreEqual(RejectionReason.NoRoomForSocket, Do(new CallElectricianCommand(ElectricianJob.Socket)));
 
@@ -172,7 +174,8 @@ namespace AIIndustry.Tests
             StartWith(Premises.Bedroom, 3, 0, Parts);
             Ok(new CallElectricianCommand(ElectricianJob.Socket));
             _session.Advance(EnergyCatalog.ElectricianSeconds);
-            Ok(new PlugComputerCommand(Pc(2).Id));
+            Ok(new TakeCableEndCommand(Pc(2).Id));
+            Ok(new PlugEndCommand());
             Ok(new CallElectricianCommand(ElectricianJob.Power));
             _session.Advance(5);
             Start(Copy(_alice.CreateSave()));

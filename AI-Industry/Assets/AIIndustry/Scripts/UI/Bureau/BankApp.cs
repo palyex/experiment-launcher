@@ -64,8 +64,9 @@ namespace AIIndustry.UI
                 case TransactionReason.TrainingData: return "Données d'entraînement";
                 case TransactionReason.AiRevenue: return "Revenus de votre IA";
                 case TransactionReason.ElectricityBill: return "Facture d'électricité";
-                case TransactionReason.PowerPlan: return "Puissance électrique";
-                case TransactionReason.Equipment: return "Équipement de la chambre";
+                case TransactionReason.PowerPlan: return "Électricien";
+                case TransactionReason.Equipment: return "Ventilateurs et climatiseurs";
+                case TransactionReason.Premises: return "Achat d'un local";
                 default: return "Outil de test";
             }
         }

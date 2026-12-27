@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
 {
-    /// <summary>Moniteur : activité des ordinateurs, puissance disponible et état de la machine montée.</summary>
+    /// <summary>Moniteur : activité des ordinateurs, puissance disponible et état de chaque PC monté.</summary>
     internal sealed class MonitorApp : DesktopApp
     {
         private const int Points = 80;
@@ -20,6 +20,9 @@ namespace AIIndustry.UI
         private Label _watts;
         private Label _temperature;
         private VisualElement _parts;
+        private VisualElement _computers;
+        private readonly List<(IReadOnlyComputer Computer, Label State)> _states = new List<(IReadOnlyComputer, Label)>();
+        private int _chosen;
 
         public override string Id => "moniteur";
         public override string Title => "Moniteur";
@@ -39,9 +42,10 @@ namespace AIIndustry.UI
             _memory = Figure(figures, "Mémoire IA");
             _watts = Figure(figures, "Consommation");
             _temperature = Figure(figures, "Température");
-            left.Text("La puissance additionne le vieil ordinateur et votre PC, s'ils sont allumés. La mémoire est celle du meilleur des deux.", "note");
+            left.Text("Tous les ordinateurs allumés travaillent ensemble pour votre IA : leur puissance et leur mémoire s'additionnent.", "note");
             VisualElement right = body.Box("moniteur__droite");
-            right.Text("Votre PC", "titre-app");
+            right.Text("Vos PC", "titre-app");
+            _computers = right.Box("moniteur__pc").Named("moniteur-pc");
             _parts = right.Scroll("moniteur__pieces");
         }
 
@@ -54,10 +58,26 @@ namespace AIIndustry.UI
 
         public override void Refresh()
         {
-            IReadOnlyComputerBuild computer = Profile.Hardware.Computer;
+            IReadOnlyPlayerHardware hardware = Profile.Hardware;
+            IReadOnlyComputer chosen = hardware.FindComputer(_chosen) ?? hardware.Current;
+            _computers.Clear();
+            _states.Clear();
+            foreach (IReadOnlyComputer item in hardware.Computers)
+            {
+                Button tile = _computers.Button("", "pc", () => Choose(item.Id)).Named($"moniteur-pc-{item.Id}");
+                tile.EnableInClassList("pc--choisi", item == chosen);
+                tile.Photo(Context.Art, item.Build.Installed(ComponentCategory.Case).Product, "pc__photo");
+                VisualElement text = tile.Box("pc__textes");
+                text.pickingMode = PickingMode.Ignore;
+                text.Text($"{HardwareTexts.Name(hardware, item)}, {HardwareTexts.Compute(item.Build.Compute)}", "pc__nom");
+                _states.Add((item, text.Text("", "pc__etat")));
+            }
             _compute.text = HardwareTexts.Compute(Profile.Compute);
             _memory.text = $"{Profile.AiMemory}\u00A0Go";
             _parts.Clear();
+            if (chosen == null) _parts.Text("Aucun PC pour l'instant. Commandez un boîtier dans la boutique, puis posez-le par terre.", "note");
+            if (chosen == null) return;
+            IReadOnlyComputerBuild computer = chosen.Build;
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
             {
                 IReadOnlyHardwareItem part = computer.Installed(category);
@@ -71,9 +91,20 @@ namespace AIIndustry.UI
             }
         }
 
+        private void Choose(int computerId)
+        {
+            _chosen = computerId;
+            Refresh();
+        }
+
         public override void Tick()
         {
-            _watts.text = Profile.Hardware.Computer.IsRunning ? EnergyTexts.Watts(Profile.Energy.ComputerWatts) : "Éteint";
+            foreach ((IReadOnlyComputer item, Label state) in _states)
+            {
+                state.text = !item.Build.IsRunning ? "Éteint" : $"{EnergyTexts.Watts(Profile.Energy.WattsOf(item))}, {EnergyTexts.Degrees(item.Temperature)}";
+                state.EnableInClassList("pc__etat--chaud", item.Speed < 1);
+            }
+            _watts.text = Profile.Energy.ComputerWatts > 0 ? EnergyTexts.Watts(Profile.Energy.ComputerWatts) : "Éteint";
             _temperature.text = EnergyTexts.Degrees(Profile.Energy.ComputerTemperature);
             _compute.text = HardwareTexts.Compute(Profile.Compute); // elle baisse quand le PC chauffe
             bool training = Profile.Lab.IsTraining && Profile.Compute > 0;

@@ -27,6 +27,7 @@ namespace AIIndustry.UI
         private VisualElement _computerGauge;
         private VisualElement _devices;
         private VisualElement _upgrades;
+        private Label _job;
 
         public override string Id => "energie";
         public override string Title => "Énergie";
@@ -53,14 +54,14 @@ namespace AIIndustry.UI
 
             left.Text("Températures", "etiquette");
             _roomGauge = Thermometer(left, "Pièce", out _room);
-            _computerGauge = Thermometer(left, "Votre PC", out _computer);
-            left.Text($"Au-dessus de {EnergyCatalog.SlowTemperature} °C votre PC ralentit. À {EnergyCatalog.StopTemperature} °C il s'arrête tout seul. Une porte ouverte, un ventilateur ou un climatiseur le soulagent.", "note");
+            _computerGauge = Thermometer(left, "PC le plus chaud", out _computer);
+            left.Text($"Au-dessus de {EnergyCatalog.SlowTemperature} °C un PC ralentit. À {EnergyCatalog.StopTemperature} °C il s'arrête tout seul. Une porte ouverte, un ventilateur ou un climatiseur le soulagent.", "note");
 
             VisualElement right = body.Box("energie__droite");
             right.Text("Appareils", "titre-app");
             _devices = right.Scroll("energie__appareils").Named("energie-appareils");
             right.Text("Améliorer", "titre-app");
-            _upgrades = right.Box("energie__ameliorations");
+            _upgrades = right.Scroll("energie__ameliorations").Named("energie-ameliorations");
         }
 
         public override void Refresh()
@@ -83,6 +84,7 @@ namespace AIIndustry.UI
             _cost.text = $"{energy.CostPerMinute} par min";
             _due.text = energy.Due.ToString();
             _next.text = Ui.Duration(energy.SecondsToBill);
+            if (_job != null) _job.text = $"Travaux terminés dans {Ui.Duration(energy.JobSecondsLeft)}.";
 
             Fill(_roomGauge, _room, energy.RoomTemperature, HottestRoom, energy.RoomTemperature > WarmRoom, false);
             Fill(_computerGauge, _computer, energy.ComputerTemperature, EnergyCatalog.StopTemperature, energy.ComputerTemperature > EnergyCatalog.SlowTemperature - 10, energy.ComputerTemperature > EnergyCatalog.SlowTemperature);
@@ -116,10 +118,10 @@ namespace AIIndustry.UI
         private void ShowDevices()
         {
             _devices.Clear();
-            if (Profile.Hardware.HasBuiltComputer || Profile.Hardware.Computer.Installed(ComponentCategory.Case) != null)
+            foreach (IReadOnlyComputer computer in Profile.Hardware.Computers)
             {
-                bool running = Profile.Hardware.Computer.IsRunning;
-                Device("pc", "Votre PC", running, Profile.Hardware.Computer.WattsUsed, () => Context.Send(new ToggleComputerCommand()));
+                int id = computer.Id;
+                Device($"pc-{id}", HardwareTexts.Name(Profile.Hardware, computer), computer.Build.IsRunning, computer.Build.WattsUsed, () => Context.Send(new ToggleComputerCommand(id)));
             }
             IEnumerable<DeviceDefinition> devices = Profile.Space.Devices.Where(device => device.Watts > 0 && !IsMissing(device.Id)).OrderByDescending(device => device.Watts);
             foreach (DeviceDefinition device in devices)
@@ -131,7 +133,7 @@ namespace AIIndustry.UI
         }
 
         private bool IsMissing(string deviceId) =>
-            ((Equipment[])Enum.GetValues(typeof(Equipment))).Any(equipment => EnergyCatalog.DeviceId(equipment) == deviceId && !Profile.Energy.Owns(equipment));
+            EnergyCatalog.AllEquipment.Any(equipment => EnergyCatalog.DeviceId(equipment) == deviceId && !Profile.Energy.Owns(equipment));
 
         private void Device(string id, string name, bool running, int watts, Action toggle)
         {
@@ -151,18 +153,36 @@ namespace AIIndustry.UI
         {
             _upgrades.Clear();
             IReadOnlyPlayerEnergy energy = Profile.Energy;
+            Premises premises = Profile.Progress.Premises;
+            PremisesDefinition site = PremisesCatalog.Get(premises);
+            _job = null;
+            if (energy.Job != ElectricianJob.None)
+            {
+                VisualElement work = _upgrades.Box("electricien").Named("energie-electricien");
+                work.Icon("plug", "electricien__ico");
+                VisualElement texts = work.Box("electricien__textes");
+                texts.Text(energy.Job == ElectricianJob.Power ? "L'électricien augmente la puissance" : "L'électricien pose une prise", "electricien__titre");
+                _job = texts.Text("", "electricien__detail");
+            }
+
             int next = energy.Plan + 1;
-            bool isHighest = next >= EnergyCatalog.PlanCount;
-            VisualElement picture = Upgrade("puissance", isHighest ? "Puissance maximale" : $"Installation {EnergyTexts.Watts(EnergyCatalog.Capacity(next))}",
-                isHighest ? $"{EnergyTexts.Watts(energy.Capacity)} disponibles." : $"Au lieu de {EnergyTexts.Watts(energy.Capacity)} : de quoi allumer plus de machines.",
-                isHighest ? (Money?)null : EnergyCatalog.PlanPrice(next), energy.CanUpgrade(), () => Context.Send(new UpgradePowerCommand()));
+            bool isHighest = next >= site.Capacities.Count;
+            VisualElement picture = Upgrade("puissance", isHighest ? "Puissance maximale" : $"Installation {EnergyTexts.Watts(site.Capacities[next])}",
+                isHighest ? $"{EnergyTexts.Watts(energy.Capacity)} disponibles." : $"L'électricien remplace celle de {EnergyTexts.Watts(energy.Capacity)}.",
+                isHighest ? (Money?)null : site.PlanPrices[next], energy.CanUpgrade(), () => Context.Send(new CallElectricianCommand(ElectricianJob.Power)));
             picture.Icon("zap", "amelioration__ico");
-            foreach (Equipment equipment in Enum.GetValues(typeof(Equipment)))
+            bool isFull = energy.ExtraSockets >= energy.MaxExtraSockets;
+            picture = Upgrade("prise", isFull ? "Toutes les prises sont posées" : "Une prise de plus",
+                isFull ? "Il ne reste plus de place au mur." : energy.MaxExtraSockets - energy.ExtraSockets == 1 ? "Un PC de plus. C'est la dernière possible ici." : $"Un PC de plus. {energy.MaxExtraSockets - energy.ExtraSockets} places possibles.",
+                isFull ? (Money?)null : energy.SocketPrice, energy.CanAddSocket(), () => Context.Send(new CallElectricianCommand(ElectricianJob.Socket)));
+            picture.Icon("plug", "amelioration__ico");
+            foreach (Equipment equipment in EnergyCatalog.AllEquipment)
             {
                 Equipment item = equipment;
+                if (!EnergyCatalog.IsAvailable(premises, item)) continue;
                 picture = Upgrade(EnergyCatalog.DeviceId(item), EnergyTexts.Name(item), EnergyTexts.Pitch(item),
-                    energy.Owns(item) ? (Money?)null : EnergyCatalog.Price(item), energy.CanBuy(item), () => Context.Send(new BuyEquipmentCommand(item)));
-                picture.style.backgroundImage = Context.Art.Product(EnergyCatalog.DeviceId(item));
+                    energy.Owns(item) ? (Money?)null : EnergyCatalog.Price(premises, item), energy.CanBuy(item), () => Context.Send(new BuyEquipmentCommand(item)));
+                picture.style.backgroundImage = Context.Art.Product(EnergyCatalog.DeviceId(item == Equipment.Fan ? item : Equipment.AirConditioner));
             }
         }
 

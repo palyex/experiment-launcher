@@ -74,7 +74,7 @@ namespace AIIndustry.Gameplay
             _painted = null;
             _changedFrame = Time.frameCount;
             IReadOnlyPlayerHardware hardware = _profile.Hardware;
-            if (hardware.Hands == HandsContent.Empty) return;
+            if (hardware.Hands == HandsContent.Empty || hardware.Hands == HandsContent.CableEnd) return;
             _preview = new GameObject("Apercu_Pose");
             switch (hardware.Hands)
             {
@@ -87,6 +87,9 @@ namespace AIIndustry.Gameplay
                 case HandsContent.Computer:
                     IReadOnlyComputer carried = hardware.Computers.First(computer => computer.IsCarried);
                     _size = models.Create(carried.Build.Installed(ComponentCategory.Case).Product, _preview.transform).Rest(!_space.Machines.Find(carried.Id).IsClosed);
+                    break;
+                case HandsContent.Device:
+                    _size = Instantiate(_space.Equipment(hardware.CarriedDevice).Model, _preview.transform, false).Rest(false);
                     break;
                 default:
                     ProductModel model = models.Create(hardware.Held.Product, _preview.transform);
@@ -117,7 +120,7 @@ namespace AIIndustry.Gameplay
             bool isFree = _interactor.Target == null || !_interactor.Target.IsAvailable;
             if (_preview != null && _input.GameplayEnabled && isFree)
             {
-                if (_input.TurnPressed) _turn += KeyTurn;
+                if (_input.TurnPressed && Time.frameCount > _changedFrame) _turn += KeyTurn;
                 _turn += _input.WheelSteps * WheelTurn;
                 State = Find(out Vector3 position, out float yaw);
                 if (State == PlacementState.Valid || State == PlacementState.Blocked)
@@ -128,6 +131,8 @@ namespace AIIndustry.Gameplay
                 // La touche qui vient de prendre un objet ne doit pas le reposer aussitôt.
                 if (State == PlacementState.Valid && _input.InteractPressed && Time.frameCount > _changedFrame) _gateway.Send(new PlaceHeldCommand(_space.ToPlacement(position, yaw)));
             }
+            // Le bout d'un câble se lâche n'importe où, sauf en visant une prise qui l'accepte.
+            if (_profile.Hardware.Hands == HandsContent.CableEnd && isFree && _input.GameplayEnabled && _input.InteractPressed && Time.frameCount > _changedFrame) _gateway.Send(new DropCableEndCommand());
             if (_preview != null) _preview.SetActive(State == PlacementState.Valid || State == PlacementState.Blocked);
         }
 

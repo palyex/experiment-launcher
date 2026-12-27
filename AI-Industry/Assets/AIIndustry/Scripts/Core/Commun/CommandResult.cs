@@ -50,6 +50,9 @@ namespace AIIndustry.Core
         MissingNetworkCable,
         CordUnplugged,
         NoSocketInReach,
+        SocketTaken,
+        /// <summary>Un câble électrique n'entre pas dans la box internet, et inversement.</summary>
+        WrongCable,
 
         // Progression
         LevelTooLow,

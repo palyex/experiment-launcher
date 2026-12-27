@@ -38,6 +38,7 @@ namespace AIIndustry.Core
         /// <summary>0 : avant la version 0.5.0, PC sur un établi. 1 : avant la 0.6.0, un seul PC.</summary>
         public int format;
         public List<EmptyBoxSave> emptyBoxes = new List<EmptyBoxSave>();
+        public List<DevicePlaceSave> devices = new List<DevicePlaceSave>();
 
         // Lus seulement dans les parties d'avant la 0.6.0, où l'on n'avait qu'un PC.
         public int cables;
@@ -77,6 +78,14 @@ namespace AIIndustry.Core
     {
         public int content;
         public bool carried;
+        public PlacementSave at = new PlacementSave();
+    }
+
+    /// <summary>Appareil que le joueur a changé de place.</summary>
+    [Serializable]
+    public sealed class DevicePlaceSave
+    {
+        public string id;
         public PlacementSave at = new PlacementSave();
     }
 

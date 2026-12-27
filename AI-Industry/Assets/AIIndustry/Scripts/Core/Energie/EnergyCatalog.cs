@@ -26,7 +26,7 @@ namespace AIIndustry.Core
     public static class EnergyCatalog
     {
         /// <summary>Appareils du local que les règles connaissent par leur nom.</summary>
-        public const string BreakerId = "disjoncteur", DoorId = "porte";
+        public const string BreakerId = "disjoncteur", DoorId = "porte", GateId = "portail";
 
         /// <summary>Le disjoncteur tolère une surcharge quelques secondes : le temps d'éteindre quelque chose.</summary>
         public const double OverloadSeconds = 6;
@@ -67,6 +67,9 @@ namespace AIIndustry.Core
                 default: return "climatiseur-3";
             }
         }
+
+        /// <summary>Vrai si le joueur peut porter cet appareil et le poser ailleurs.</summary>
+        public static bool IsMovable(string deviceId) => deviceId == DeviceId(Equipment.Fan);
 
         /// <summary>Vrai si ce local a la place pour cet appareil.</summary>
         public static bool IsAvailable(Premises premises, Equipment equipment) =>

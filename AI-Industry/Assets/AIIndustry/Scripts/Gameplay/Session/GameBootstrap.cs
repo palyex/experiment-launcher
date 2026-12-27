@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using AIIndustry.Core;
 using UnityEngine;
@@ -10,12 +11,13 @@ namespace AIIndustry.Gameplay
     /// <summary>Ce dont l'interface a besoin pour s'afficher.</summary>
     public sealed class LocalGame
     {
-        public LocalGame(IGameGateway gateway, PlayerRig player, PlayerSpaceView space,
+        public LocalGame(IGameGateway gateway, PlayerRig player, PlayerSpaceView space, IReadOnlyList<PlayerSpaceView> spaces,
             LocalPreferences preferences, NotificationChannel notifications, ScreenChannel screens, SoundPlayer sounds)
         {
             Gateway = gateway;
             Player = player;
             Space = space;
+            Spaces = spaces;
             Preferences = preferences;
             Notifications = notifications;
             Screens = screens;
@@ -25,6 +27,9 @@ namespace AIIndustry.Gameplay
         public IGameGateway Gateway { get; }
         public PlayerRig Player { get; }
         public PlayerSpaceView Space { get; }
+
+        /// <summary>Tous les locaux du quartier, habités ou non.</summary>
+        public IReadOnlyList<PlayerSpaceView> Spaces { get; }
         public LocalPreferences Preferences { get; }
         public NotificationChannel Notifications { get; }
         public ScreenChannel Screens { get; }
@@ -90,13 +95,14 @@ namespace AIIndustry.Gameplay
             space.Bind(localPlayer, gateway, notifications, screens, player.HeldItem.CarryPoint);
             player.InitializeLocal(gateway, preferences, space, soundPlayer);
 
-            Game = new LocalGame(gateway, player, space, preferences, notifications, screens, soundPlayer);
+            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer);
             sounds.Initialize(Game);
             ambience.Initialize(Game);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
             Ready?.Invoke(Game);
-            if (s_hasJustMoved) notifications.Post($"Bienvenue chez vous : {HardwareTexts.Name(space.Premises).ToLowerInvariant()}. Vos PC sont déjà branchés, il reste à les démarrer.");
+            if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Any(computer => computer.Build.NextPlug != null) ? "Bienvenue chez vous. Certains câbles sont trop courts pour ce local : rebranchez vos PC, puis démarrez-les."
+                : "Bienvenue chez vous. Vos PC sont déjà branchés, il reste à les démarrer.");
             s_hasJustMoved = false;
         }
 

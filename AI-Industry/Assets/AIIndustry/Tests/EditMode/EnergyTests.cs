@@ -66,6 +66,32 @@ namespace AIIndustry.Tests
         }
 
         [Test]
+        public void Une_coupure_arrete_aussi_le_PC_que_lon_porte()
+        {
+            StartWithComputer(500, 2, Titan);
+            Ok(new ToggleComputerCommand(PcId));
+            Ok(new LiftComputerCommand(PcId));
+            Assert.AreEqual(RejectionReason.None, Toggle(Breaker));
+            Assert.IsFalse(Pc.IsRunning);
+        }
+
+        [Test]
+        public void Le_ventilateur_se_deplace_et_reste_ou_on_la_pose()
+        {
+            string fan = EnergyCatalog.DeviceId(Equipment.Fan);
+            Assert.AreEqual(RejectionReason.UnknownDevice, Do(new LiftDeviceCommand(fan)), "Il n'est pas encore acheté.");
+            Assert.AreEqual(RejectionReason.UnknownDevice, Do(new LiftDeviceCommand(Lamp)));
+            Ok(new BuyEquipmentCommand(Equipment.Fan));
+            Ok(new LiftDeviceCommand(fan));
+            Assert.AreEqual(RejectionReason.HandsFull, Do(new LiftDeviceCommand(fan)));
+            Ok(new PlaceHeldCommand(new Placement(-1, 0, 0.5, 90)));
+            Start(500, _alice.CreateSave());
+            Assert.IsTrue(_alice.Hardware.TryGetDevicePlacement(fan, out Placement place));
+            Assert.AreEqual(-1, place.X);
+            Assert.AreEqual(90, place.Yaw);
+        }
+
+        [Test]
         public void Le_disjoncteur_saute_apres_un_delai_et_se_rearme()
         {
             Toggle(Lamp);

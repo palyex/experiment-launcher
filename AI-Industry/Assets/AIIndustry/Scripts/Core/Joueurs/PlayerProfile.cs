@@ -96,6 +96,9 @@ namespace AIIndustry.Core
         internal CommandResult ToggleDevice(string deviceId) =>
             Energy.IsMissing(deviceId) ? CommandResult.Rejected(RejectionReason.UnknownDevice) : Space.Toggle(deviceId);
 
+        internal CommandResult LiftDevice(string deviceId) =>
+            !EnergyCatalog.IsMovable(deviceId) || Energy.IsMissing(deviceId) || !Space.TryGetDevice(deviceId, out _) ? CommandResult.Rejected(RejectionReason.UnknownDevice) : Hardware.LiftDevice(deviceId);
+
         private void StopWithoutPower()
         {
             if (!Energy.HasPower) Hardware.CutPower();

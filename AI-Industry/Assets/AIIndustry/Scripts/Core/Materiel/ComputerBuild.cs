@@ -233,6 +233,8 @@ namespace AIIndustry.Core
 
         internal void Plug(ComponentCategory cord, string socketId) => _plugs[cord] = socketId;
 
+        internal void Unplug(ComponentCategory cord) => _plugs.Remove(cord);
+
         internal void UnplugAll() => _plugs.Clear();
 
         internal CommandResult Toggle()

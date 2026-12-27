@@ -29,6 +29,8 @@ namespace AIIndustry.UI
         private readonly VisualElement _primary;
         private readonly VisualElement _secondary;
         private readonly Label _secondaryAction;
+        private readonly VisualElement _tertiary;
+        private readonly Label _tertiaryAction;
         private readonly VisualElement _hands;
         private readonly Label _handsText;
         private readonly VisualElement _handsKeys;
@@ -54,6 +56,9 @@ namespace AIIndustry.UI
             _secondary = root.Q("invite-seconde");
             _secondaryAction = root.Q<Label>("invite-seconde-action");
             root.Q<Label>("invite-seconde-touche").text = game.Player.Input.SecondaryKeyName;
+            _tertiary = root.Q("invite-troisieme");
+            _tertiaryAction = root.Q<Label>("invite-troisieme-action");
+            root.Q<Label>("invite-troisieme-touche").text = game.Player.Input.TurnKeyName;
             root.Q<Label>("raccourci-tablette").text = game.Player.Input.TabletKeyName;
             _money = root.Q<Label>("argent");
             _variation = root.Q<Label>("variation");
@@ -136,7 +141,7 @@ namespace AIIndustry.UI
             _watts.text = energy.HasPower ? $"{EnergyTexts.Watts(energy.WattsUsed)} sur {EnergyTexts.Watts(energy.Capacity)}" : "Courant coupé";
             _power.EnableInClassList("mesure--alerte", energy.IsOverloaded || !energy.HasPower);
             bool slowed = energy.ComputerSpeed < 1;
-            _temperature.text = slowed ? $"PC {EnergyTexts.Degrees(energy.ComputerTemperature)}" : EnergyTexts.Degrees(energy.RoomTemperature);
+            _temperature.text = slowed ? $"PC à {EnergyTexts.Degrees(energy.ComputerTemperature)}" : EnergyTexts.Degrees(energy.RoomTemperature);
             _heat.EnableInClassList("mesure--alerte", slowed);
             Money income = _profile.Lab.IncomePerMinute;
             _income.text = income.IsPositive ? $"+{income} par min" : "";
@@ -165,6 +170,9 @@ namespace AIIndustry.UI
             string second = _target.SecondaryText;
             _primary.Show(_target.IsAvailable);
             _secondary.Show(second != null);
+            string third = _target.TertiaryText;
+            _tertiary.Show(third != null);
+            _tertiaryAction.text = third ?? "";
             _promptAction.text = _target.ActionText;
             _promptObject.text = _target.DisplayName;
             _secondaryAction.text = second ?? "";
@@ -184,15 +192,23 @@ namespace AIIndustry.UI
             PlacementState place = _game.Player.Placement.State;
             int empty = hardware.EmptyBoxes.Count(box => box.IsCarried);
             string content = hands == HandsContent.Part ? hardware.Held.Product.Name
-                : hands == HandsContent.Computer ? "Votre PC"
+                : hands == HandsContent.Computer ? HardwareTexts.Name(hardware, hardware.Computers.First(computer => computer.IsCarried))
+                : hands == HandsContent.Device ? _game.Space.TryGetDevice(hardware.CarriedDevice, out DeviceView device) ? device.DisplayName : ""
+                : hands == HandsContent.CableEnd ? $"{HardwareTexts.Name(hardware.EndCord)}, encore {_game.Space.Machines.Find(hardware.EndComputer.Id).LengthLeft:0.0}\u00A0m"
                 : hands == HandsContent.EmptyBoxes ? empty == 1 ? "1 carton plié" : $"{empty} cartons pliés"
                 : hardware.CarriedCount == 1 ? "1 carton" : $"{hardware.CarriedCount} cartons";
-            string state = content + place;
+            string state = content + place + (hands == HandsContent.CableEnd && _target != null && _target.IsAvailable);
             if (state == _handsState) return;
             _handsState = state;
             _handsText.text = content;
             _handsKeys.Clear();
             PlayerInputReader input = _game.Player.Input;
+            if (hands == HandsContent.CableEnd)
+            {
+                _handsKeys.Text(hardware.EndCord == ComponentCategory.PowerCord ? "Visez une prise murale" : "Visez la box internet", "en-main__consigne");
+                if (_target == null || !_target.IsAvailable) Key(input.InteractKeyName, "lâcher");
+                return;
+            }
             switch (place)
             {
                 case PlacementState.Valid:
@@ -203,7 +219,7 @@ namespace AIIndustry.UI
                     _handsKeys.Text("Pas la place ici", "en-main__alerte");
                     Key(input.TurnKeyName, "tourner");
                     break;
-                case PlacementState.Outside: _handsKeys.Text(hands == HandsContent.EmptyBoxes ? "Le bac est devant la maison" : "Rentrez chez vous pour poser", "en-main__alerte"); break;
+                case PlacementState.Outside: _handsKeys.Text(hands == HandsContent.EmptyBoxes ? "Le bac est devant chez vous" : "Rentrez chez vous pour poser", "en-main__alerte"); break;
             }
         }
 

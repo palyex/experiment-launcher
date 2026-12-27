@@ -7,8 +7,6 @@ namespace AIIndustry.Gameplay
         None = 0,
         /// <summary>Vieil ordinateur du bureau.</summary>
         PersonalDesktop,
-        /// <summary>Machine montée par le joueur.</summary>
-        BuiltDesktop,
         /// <summary>Tablette que le joueur a toujours sur lui.</summary>
         Tablet,
         Storage,

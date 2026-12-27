@@ -23,9 +23,11 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Transform startPlug;
         [SerializeField] private Transform endPlug;
 
-        private readonly List<Vector3> _path = new List<Vector3>();
+        private readonly List<Vector3> _path = new List<Vector3>(), _vertices = new List<Vector3>(), _normals = new List<Vector3>();
+        private readonly List<int> _sleeves = new List<int>(), _plug = new List<int>();
         private Mesh _mesh;
         private MeshRenderer _renderer;
+        private Material _sleeve;
         private float _progress = 1f;
 
         public bool IsMoving => gameObject.activeSelf && _progress < 1f;
@@ -34,18 +36,8 @@ namespace AIIndustry.Gameplay
         /// <summary>« points » : passage du câble dans le repère de cet objet, de l'alimentation à la prise.</summary>
         public void Show(IReadOnlyList<Vector3> points, Material sleeve, bool animate)
         {
-            if (_mesh == null)
-            {
-                _mesh = new Mesh { name = "Cable" };
-                _mesh.MarkDynamic();
-                GetComponent<MeshFilter>().sharedMesh = _mesh;
-                _renderer = GetComponent<MeshRenderer>();
-            }
             bool wasVisible = gameObject.activeSelf;
-            gameObject.SetActive(true);
-            Material[] materials = _renderer.sharedMaterials;
-            materials[0] = sleeve;
-            _renderer.sharedMaterials = materials;
+            Prepare(sleeve);
             _path.Clear();
             for (int i = 0; i < points.Count - 1; i++)
                 for (int step = 0; step < StepsPerSegment; step++) _path.Add(CatmullRom(points, i, step / (float)StepsPerSegment));
@@ -54,7 +46,34 @@ namespace AIIndustry.Gameplay
             Build();
         }
 
+        /// <summary>Tracé déjà lissé, donné point par point : le câble le suit tel quel, sans s'y dérouler.</summary>
+        public void Draw(IReadOnlyList<Vector3> path, Material sleeve)
+        {
+            Prepare(sleeve);
+            _path.Clear();
+            _path.AddRange(path);
+            _progress = 1f;
+            Build();
+        }
+
         public void Hide() => gameObject.SetActive(false);
+
+        private void Prepare(Material sleeve)
+        {
+            if (_mesh == null)
+            {
+                _mesh = new Mesh { name = "Cable" };
+                _mesh.MarkDynamic();
+                GetComponent<MeshFilter>().sharedMesh = _mesh;
+                _renderer = GetComponent<MeshRenderer>();
+            }
+            if (!gameObject.activeSelf) gameObject.SetActive(true);
+            if (_sleeve == sleeve) return;
+            _sleeve = sleeve;
+            Material[] materials = _renderer.sharedMaterials;
+            materials[0] = sleeve;
+            _renderer.sharedMaterials = materials;
+        }
 
         private void OnDestroy() => Destroy(_mesh);
 
@@ -70,34 +89,37 @@ namespace AIIndustry.Gameplay
         {
             float eased = _progress * _progress * (3f - 2f * _progress);
             int count = Mathf.Max(2, Mathf.CeilToInt(eased * (_path.Count - 1)) + 1);
-            var vertices = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var sleeves = new List<int>();
+            _vertices.Clear();
+            _normals.Clear();
+            _sleeves.Clear();
+            _plug.Clear();
             for (int strand = 0; strand < strands; strand++)
             {
                 float side = (strand - (strands - 1) / 2f) * strandRadius * 2.05f;
-                int first = vertices.Count;
+                int first = _vertices.Count;
+                Vector3 previous = spread;
                 for (int i = 0; i < count; i++)
                 {
                     Vector3 forward = (_path[Mathf.Min(i + 1, _path.Count - 1)] - _path[Mathf.Max(i - 1, 0)]).normalized;
-                    // Les brins restent côte à côte, à plat, tout le long du trajet.
-                    Vector3 across = Vector3.ProjectOnPlane(spread, forward);
-                    across = across.sqrMagnitude > 0.02f ? across.normalized : Vector3.Cross(forward, Vector3.forward).normalized;
+                    // Plusieurs brins restent côte à côte, à plat, tout le long du trajet ; un câble seul tourne sans se vriller.
+                    Vector3 across = Vector3.ProjectOnPlane(strands > 1 ? spread : previous, forward);
+                    across = across.sqrMagnitude > 0.02f ? across.normalized : Vector3.Cross(forward, Mathf.Abs(forward.z) > 0.9f ? Vector3.right : Vector3.forward).normalized;
+                    previous = across;
                     Vector3 up = Vector3.Cross(forward, across), center = _path[i] + across * side;
                     for (int s = 0; s < Sides; s++)
                     {
                         float angle = s * 2f * Mathf.PI / Sides;
                         Vector3 normal = across * Mathf.Cos(angle) + up * Mathf.Sin(angle);
-                        vertices.Add(center + normal * strandRadius);
-                        normals.Add(normal);
+                        _vertices.Add(center + normal * strandRadius);
+                        _normals.Add(normal);
                         if (i == 0) continue;
                         int a = first + (i - 1) * Sides + s, b = first + (i - 1) * Sides + (s + 1) % Sides;
-                        sleeves.AddRange(new[] { a, b, a + Sides, b, b + Sides, a + Sides });
+                        Triangle(a, b, a + Sides);
+                        Triangle(b, b + Sides, a + Sides);
                     }
                 }
             }
-            var plug = new List<int>();
-            if (endPlug == null) AddBox(vertices, normals, plug, _path[count - 1], plugSize);
+            if (endPlug == null) AddBox(_vertices, _normals, _plug, _path[count - 1], plugSize);
             else
             {
                 PlacePlug(startPlug, _path[0], _path[0] - _path[1]);
@@ -105,11 +127,18 @@ namespace AIIndustry.Gameplay
             }
             _mesh.Clear();
             _mesh.subMeshCount = 2;
-            _mesh.SetVertices(vertices);
-            _mesh.SetNormals(normals);
-            _mesh.SetTriangles(sleeves, 0);
-            _mesh.SetTriangles(plug, 1);
+            _mesh.SetVertices(_vertices);
+            _mesh.SetNormals(_normals);
+            _mesh.SetTriangles(_sleeves, 0);
+            _mesh.SetTriangles(_plug, 1);
             _mesh.RecalculateBounds();
+        }
+
+        private void Triangle(int a, int b, int c)
+        {
+            _sleeves.Add(a);
+            _sleeves.Add(b);
+            _sleeves.Add(c);
         }
 
         private static void PlacePlug(Transform plug, Vector3 tip, Vector3 direction)
@@ -134,7 +163,7 @@ namespace AIIndustry.Gameplay
             }
         }
 
-        private static Vector3 CatmullRom(IReadOnlyList<Vector3> p, int i, float t)
+        internal static Vector3 CatmullRom(IReadOnlyList<Vector3> p, int i, float t)
         {
             Vector3 a = p[Mathf.Max(i - 1, 0)], b = p[i], c = p[i + 1], d = p[Mathf.Min(i + 2, p.Count - 1)];
             return 0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * (t * t) + (3f * b - a - 3f * c + d) * (t * t * t));

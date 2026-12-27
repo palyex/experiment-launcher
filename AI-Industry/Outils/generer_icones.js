@@ -14,6 +14,7 @@ const applications = {
   Energie: plaque('#b6dc4a', '#6fa21c', `<path d="M71 26 38 70h22l-5 32 35-46H67z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`),
   Banque: plaque('#ffce63', '#ee9b1f', `<rect x="30" y="42" width="68" height="50" rx="10" fill="#fff"/><path d="M30 58h68" stroke="#ee9b1f" stroke-width="8"/><rect x="40" y="73" width="20" height="8" rx="4" fill="#ee9b1f"/><circle cx="84" cy="77" r="6" fill="#ee9b1f"/>`),
   Reglages: plaque('#a3aec4', '#66728c', `<g stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M36 46h56M36 64h56M36 82h56"/></g><g fill="#fff"><circle cx="76" cy="46" r="10"/><circle cx="50" cy="64" r="10"/><circle cx="82" cy="82" r="10"/></g><g fill="#66728c"><circle cx="76" cy="46" r="4.5"/><circle cx="50" cy="64" r="4.5"/><circle cx="82" cy="82" r="4.5"/></g>`),
+  Immobilier: plaque('#5ad0f5', '#1a86cf', `<path d="M30 64 64 34l34 30" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 62v30a5 5 0 0 0 5 5h38a5 5 0 0 0 5-5V62L64 41z" fill="#fff"/><path d="M56 97V78a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v19z" fill="#1a86cf"/>`),
   Guide: plaque('#a583ff', '#6a43dc', `<path d="M64 46c-9-8-20-9-31-8v46c11-1 22 0 31 8 9-8 20-9 31-8V38c-11-1-22 0-31 8z" fill="#fff"/><path d="M64 46v46" stroke="#6a43dc" stroke-width="5"/><path d="M42 54c5 0 9 1 13 3M42 66c5 0 9 1 13 3M86 54c-5 0-9 1-13 3M86 66c-5 0-9 1-13 3" stroke="#6a43dc" stroke-width="4" stroke-linecap="round" fill="none"/>`),
 };
 (async () => {

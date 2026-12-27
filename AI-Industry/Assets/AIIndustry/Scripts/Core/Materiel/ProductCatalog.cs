@@ -90,10 +90,17 @@ namespace AIIndustry.Core
             new ProductDefinition { Id = "cordon-2", Name = "Secteur 2 m", Category = ComponentCategory.PowerCord, Price = Money.FromEuros(6), LengthMm = 2000 },
             new ProductDefinition { Id = "cordon-3", Name = "Secteur 3 m", Category = ComponentCategory.PowerCord, Price = Money.FromEuros(11), LengthMm = 3000 },
             new ProductDefinition { Id = "cordon-5", Name = "Secteur 5 m", Category = ComponentCategory.PowerCord, Price = Money.FromEuros(18), LengthMm = 5000 },
+            new ProductDefinition { Id = "cordon-8", Name = "Secteur 8 m", Category = ComponentCategory.PowerCord, Price = Money.FromEuros(29), LengthMm = 8000 },
+            new ProductDefinition { Id = "cordon-12", Name = "Secteur 12 m", Category = ComponentCategory.PowerCord, Price = Money.FromEuros(42), LengthMm = 12000 },
+            new ProductDefinition { Id = "cordon-corail-3", Name = "Tressé corail 3 m", Category = ComponentCategory.PowerCord, Price = Money.FromEuros(24), LengthMm = 3000 },
+            new ProductDefinition { Id = "cordon-blanc-5", Name = "Tressé blanc 5 m", Category = ComponentCategory.PowerCord, Price = Money.FromEuros(34), LengthMm = 5000 },
 
             new ProductDefinition { Id = "reseau-2", Name = "Ether 2 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(4), LengthMm = 2000 },
             new ProductDefinition { Id = "reseau-5", Name = "Ether 5 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(9), LengthMm = 5000 },
-            new ProductDefinition { Id = "reseau-10", Name = "Ether 10 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(15), LengthMm = 10000 }
+            new ProductDefinition { Id = "reseau-10", Name = "Ether 10 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(15), LengthMm = 10000 },
+            new ProductDefinition { Id = "reseau-20", Name = "Ether 20 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(26), LengthMm = 20000 },
+            new ProductDefinition { Id = "reseau-blanc-5", Name = "Ether blanc 5 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(16), LengthMm = 5000 },
+            new ProductDefinition { Id = "reseau-violet-10", Name = "Ether violet 10 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(29), LengthMm = 10000 }
         };
 
         private static readonly Dictionary<string, ProductDefinition> ById = Index();

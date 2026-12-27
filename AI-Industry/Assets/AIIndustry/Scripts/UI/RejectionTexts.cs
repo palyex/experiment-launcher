@@ -40,8 +40,11 @@ namespace AIIndustry.UI
 
                 case RejectionReason.MissingPowerCord: return "Il manque le câble d'alimentation. Il s'achète dans la boutique.";
                 case RejectionReason.MissingNetworkCable: return "Il manque le câble internet. Il s'achète dans la boutique.";
-                case RejectionReason.CordUnplugged: return "Le PC n'est pas branché. Rapprochez-le d'une prise et rebranchez ses câbles.";
+                case RejectionReason.CordUnplugged: return "Le PC n'est pas branché. Prenez le bout de ses câbles et visez une prise.";
                 case RejectionReason.NoSocketInReach: return "Aucune prise à portée de ce câble. Rapprochez le PC ou prenez un câble plus long.";
+
+                case RejectionReason.SocketTaken: return "Cette prise est déjà occupée. L'électricien peut en ajouter une, dans l'application Énergie.";
+                case RejectionReason.WrongCable: return "Ce câble n'entre pas ici. L'électricité va au mur, internet à la box.";
 
                 case RejectionReason.NoDisplay: return "Ce processeur n'affiche rien seul. Ajoutez une carte graphique.";
                 case RejectionReason.CoolerTooWeak: return "Le refroidisseur est trop faible pour ce processeur.";
@@ -49,6 +52,10 @@ namespace AIIndustry.UI
                 case RejectionReason.CableMissing: return "Il reste un câble à brancher.";
 
                 case RejectionReason.LevelTooLow: return "Votre niveau est trop bas pour ce matériel.";
+                case RejectionReason.TooManyComputers: return "Il n'y a plus de place pour un PC de plus ici. Il vous faut un local plus grand.";
+                case RejectionReason.LargestPremises: return "Vous avez déjà le plus grand local.";
+                case RejectionReason.ElectricianBusy: return "L'électricien termine d'abord ses travaux en cours.";
+                case RejectionReason.NoRoomForSocket: return "Toutes les prises possibles sont déjà posées.";
                 case RejectionReason.PremisesMissing: return "Ce matériel demande un local plus grand.";
 
                 case RejectionReason.InvalidName: return "Choisissez un nom de 1 à 24 lettres ou chiffres.";

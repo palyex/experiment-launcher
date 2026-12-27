@@ -104,7 +104,14 @@ namespace AIIndustry.UI
 
         private void WriteComputer()
         {
-            IReadOnlyComputerBuild computer = Profile.Hardware.Computer;
+            if (Profile.Hardware.Computers.Count == 0) Write("Aucun PC monté.");
+            foreach (IReadOnlyComputer item in Profile.Hardware.Computers) WriteComputer(item);
+        }
+
+        private void WriteComputer(IReadOnlyComputer item)
+        {
+            IReadOnlyComputerBuild computer = item.Build;
+            Write($"{HardwareTexts.Name(Profile.Hardware, item)}, {EnergyTexts.Degrees(item.Temperature)}");
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
                 Write($"{HardwareTexts.Name(category),-22}{computer.Installed(category)?.Product.Name ?? "-"}");
             Write(computer.IsRunning ? "En marche." : computer.FindFaults().Count == 0 ? "Prêt à démarrer." : RejectionTexts.For(computer.FindFaults()[0]), computer.IsRunning ? "terminal__succes" : "terminal__erreur");

@@ -33,6 +33,12 @@ namespace AIIndustry.Gameplay
         /// <summary>Nouvel état. Le booléen vaut vrai pour l'état initial, à appliquer sans animation.</summary>
         public event Action<DeviceState, bool> StateChanged;
 
+        /// <summary>Vrai si le joueur peut le porter ailleurs maintenant. C'est EquipmentView qui le sait.</summary>
+        public bool CanMove { get; set; }
+
+        public override string TertiaryText => CanMove ? "Déplacer" : null;
+        public override void InteractTertiary(IGameGateway gateway) => gateway.Send(new LiftDeviceCommand(deviceId));
+
         public string DeviceId => deviceId;
         public DeviceState State { get; private set; }
         public override string ActionText => State.IsOn ? turnOffText : turnOnText;

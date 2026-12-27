@@ -63,6 +63,11 @@ namespace AIIndustry.Gameplay
                 case HardwareChange.ComputerLifted: _player.Play(SoundId.Prendre); break;
                 case HardwareChange.Placed: _player.Play(SoundId.Ranger); break;
                 case HardwareChange.ComputerPlaced: _player.Play(SoundId.Ranger); break;
+                case HardwareChange.CableTaken: _player.Play(SoundId.Prendre); break;
+                case HardwareChange.CableDropped: _player.Play(SoundId.Prendre); break;
+                case HardwareChange.Unplugged: _player.Play(SoundId.Brancher); break;
+                case HardwareChange.DeviceLifted: _player.Play(SoundId.Prendre); break;
+                case HardwareChange.DevicePlaced: _player.Play(SoundId.Ranger); break;
                 case HardwareChange.Stored: _player.Play(SoundId.Armoire); break;
                 case HardwareChange.Started: _player.Play(SoundId.Demarrage); break;
                 case HardwareChange.Stopped: _player.Play(SoundId.Interrupteur); break;

@@ -1,4 +1,5 @@
 using System;
+using AIIndustry.Core;
 using UnityEngine;
 
 namespace AIIndustry.UI
@@ -11,9 +12,13 @@ namespace AIIndustry.UI
         [SerializeField] private Texture2D[] products = Array.Empty<Texture2D>();
         [SerializeField] private Texture2D[] wallpapers = Array.Empty<Texture2D>();
 
+        [Tooltip("Une vue de chaque local, dans l'ordre où l'on déménage.")]
+        [SerializeField] private Texture2D[] premises = Array.Empty<Texture2D>();
+
         public int WallpaperCount => wallpapers.Length;
 
         public Texture2D Product(string id) => Array.Find(products, image => image.name == id);
+        public Texture2D Premises(Premises place) => premises[(int)place];
         public Texture2D Wallpaper(int index) => wallpapers[Mathf.Clamp(index, 0, wallpapers.Length - 1)];
     }
 }

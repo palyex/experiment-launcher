@@ -37,7 +37,8 @@
 .touche { min-width: 30px; height: 30px; padding: 0 9px; border-radius: 7px; border-bottom-width: 3px; border-bottom-color: rgb(176, 185, 206); background-color: white; color: var(--texte); -unity-font: var(--police-forte); font-size: 15px; -unity-text-align: middle-center; }
 .invite__action { margin-left: 12px; margin-right: 6px; font-size: 18px; -unity-font: var(--police-forte); }
 .invite__objet { font-size: 18px; color: var(--clair-doux); }
-.invite__fond--seconde { height: 40px; margin-top: 8px; padding-left: 6px; }
+.invite__suite { flex-direction: row; justify-content: center; }
+.invite__fond--seconde { height: 40px; margin: 8px 4px 0 4px; padding-left: 6px; }
 .invite__fond--seconde > .touche { height: 26px; font-size: 13px; }
 .invite__fond--seconde > .invite__action { font-size: 15px; margin-right: 0; -unity-font: var(--police); }
 .en-main { position: absolute; bottom: 36px; align-self: center; flex-direction: row; align-items: center; height: 54px; padding: 0 20px 0 22px; border-radius: 15px; background-color: rgba(17, 22, 38, 0.92); }
@@ -128,3 +129,15 @@
 .fiche__actions > .bouton { flex-grow: 1; flex-basis: 0; padding: 0 8px; }
 .fiche__actions > #fiche-demarrer { margin: 0 10px 0 0; }
 .fiche__actions > #fiche-utiliser { margin-right: 10px; }
+
+/* Déménagement : le nouveau local apparaît pendant que les cartons font le trajet */
+.demenagement { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgb(17, 22, 38); opacity: 0; display: none; transition-property: opacity; transition-duration: 0.35s; }
+.demenagement--visible { opacity: 1; }
+.demenagement__photo { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -unity-background-scale-mode: scale-and-crop; scale: 1.08 1.08; transition-property: scale; transition-duration: 3.4s; transition-timing-function: ease-out; }
+.demenagement--visible > .demenagement__photo { scale: 1 1; }
+.demenagement__bas { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 72px 54px 72px; background-color: rgba(17, 22, 38, 0.92); }
+.demenagement__titre { font-size: 52px; -unity-font: var(--police-forte); letter-spacing: -1.5px; }
+.demenagement__detail { margin: 4px 0 24px 0; font-size: 19px; color: var(--clair-doux); }
+.demenagement__jauge { background-color: rgba(255, 255, 255, 0.16); }
+.demenagement__jauge > .jauge__plein { background-color: var(--ambre); transition-duration: 3s; transition-timing-function: ease-in-out; }
+.en-main__consigne { margin-left: 18px; font-size: 16px; color: var(--ambre); }

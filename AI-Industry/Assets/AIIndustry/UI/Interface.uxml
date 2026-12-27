@@ -40,9 +40,15 @@
                     <ui:Label name="invite-action" class="invite__action" picking-mode="Ignore" />
                     <ui:Label name="invite-objet" class="invite__objet" picking-mode="Ignore" />
                 </ui:VisualElement>
-                <ui:VisualElement name="invite-seconde" class="invite__fond invite__fond--seconde" picking-mode="Ignore">
-                    <ui:Label name="invite-seconde-touche" class="touche" picking-mode="Ignore" />
-                    <ui:Label name="invite-seconde-action" class="invite__action" picking-mode="Ignore" />
+                <ui:VisualElement class="invite__suite" picking-mode="Ignore">
+                    <ui:VisualElement name="invite-seconde" class="invite__fond invite__fond--seconde" picking-mode="Ignore">
+                        <ui:Label name="invite-seconde-touche" class="touche" picking-mode="Ignore" />
+                        <ui:Label name="invite-seconde-action" class="invite__action" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="invite-troisieme" class="invite__fond invite__fond--seconde" picking-mode="Ignore">
+                        <ui:Label name="invite-troisieme-touche" class="touche" picking-mode="Ignore" />
+                        <ui:Label name="invite-troisieme-action" class="invite__action" picking-mode="Ignore" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="en-main" class="en-main" picking-mode="Ignore">
@@ -78,7 +84,7 @@
                     <ui:VisualElement class="pause__touche"><ui:Label text="Espace" class="touche" /><ui:Label text="sauter" /></ui:VisualElement>
                     <ui:VisualElement class="pause__touche"><ui:Label name="touche-interagir" class="touche" /><ui:Label text="utiliser, prendre, poser" /></ui:VisualElement>
                     <ui:VisualElement class="pause__touche"><ui:Label name="touche-seconde" class="touche" /><ui:Label text="seconde action" /></ui:VisualElement>
-                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-tourner" class="touche" /><ui:Label text="tourner (ou molette)" /></ui:VisualElement>
+                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-tourner" class="touche" /><ui:Label text="déplacer, tourner (ou molette)" /></ui:VisualElement>
                     <ui:VisualElement class="pause__touche"><ui:Label name="touche-tablette" class="touche" /><ui:Label text="ouvrir la tablette" /></ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="pause__actions">
@@ -94,6 +100,7 @@
             <ui:Button name="test-niveau" text="Niveau suivant" class="bouton bouton--sombre" />
             <ui:Button name="test-recommencer" text="Recommencer de zéro" class="bouton bouton--sombre" />
         </ui:VisualElement>
+        <ui:VisualElement name="demenagement" class="demenagement" />
         <ui:VisualElement name="notifications" class="notifications" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

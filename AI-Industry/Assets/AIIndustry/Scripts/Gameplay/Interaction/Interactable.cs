@@ -39,8 +39,13 @@ namespace AIIndustry.Gameplay
         /// <summary>Verbe de la seconde touche, ou null s'il n'y a pas de seconde action.</summary>
         public virtual string SecondaryText => null;
 
+        /// <summary>Verbe de la troisième touche, « Déplacer » par exemple, ou null.</summary>
+        public virtual string TertiaryText => null;
+
         public abstract void Interact(IGameGateway gateway);
 
         public virtual void InteractSecondary(IGameGateway gateway) { }
+
+        public virtual void InteractTertiary(IGameGateway gateway) { }
     }
 }
