@@ -34,6 +34,8 @@ Rien de nouveau à installer. Votre partie de la version 0.2.0 est conservée.
 | Premiers pas | Les prochaines étapes, cochées au fur et à mesure |
 | Réglages | Fond d'écran, volume, souris |
 
+![Une IA en cours d'entraînement](captures/atelier.jpg)
+
 ## Le matériel
 
 65 produits, de 7 € à 9 900 €. Vous commencez avec un boîtier beige et des pièces d'occasion ; le haut de gamme est
