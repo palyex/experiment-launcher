@@ -165,8 +165,8 @@ namespace AIIndustry.UI
             _temperature.text = slowed ? $"PC à {EnergyTexts.Degrees(energy.ComputerTemperature)}" : EnergyTexts.Degrees(energy.RoomTemperature);
             _heat.EnableInClassList("mesure--alerte", slowed);
             _hour.text = WorldTexts.Hour(_game.Gateway.World);
-            WorldTexts.ShowIcon(_weather, _game.Gateway.World);
-            _outdoor.text = EnergyTexts.Degrees(_game.Gateway.World.Temperature);
+            WorldTexts.ShowIcon(_weather, _game.Gateway.World, WorldTexts.IsCold(_profile));
+            _outdoor.text = EnergyTexts.Degrees(WorldTexts.Temperature(_game.Gateway.World, WorldTexts.IsCold(_profile)));
             Money income = _profile.Lab.IncomePerMinute;
             _income.text = income.IsPositive ? $"+{income} par min" : "";
             _income.Show(income.IsPositive);

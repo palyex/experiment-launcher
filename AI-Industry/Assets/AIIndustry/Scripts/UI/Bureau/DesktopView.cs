@@ -34,8 +34,8 @@ namespace AIIndustry.UI
         private readonly (string Title, DesktopApp[] Apps)[] _groups =
         {
             ("Construire", new DesktopApp[] { new ShopApp(), new LabApp(), new ClientsApp() }),
-            ("Gérer", new DesktopApp[] { new PropertyApp(), new EnergyApp(), new BankApp(), new StyleApp(), new GarageApp(), new BonusApp() }),
-            ("Ordinateur", new DesktopApp[] { new MonitorApp(), new TerminalApp(), new GuideApp(), new SettingsApp() })
+            ("Gérer", new DesktopApp[] { new PropertyApp(), new RegionApp(), new EnergyApp(), new BankApp(), new StyleApp(), new GarageApp(), new BonusApp() }),
+            ("Ordinateur", new DesktopApp[] { new MapApp(), new MonitorApp(), new TerminalApp(), new GuideApp(), new SettingsApp() })
         };
         private readonly List<DesktopApp> _apps = new List<DesktopApp>();
         private readonly Dictionary<string, Button> _icons = new Dictionary<string, Button>();
@@ -271,7 +271,7 @@ namespace AIIndustry.UI
             _watts.text = EnergyTexts.Watts(_profile.Energy.WattsUsed);
             _energy.EnableInClassList("taches__energie--alerte", _profile.Energy.IsOverloaded || _profile.Energy.ComputerSpeed < 1);
             _clock.text = WorldTexts.Hour(_game.Gateway.World);
-            WorldTexts.ShowIcon(_weather, _game.Gateway.World);
+            WorldTexts.ShowIcon(_weather, _game.Gateway.World, WorldTexts.IsCold(_profile));
             _widgets.Tick();
             foreach (AppWindow window in _windows) if (window.IsVisible) window.App.Tick();
         }

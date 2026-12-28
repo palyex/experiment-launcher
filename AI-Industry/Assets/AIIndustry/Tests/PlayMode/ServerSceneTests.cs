@@ -38,7 +38,7 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
-        public IEnumerator On_monte_a_letage_par_lescalier_et_on_en_redescend([Values(Premises.Warehouse, Premises.DataCenter)] Premises premises)
+        public IEnumerator On_monte_a_letage_par_lescalier_et_on_en_redescend([Values(Premises.Warehouse, Premises.DataCenter, Premises.Refuge, Premises.Observatory)] Premises premises)
         {
             yield return LiveIn(premises);
             UpperFloor upper = Game.Space.Layout.Upper;
@@ -61,7 +61,7 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
-        public IEnumerator Le_chariot_leve_une_baie_au_quai_et_la_repose([Values(Premises.Warehouse, Premises.DataCenter)] Premises premises)
+        public IEnumerator Le_chariot_leve_une_baie_au_quai_et_la_repose([Values(Premises.Warehouse, Premises.DataCenter, Premises.Refuge, Premises.Observatory)] Premises premises)
         {
             yield return LiveIn(premises);
             yield return WaitForServer();

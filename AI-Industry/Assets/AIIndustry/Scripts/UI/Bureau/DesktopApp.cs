@@ -24,6 +24,15 @@ namespace AIIndustry.UI
         public Action<string> OpenApp { get; }
         public Action ShowWallpaper { get; }
 
+        /// <summary>Client à montrer dès que la carte s'ouvre, ou null.</summary>
+        public string MapTarget { get; set; }
+
+        public void ShowOnMap(string customerId)
+        {
+            MapTarget = customerId;
+            OpenApp("carte");
+        }
+
         public void Send(IGameCommand command) => Game.Gateway.Send(command);
     }
 

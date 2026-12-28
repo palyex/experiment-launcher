@@ -56,7 +56,9 @@ namespace AIIndustry.Editor
             PlayerSpaceView[] spaces =
             {
                 new BedroomBuilder(art, products, hardware, outside).Build(), new GarageBuilder(art, products, hardware, outside).Build(),
-                new WarehouseBuilder(art, products, hardware, outside).Build(), new DataCenterBuilder(art, products, hardware, outside).Build()
+                new WarehouseBuilder(art, products, hardware, outside).Build(), new DataCenterBuilder(art, products, hardware, outside).Build(),
+                new SmallChaletBuilder(art, products, hardware, outside).Build(), new LargeChaletBuilder(art, products, hardware, outside).Build(),
+                new RefugeBuilder(art, products, hardware, outside).Build(), new ObservatoryBuilder(art, products, hardware, outside).Build()
             };
             StyleLibrary styles = LoadOrCreate<StyleLibrary>("Settings/Jeu/Styles.asset");
             var styleBuilder = new StyleBuilder(art, styles);
@@ -77,21 +79,28 @@ namespace AIIndustry.Editor
             var volume = new GameObject("Rendu_Image").AddComponent<Volume>();
             volume.sharedProfile = BuildVolumeProfile();
 
-            SkyView sky = outside.BuildNeighbourhood();
-            HomesView homes = new GameObject("Bases").AddComponent<HomesView>().Set("prefabs", prefabs.ToArray()).Set("freeHouses", outside.FreeHouses.Cast<Object>().ToArray());
+            HomesView homes = new GameObject("Bases").AddComponent<HomesView>().Set("prefabs", prefabs.ToArray());
             VehiclesView vehicles = new GameObject("Vehicules").AddComponent<VehiclesView>().Set("library", vehicleLibrary);
-            TownLife town = new TownBuilder(art, products).Build(avatar, outside.Gates);
             VehicleStudio studio = garage.BuildStudio(vehicleLibrary);
-            ClothesShop shop = avatars.BuildShop(avatar);
             var animals = new PetBuilder(art, products);
             PetLibrary petLibrary = animals.BuildLibrary(LoadOrCreate<PetLibrary>("Settings/Jeu/Animaux.asset"));
-            PetShop petShop = animals.BuildShop(petLibrary);
+
+            // Les deux cartes, l'une sur l'autre : GameBootstrap ne montre que celle du joueur.
+            GameObject townRoot = outside.BuildNeighbourhood();
+            TownLife town = new TownBuilder(art, products).Build(avatar, outside.Gates);
+            RegionView townView = BuildRegion(Core.Region.Town, outside.FreeHouses, avatars.BuildShop(avatar, AvatarBuilder.ShopFront), animals.BuildShop(petLibrary, PetBuilder.ShopFront), townRoot, town.gameObject);
+            townView.Define(Rect.MinMaxRect(-100f, -70f, 100f, 80f), new RegionView.Place { name = "Fil Rouge, vêtements", position = AvatarBuilder.ShopFront, icon = "shirt" }, new RegionView.Place { name = "Patte Douce, animalerie", position = PetBuilder.ShopFront, icon = "paw-print" });
+            var mountain = new MountainBuilder(art, products, outside);
+            GameObject mountainRoot = mountain.Build();
+            RegionView mountainView = BuildRegion(Core.Region.Mountain, mountain.FreeHouses, avatars.BuildShop(avatar, MountainBuilder.ClothesFront), animals.BuildShop(petLibrary, MountainBuilder.PetFront), mountainRoot);
+            mountain.Dress(mountainView);
+            SkyView sky = outside.BuildSky();
             PetsView pets = new GameObject("Animaux").AddComponent<PetsView>().Set("library", petLibrary);
             GameSounds sounds = BuildSounds(LoadOrCreate<SoundLibrary>("Settings/Jeu/Sons.asset"), out OutdoorAmbience ambience);
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("shop", shop).Set("petShop", petShop).Set("pets", pets).Set("town", town).Set("titleCamera", BuildTitleCamera());
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("regions", new Object[] { townView, mountainView }).Set("pets", pets).Set("town", town).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
@@ -104,6 +113,11 @@ namespace AIIndustry.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             Debug.Log("[AI Industry] Quartier reconstruit.");
         }
+
+        /// <summary>Réunit ce qui n'existe que dans une région.</summary>
+        private static RegionView BuildRegion(Core.Region region, IEnumerable<GameObject> freeHouses, ClothesShop shop, PetShop petShop, params GameObject[] roots) =>
+            new GameObject("Region_" + region).AddComponent<RegionView>().Set("region", region).Set("freeHouses", freeHouses.Cast<Object>().ToArray()).Set("shop", shop).Set("petShop", petShop)
+                .Set("roots", roots.Append(shop.gameObject).Append(petShop.gameObject).Cast<Object>().ToArray());
 
         [MenuItem("AI Industry/Créer le jeu pour Windows (version d'essai)", priority = 40)]
         public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/AI INDUSTRY.exe");
@@ -242,7 +256,7 @@ namespace AIIndustry.Editor
         {
             var volumes = new Dictionary<SoundId, float>
             {
-                [SoundId.PasBois] = 0.35f, [SoundId.PasDur] = 0.35f, [SoundId.PasHerbe] = 0.3f, [SoundId.Bouton] = 0.35f, [SoundId.Refus] = 0.45f,
+                [SoundId.PasBois] = 0.35f, [SoundId.PasDur] = 0.35f, [SoundId.PasHerbe] = 0.3f, [SoundId.PasNeige] = 0.4f, [SoundId.Bouton] = 0.35f, [SoundId.Refus] = 0.45f,
                 [SoundId.Achat] = 0.5f, [SoundId.Livraison] = 0.5f, [SoundId.Interrupteur] = 0.7f, [SoundId.Carillon] = 0.3f, [SoundId.Termine] = 0.6f, [SoundId.Visser] = 0.6f, [SoundId.Processeur] = 0.9f, [SoundId.CarteGraphique] = 1f, [SoundId.Alimentation] = 1f, [SoundId.Klaxon] = 0.6f
             };
             string[] files = AssetDatabase.FindAssets("t:AudioClip", new[] { Root + "/Audio" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path).ToArray();
@@ -318,7 +332,7 @@ namespace AIIndustry.Editor
             {
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 if (importer.npotScale == TextureImporterNPOTScale.None) continue;
-                bool isPhoto = path.Contains("/Produits/") || path.Contains("/Vetements/") || path.Contains("/Locaux/") || path.Contains("/Fonds/");
+                bool isPhoto = path.Contains("/Produits/") || path.Contains("/Vetements/") || path.Contains("/Locaux/") || path.Contains("/Cartes/") || path.Contains("/Regions/") || path.Contains("/Fonds/");
                 importer.npotScale = TextureImporterNPOTScale.None;
                 importer.alphaIsTransparency = true;
                 importer.wrapMode = TextureWrapMode.Clamp;
@@ -331,7 +345,9 @@ namespace AIIndustry.Editor
             InterfaceArt images = LoadOrCreate<InterfaceArt>("Settings/Jeu/ImagesInterface.asset").Set("products", Load("/Produits/"))
                 .Set("wallpapers", new[] { "Crepuscule", "Lagon", "Craie", "Circuit", "Dunes", "Aurore" }.Select(name => Load($"/Fonds/{name}.").Single()).ToArray());
             images.Set("clothing", Load("/Vetements/"));
-            images.Set("premises", new[] { "Chambre", "Garage", "Entrepot", "CentreDeDonnees" }.Select(name => Load($"/Locaux/{name}.").Single()).ToArray());
+            images.Set("premises", new[] { "Chambre", "Garage", "Entrepot", "CentreDeDonnees", "PetitChalet", "GrandChalet", "Refuge", "Observatoire" }.Select(name => Load($"/Locaux/{name}.").Single()).ToArray());
+            images.Set("maps", new[] { "Ville", "Montagne" }.Select(name => Load($"/Cartes/{name}.").Single()).ToArray());
+            images.Set("mountain", Load("/Regions/Montagne.").Single());
             foreach (Core.ProductDefinition product in Core.ProductCatalog.All)
                 if (images.Product(product.Id) == null) throw new FileNotFoundException($"Aucune photo pour « {product.Id} ».");
             return images;

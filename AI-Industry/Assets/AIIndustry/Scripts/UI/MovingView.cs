@@ -32,7 +32,10 @@ namespace AIIndustry.UI
             Multiplayer shared = Multiplayer.Current;
             switch (travel)
             {
-                case Travel.Moved: Show(who, HardwareTexts.Name(PremisesOf(who)), "Les déménageurs installent vos PC.", GameBootstrap.MovingSeconds); break;
+                case Travel.Moved:
+                    bool isArriving = PremisesOf(who) == RegionCatalog.Of(PremisesOf(who)).FirstPremises;
+                    Show(who, HardwareTexts.Name(PremisesOf(who)), isArriving ? "La route monte en lacets, et la neige commence à tomber." : "Les déménageurs installent vos PC.", GameBootstrap.MovingSeconds);
+                    break;
                 case Travel.GameOpened: Show(who, "Votre rue est ouverte", $"Vos amis peuvent entrer avec le code {FriendTexts.Code(shared)}.", GameBootstrap.TravelSeconds); break;
                 case Travel.GameJoined: Show(who, "Vous rejoignez la rue", "Votre base s'installe en face des autres, avec tout ce que vous avez.", GameBootstrap.TravelSeconds); break;
                 case Travel.Relay: Show(who, "La partie change d'ordinateur", "Un joueur est parti. On vous reconnecte aux autres.", GameBootstrap.RelaySeconds); break;

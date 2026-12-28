@@ -33,8 +33,9 @@ namespace AIIndustry.UI
             IReadOnlyPlayerProfile profile = _context.Profile;
             IReadOnlyWorld world = _context.Game.Gateway.World;
             _hour.text = WorldTexts.Hour(world);
-            _sky.text = $"{WorldTexts.Name(world.Weather)}, {world.Temperature:0}\u00A0°C";
-            WorldTexts.ShowIcon(_skyIcon, world);
+            bool isCold = WorldTexts.IsCold(profile);
+            _sky.text = $"{WorldTexts.Name(world.Weather, isCold)}, {WorldTexts.Temperature(world, isCold):0}\u00A0°C";
+            WorldTexts.ShowIcon(_skyIcon, world, isCold);
 
             IReadOnlyAiLab lab = profile.Lab;
             if (lab.Model == null) _ai.Show("Pas encore d'IA", "Créez la vôtre dans l'Atelier IA", -1);

@@ -324,14 +324,17 @@ namespace AIIndustry.UI
             switch (Profile.CheckUnlocked(product))
             {
                 case RejectionReason.RegionMissing: return "À la montagne";
-                case RejectionReason.PremisesMissing: return HardwareTexts.Name(product.RequiredPremises);
+                case RejectionReason.PremisesMissing: return HardwareTexts.Name(PlaceFor(product.RequiredPremises));
                 case RejectionReason.LevelTooLow: return $"Niveau {product.RequiredLevel}";
                 default: return null;
             }
         }
 
+        /// <summary>Dans la région du joueur, le local assez grand pour ce composant.</summary>
+        private Premises PlaceFor(Premises required) => PremisesCatalog.Equivalent(required, PremisesCatalog.Get(Profile.Progress.Premises).Region);
+
         private string LockText(ProductKit kit) => kit.RequiredRegion > PremisesCatalog.Get(Profile.Progress.Premises).Region ? "À la montagne"
-            : Profile.Progress.Premises < kit.RequiredPremises ? HardwareTexts.Name(kit.RequiredPremises)
+            : !PremisesCatalog.Reaches(Profile.Progress.Premises, kit.RequiredPremises) ? HardwareTexts.Name(PlaceFor(kit.RequiredPremises))
             : Profile.Progress.Level < kit.RequiredLevel ? $"Niveau {kit.RequiredLevel}" : null;
 
         /// <summary>Prévient avant l'achat si la pièce ne va pas avec ce qui est déjà monté.</summary>

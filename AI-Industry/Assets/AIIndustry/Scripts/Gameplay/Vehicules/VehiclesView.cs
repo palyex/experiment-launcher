@@ -126,11 +126,11 @@ namespace AIIndustry.Gameplay
 
         private void Update()
         {
-            if (_shared == null) return;
+            if (_shared == null || !_gateway.TryGetProfile(_gateway.LocalPlayer, out IReadOnlyPlayerProfile me)) return;
             foreach (KeyValuePair<PlayerId, VehicleView> entry in _vehicles)
             {
                 if (entry.Key == _gateway.LocalPlayer) continue;
-                bool isKnown = _shared.TryGetPose(entry.Key, out PlayerPose pose) && pose.Vehicle.HasValue;
+                bool isKnown = _shared.TryGetPose(entry.Key, out PlayerPose pose) && pose.Vehicle.HasValue && _gateway.TryGetProfile(entry.Key, out IReadOnlyPlayerProfile owner) && HomesView.AreNeighbours(me, owner);
                 entry.Value.gameObject.SetActive(isKnown);
                 if (isKnown) entry.Value.Follow(pose.Vehicle.Value);
             }

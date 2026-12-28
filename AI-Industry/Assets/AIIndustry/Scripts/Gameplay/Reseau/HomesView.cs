@@ -16,11 +16,10 @@ namespace AIIndustry.Gameplay
 
         [Tooltip("Prefabs des bâtiments, du plus petit au plus grand.")]
         [SerializeField] private PlayerSpaceView[] prefabs = Array.Empty<PlayerSpaceView>();
-        [Tooltip("Maisons vides, une par terrain, montrées là où personne n'habite.")]
-        [SerializeField] private GameObject[] freeHouses = Array.Empty<GameObject>();
 
         private readonly Dictionary<PlayerId, PlayerSpaceView> _homes = new Dictionary<PlayerId, PlayerSpaceView>();
         private Multiplayer _shared;
+        private RegionView _region;
         private Action<PlayerId, PlayerSpaceView> _bind;
         private SkyView _sky;
 
@@ -28,12 +27,18 @@ namespace AIIndustry.Gameplay
         public static Vector3 PlotPosition(int plot) => new Vector3(plot < 2 ? 0f : plot < 4 ? -Side : Side, 0f, plot % 2 == 0 ? 0f : Across);
         public static float PlotYaw(int plot) => plot % 2 == 0 ? 0f : 180f;
 
+        /// <summary>Choisit la carte. Les joueurs qui habitent une autre région ne sont pas montrés.</summary>
+        public void Settle(RegionView region) => _region = region;
+
+        /// <summary>Vrai si ce joueur habite la même région que celui de cet ordinateur.</summary>
+        public static bool AreNeighbours(IReadOnlyPlayerProfile a, IReadOnlyPlayerProfile b) => RegionCatalog.Of(a.Progress.Premises) == RegionCatalog.Of(b.Progress.Premises);
+
         /// <summary>En solo : le local du joueur sur le premier terrain, des voisins sur les autres.</summary>
         public void ShowAlone(PlayerSpaceView home)
         {
             home.PlaceOn(PlotPosition(0), PlotYaw(0));
             home.SetOccupied(true);
-            for (int i = 0; i < freeHouses.Length; i++) freeHouses[i].SetActive(i != 0);
+            for (int i = 0; i < _region.FreeHouses.Length; i++) _region.FreeHouses[i].SetActive(i != 0);
         }
 
         /// <summary>Construit la base du joueur sur son terrain, sans la relier : c'est GameBootstrap qui s'en charge.</summary>
@@ -85,7 +90,7 @@ namespace AIIndustry.Gameplay
             foreach (PlayerId gone in _homes.Keys.Where(id => !_shared.Game.Has(id)).ToArray()) Remove(gone);
             foreach (PlayerId id in _shared.Game.Players)
             {
-                if (_homes.ContainsKey(id) || !_shared.Game.Session.TryGetPlayer(id, out PlayerProfile profile)) continue;
+                if (_homes.ContainsKey(id) || !_shared.Game.Session.TryGetPlayer(id, out PlayerProfile profile) || RegionCatalog.Of(profile.Progress.Premises).Region != _region.Region) continue;
                 PlayerSpaceView home = Build(id, profile.Progress.Premises);
                 _bind(id, home);
                 _sky.Adopt(home);
@@ -117,7 +122,7 @@ namespace AIIndustry.Gameplay
 
         private void ShowFreeHouses()
         {
-            for (int i = 0; i < freeHouses.Length; i++) freeHouses[i].SetActive(!_homes.Keys.Any(id => _shared.Game.PlotOf(id) == i));
+            for (int i = 0; i < _region.FreeHouses.Length; i++) _region.FreeHouses[i].SetActive(!_homes.Keys.Any(id => _shared.Game.PlotOf(id) == i));
         }
     }
 }

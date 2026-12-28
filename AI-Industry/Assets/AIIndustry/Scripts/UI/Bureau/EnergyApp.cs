@@ -55,7 +55,7 @@ namespace AIIndustry.UI
             left.Text("Températures", "etiquette");
             _roomGauge = Thermometer(left, "Pièce", out _room);
             _computerGauge = Thermometer(left, "PC le plus chaud", out _computer);
-            left.Text($"Au-dessus de {EnergyCatalog.SlowTemperature} °C un PC ralentit. À {EnergyCatalog.StopTemperature} °C il s'arrête tout seul. Une porte ouverte, un ventilateur ou un climatiseur le soulagent.", "note");
+            left.Text(RegionCatalog.Of(Profile.Progress.Premises).IsCold ? "Le froid de la montagne refroidit vos machines. Ni ventilateur ni climatiseur ici." : $"Au-dessus de {EnergyCatalog.SlowTemperature} °C un PC ralentit. À {EnergyCatalog.StopTemperature} °C il s'arrête tout seul. Une porte ouverte, un ventilateur ou un climatiseur le soulagent.", "note");
 
             VisualElement right = body.Box("energie__droite");
             right.Text("Appareils", "titre-app");

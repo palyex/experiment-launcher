@@ -42,10 +42,11 @@ namespace AIIndustry.Editor
         private Transform Item(GameObject parent, string id, Vector3 position, float yaw, Vector3 size, string label = null) =>
             Furniture(parent, id, position, yaw, size, label, "Voir les animaux", GameScreen.PetShop);
 
-        public PetShop BuildShop(PetLibrary library)
+        /// <param name="front">Vitrine du magasin, dans la scène.</param>
+        public PetShop BuildShop(PetLibrary library, Vector3 front)
         {
             var root = new GameObject("Animalerie");
-            root.transform.position = ShopFront;
+            root.transform.position = front;
             const float half = ShopWidth / 2f, ground = 0.02f;
             Material plaster = _art.Lit("Animalerie_Mur", new Color32(246, 238, 220, 255), 0.12f), teal = _art.Lit("Animalerie_Accent", new Color32(24, 104, 100, 255), 0.2f), dark = _art.Lit("Animalerie_Facade", new Color32(18, 66, 66, 255), 0.4f);
             Material floor = _art.Lit("Animalerie_Sol", new Color32(226, 204, 170, 255), 0.42f, texture: "Bois", tiling: 0.9f), honey = _art.Lit("Animalerie_Miel", new Color32(242, 180, 62, 255), 0.12f);
@@ -109,7 +110,7 @@ namespace AIIndustry.Editor
             camera.transform.SetPositionAndRotation(eye.position, eye.rotation);
             Object.DestroyImmediate(eye.gameObject);
             Finish(shell);
-            return root.AddComponent<PetShop>().Set("library", library).Set("residents", residents.ToArray()).Set("podium", pivot.transform).Set("reflections", probe).Set("view", camera).Define(Inside(ShopFront));
+            return root.AddComponent<PetShop>().Set("library", library).Set("residents", residents.ToArray()).Set("podium", pivot.transform).Set("reflections", probe).Set("view", camera).Define(Inside(front));
         }
     }
 }

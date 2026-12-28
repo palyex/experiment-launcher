@@ -1,0 +1,121 @@
+using AIIndustry.Core;
+using AIIndustry.Gameplay;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace AIIndustry.UI
+{
+    /// <summary>Région : partir s'installer sur une autre carte. C'est une renaissance, alors tout ce que l'on garde ou laisse est écrit avant de choisir.</summary>
+    internal sealed class RegionApp : DesktopApp
+    {
+        private VisualElement _photo;
+        private Label _name;
+        private Label _pitch;
+        private VisualElement _columns;
+        private VisualElement _foot;
+        private bool _isConfirming;
+
+        public override string Id => "region";
+        public override string Title => "Région";
+        public override Vector2 Size => new Vector2(1240f, 860f);
+
+        protected override void Build(VisualElement body)
+        {
+            body.AddToClassList("region");
+            _photo = body.Box("region__photo");
+            _photo.style.backgroundImage = Context.Art.Mountain;
+            VisualElement titles = _photo.Box("region__titres");
+            _name = titles.Text("", "region__nom").Named("region-nom");
+            _pitch = titles.Text("", "region__pitch");
+            _columns = body.Box("region__colonnes");
+            _foot = body.Box("region__pied");
+        }
+
+        private RegionDefinition Here => RegionCatalog.Of(Profile.Progress.Premises);
+        private RegionDefinition Next => RegionCatalog.Next(Here.Region);
+
+        public override void RefreshMoney() => ShowFoot();
+
+        public override void Refresh()
+        {
+            RegionDefinition shown = Next ?? Here;
+            _name.text = RegionTexts.Name(shown.Region);
+            _pitch.text = "Un chalet sur les hauteurs, une route en colimaçon et le village de Valcime tout en bas, sous la neige.";
+            _columns.Clear();
+            if (Next != null)
+            {
+                VisualElement kept = Column("Vous emportez");
+                Line(kept, "wallet", "Tout votre argent");
+                Line(kept, "car", "Vos véhicules");
+                Line(kept, "shirt", "Votre avatar et ses tenues");
+                Line(kept, "paw-print", "Vos animaux");
+                VisualElement left = Column("Vous recommencez");
+                Line(left, "sparkles", "Votre IA, depuis la version 1");
+                Line(left, "monitor", "Vos PC, serveurs et composants");
+                Line(left, "star", "Votre niveau et vos bonus");
+                Line(left, "house", "Votre local et sa décoration");
+            }
+            VisualElement life = Column("Là-bas");
+            Line(life, "snowflake", "Le froid refroidit vos PC : plus de climatiseur");
+            Line(life, "truck", "Les habitants commandent des PC, à livrer chez eux");
+            Line(life, "trending-up", $"Votre IA rapporte {shown.IncomeFactor:0} fois plus");
+            Line(life, "banknote", $"Les composants coûtent {shown.PriceFactor} fois plus cher");
+            ShowFoot();
+        }
+
+        private VisualElement Column(string title)
+        {
+            VisualElement column = _columns.Box("region__colonne");
+            column.Text(title, "region__colonne-titre");
+            return column;
+        }
+
+        private static void Line(VisualElement column, string icon, string text)
+        {
+            VisualElement line = column.Box("region__ligne");
+            line.Icon(icon, "region__ico");
+            line.Text(text, "region__texte");
+        }
+
+        private void ShowFoot()
+        {
+            _foot.Clear();
+            RegionDefinition next = Next;
+            if (next == null)
+            {
+                _foot.Text("Vous vivez ici. Il n'y a pas encore d'autre région où partir.", "region__situation").Named("region-situation");
+                return;
+            }
+            if (_isConfirming)
+            {
+                _foot.Text("C'est un aller simple : vous ne pourrez pas revenir en ville avec cette partie.", "region__situation region__situation--alerte");
+                _foot.Button("Rester en ville", "bouton bouton--discret bouton--grand", () => Confirm(false)).Named("region-annuler");
+                _foot.IconButton("mountain-snow", "Partir pour de bon", "bouton bouton--principal bouton--grand region__partir", () => Context.Send(new ChangeRegionCommand())).Named("region-confirmer");
+                return;
+            }
+            int version = Profile.Lab.Model?.Version ?? 0;
+            VisualElement conditions = _foot.Box("region__conditions");
+            Condition(conditions, $"Habiter le {HardwareTexts.Name(next.RequiredPremises).ToLowerInvariant()}", Profile.Progress.Premises == next.RequiredPremises, null);
+            Condition(conditions, $"Une IA en version {next.RequiredVersion}", version >= next.RequiredVersion, version > 0 ? $"la vôtre : {version}" : null);
+            Money missing = next.Price - Profile.Wallet.Balance;
+            Condition(conditions, $"{next.Price} pour le petit chalet", !missing.IsPositive, missing.IsPositive ? $"il manque {missing}" : null);
+            _foot.IconButton("mountain-snow", "Partir à la montagne", "bouton bouton--principal bouton--grand region__partir", () => Confirm(true)).Named("region-partir").SetEnabled(Profile.CanChangeRegion().IsAccepted);
+        }
+
+        private static void Condition(VisualElement parent, string text, bool isMet, string detail)
+        {
+            VisualElement condition = parent.Box("condition");
+            condition.EnableInClassList("condition--remplie", isMet);
+            condition.Box("condition__marque").Icon(isMet ? "check" : "lock", "condition__ico");
+            VisualElement texts = condition.Box("condition__textes");
+            texts.Text(text, "condition__texte");
+            if (detail != null) texts.Text(detail, "condition__detail");
+        }
+
+        private void Confirm(bool confirming)
+        {
+            _isConfirming = confirming;
+            ShowFoot();
+        }
+    }
+}

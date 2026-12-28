@@ -35,7 +35,9 @@ namespace AIIndustry.UI
             bool atHome = hardware.Items.All(item => item.Place != ItemPlace.InTransit && item.Place != ItemPlace.Parcel);
             bool interior = computer != null && computer.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged);
 
-            return new[]
+            PremisesDefinition home = PremisesCatalog.Get(profile.Progress.Premises);
+            bool isCold = RegionCatalog.Get(home.Region).IsCold;
+            Objective[] start =
             {
                 new Objective(onlyCords ? "Commandez les câbles" : "Commandez un PC en pièces",
                     onlyCords ? "Il faut un câble d'alimentation et un câble internet pour brancher le PC." : "Touche B, puis la boutique Vis & Puces. Prenez un kit, un câble d'alimentation et un câble internet.", built || missing.Length == 0),
@@ -47,19 +49,49 @@ namespace AIIndustry.UI
                 new Objective("Créez votre IA", "Dans l'Atelier IA, sur l'ordinateur du bureau ou votre tablette.", model != null),
                 new Objective("Sortez la version 1", "Entraînez-la, puis faites-lui passer son test. Vous gagnez de l'argent chaque seconde.", version >= 1),
                 new Objective("Jetez vos cartons vides", "Pliez-les, prenez-en plusieurs, et portez-les au bac devant chez vous.", built && hardware.EmptyBoxes.Count == 0),
-                new Objective("Livrez votre premier contrat", "Des clients vous attendent dans l'application Clients. Gardez vos PC allumés jusqu'à la livraison.", profile.Clients.Delivered > 0),
+                new Objective("Livrez votre premier contrat", "Des clients vous attendent dans l'application Clients. Gardez vos PC allumés jusqu'à la livraison.", profile.Clients.Delivered > 0)
+            };
+            return start.Concat(isCold ? InMountain(profile, home) : InTown(profile, home)).ToArray();
+        }
+
+        private static IEnumerable<Objective> InTown(IReadOnlyPlayerProfile profile, PremisesDefinition home)
+        {
+            IReadOnlyPlayerHardware hardware = profile.Hardware;
+            int version = profile.Lab.Model?.Version ?? 0;
+            RegionDefinition mountain = RegionCatalog.Get(Region.Mountain);
+            return new[]
+            {
                 new Objective("Atteignez la version 4", "Chaque version dure plus longtemps et demande plus de mémoire. Il faudra une carte graphique.", version >= 4),
                 new Objective("Montez un PC de 30 TOPS", "Plus votre PC est puissant, plus vous gagnez par minute.", hardware.Computers.Any(item => item.Build.IsRunning && item.Build.Compute >= 30)),
                 new Objective("Offrez-vous un véhicule", "L'application Véhicules les vend dès le niveau 3. Il vous attendra sur sa place, devant chez vous.", profile.Garage.Vehicles.Count > 0),
                 new Objective("Changez de tenue", "Suivez la rue jusqu'à l'avenue, derrière les maisons : le magasin Fil Rouge habille votre personnage.", IsDressed(profile.Avatar)),
                 new Objective("Rafraîchissez la pièce", "Un PC puissant chauffe et ralentit. L'application Énergie vend un ventilateur et un climatiseur.", profile.Energy.Owns(Equipment.Fan) || profile.Energy.Owns(Equipment.AirConditioner)),
-                new Objective("Faites tourner deux PC", "Ils travaillent ensemble pour votre IA. Une prise par PC : l'électricien peut en ajouter.", hardware.Computers.Count(item => item.Build.IsRunning) >= 2 || profile.Progress.Premises > Premises.Bedroom),
+                new Objective("Faites tourner deux PC", "Ils travaillent ensemble pour votre IA. Une prise par PC : l'électricien peut en ajouter.", hardware.Computers.Count(item => item.Build.IsRunning) >= 2 || home.Tier > 0),
                 new Objective("Atteignez la version 8", "Regardez dans la boutique ce que votre niveau a débloqué.", version >= 8),
-                new Objective("Emménagez dans le garage", "L'application Immobilier vend des locaux plus grands : plus de prises, plus de puissance, de nouveaux composants.", profile.Progress.Premises > Premises.Bedroom),
-                new Objective("Emménagez dans l'entrepôt", $"Il faut {PremisesCatalog.Get(Premises.Warehouse).Price} et une IA en version {PremisesCatalog.Get(Premises.Warehouse).RequiredVersion}. Serveurs en bas, PC à l'étage.", profile.Progress.Premises > Premises.Garage),
+                new Objective("Emménagez dans le garage", "L'application Immobilier vend des locaux plus grands : plus de prises, plus de puissance, de nouveaux composants.", home.Tier > 0),
+                new Objective("Emménagez dans l'entrepôt", $"Il faut {PremisesCatalog.Get(Premises.Warehouse).Price} et une IA en version {PremisesCatalog.Get(Premises.Warehouse).RequiredVersion}. Serveurs en bas, PC à l'étage.", home.Tier > 1),
                 new Objective("Faites venir votre première baie", "Rayon Serveurs de la boutique. Elle arrive sur le quai, et le chariot élévateur la met à sa place.", hardware.Computers.Any(item => item.Build.IsServer)),
                 new Objective("Démarrez un serveur", "Il se monte pièce par pièce, comme un PC, puis se branche au mur du fond.", hardware.Computers.Any(item => item.Build.IsServer && item.Build.IsRunning)),
-                new Objective("Ouvrez votre centre de données", $"Il faut {PremisesCatalog.Get(Premises.DataCenter).Price} et une IA en version {PremisesCatalog.Get(Premises.DataCenter).RequiredVersion}.", profile.Progress.Premises > Premises.Warehouse)
+                new Objective("Ouvrez votre centre de données", $"Il faut {PremisesCatalog.Get(Premises.DataCenter).Price} et une IA en version {PremisesCatalog.Get(Premises.DataCenter).RequiredVersion}.", home.Tier > 2),
+                new Objective("Partez à la montagne", $"Application Région : il faut {mountain.Price} et une IA en version {mountain.RequiredVersion}. Vous gardez argent, véhicules, avatar et animaux.", false)
+            };
+        }
+
+        private static IEnumerable<Objective> InMountain(IReadOnlyPlayerProfile profile, PremisesDefinition home)
+        {
+            IReadOnlyPlayerHardware hardware = profile.Hardware;
+            PremisesDefinition large = PremisesCatalog.Get(Premises.LargeChalet), refuge = PremisesCatalog.Get(Premises.Refuge), top = PremisesCatalog.Get(Premises.Observatory);
+            bool sells = profile.Orders.Delivered > 0;
+            return new[]
+            {
+                new Objective("Acceptez une commande de PC", "Application Clients, onglet PC à livrer : les habitants de Valcime disent ce qu'il leur faut.", sells || profile.Orders.All.Any(order => order.IsAccepted)),
+                new Objective("Chargez le PC dans votre véhicule", "Portez-le jusqu'au coffre. Pas de véhicule assez grand ? L'application Véhicules vend un tout-terrain.", sells || hardware.Computers.Any(item => item.IsLoaded)),
+                new Objective("Livrez votre premier PC", "Descendez la route jusqu'au village : un faisceau orange signale la porte du client.", sells),
+                new Objective("Emménagez dans le grand chalet", $"Il faut {large.Price} et une IA en version {large.RequiredVersion}.", home.Tier >= large.Tier),
+                new Objective("Livrez cinq PC", "Plus votre niveau monte, plus les commandes paient.", profile.Orders.Delivered >= 5),
+                new Objective("Emménagez dans le refuge des cimes", $"Il faut {refuge.Price} et une IA en version {refuge.RequiredVersion}. Serveurs en bas, PC à l'étage.", home.Tier >= refuge.Tier),
+                new Objective("Démarrez un serveur", "Il se monte pièce par pièce, comme un PC, puis se branche au mur du fond.", hardware.Computers.Any(item => item.Build.IsServer && item.Build.IsRunning)),
+                new Objective("Ouvrez l'observatoire", $"Il faut {top.Price} et une IA en version {top.RequiredVersion}.", home.Tier >= top.Tier)
             };
         }
 

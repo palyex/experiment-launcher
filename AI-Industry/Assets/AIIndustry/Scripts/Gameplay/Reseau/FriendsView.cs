@@ -60,9 +60,10 @@ namespace AIIndustry.Gameplay
         private void Update()
         {
             if (_shared == null) return;
+            if (!_gateway.TryGetProfile(_shared.LocalPlayer, out IReadOnlyPlayerProfile me)) return;
             foreach (FriendView friend in _friends)
             {
-                bool isHere = _shared.TryGetPose(friend.Id, out PlayerPose pose);
+                bool isHere = _shared.TryGetPose(friend.Id, out PlayerPose pose) && _gateway.TryGetProfile(friend.Id, out IReadOnlyPlayerProfile profile) && HomesView.AreNeighbours(me, profile);
                 if (isHere) friend.MoveTo(pose);
                 friend.SetVisible(isHere);
                 friend.Ride(isHere && pose.Vehicle is VehiclePose vehicle && vehicle.IsDriven ? _vehicles.Find(friend.Id) : null);

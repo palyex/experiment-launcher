@@ -108,6 +108,10 @@ namespace AIIndustry.Gameplay
                 case Premises.Garage: return "Garage";
                 case Premises.Warehouse: return "Entrepôt";
                 case Premises.DataCenter: return "Centre de données";
+                case Premises.SmallChalet: return "Petit chalet";
+                case Premises.LargeChalet: return "Grand chalet";
+                case Premises.Refuge: return "Refuge des cimes";
+                case Premises.Observatory: return "Observatoire";
                 default: return "Chambre";
             }
         }

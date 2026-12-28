@@ -54,6 +54,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private ReflectionProbe skyReflections;
         [Tooltip("Gouttes et éclaboussures.")]
         [SerializeField] private Renderer[] rain = Array.Empty<Renderer>();
+        [Tooltip("Flocons, à la montagne.")]
+        [SerializeField] private Renderer snow;
         [SerializeField] private Light[] nightLights = Array.Empty<Light>();
         [SerializeField] private NightMaterial[] nightMaterials = Array.Empty<NightMaterial>();
         [Tooltip("Sols et routes : ils foncent et brillent sous la pluie.")]
@@ -71,6 +73,7 @@ namespace AIIndustry.Gameplay
         private readonly List<PlayerSpaceView> _buildings = new List<PlayerSpaceView>();
         private readonly List<Bounds> _shops = new List<Bounds>();
         private Look _look;
+        private bool _isCold;
         private float _wetness, _lamps = -1f, _flash, _nextFlash, _thunderIn = -1f, _thunderDelay = 1f;
         private float _reflectedDay = -1f, _reflectedCover, _reflectionDelay;
 
@@ -82,7 +85,10 @@ namespace AIIndustry.Gameplay
 
         /// <summary>1 en plein jour, 0 en pleine nuit.</summary>
         public float Daylight { get; private set; } = 1f;
-        public float Rain => _look.Rain;
+        /// <summary>Pluie qui tombe, de 0 à 1. À la montagne, c'est de la neige.</summary>
+        public float Rain => _isCold ? 0f : _look.Rain;
+        public float Snow => _isCold ? _look.Rain : 0f;
+        public bool IsCold => _isCold;
         public float Wind => _look.Wind;
         public bool AreLampsLit => _lamps > 0.5f;
 
@@ -96,6 +102,7 @@ namespace AIIndustry.Gameplay
         public void Initialize(LocalGame game)
         {
             _game = game;
+            _isCold = RegionCatalog.Get(game.Region.Region).IsCold;
             _sky = new Material(skyMaterial);
             RenderSettings.skybox = _sky;
             RenderSettings.fog = true;
@@ -105,7 +112,7 @@ namespace AIIndustry.Gameplay
 
             _probe = game.Space.GetComponentInChildren<ReflectionProbe>();
             _look = LookOf(game.Gateway.World.Weather);
-            _wetness = _look.Rain > 0f ? 1f : 0f;
+            _wetness = Rain > 0f ? 1f : 0f;
             Outside = IsOutside ? 1f : 0f;
             Draw();
         }
@@ -165,7 +172,7 @@ namespace AIIndustry.Gameplay
         {
             if (_game == null) return;
             _look = Look.Towards(_look, LookOf(_game.Gateway.World.Weather), Time.deltaTime / ChangeSeconds);
-            _wetness = Mathf.MoveTowards(_wetness, _look.Rain > 0.2f ? 1f : 0f, Time.deltaTime / (_look.Rain > 0.2f ? WetSeconds : DrySeconds));
+            _wetness = Mathf.MoveTowards(_wetness, Rain > 0.2f ? 1f : 0f, Time.deltaTime / (Rain > 0.2f ? WetSeconds : DrySeconds));
             Outside = Mathf.MoveTowards(Outside, IsOutside ? 1f : 0f, Time.deltaTime / 0.6f);
             PlayStorm();
             Draw();
@@ -177,8 +184,23 @@ namespace AIIndustry.Gameplay
             foreach (Material copy in _copies.Values) Destroy(copy);
         }
 
-        private static Look LookOf(Weather weather)
+        /// <summary>À la montagne, il neige : quelques flocons par temps gris, une vraie tempête quand il y a de l'orage en ville.</summary>
+        private static Look MountainLookOf(Weather weather)
         {
+            switch (weather)
+            {
+                case Weather.Cloudy: return new Look(0.45f, 0f, 0.06f, 0.0017f, 0.16f, 0.3f);
+                case Weather.Overcast: return new Look(0.92f, 0.12f, 0.35f, 0.0036f, 0.75f, 0.35f);
+                case Weather.Rain: return new Look(1f, 0.2f, 0.7f, 0.0065f, 0.95f, 0.55f);
+                case Weather.Storm: return new Look(1f, 0.4f, 1f, 0.016f, 1f, 1.5f);
+                case Weather.Fog: return new Look(0.75f, 0.05f, 0.12f, 0.022f, 1f, 0.1f);
+                default: return new Look(0.14f, 0f, 0f, 0.0013f, 0.05f, 0.2f);
+            }
+        }
+
+        private Look LookOf(Weather weather)
+        {
+            if (_isCold) return MountainLookOf(weather);
             switch (weather)
             {
                 case Weather.Cloudy: return new Look(0.5f, 0.05f, 0f, 0.0028f, 0.12f, 0.35f);
@@ -260,6 +282,12 @@ namespace AIIndustry.Gameplay
             RenderSettings.ambientSkyColor = Ambient(new Color(0.5f, 0.52f, 0.56f), new Color(0.4f, 0.37f, 0.46f), new Color(0.17f, 0.21f, 0.35f), new Color(0.27f, 0.28f, 0.33f));
             RenderSettings.ambientEquatorColor = Ambient(new Color(0.46f, 0.45f, 0.43f), new Color(0.44f, 0.35f, 0.31f), new Color(0.14f, 0.17f, 0.27f), new Color(0.24f, 0.24f, 0.27f));
             RenderSettings.ambientGroundColor = Ambient(new Color(0.34f, 0.29f, 0.25f), new Color(0.26f, 0.21f, 0.19f), new Color(0.06f, 0.075f, 0.11f), new Color(0.18f, 0.16f, 0.16f));
+            if (_isCold)
+            {
+                // La neige renvoie la lumière du ciel : les ombres sont claires et bleutées.
+                RenderSettings.ambientEquatorColor *= Color.Lerp(Color.white, new Color(1.06f, 1.16f, 1.3f), Outside);
+                RenderSettings.ambientGroundColor *= Color.Lerp(Color.white, new Color(1.5f, 1.75f, 2.1f), Outside);
+            }
             RenderSettings.fogColor = horizon;
             RenderSettings.fogDensity = _look.Fog;
 
@@ -272,8 +300,9 @@ namespace AIIndustry.Gameplay
                 Color.Lerp(Color.Lerp(day, evening, dusk * 0.6f) * dim, Color.Lerp(outsideNight, insideNight, home), night) + Color.white * (_flash * 0.12f);
 
             // Pluie et vent
-            bool raining = _look.Rain > 0.01f;
-            foreach (Renderer item in rain) item.enabled = raining;
+            bool falls = _look.Rain > 0.01f;
+            foreach (Renderer item in rain) item.enabled = falls && !_isCold;
+            snow.enabled = falls && _isCold;
             Shader.SetGlobalFloat(RainForce, _look.Rain);
             Shader.SetGlobalFloat(WindForce, _look.Wind);
             Shader.SetGlobalColor(RainLight, Color.Lerp(horizon * 1.25f + Color.white * 0.06f, Color.white, _flash * 0.6f));

@@ -1,0 +1,54 @@
+using System;
+using AIIndustry.Core;
+using UnityEngine;
+
+namespace AIIndustry.Gameplay
+{
+    /// <summary>
+    /// Une carte du jeu et ce qu'on y trouve. Toutes sont dans la scène, au même endroit : GameBootstrap ne montre que celle où habite le joueur.
+    /// </summary>
+    public sealed class RegionView : MonoBehaviour
+    {
+        /// <summary>Lieu écrit sur la carte.</summary>
+        [Serializable]
+        public struct Place
+        {
+            public string name;
+            public Vector3 position;
+
+            /// <summary>Icône du PC, sans « ico-- ».</summary>
+            public string icon;
+        }
+
+        [SerializeField] private Region region;
+        [Tooltip("Décors qui n'existent que dans cette région.")]
+        [SerializeField] private GameObject[] roots = Array.Empty<GameObject>();
+        [Tooltip("Maisons vides, une par terrain de joueur.")]
+        [SerializeField] private GameObject[] freeHouses = Array.Empty<GameObject>();
+        [SerializeField] private ClothesShop shop;
+        [SerializeField] private PetShop petShop;
+        [Tooltip("Ce que montre l'application Carte, en x et z.")]
+        [SerializeField] private Rect map;
+        [SerializeField] private Place[] places = Array.Empty<Place>();
+
+        public Region Region => region;
+        public GameObject[] FreeHouses => freeHouses;
+        public ClothesShop Shop => shop;
+        public PetShop PetShop => petShop;
+        public Rect Map => map;
+        public Place[] Places => places;
+
+        /// <summary>Appelé par l'éditeur.</summary>
+        public RegionView Define(Rect area, params Place[] landmarks)
+        {
+            map = area;
+            places = landmarks;
+            return this;
+        }
+
+        public void SetShown(bool isShown)
+        {
+            foreach (GameObject root in roots) root.SetActive(isShown);
+        }
+    }
+}

@@ -1,11 +1,13 @@
 using System.Collections.Generic;
+using System.Linq;
 using AIIndustry.Core;
+using AIIndustry.Gameplay;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
 {
-    /// <summary>Clients : les demandes du quartier, et le contrat en cours.</summary>
+    /// <summary>Clients : les demandes pour l'IA et le contrat en cours. À la montagne, un second onglet montre les PC à livrer.</summary>
     internal sealed class ClientsApp : DesktopApp
     {
         private VisualElement _trust;
@@ -17,10 +19,16 @@ namespace AIIndustry.UI
         private Label _percent;
         private Label _left;
         private bool _isConfirming;
+        private VisualElement _tabs;
+        private VisualElement _contracts;
+        private VisualElement _orders;
+        private readonly List<(Label Label, IReadOnlyPcOrder Order)> _times = new List<(Label, IReadOnlyPcOrder)>();
+        private bool _showsOrders;
+        private string _abandoning;
 
         public override string Id => "clients";
         public override string Title => "Clients";
-        public override Vector2 Size => new Vector2(1180f, 760f);
+        public override Vector2 Size => new Vector2(1240f, 800f);
 
         protected override void Build(VisualElement body)
         {
@@ -28,15 +36,41 @@ namespace AIIndustry.UI
             VisualElement head = body.Box("clients__entete");
             VisualElement titles = head.Box("clients__titres");
             titles.Text("Clients", "titre-app");
-            titles.Text("Un contrat à la fois. Il prend la moitié de la puissance de vos PC.", "clients__detail");
+            _tabs = titles.Box("filtres clients__onglets");
+            _contracts = body.Box("clients__page");
+            _orders = body.Box("clients__page");
+            _showsOrders = HasOrders;
             VisualElement trust = head.Box("clients__confiance");
             VisualElement line = trust.Box("clients__confiance-ligne");
             line.Text("Confiance", "clients__confiance-titre");
             _trustValue = line.Text("", "clients__confiance-valeur").Named("clients-confiance");
             _trust = trust.Gauge("clients__jauge");
             _trustDetail = trust.Text("", "clients__detail");
-            _work = body.Box("clients__contrat");
-            _offers = body.Box("clients__demandes");
+            _work = _contracts.Box("clients__contrat");
+            _offers = _contracts.Box("clients__demandes");
+        }
+
+        private bool HasOrders => RegionCatalog.Of(Profile.Progress.Premises).HasOrders;
+
+        private void ShowTabs()
+        {
+            _tabs.Clear();
+            _tabs.Show(HasOrders);
+            Tab("PC à livrer", "commandes", true);
+            Tab("Contrats pour l'IA", "contrats", false);
+            _contracts.Show(!_showsOrders);
+            _orders.Show(_showsOrders);
+            _trust.parent.parent.Show(!_showsOrders);
+        }
+
+        private void Tab(string text, string name, bool orders)
+        {
+            Button tab = _tabs.Button(text, "filtre clients__onglet", () =>
+            {
+                _showsOrders = orders;
+                Refresh();
+            }).Named("clients-" + name);
+            tab.EnableInClassList("filtre--actif", _showsOrders == orders);
         }
 
         public override void Refresh()
@@ -45,13 +79,16 @@ namespace AIIndustry.UI
             _trustValue.text = $"{clients.Trust} sur {ClientCatalog.MaxTrust}";
             _trust.Fill(clients.Trust / (double)ClientCatalog.MaxTrust);
             _trustDetail.text = clients.Trust > 0 ? $"Vous êtes payé {clients.Trust / 2} % de plus. Contrats livrés : {clients.Delivered}" : "Livrez à temps pour être mieux payé.";
+            ShowTabs();
             ShowWork();
             ShowOffers();
+            ShowOrders();
             Tick();
         }
 
         public override void Tick()
         {
+            foreach ((Label label, IReadOnlyPcOrder order) in _times) label.text = Ui.Duration(order.SecondsLeft);
             IReadOnlyPlayerClients clients = Profile.Clients;
             if (clients.Current == null || _progress == null) return;
             _progress.Fill(clients.Progress);
@@ -112,7 +149,7 @@ namespace AIIndustry.UI
                 empty.Button("Ouvrir l'Atelier IA", "bouton bouton--principal bouton--grand", () => Context.OpenApp("atelier"));
                 return;
             }
-            _offers.Text("Demandes", "etiquette");
+            _offers.Text("Un contrat à la fois. Il prend la moitié de la puissance de vos PC.", "etiquette");
             VisualElement row = _offers.Box("clients__cartes");
             IReadOnlyList<IReadOnlyContract> offers = Profile.Clients.Offers;
             foreach (IReadOnlyContract offer in offers) ShowOffer(row, offer);
@@ -149,6 +186,60 @@ namespace AIIndustry.UI
             foot.Text(offer.Reward.ToString(), "client__prix");
             CommandResult result = Profile.Clients.CanAccept(offer.Client.Id);
             foot.Button("Accepter", "bouton bouton--principal", () => Context.Send(new AcceptContractCommand(offer.Client.Id))).Named($"accepter-{offer.Client.Id}").SetEnabled(result.IsAccepted);
+        }
+
+        // ---------- PC à livrer ----------
+
+        private void ShowOrders()
+        {
+            _orders.Clear();
+            _times.Clear();
+            if (!HasOrders) return;
+            int delivered = Profile.Orders.Delivered;
+            _orders.Text(delivered == 0 ? "Montez le PC demandé, chargez-le dans votre véhicule, puis descendez le livrer." : delivered == 1 ? "1 PC livré jusqu'ici." : $"{delivered} PC livrés jusqu'ici.", "etiquette").Named("commandes-resume");
+            VisualElement row = _orders.Box("clients__cartes");
+            foreach (IReadOnlyPcOrder order in Profile.Orders.All.OrderByDescending(order => order.IsAccepted)) ShowOrder(row, order);
+            for (int i = Profile.Orders.All.Count; i < PlayerOrders.MaxOrders; i++)
+            {
+                VisualElement waiting = row.Box("client client--attente");
+                waiting.Icon("hourglass", "client__sablier");
+                waiting.Text("Une autre commande arrive bientôt.", "client__attente");
+            }
+        }
+
+        private void ShowOrder(VisualElement row, IReadOnlyPcOrder order)
+        {
+            string id = order.Customer.Id;
+            VisualElement card = row.Box("client commande").Named($"commande-{id}");
+            card.EnableInClassList("commande--acceptee", order.IsAccepted);
+            VisualElement head = card.Box("client__tete");
+            head.Box("client__pastille commande__pastille").Icon(ClientText.IconOf(order.Customer), "client__ico");
+            head.Text(order.Customer.Name, "client__nom");
+            card.Text($"« {order.Customer.Wish} »", "client__tache");
+            Button address = card.IconButton("map-pin", order.Customer.Address, "commande__adresse", () => Context.ShowOnMap(id)).Named($"commande-carte-{id}");
+            address.tooltip = "Voir sur la carte";
+            Figure(card, "Puissance", HardwareTexts.Compute(order.Compute), false);
+            Figure(card, "Mémoire pour l'IA", $"{order.AiMemory}\u00A0Go", false);
+            VisualElement time = card.Box("client__ligne");
+            time.Text(order.IsAccepted ? "À livrer avant" : "Demande valable", "client__libelle");
+            _times.Add((time.Text("", "client__valeur"), order));
+            if (order.IsAccepted) ShowBest(card, order);
+            VisualElement foot = card.Box("client__pied");
+            foot.Text(order.Reward.ToString(), "client__prix");
+            if (!order.IsAccepted) foot.Button("Accepter", "bouton bouton--principal", () => Context.Send(new AcceptOrderCommand(id))).Named($"commande-accepter-{id}");
+            else if (_abandoning == id) foot.Button("Confirmer", "bouton contrat__renoncer", () => { _abandoning = null; Context.Send(new AbandonOrderCommand(id)); }).Named($"commande-confirmer-{id}");
+            else foot.Button("Annuler", "bouton bouton--sombre", () => { _abandoning = id; Refresh(); }).Named($"commande-annuler-{id}");
+        }
+
+        /// <summary>Dit si l'un des PC du joueur convient déjà, et lequel.</summary>
+        private void ShowBest(VisualElement card, IReadOnlyPcOrder order)
+        {
+            IReadOnlyComputer good = Profile.Hardware.Computers.FirstOrDefault(computer => order.Check(computer.Build) == RejectionReason.None);
+            VisualElement state = card.Box("commande__etat");
+            state.EnableInClassList("commande__etat--pret", good != null);
+            state.Icon(good != null ? "check" : "wrench", "commande__etat-ico");
+            state.Text(good == null ? "Aucun de vos PC ne convient encore"
+                : good.IsLoaded ? $"{HardwareTexts.Name(Profile.Hardware, good)} est dans le coffre" : $"{HardwareTexts.Name(Profile.Hardware, good)} convient", "commande__etat-texte");
         }
 
         private static void Figure(VisualElement card, string label, string value, bool isBad)

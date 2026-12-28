@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -10,22 +11,32 @@ namespace AIIndustry.Editor
     internal sealed class ArtLibrary
     {
         public const string Root = "Assets/AIIndustry";
-        private const string MeshPath = Root + "/Art/Maillages/Chambre.asset";
+        private const string MeshFolder = Root + "/Art/Maillages";
+
+        /// <summary>Sommets par fichier de maillages : GitHub refuse les fichiers de plus de 100 Mo.</summary>
+        private const int VerticesPerFile = 160000;
 
         private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
-        private bool _hasMeshAsset;
+        private string _meshPath;
+        private int _meshFiles, _vertices;
 
         public ArtLibrary()
         {
-            AssetDatabase.DeleteAsset(MeshPath);
+            if (AssetDatabase.IsValidFolder(MeshFolder))
+                foreach (string guid in AssetDatabase.FindAssets("t:Mesh", new[] { MeshFolder }).Distinct()) AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
             ConfigureTextures();
         }
 
         public Mesh Save(Mesh mesh)
         {
-            if (_hasMeshAsset) AssetDatabase.AddObjectToAsset(mesh, MeshPath);
-            else AssetDatabase.CreateAsset(mesh, MeshPath);
-            _hasMeshAsset = true;
+            if (_meshPath == null || _vertices > VerticesPerFile)
+            {
+                _meshPath = $"{MeshFolder}/Decor_{++_meshFiles}.asset";
+                _vertices = 0;
+                AssetDatabase.CreateAsset(mesh, _meshPath);
+            }
+            else AssetDatabase.AddObjectToAsset(mesh, _meshPath);
+            _vertices += mesh.vertexCount;
             return mesh;
         }
 
@@ -125,6 +136,22 @@ namespace AIIndustry.Editor
             material.SetColor("_Color", color);
             material.SetFloat("_Splash", splash ? 1f : 0f);
             material.SetVector("_Road", road);
+            return material;
+        }
+
+        /// <summary>Flammes animées.</summary>
+        public Material Fire(string name, float strength)
+        {
+            Material material = LoadOrCreate(name, "AI Industry/Feu");
+            material.SetFloat("_Strength", strength);
+            return material;
+        }
+
+        /// <summary>Faisceau qui signale un lieu.</summary>
+        public Material Beacon(string name, Color color)
+        {
+            Material material = LoadOrCreate(name, "AI Industry/Signal");
+            material.SetColor("_Color", color);
             return material;
         }
 

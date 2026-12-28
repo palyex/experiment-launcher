@@ -565,3 +565,83 @@
 .bonus__puce-ico { width: 15px; height: 15px; margin-right: 7px; -unity-background-image-tint-color: rgb(24, 128, 84); }
 .bonus__puce-texte { font-size: 14px; -unity-font: var(--police-forte); color: rgb(20, 96, 64); }
 
+
+/* Carte */
+.carte { flex-direction: row; }
+.carte__vue { flex-grow: 1; flex-shrink: 1; overflow: hidden; background-color: rgb(206, 218, 232); }
+.carte__plan { position: absolute; background-size: 100% 100%; }
+.carte__reperes { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.carte__outils { position: absolute; right: 20px; bottom: 20px; border-radius: 16px; overflow: hidden; background-color: white; }
+.carte__outil { width: 52px; height: 52px; align-items: center; justify-content: center; }
+.carte__outil:hover { background-color: var(--brume); }
+.carte__outil > .bouton__ico { width: 21px; height: 21px; -unity-background-image-tint-color: rgb(46, 54, 78); }
+.carte__outil--moi { border-top-width: 1px; border-top-color: var(--trait); }
+.carte__outil--moi > .bouton__ico { -unity-background-image-tint-color: rgb(47, 91, 234); }
+.carte__cote { width: 324px; flex-shrink: 0; padding: 26px 10px 0 24px; }
+.carte__region { font-size: 30px; letter-spacing: -0.7px; -unity-font: var(--police-forte); }
+.carte__aide { font-size: 14px; color: var(--texte-doux); }
+.carte__liste { flex-grow: 1; flex-shrink: 1; }
+.carte__groupe { margin-right: 10px; }
+.repere { position: absolute; width: 0; height: 0; align-items: center; overflow: visible; }
+.repere__pastille { width: 40px; height: 40px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 20px; border-width: 3px; border-color: white; background-color: rgb(70, 82, 116); }
+.repere > .repere__pastille { margin-top: -20px; }
+.repere__ico { width: 19px; height: 19px; -unity-background-image-tint-color: white; }
+.repere__nom { margin-top: 3px; padding: 1px 9px 3px 9px; border-radius: 9px; font-size: 14px; white-space: nowrap; -unity-font: var(--police-forte); color: rgb(24, 30, 48); background-color: rgba(255, 255, 255, 0.92); }
+.repere--maison > .repere__pastille { background-color: rgb(47, 91, 234); }
+.repere--vehicule > .repere__pastille { background-color: rgb(201, 47, 75); }
+.repere--client > .repere__pastille { background-color: rgb(236, 124, 28); }
+.repere--ami > .repere__pastille { background-color: rgb(23, 146, 104); }
+.carte__moi { position: absolute; width: 38px; height: 38px; margin-left: -19px; margin-top: -19px; align-items: center; justify-content: center; border-radius: 19px; border-width: 3px; border-color: rgb(47, 91, 234); background-color: white; }
+.carte__fleche { width: 19px; height: 19px; rotate: -45deg; -unity-background-image-tint-color: rgb(47, 91, 234); }
+.endroit { flex-direction: row; align-items: center; min-height: 58px; padding: 7px 10px 7px 8px; border-radius: 14px; -unity-text-align: middle-left; }
+.endroit:hover { background-color: var(--brume); }
+.endroit > .repere__pastille { border-width: 0; }
+.endroit__textes { flex-shrink: 1; margin-left: 12px; }
+.endroit__nom { font-size: 16px; color: var(--texte); -unity-font: var(--police-forte); white-space: normal; }
+.endroit__detail { font-size: 14px; color: var(--texte-doux); }
+
+/* Région */
+.region { background-color: var(--papier); }
+.region__photo { height: 420px; flex-shrink: 0; justify-content: flex-end; -unity-background-scale-mode: scale-and-crop; }
+.region__titres { max-width: 760px; margin: 0 0 28px 34px; padding: 18px 26px 21px 26px; align-self: flex-start; border-radius: 18px; background-color: rgba(17, 24, 48, 0.88); color: white; }
+.region__nom { font-size: 46px; letter-spacing: -1.4px; -unity-font: var(--police-forte); }
+.region__pitch { font-size: 17px; white-space: normal; color: rgb(214, 222, 242); }
+.region__colonnes { flex-direction: row; flex-grow: 1; flex-shrink: 1; padding: 24px 12px 0 34px; }
+.region__colonne { flex-grow: 1; flex-basis: 0; margin-right: 22px; }
+.region__colonne-titre { margin-bottom: 8px; font-size: 21px; letter-spacing: -0.4px; -unity-font: var(--police-forte); }
+.region__ligne { flex-direction: row; align-items: flex-start; padding: 6px 0; }
+.region__ico { width: 20px; height: 20px; margin: 2px 12px 0 0; flex-shrink: 0; -unity-background-image-tint-color: rgb(58, 95, 201); }
+.region__texte { flex-shrink: 1; font-size: 15px; white-space: normal; color: rgb(50, 58, 82); }
+.region__pied { flex-direction: row; align-items: center; min-height: 96px; flex-shrink: 0; padding: 14px 30px 14px 34px; border-top-width: 1px; border-top-color: var(--trait); }
+.region__conditions { flex-direction: row; flex-grow: 1; flex-shrink: 1; }
+.region__situation { flex-grow: 1; flex-shrink: 1; margin-right: 20px; font-size: 16px; white-space: normal; color: var(--texte-doux); }
+.region__situation--alerte { color: rgb(164, 44, 36); -unity-font: var(--police-forte); }
+.region__partir { margin-left: 12px; }
+.condition { flex-direction: row; align-items: center; margin-right: 26px; flex-shrink: 1; }
+.condition__marque { width: 32px; height: 32px; margin-right: 11px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 16px; background-color: rgb(233, 237, 246); }
+.condition__ico { width: 16px; height: 16px; -unity-background-image-tint-color: rgb(98, 107, 130); }
+.condition--remplie > .condition__marque { background-color: rgb(23, 146, 104); }
+.condition--remplie > .condition__marque > .condition__ico { -unity-background-image-tint-color: white; }
+.condition__textes { flex-shrink: 1; }
+.condition__texte { font-size: 15px; white-space: normal; -unity-font: var(--police-forte); }
+.condition__detail { font-size: 14px; color: var(--texte-doux); }
+
+/* PC à livrer, dans l'application Clients */
+.clients__onglets { margin: 10px 0 0 0; }
+.clients__onglet:hover, .clients__onglets .filtre--actif { color: rgb(190, 44, 100); }
+.clients__page { flex-grow: 1; }
+.commande { min-height: 430px; }
+.commande__pastille { background-color: rgb(236, 124, 28); }
+.commande__adresse { flex-direction: row; align-items: center; justify-content: flex-start; height: 34px; margin: 12px 0 8px -8px; padding: 0 10px 0 8px; border-radius: 10px; font-size: 14px; color: rgb(33, 70, 196); -unity-font: var(--police-forte); align-self: flex-start; }
+.commande__adresse:hover { background-color: rgb(224, 231, 250); }
+.commande__adresse > .bouton__ico { width: 16px; height: 16px; margin-right: 6px; -unity-background-image-tint-color: rgb(47, 91, 234); }
+.commande--acceptee { background-color: var(--encre); color: var(--clair); }
+.commande--acceptee > .client__tache, .commande--acceptee .client__libelle { color: rgb(190, 200, 226); }
+.commande--acceptee > .client__ligne { border-top-color: rgb(48, 58, 88); }
+.commande--acceptee > .commande__adresse { color: rgb(158, 186, 255); }
+.commande--acceptee > .commande__adresse:hover { background-color: rgb(40, 49, 76); }
+.commande--acceptee > .commande__adresse > .bouton__ico { -unity-background-image-tint-color: rgb(158, 186, 255); }
+.commande__etat { flex-direction: row; align-items: center; margin-top: 6px; padding: 9px 12px; border-radius: 12px; background-color: rgb(40, 49, 76); }
+.commande__etat--pret { background-color: rgb(20, 104, 78); }
+.commande__etat-ico { width: 16px; height: 16px; margin-right: 9px; flex-shrink: 0; -unity-background-image-tint-color: rgb(206, 214, 236); }
+.commande__etat-texte { flex-shrink: 1; font-size: 14px; white-space: normal; }

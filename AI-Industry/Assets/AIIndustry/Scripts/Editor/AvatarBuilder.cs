@@ -69,10 +69,11 @@ namespace AIIndustry.Editor
 
         private Transform Item(GameObject parent, string id, Vector3 position, float yaw, Vector3 size, string label = null) => Furniture(parent, id, position, yaw, size, label, "Essayer des tenues");
 
-        public ClothesShop BuildShop(AvatarView avatar)
+        /// <param name="front">Vitrine du magasin, dans la scène.</param>
+        public ClothesShop BuildShop(AvatarView avatar, Vector3 front)
         {
             var root = new GameObject("Magasin_Vetements");
-            root.transform.position = ShopFront;
+            root.transform.position = front;
             const float half = ShopWidth / 2f;
             Material plaster = _art.Lit("Magasin_Mur", new Color32(240, 234, 224, 255), 0.12f), accent = _art.Lit("Magasin_Accent", new Color32(176, 62, 48, 255), 0.16f), dark = _art.Lit("Magasin_Facade", new Color32(38, 40, 48, 255), 0.4f);
             Material parquet = _art.Lit("Magasin_Sol", new Color32(214, 184, 148, 255), 0.4f, texture: "Bois", tiling: 0.9f);
@@ -119,7 +120,7 @@ namespace AIIndustry.Editor
             Camera camera = StageCamera(root);
             Finish(shell);
             return root.AddComponent<ClothesShop>().Set("mannequin", mannequin).Set("podium", turning.transform).Set("reflections", probe).Set("view", camera).Set("places", new Object[] { whole, face, low })
-                .Define(Inside(ShopFront));
+                .Define(Inside(front));
         }
 
         private void Shelf(GameObject room, Vector3 position) => Item(room, "etagere", position, 180f, new Vector3(1.55f, 2f, 0.36f), "Étagère");

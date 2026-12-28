@@ -30,6 +30,15 @@ namespace AIIndustry.UI
             ["gare"] = new ClientText("Gares du Littoral", "train-front", "Annoncer les trains de cent gares.")
         };
 
+        private static readonly Dictionary<string, string> CustomerIcons = new Dictionary<string, string>
+        {
+            ["boulanger"] = "croissant", ["ecole"] = "graduation-cap", ["monteuse"] = "clapperboard", ["guide"] = "compass",
+            ["musicien"] = "music", ["hotel"] = "hotel", ["station"] = "cable-car", ["meteo"] = "satellite-dish"
+        };
+
+        /// <summary>Icône d'un habitant qui commande des PC.</summary>
+        public static string IconOf(CustomerDefinition customer) => CustomerIcons[customer.Id];
+
         private ClientText(string name, string icon, string job)
         {
             Name = name;

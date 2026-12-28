@@ -94,6 +94,7 @@ namespace AIIndustry.UI
                 case HardwareChange.ServerDelivered: Show("Votre baie vous attend sur le quai, au rez-de-chaussée.", "server", "notification--succes"); break;
                 case HardwareChange.Delivered: Show("Un livreur a déposé vos colis sur le parking.", "package", ""); break;
                 case HardwareChange.Returned: Show($"{name} renvoyé et remboursé.", "rotate-ccw", ""); break;
+                case HardwareChange.Loaded: Show("Chargé dans le coffre.", "package-check", ""); break;
                 case HardwareChange.BoxesThrown: Show("Cartons recyclés.", "trash-2", "notification--succes"); break;
                 case HardwareChange.Unplugged: Show("Le câble est trop court : il est sorti de sa prise.", "plug", "notification--refus"); break;
                 case HardwareChange.Started: Show("C'est parti, la machine démarre.", "power", "notification--succes"); break;
@@ -134,13 +135,17 @@ namespace AIIndustry.UI
 
         private void OnClientsChanged(ClientsChanged change)
         {
-            if (change.Owner != _game.Gateway.LocalPlayer || change.Client == null) return;
-            string name = ClientText.For(change.Client).Name;
+            if (change.Owner != _game.Gateway.LocalPlayer || change.Client == null && change.Customer == null) return;
+            string name = change.Customer?.Name ?? ClientText.For(change.Client).Name;
             switch (change.Change)
             {
                 case ClientChange.Accepted: Show($"Contrat signé avec {name}. Gardez vos PC allumés.", "handshake", ""); break;
                 case ClientChange.Delivered: Show($"{name} est ravi et vous paie {change.Reward}.", "handshake", "notification--succes"); break;
                 case ClientChange.Late: Show($"Trop tard : {name} est parti sans payer.", "hourglass", "notification--refus"); break;
+                case ClientChange.OrderAccepted: Show($"{name} compte sur vous. Le PC est à livrer {change.Customer.Address}.", "handshake", ""); break;
+                case ClientChange.OrderDelivered: Show($"PC livré. {name} vous paie {change.Reward}.", "package-check", "notification--succes"); break;
+                case ClientChange.OrderLate: Show($"Trop tard : {name} a acheté son PC ailleurs.", "hourglass", "notification--refus"); break;
+                case ClientChange.OrderAbandoned: Show($"Commande annulée. {name} ne vous attend plus.", "x", ""); break;
                 case ClientChange.Abandoned: Show("Contrat abandonné. Vos clients vous font un peu moins confiance.", "x", ""); break;
             }
         }

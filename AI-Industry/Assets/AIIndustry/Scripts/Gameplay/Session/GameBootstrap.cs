@@ -13,12 +13,11 @@ namespace AIIndustry.Gameplay
     {
         public LocalGame(IGameGateway gateway, PlayerRig player, PlayerSpaceView space, IReadOnlyList<PlayerSpaceView> spaces,
             LocalPreferences preferences, NotificationChannel notifications, ScreenChannel screens, SoundPlayer sounds,
-            FriendsView friends, HomesView homes, VehiclesView vehicles, VehicleStudio studio, ClothesShop shop, PetShop pets)
+            FriendsView friends, HomesView homes, VehiclesView vehicles, VehicleStudio studio, RegionView region)
         {
             Vehicles = vehicles;
             Studio = studio;
-            Shop = shop;
-            Pets = pets;
+            Region = region;
             Friends = friends;
             Homes = homes;
             Gateway = gateway;
@@ -52,10 +51,16 @@ namespace AIIndustry.Gameplay
         public HomesView Homes { get; }
         public VehiclesView Vehicles { get; }
         public VehicleStudio Studio { get; }
-        public ClothesShop Shop { get; }
+
+        /// <summary>Carte où habite le joueur.</summary>
+        public RegionView Region { get; }
+
+        /// <summary>Portes des habitants à qui livrer des PC. Aucune en ville.</summary>
+        public IReadOnlyList<CustomerView> Customers { get; internal set; } = Array.Empty<CustomerView>();
+        public ClothesShop Shop => Region.Shop;
 
         /// <summary>L'animalerie.</summary>
-        public PetShop Pets { get; }
+        public PetShop Pets => Region.PetShop;
     }
 
     /// <summary>Pourquoi le décor change.</summary>
@@ -82,8 +87,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private HomesView homes;
         [SerializeField] private VehiclesView vehicles;
         [SerializeField] private VehicleStudio studio;
-        [SerializeField] private ClothesShop shop;
-        [SerializeField] private PetShop petShop;
+        [Tooltip("Les cartes du jeu. Seule celle du joueur est montrée.")]
+        [SerializeField] private RegionView[] regions = Array.Empty<RegionView>();
         [Tooltip("Animaux qui suivent les joueurs.")]
         [SerializeField] private PetsView pets;
         [Tooltip("Voitures et passants du quartier.")]
@@ -150,6 +155,10 @@ namespace AIIndustry.Gameplay
                 gateway = new LocalGameGateway(_session, localPlayer);
             }
             _session.TryGetPlayer(localPlayer, out PlayerProfile profile);
+            Region here = RegionCatalog.Of(profile.Progress.Premises).Region;
+            foreach (RegionView item in regions) item.SetShown(item.Region == here);
+            RegionView region = regions.First(item => item.Region == here);
+            homes.Settle(region);
             PlayerSpaceView space;
             if (shared != null)
             {
@@ -178,7 +187,8 @@ namespace AIIndustry.Gameplay
             player.InitializeLocal(gateway, preferences, space, soundPlayer, notifications);
             if (space.Forklift != null) space.Forklift.Give(player.Driver);
 
-            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null, vehicles, studio, shop, petShop);
+            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null, vehicles, studio, region);
+            Game.Customers = FindObjectsByType<CustomerView>(FindObjectsSortMode.None);
             Entry = new OnlineEntry(this);
             if (shared == null && StartsAtTitle)
             {
@@ -197,14 +207,15 @@ namespace AIIndustry.Gameplay
                 // Chez les autres, on voit tout ce qui se passe, sans rien pouvoir demander.
                 homes.ShowOthers(sky, (id, home) => home.Bind(id, new SpectatorGateway(gateway), notifications, new ScreenChannel(), friends.Find(id).Hands));
             }
-            sky.AdoptShop(shop.Inside);
-            shop.Initialize(gateway, profile, screens);
-            sky.AdoptShop(petShop.Inside);
-            petShop.Initialize(player.transform, screens);
+            sky.AdoptShop(region.Shop.Inside);
+            region.Shop.Initialize(gateway, profile, screens);
+            sky.AdoptShop(region.PetShop.Inside);
+            region.PetShop.Initialize(player.transform, screens);
             vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer, screens);
             pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);
-            town.Initialize(Game, sky);
+            if (here == Region.Town) town.Initialize(Game, sky);
+            foreach (CustomerView customer in Game.Customers) customer.Initialize(gateway, profile, notifications);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
             Ready?.Invoke(Game);

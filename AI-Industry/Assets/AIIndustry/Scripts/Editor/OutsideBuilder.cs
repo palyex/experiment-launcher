@@ -52,11 +52,11 @@ namespace AIIndustry.Editor
             _glass = art.Lit("Vitrage_Exterieur", new Color32(58, 72, 84, 255), 0.85f);
         }
 
-        private Material Textured(string image, Color32 tint, float smoothness, float tiling, string name = null) =>
+        public Material Textured(string image, Color32 tint, float smoothness, float tiling, string name = null) =>
             _art.Lit(name ?? image, tint, smoothness, 0f, "Ext_" + image, "Ext_" + image + "_Normales", 1f, tiling);
 
         /// <summary>Pose un modèle fait dans Blender. « width » l'étire dans sa longueur.</summary>
-        private Transform Model(string id, GameObject parent, Vector3 position, float yaw = 0f, float scale = 1f, float width = 1f)
+        public Transform Model(string id, GameObject parent, Vector3 position, float yaw = 0f, float scale = 1f, float width = 1f)
         {
             ProductModel model = _products.Place("rue-" + id, parent);
             Transform item = model.transform;
@@ -66,7 +66,7 @@ namespace AIIndustry.Editor
             return item;
         }
 
-        private static void HideFarAway(Transform item, float screenShare)
+        public static void HideFarAway(Transform item, float screenShare)
         {
             var group = item.gameObject.AddComponent<LODGroup>();
             group.SetLODs(new[] { new LOD(screenShare, item.GetComponentsInChildren<Renderer>()) });
@@ -84,7 +84,8 @@ namespace AIIndustry.Editor
             var toFront = new Vector3(0f, 0f, -BuildingPlan.FrontWall - plan.HalfZ);
             BuildShell(Group(space, "Batiment", toFront), plan);
             BuildYard(Group(space, "Parking", toFront), plan);
-            BuildGarden(Group(space, "Jardin", toFront), plan);
+            if (plan.IsSnowy) BuildSnowGarden(Group(space, "Jardin", toFront), plan);
+            else BuildGarden(Group(space, "Jardin", toFront), plan);
             BuildClosedOpenings(Group(vacant, "Ouvertures", toFront), plan);
 
             BuildStatue(Group(occupied, "Statue", toFront + new Vector3(YardLeft(plan) - 1.5f, Ground, PlotFront + 1.6f)));
@@ -125,7 +126,26 @@ namespace AIIndustry.Editor
                 case FacadeStyle.Brick: return Textured("Brique", Color.white, 0.08f, 1.05f, "Facade_Brique");
                 case FacadeStyle.Steel: return Textured("Bardage", new Color32(150, 164, 176, 255), 0.45f, 0.5f, "Facade_Bardage");
                 case FacadeStyle.Glass: return Textured("Bardage", new Color32(58, 66, 78, 255), 0.45f, 0.5f, "Facade_Sombre");
+                case FacadeStyle.SmallChalet: return Textured("Planches", new Color32(196, 128, 78, 255), 0.12f, 0.5f, "Facade_Chalet");
+                case FacadeStyle.LargeChalet: return Textured("Planches", new Color32(150, 92, 58, 255), 0.12f, 0.5f, "Facade_Grand_Chalet");
+                case FacadeStyle.Refuge: return Textured("Bardage", new Color32(92, 70, 56, 255), 0.3f, 0.5f, "Facade_Refuge");
+                case FacadeStyle.Observatory: return Textured("Bardage", new Color32(74, 84, 100, 255), 0.45f, 0.5f, "Facade_Observatoire");
                 default: return _facade;
+            }
+        }
+
+        private static string RoofOf(FacadeStyle style)
+        {
+            switch (style)
+            {
+                case FacadeStyle.Plaster: return "chez-soi";
+                case FacadeStyle.Brick: return "toit-garage";
+                case FacadeStyle.Steel: return "toit-entrepot";
+                case FacadeStyle.Glass: return "toit-centre";
+                case FacadeStyle.SmallChalet: return "toit-petit-chalet";
+                case FacadeStyle.LargeChalet: return "toit-grand-chalet";
+                case FacadeStyle.Refuge: return "toit-refuge";
+                default: return "toit-observatoire";
             }
         }
 
@@ -141,7 +161,9 @@ namespace AIIndustry.Editor
             PiercedWall(house, "Facade_Sud", front - skin / 2f, skin, halfX, bottom, top, plan.Storey, facade, plan.Front);
             // Une dalle ferme le bâtiment à la lumière ; la vraie toiture se pose dessus.
             Box(house, "Dalle", new Vector3(halfX * 2f, 0.12f, depth), new Vector3(0f, top - 0.06f, middle), _roof, 0f, true);
-            Model(plan.Style == FacadeStyle.Plaster ? "chez-soi" : plan.Style == FacadeStyle.Brick ? "toit-garage" : plan.Style == FacadeStyle.Steel ? "toit-entrepot" : "toit-centre", house, new Vector3(0f, plan.Storey > 0f ? plan.Height - (plan.Style == FacadeStyle.Steel ? 4.2f : 3.6f) : 0f, 0f)); // toits dessinés pour des bâtiments sans étage
+string roof = RoofOf(plan.Style);
+            bool isShifted = plan.Storey > 0f && !plan.IsSnowy; // les toits de la ville sont dessinés pour des bâtiments sans étage
+            Model(roof, house, new Vector3(0f, isShifted ? plan.Height - (plan.Style == FacadeStyle.Steel ? 4.2f : 3.6f) : 0f, 0f));
             Shelter(plan, new Vector3(-halfX - 0.3f, -1f, front - 0.3f), new Vector3(halfX + 0.3f, top + 0.1f, back + 0.3f));
             if (plan.Style == FacadeStyle.Plaster)
             {
@@ -218,6 +240,29 @@ namespace AIIndustry.Editor
             Lawn(garden, new Rect(right + 0.1f, PlotFront + 0.4f, 6.6f - right, 6f), seed);
         }
 
+        /// <summary>Devant d'un local de montagne : sapins, congères, lanterne et bois, rien qui pousse.</summary>
+        private void BuildSnowGarden(GameObject garden, BuildingPlan plan)
+        {
+            float left = YardLeft(plan), right = YardRight(plan), seed = plan.HalfX * 37f;
+            Model("boite-lettres", garden, new Vector3(left - 0.32f, Ground, PlotFront + 0.35f));
+            Transform lantern = Model("lanterne", garden, new Vector3(Mathf.Min(right + 0.35f, 6.5f), Ground, PlotFront + 0.5f), seed);
+            Collider(lantern.gameObject, new Vector3(0.3f, 3.6f, 0.3f), new Vector3(0f, 1.8f, 0f));
+            _nightLights.Add(PointLight(lantern.gameObject, "Lumiere", new Vector3(0f, 3.4f, 0f), new Color(1f, 0.74f, 0.44f), 5f, 11f, false));
+            float room = left - 0.8f + 6.6f;
+            if (room > 1f)
+            {
+                int count = Mathf.Max(1, Mathf.RoundToInt(room / 4f));
+                for (int i = 0; i < count; i++) Model("congere-" + (i % 2 + 1), garden, new Vector3(-6.6f + (i + 0.5f) * room / count, Ground, PlotFront + 0.5f), i % 2 * 180f, 0.62f, room / count / 4f / 0.62f);
+                Collider(garden, new Vector3(room, 2f, 0.3f), new Vector3(left - 0.8f - room / 2f, 1f + Ground, PlotFront + 0.4f));
+            }
+            if (left > -4.4f)
+            {
+                Transform tree = Model("sapin-neige-3", garden, new Vector3(-5.3f, Ground, -5.4f), seed, 0.72f);
+                Collider(tree.gameObject, new Vector3(0.6f, 3f, 0.6f), new Vector3(0f, 1.5f, 0f));
+            }
+            if (left > -3f) Collider(Model("bonhomme", garden, new Vector3(-3.4f, Ground, -4.4f), 24f).gameObject, new Vector3(0.9f, 1.9f, 0.9f), new Vector3(0f, 0.95f, 0f));
+        }
+
         /// <summary>Touffes d'herbe sur une pelouse, visibles de près seulement.</summary>
         private void Lawn(GameObject parent, Rect area, float seed)
         {
@@ -237,14 +282,20 @@ namespace AIIndustry.Editor
             Collider(tree.gameObject, new Vector3(0.34f, 2.4f, 0.34f), new Vector3(0f, 1.2f, 0f));
         }
 
+        /// <summary>Neige tassée des cours et des trottoirs de montagne.</summary>
+        public Material PackedSnow => Textured("NeigeTassee", new Color32(242, 246, 255, 255), 0.22f, 0.45f, "Neige_Tassee");
+
+        /// <summary>Bitume salé et blanchi des routes de montagne.</summary>
+        public Material FrostedRoad => Textured("RouteNeige", new Color32(206, 214, 232, 255), 0.42f, 0.3f, "Route_Givree");
+
         private void BuildYard(GameObject yard, BuildingPlan plan)
         {
             const float front = BuildingPlan.FrontWall - BuildingPlan.Wall, depth = front - PlotFront;
             float left = YardLeft(plan), right = YardRight(plan), width = right - left;
-            Surface(Box(yard, "Sol", new Vector3(width, 0.1f, depth), new Vector3((left + right) / 2f, Ground - 0.045f, PlotFront + depth / 2f), _concrete, 0f, true), SoundId.PasDur);
+            Surface(Box(yard, "Sol", new Vector3(width, 0.1f, depth), new Vector3((left + right) / 2f, Ground - 0.045f, PlotFront + depth / 2f), plan.IsSnowy ? PackedSnow : _concrete, 0f, true), plan.IsSnowy ? SoundId.PasNeige : SoundId.PasDur);
             var joints = new List<Block>();
             for (int i = 1; i < 4; i++) joints.Add(new Block(new Vector3(width, 0.002f, 0.015f), new Vector3((left + right) / 2f, Ground + 0.0055f, front - i * depth / 4f)));
-            Part(yard, "Joints", Blocks(plan.FileName + "_Parking_Joints", 0f, joints.ToArray()), Vector3.zero, _roof);
+            if (!plan.IsSnowy) Part(yard, "Joints", Blocks(plan.FileName + "_Parking_Joints", 0f, joints.ToArray()), Vector3.zero, _roof);
             // Place du véhicule, là où elle ne gêne pas les livraisons
             float place = ParkingX(plan);
             Part(yard, "Place", Blocks("Parking_Place", 0f,
@@ -256,7 +307,7 @@ namespace AIIndustry.Editor
         {
             const float z = BuildingPlan.FrontWall - BuildingPlan.Wall / 2f;
             GameObject door = Box(parent, "Porte", new Vector3(plan.Door.Width, plan.Door.Top, 0.06f), new Vector3(plan.Door.Center, plan.Door.Top / 2f, z), _wood, 0.004f, true);
-            string where = plan.Premises == Core.Premises.Bedroom ? "Votre ancienne chambre. Vous n'y habitez plus." : "Ce local s'achète dans l'application Immobilier, sur votre ordinateur ou votre tablette.";
+            string where = plan.Premises == Core.Premises.Bedroom || plan.Premises == Core.Premises.SmallChalet ? "Votre ancien logement. Vous n'y habitez plus." : "Ce local s'achète dans l'application Immobilier, sur votre ordinateur ou votre tablette.";
             door.AddComponent<InfoInteractable>().Set("displayName", plan.Name).Set("actionText", "Regarder").Set("message", where);
             Part(door, "Poignee", Lathe("Poignee_Rosace", 24, new Vector2(0f, 0.014f), new Vector2(0.024f, 0.014f), new Vector2(0.026f, 0.01f), new Vector2(0.026f, 0f)), new Vector3(0.33f, 0f, -0.03f), _metal).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             if (plan.Gate is Opening gate)
@@ -354,8 +405,8 @@ namespace AIIndustry.Editor
 
         public List<GameObject> FreeHouses { get; } = new List<GameObject>();
 
-        /// <summary>Construit le quartier et renvoie ce qui fait vivre son ciel.</summary>
-        public SkyView BuildNeighbourhood()
+        /// <summary>Construit la ville et renvoie sa racine.</summary>
+        public GameObject BuildNeighbourhood()
         {
             var root = new GameObject("Quartier");
             GameObject ground = Group(root, "Sols");
@@ -381,7 +432,7 @@ namespace AIIndustry.Editor
             new LandscapeBuilder(_art, Rect.MinMaxRect(-TownX, TownSouth, TownX, TownNorth), Ground, RoadCenter, (id, parent, at, yaw, scale) => Model(id, parent, at, yaw, scale)).Build(Group(root, "Paysage"));
 
             Finish(ground);
-            return BuildSky(root);
+            return root;
         }
 
         private void BuildGround(GameObject ground)
@@ -425,8 +476,8 @@ namespace AIIndustry.Editor
             Part(ground, "Marquage", Blocks("Route_Marquage", 0f, paint.ToArray()), Vector3.zero, _paint);
         }
 
-        private void Road(GameObject ground, string name, float x0, float x1, float z0, float z1) =>
-            Surface(Box(ground, name, new Vector3(x1 - x0, 0.1f, z1 - z0), new Vector3((x0 + x1) / 2f, RoadTop - 0.05f, (z0 + z1) / 2f), _asphalt, 0f, true), SoundId.PasDur);
+        private void Road(GameObject ground, string name, float x0, float x1, float z0, float z1, Material material = null) =>
+            Surface(Box(ground, name, new Vector3(x1 - x0, 0.1f, z1 - z0), new Vector3((x0 + x1) / 2f, RoadTop - 0.05f, (z0 + z1) / 2f), material ?? _asphalt, 0f, true), SoundId.PasDur);
 
         /// <summary>Trottoir, sa bordure de pierre et son caniveau. « dx » et « dz » disent de quel côté est la route.</summary>
         private void Pavement(GameObject ground, string name, float x0, float x1, float z0, float z1, int dx, int dz)
@@ -537,7 +588,7 @@ namespace AIIndustry.Editor
         }
 
         /// <summary>Clôture en bois à deux lisses.</summary>
-        private void Fence(GameObject parent, string name, Material wood, Vector3 from, Vector3 to)
+        public void Fence(GameObject parent, string name, Material wood, Vector3 from, Vector3 to)
         {
             Vector3 along = to - from;
             bool isX = Mathf.Abs(along.x) > Mathf.Abs(along.z);
@@ -703,9 +754,13 @@ namespace AIIndustry.Editor
 
         // ---------- Ciel ----------
 
-        private SkyView BuildSky(GameObject root)
+        /// <summary>Lampe de dehors, allumée par le ciel quand la nuit tombe.</summary>
+        public void LightAtNight(Light light) => _nightLights.Add(light);
+
+        /// <summary>Construit le ciel, commun à toutes les régions. À appeler quand tous les décors sont faits.</summary>
+        public SkyView BuildSky()
         {
-            GameObject holder = Group(root, "Ciel");
+            var holder = new GameObject("Ciel");
             var sun = Group(holder, "Soleil").AddComponent<Light>();
             sun.transform.rotation = Quaternion.Euler(31f, 236f, 0f);
             sun.type = LightType.Directional;
@@ -737,13 +792,20 @@ namespace AIIndustry.Editor
                 renderers.Add(renderer);
             }
 
+            Material flakes = _art.Rain("Neige_Flocons", new Color(1f, 1f, 1f, 0.86f), false, road);
+            flakes.SetFloat("_Flake", 1f);
+            GameObject snow = Part(holder, "Flocons", Drops("Neige_Flocons", 9000), Vector3.zero, flakes);
+            var falling = snow.GetComponent<MeshRenderer>();
+            falling.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            falling.receiveShadows = falling.enabled = false;
+
             // Fenêtres, lampadaires et phares, dans l'ordre de ProductBuilder.NightNames
             var glows = new[] { new Color(1f, 0.66f, 0.32f) * 1.15f, new Color(1f, 0.8f, 0.5f) * 6f, new Color(1f, 0.93f, 0.8f) * 5f };
             var night = new SkyView.NightMaterial[glows.Length];
             for (int i = 0; i < night.Length; i++) night[i] = new SkyView.NightMaterial { material = _products.Material(ProductBuilder.NightNames[i]), glow = glows[i] };
             foreach (Object item in _nightLights) ((Light)item).enabled = false;
 
-            var sky = holder.AddComponent<SkyView>().Set("sun", sun).Set("skyReflections", probe).Set("skyMaterial", _art.Sky()).Set("rain", renderers.ToArray()).Set("nightLights", _nightLights.ToArray())
+            var sky = holder.AddComponent<SkyView>().Set("sun", sun).Set("skyReflections", probe).Set("skyMaterial", _art.Sky()).Set("rain", renderers.ToArray()).Set("snow", falling).Set("nightLights", _nightLights.ToArray())
                 .Set("wetMaterials", new Object[] { _asphalt, _concrete, _pavers, _paint });
             return sky.Define(night);
         }

@@ -217,9 +217,45 @@ def fontaine(m):
     for i in range(46): a = i * 2 * math.pi / 46; hh = g.uniform(.15, .75); m.cyl("Glace", (.93 * math.cos(a), 1.9 - hh / 2, .93 * math.sin(a)), .006, hh, "y", 8, r2=.035)
 
 
-def commerce(m, l=12.0, h=4.1, nom="CHEZ LÉONTINE"):
+def commerce(m, l=12.0, h=4.1):
     """Avancée de bois et de neige posée sur un magasin de la ville pour l'habiller à la montagne : façade vers -Z, au ras de z = 0."""
-    x = l / 2; toit_neige(m, -x, x, .1, 8.4, h, 24, .7, 1.4, "BoisVieux", "BoisChalet", .3, 9.0); m.boite("BoisMiel", (0, h + .75, .02), (l * .5, .75, .08), .03); m.texte("Puce", nom, (0, h + .75, -.03), .42, "-z", .014)
+    x = l / 2; toit_neige(m, -x, x, .1, 8.4, h, 24, .7, 1.4, "BoisVieux", "BoisChalet", .3, 9.0)
+
+
+def echoppe(m, toile="ToileRouille", etal="pain", graine=1):
+    """Échoppe du marché d'hiver : comptoir vers -Z, toit en pente sous la neige, ampoules et marchandises."""
+    g = random.Random(graine); l, p, h = 3.0, 1.9, 2.35
+    for x in (-1, 1):
+        for z in (-1, 1): m.boite("BoisVieux", (x * (l / 2 - .06), h / 2, z * (p / 2 - .06)), (.11, h, .11), .012)
+        m.boite("BoisChalet", (x * (l / 2 - .06), .52, 0), (.05, 1.0, p - .2), .006); m.boite("BoisChalet", (x * (l / 2 - .06), 1.75, .35), (.04, 1.0, p - .9), .006)
+    m.boite("BoisChalet", (0, h / 2, p / 2 - .06), (l - .2, h - .1, .05), .006)
+    for i in range(8): m.boite("BoisMiel", (-l / 2 + .2 + i * (l - .4) / 7, .5, -p / 2 + .08), ((l - .4) / 7 - .02, .94, .05), .008)
+    m.boite("BoisMiel", (0, 1.0, -p / 2 + .2), (l + .1, .07, .62), .014); m.boite("BoisVieux", (0, 1.62, p / 2 - .24), (l - .3, .045, .3), .006); m.boite("BoisVieux", (0, 1.16, p / 2 - .24), (l - .3, .045, .3), .006)
+    # Toit : une seule pente, plus haute devant
+    a, b = (-l / 2 - .28, h - .12, p / 2 + .22), (l / 2 + .28, h - .12, p / 2 + .22); c, d = (l / 2 + .28, h + .42, -p / 2 - .5), (-l / 2 - .28, h + .42, -p / 2 - .5)
+    dalle(m, "BoisVieux", a, b, c, d, .07); manteau(m, [tuple(Vector(q) + Vector((0, .05, 0))) for q in (a, b, c, d)], .2, 20, 12, graine); bourrelet(m, -l / 2 - .24, l / 2 + .24, h + .44, -p / 2 - .42, .19, graine); glacons(m, -l / 2 - .2, l / 2 + .2, h + .36, -p / 2 - .48, 12, graine)
+    # Lambrequin de toile et guirlande d'ampoules
+    n = 10; w = (l + .5) / n
+    for i in range(n): x = -l / 2 - .25 + w * (i + .5); m.boite(toile if i % 2 == 0 else "ToileBlanche", (x, h + .2, -p / 2 - .44), (w - .005, .3, .015), .004); m.cyl(toile if i % 2 == 0 else "ToileBlanche", (x, h + .05, -p / 2 - .44), w / 2 - .003, .015, "z", 20)
+    for i in range(9): x = -l / 2 + .15 + i * (l - .3) / 8; m.cyl("LedAmbre", (x, h - .1 - .06 * math.sin(math.pi * (i % 4) / 4), -p / 2 - .1), .03, .06, "y", 12, r2=.014)
+    def rond(mat, x, y, z, r, k=1.0): surface(m, mat, lambda u, v: (x + r * k * math.cos(u * 2 * math.pi) * math.sin(v * math.pi), y - r * .72 * math.cos(v * math.pi), z + r * math.sin(u * 2 * math.pi) * math.sin(v * math.pi)), 14, 8, 0, True)
+    y0 = 1.035
+    for i in range(4):
+        x = -l / 2 + .42 + i * .72; m.boite("BoisClair", (x, y0 + .05, -p / 2 + .2), (.6, .1, .44), .01)
+        for k in range(7):
+            u, v = g.uniform(-.2, .2), g.uniform(-.13, .13)
+            if etal == "pain": rond(("Meleze", "BoisMiel", "Cafe")[k % 3], x + u, y0 + .13 + .05 * (k > 4), -p / 2 + .2 + v, .085, 1.5)
+            elif etal == "pots": m.cyl(("VoletCarmin", "Or", "VoletSapin", "Violet")[(i + k) % 4], (x + u, y0 + .16, -p / 2 + .2 + v), .05, .12, "y", 18, biseau=.008); m.cyl("Alu", (x + u, y0 + .23, -p / 2 + .2 + v), .052, .025, "y", 18)
+            else: rond(("VoletCarmin", "Or", "VoletSapin", "Givre")[(i + k) % 4], x + u, y0 + .15, -p / 2 + .2 + v, .075, 1.0)
+    for etage in (1.18, 1.64):
+        for i in range(9):
+            x = -l / 2 + .35 + i * (l - .7) / 8; hh = g.uniform(.13, .24); m.cyl(g.choice(("Ceramique", "Cuivre", "VoletCarmin", "Or", "VoletSapin")), (x, etage + hh / 2, p / 2 - .24), g.uniform(.05, .08), hh, "y", 18, biseau=.012)
+
+
+def guirlande(m, l=10.0, fleche=.9):
+    """Fil d'ampoules tendu entre deux réverbères, le long de X, accroché à y = 0."""
+    f = lambda x: -fleche * (1 - (2 * x / l) ** 2); m.tuyau("Noir", [(x, f(x), 0) for x in (-l / 2 + l * i / 14 for i in range(15))], .008)
+    for i in range(19): x = -l / 2 + l * (i + .5) / 19; m.cyl("NoirMetal", (x, f(x) - .03, 0), .016, .05, "y", 10); m.cyl("LedAmbre", (x, f(x) - .1, 0), .036, .09, "y", 12, r2=.02)
 
 
 # ---------- Bord de route ----------
@@ -284,7 +320,8 @@ def telescope(m):
 OBJETS = {
     "rue-toit-petit-chalet": (petit_chalet, F()), "rue-toit-grand-chalet": (grand_chalet, F()), "rue-toit-refuge": (refuge, F()), "rue-toit-observatoire": (observatoire, F()),
     "rue-chalet-1": (chalet, F()), "rue-chalet-2": (chalet, F(l=9.4, p=8.6, bois="BoisVieux", volets="VoletCarmin", graine=5, garage=True)), "rue-chalet-3": (chalet, F(l=7.6, p=7.4, bois="BoisMiel", volets="VoletSapin", graine=9, pente=34)), "rue-chalet-4": (chalet, F(l=10.4, p=9.2, etages=3, volets="VoletCarmin", graine=12, pente=26)), "rue-chalet-5": (chalet, F(l=8.0, p=7.6, bois="BoisVieux", volets="VoletSapin", graine=17, pente=32)),
-    "rue-eglise": (eglise, F()), "rue-fontaine": (fontaine, F()), "rue-commerce-mode": (commerce, F(nom="LA MALLE ENNEIGÉE")), "rue-commerce-animaux": (commerce, F(nom="PATTES ET FLOCONS")),
+    "rue-eglise": (eglise, F()), "rue-fontaine": (fontaine, F()), "rue-commerce": (commerce, F()),
+    "rue-echoppe-1": (echoppe, F()), "rue-echoppe-2": (echoppe, F(toile="VoletSapin", etal="pots", graine=4)), "rue-echoppe-3": (echoppe, F(toile="VoletCarmin", etal="boules", graine=7)), "rue-guirlande": (guirlande, F()),
     "rue-congere-1": (congere, F()), "rue-congere-2": (congere, F(h=1.0, p=1.8, graine=4.0)), "rue-glissiere": (glissiere, F()), "rue-jalon": (jalon, F()), "rue-lanterne": (lanterne, F()), "rue-bonhomme": (bonhomme, F()), "rue-pont": (pont, F()), "rue-panneau-village": (panneau_village, F()), "rue-longue-vue": (telescope, F()),
     "rue-rocher-neige-1": (rocher_neige, F()), "rue-rocher-neige-2": (rocher_neige, F(t=4.2, graine=6)),
 }
@@ -302,19 +339,32 @@ C.VUES.update({f: (.6, -1.0, .42) for f, _ in OBJETS.values()}); C.VUES[observat
 
 
 def textures():
-    """Blanchit le dessus des rameaux et des arbres lointains."""
+    """Blanchit le dessus des rameaux, puis photographie deux sapins enneigés pour la forêt lointaine."""
+    import tempfile
     from PIL import Image, ImageChops, ImageFilter
-    import matieres
-    for source, nom, taille, moitie in (("Plante_Sapin", "SapinNeige", None, False), ("Plante_Foret", "ForetNeige", (1024, 1024), True)):
-        im = Image.open(matieres.SORTIE / f"{source}.png").convert("RGBA")
-        if moitie: im = im.crop((0, 0, im.width // 2, im.height))   # les deux sapins
-        l = im.convert("L").filter(ImageFilter.GaussianBlur(1.2)); g = random.Random(5); grain = Image.effect_noise((im.width // 24, im.height // 24), 120).resize(im.size, Image.BICUBIC)
-        masque = ImageChops.add(l.point(lambda v: int(min(255, max(0, (v - (20 if not moitie else 52)) * 4.2)))), grain.point(lambda v: int((v - 128) * .9 + 128)), 1, -84); masque = masque.point(lambda v: min(238, max(0, v)))
-        neige = Image.new("RGB", im.size, (232, 240, 250)); a = im.getchannel("A"); sortie = Image.composite(neige, im.convert("RGB").point(lambda v: int(v * .82)), masque).convert("RGBA"); sortie.putalpha(a); matieres._finir(sortie, nom, taille or im.size)
+    import forets, matieres
+    im = Image.open(matieres.SORTIE / "Plante_Sapin.png").convert("RGBA")
+    l = im.convert("L").filter(ImageFilter.GaussianBlur(1.2)); grain = Image.effect_noise((im.width // 24, im.height // 24), 120).resize(im.size, Image.BICUBIC)
+    masque = ImageChops.add(l.point(lambda v: int(min(255, max(0, (v - 20) * 4.2)))), grain.point(lambda v: int((v - 128) * .9 + 128)), 1, -84); masque = masque.point(lambda v: min(238, max(0, v)))
+    neige = Image.new("RGB", im.size, (232, 240, 250)); a = im.getchannel("A"); sortie = Image.composite(neige, im.convert("RGB").point(lambda v: int(v * .82)), masque).convert("RGBA"); sortie.putalpha(a); matieres._finir(sortie, "SapinNeige", im.size)
+    foret()
+
+
+def foret():
+    import tempfile
+    from PIL import Image
+    import forets, matieres
+    with tempfile.TemporaryDirectory() as d:
+        planche = Image.new("RGBA", (1024, 1024))
+        for i, (nom, haut) in enumerate((("rue-sapin-neige-2", 12.0), ("rue-sapin-neige-1", 9.4))): f = Path(d) / f"{i}.png"; forets.vue(nom, haut, f); planche.paste(Image.open(f), (i * 512, 0))
+    # De loin, une ombre sous la neige est bleutée, jamais noire.
+    planche = Image.merge("RGBA", [c.point(lambda v, b=b: int(min(255, b + v * 1.3 * (1 - b / 255)))) for c, b in zip(planche.split()[:3], (66, 82, 88))] + [planche.getchannel("A")])
+    a = planche.getchannel("A").point(lambda v: 255 if v > 90 else 0); planche.putalpha(a); matieres._finir(planche, "ForetNeige", (1024, 1024))
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "textures": textures()
+    elif sys.argv[1] == "foret": foret()
     elif sys.argv[1] == "modeles":
         for n in sys.argv[2:] or OBJETS: C.exporter(n)
         C.ecrire_materiaux()

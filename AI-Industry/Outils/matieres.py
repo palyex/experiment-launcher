@@ -19,6 +19,7 @@ MATIERES = {
     "Tuile": ("clay_roof_tiles_03", (158, 88, 62), 0.85, 1.0), "Ardoise": ("grey_roof_tiles_02", (92, 98, 106), 0.8, 1.0), "Enduit": ("white_plaster_02", (232, 230, 226), 0.35, 0.75),
     "Bardage": ("corrugated_iron_02", (214, 218, 222), 0.4, 0.8), "Ecorce": ("bark_brown_02", (112, 98, 80), 0.55, 1.0), "Planches": ("weathered_planks", (150, 122, 92), 0.8, 1.1), "Graviers": ("tarred_gravel", (96, 96, 98), 0.6, 1.1),
     "Rocher": ("cliff_side", (132, 126, 118), 0.55, 1.15),
+    "Neige": ("snow_02", (228, 233, 243), 0.3, 0.5), "NeigeTassee": ("snow_01", (222, 227, 238), 0.3, 1.0), "RouteNeige": ("asphalt_snow", (150, 155, 166), 0.4, 1.1),
 }
 
 

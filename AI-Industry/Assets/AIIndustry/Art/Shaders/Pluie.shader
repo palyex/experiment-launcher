@@ -6,6 +6,7 @@ Shader "AI Industry/Pluie"
     {
         _Color ("Couleur", Color) = (0.75, 0.82, 0.9, 0.3)
         [Toggle] _Splash ("Éclaboussures au sol", Float) = 0
+        [Toggle] _Flake ("Flocons de neige", Float) = 0
         _Ground ("Hauteur du sol", Float) = -0.05
         _Road ("Route : z, z, hauteur", Vector) = (0, 0, 0, 0)
     }
@@ -27,7 +28,7 @@ Shader "AI Industry/Pluie"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
-                float _Splash, _Ground;
+                float _Splash, _Flake, _Ground;
                 float4 _Road;
             CBUFFER_END
             float _PluieForce, _QuartierVent;
@@ -53,6 +54,17 @@ Shader "AI Industry/Pluie"
                     float radius = lerp(0.012, 0.075, age) * (0.6 + v.extra.y * 0.7);
                     corner = world + float3(v.corner.x - 0.5, 0, v.corner.y - 0.5) * radius * 2;
                     alpha = (1 - age) * 1.6;
+                }
+                else if (_Flake > 0.5)
+                {
+                    // Flocons : ils tombent lentement, dérivent avec le vent et se balancent.
+                    float turn = _Time.y * (0.5 + v.extra.y) + v.extra.y * 40;
+                    float3 p = v.seed * size + float3(0.25 + _QuartierVent * 3.2, -(0.9 + v.extra.y * 0.7 + _QuartierVent * 0.8), 0.1 + _QuartierVent * 1.1) * _Time.y;
+                    p += float3(sin(turn), 0, cos(turn * 0.83)) * 0.22;
+                    world = eye + (frac((p - eye) / size + 0.5) - 0.5) * size;
+                    float distance = length(eye - world), radius = (0.006 + 0.009 * v.extra.y * v.extra.y) + 0.0007 * distance;
+                    corner = world + (unity_CameraToWorld._m00_m10_m20 * (v.corner.x - 0.5) + unity_CameraToWorld._m01_m11_m21 * (v.corner.y - 0.5)) * radius * 2;
+                    alpha = smoothstep(0.3, 1.2, distance) * smoothstep(10, 6.5, distance);
                 }
                 else
                 {
@@ -81,6 +93,7 @@ Shader "AI Industry/Pluie"
                     float r = length(i.uv - 0.5) * 2;
                     shape = smoothstep(1, 0.86, r) * smoothstep(0.55, 0.86, r);
                 }
+                else if (_Flake > 0.5) shape = smoothstep(1, 0.25, length(i.uv - 0.5) * 2);
                 else shape = sin(i.uv.x * PI) * smoothstep(0, 0.5, i.uv.y) * smoothstep(1, 0.8, i.uv.y);
                 return half4(_Color.rgb * _PluieLumiere.rgb, _Color.a * shape * i.alpha);
             }

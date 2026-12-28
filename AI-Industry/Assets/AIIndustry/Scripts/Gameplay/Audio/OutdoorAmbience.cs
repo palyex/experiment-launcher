@@ -41,11 +41,12 @@ namespace AIIndustry.Gameplay
         private void Update()
         {
             if (_sky == null) return;
-            float outside = _sky.Outside, volume = Mathf.Lerp(indoorVolume, outdoorVolume, outside), dry = 1f - Mathf.Clamp01(_sky.Rain * 1.8f);
-            Play(birds, volume * Mathf.InverseLerp(0.3f, 0.8f, _sky.Daylight) * dry);
-            Play(crickets, volume * 0.6f * Mathf.InverseLerp(0.35f, 0.05f, _sky.Daylight) * dry);
+            float outside = _sky.Outside, volume = Mathf.Lerp(indoorVolume, outdoorVolume, outside), dry = 1f - Mathf.Clamp01(_sky.Rain * 1.8f), mild = _sky.IsCold ? 0f : 1f;
+            Play(birds, volume * Mathf.InverseLerp(0.3f, 0.8f, _sky.Daylight) * dry * (_sky.IsCold ? 0.18f : 1f));
+            Play(crickets, volume * 0.6f * Mathf.InverseLerp(0.35f, 0.05f, _sky.Daylight) * dry * mild);
             Play(rain, Mathf.Lerp(indoorRainVolume, outdoorVolume, outside) * _sky.Rain);
-            Play(wind, volume * 0.7f * Mathf.InverseLerp(0.3f, 1.4f, _sky.Wind));
+            // Là-haut, le vent ne tombe jamais tout à fait.
+            Play(wind, volume * 0.7f * (_sky.IsCold ? Mathf.Lerp(0.28f, 1f, Mathf.InverseLerp(0.1f, 1.4f, _sky.Wind)) : Mathf.InverseLerp(0.3f, 1.4f, _sky.Wind)));
             _filter.cutoffFrequency = Mathf.Lerp(900f, 20000f, outside * outside);
         }
 

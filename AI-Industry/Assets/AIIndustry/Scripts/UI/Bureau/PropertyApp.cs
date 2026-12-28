@@ -31,7 +31,7 @@ namespace AIIndustry.UI
         {
             body.AddToClassList("immobilier");
             VisualElement left = body.Box("immobilier__liste");
-            left.Text("Locaux du quartier", "titre-app");
+            left.Text("À vendre", "titre-app");
             _list = left.Box("immobilier__locaux");
             left.Text("Vous déménagez d'un local au suivant. Vos PC, vos pièces et votre IA viennent avec vous.", "note");
 
@@ -52,9 +52,11 @@ namespace AIIndustry.UI
         {
             if (!_isChosen) _shown = PremisesCatalog.Next(Profile.Progress.Premises)?.Premises ?? Profile.Progress.Premises;
             _list.Clear();
-            foreach (PremisesDefinition site in PremisesCatalog.In(PremisesCatalog.Get(Profile.Progress.Premises).Region)) ShowTile(site);
+            foreach (PremisesDefinition site in PremisesCatalog.In(Here.Region)) ShowTile(site);
             ShowSheet();
         }
+
+        private PremisesDefinition Here => PremisesCatalog.Get(Profile.Progress.Premises);
 
         private void ShowTile(PremisesDefinition site)
         {
@@ -66,7 +68,7 @@ namespace AIIndustry.UI
             VisualElement texts = tile.Box("local__textes");
             texts.pickingMode = PickingMode.Ignore;
             texts.Text(HardwareTexts.Name(site.Premises), "local__nom");
-            texts.Text(site.Premises == current ? "Vous êtes ici" : site.Premises < current ? "Ancien local" : site.Price.ToString(), site.Premises == current ? "local__etat local__etat--ici" : "local__etat");
+            texts.Text(site.Premises == current ? "Vous êtes ici" : site.Tier < Here.Tier ? "Ancien local" : site.Price.ToString(), site.Premises == current ? "local__etat local__etat--ici" : "local__etat");
         }
 
         private void Choose(Premises premises)
@@ -91,10 +93,11 @@ namespace AIIndustry.UI
             Figure("Prises", $"{sockets}, jusqu'à {sockets + space.Layout.MaxExtraSockets}");
             Figure("Puissance", $"jusqu'à {EnergyTexts.Watts(site.Capacities[site.Capacities.Count - 1])}");
             if (site.RequiredVersion > 0) Figure("Il faut une IA", $"version {site.RequiredVersion}");
-            else Figure("Climatiseurs", site.AirConditioners.ToString());
+            else if (site.AirConditioners >= 0) Figure("Climatiseurs", site.AirConditioners.ToString());
+            else Figure("Refroidissement", "inutile");
 
-            ProductDefinition[] unlocked = ProductCatalog.All.Where(product => product.RequiredPremises == _shown).OrderByDescending(product => product.Price.Cents).ToArray();
-            bool hasNews = _shown != Premises.Bedroom && unlocked.Length > 0;
+            ProductDefinition[] unlocked = ProductCatalog.All.Where(product => product.RequiredRegion <= site.Region && PremisesCatalog.Get(product.RequiredPremises).Tier == site.Tier).OrderByDescending(product => product.Price.Cents).ToArray();
+            bool hasNews = site.Tier > 0 && unlocked.Length > 0;
             _productsTitle.text = $"{unlocked.Length} composants débloqués";
             _productsTitle.Show(hasNews);
             _products.Clear();
@@ -120,12 +123,12 @@ namespace AIIndustry.UI
             _foot.Clear();
             Premises current = Profile.Progress.Premises;
             PremisesDefinition site = PremisesCatalog.Get(_shown);
-            if (_shown <= current)
+            if (site.Tier <= Here.Tier)
             {
                 _foot.Text(_shown == current ? "Vous habitez ici." : "Vous avez quitté ce local.", "immobilier__situation");
                 return;
             }
-            if ((int)_shown > (int)current + 1)
+            if (site.Tier > Here.Tier + 1)
             {
                 _foot.Icon("lock", "immobilier__verrou");
                 _foot.Text($"Emménagez d'abord ici : {HardwareTexts.Name((Premises)((int)_shown - 1)).ToLowerInvariant()}.", "immobilier__situation");
@@ -133,7 +136,7 @@ namespace AIIndustry.UI
             }
             if (_isConfirming)
             {
-                _foot.Text("L'installation électrique, les prises ajoutées, le ventilateur et les climatiseurs restent dans l'ancien local.", "immobilier__situation");
+                _foot.Text($"L'installation électrique, les prises ajoutées{(Here.AirConditioners < 0 ? " " : ", le ventilateur et les climatiseurs ")}restent dans l'ancien local.", "immobilier__situation");
                 _foot.Button("Annuler", "bouton bouton--discret bouton--grand", () => Confirm(false)).Named("immobilier-annuler");
                 _foot.IconButton("truck", "Déménager", "bouton bouton--principal bouton--grand immobilier__acheter", () => Context.Send(new MoveCommand())).Named("immobilier-confirmer");
                 return;
@@ -158,6 +161,10 @@ namespace AIIndustry.UI
                 case Premises.Garage: return "Un vrai atelier, avec un portail, un établi et des étagères. De la place pour aligner vos premiers PC.";
                 case Premises.Warehouse: return "Deux niveaux sous une charpente en acier : les serveurs et leur quai en bas, vos PC à l'étage. Un chariot élévateur est fourni.";
                 case Premises.DataCenter: return "Une rangée de huit serveurs, un étage pour vos PC et une façade vitrée. Le lieu fait pour les plus grandes IA.";
+                case Premises.SmallChalet: return "Un poêle, trois murs de mélèze et une fenêtre sur toute la vallée. Tout recommence ici, au chaud.";
+                case Premises.LargeChalet: return "Une grande cheminée de pierre, une charpente apparente et de la place pour une vraie rangée de PC.";
+                case Premises.Refuge: return "Le quai et les serveurs en bas, vos PC à l'étage. Le chariot élévateur connaît déjà le chemin.";
+                case Premises.Observatory: return "Une coupole étoilée au-dessus de huit serveurs. Le toit du monde, pour la plus grande des IA.";
                 default: return "Là où tout commence : un lit, un bureau, un vieil ordinateur et trop peu de prises.";
             }
         }

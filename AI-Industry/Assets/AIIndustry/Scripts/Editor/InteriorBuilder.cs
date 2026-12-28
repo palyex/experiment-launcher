@@ -189,6 +189,19 @@ namespace AIIndustry.Editor
             _computerSpots.Add(place.transform);
         }
 
+        /// <summary>Borne technique au milieu de la salle : quatre prises que l'électricien peut poser, dans cet ordre.</summary>
+        protected void BuildIsland(GameObject island, string id, params int[] ranks)
+        {
+            const float half = 0.16f;
+            Box(island, "Borne", new Vector3(half * 2f, 1.15f, half * 2f), new Vector3(0f, 0.575f, 0f), _art.Lit("Borne_Technique", new Color32(58, 66, 80, 255), 0.45f, 0.3f), 0.01f, true);
+            Box(island, "Anneau", new Vector3(half * 2f + 0.012f, 0.018f, half * 2f + 0.012f), new Vector3(0f, 1.02f, 0f), _art.Emissive("Ligne_Bleue", new Color32(64, 150, 255, 255), 2.4f), 0f);
+            for (int i = 0; i < 4; i++)
+            {
+                float yaw = i * 90f;
+                PcSocket(island, $"{id}-{i + 1}", Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0f, -half) + Vector3.up * 0.4f, yaw, ranks[i]);
+            }
+        }
+
         /// <summary>
         /// Rangée de serveurs contre le mur nord, au rez-de-chaussée. Chaque baie a sa prise juste à sa droite : on la vise sans passer derrière.
         /// </summary>

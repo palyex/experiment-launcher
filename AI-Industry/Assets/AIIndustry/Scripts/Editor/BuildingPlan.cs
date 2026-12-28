@@ -23,7 +23,7 @@ namespace AIIndustry.Editor
         public float Right => Center + Width / 2f;
     }
 
-    internal enum FacadeStyle { Plaster, Brick, Steel, Glass }
+    internal enum FacadeStyle { Plaster, Brick, Steel, Glass, SmallChalet, LargeChalet, Refuge, Observatory }
 
     /// <summary>Dimensions et ouvertures d'un bâtiment, communes à l'intérieur et à l'extérieur.</summary>
     internal sealed class BuildingPlan
@@ -41,6 +41,8 @@ namespace AIIndustry.Editor
         public Vector3 Plot;
         public float Yaw;
         public FacadeStyle Style;
+        /// <summary>Vrai à la montagne : toit et cour enneigés.</summary>
+        public bool IsSnowy => Style >= FacadeStyle.SmallChalet;
         public Opening? Gate;
         public Opening[] FrontWindows = System.Array.Empty<Opening>(), Back = System.Array.Empty<Opening>();
 

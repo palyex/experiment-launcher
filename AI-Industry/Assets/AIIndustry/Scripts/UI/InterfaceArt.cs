@@ -16,6 +16,12 @@ namespace AIIndustry.UI
         [Tooltip("Une vue de chaque local, dans l'ordre où l'on déménage.")]
         [SerializeField] private Texture2D[] premises = Array.Empty<Texture2D>();
 
+        [Tooltip("La carte de chaque région vue du ciel, dans l'ordre des régions.")]
+        [SerializeField] private Texture2D[] maps = Array.Empty<Texture2D>();
+
+        [Tooltip("La montagne, montrée dans l'application Région.")]
+        [SerializeField] private Texture2D mountain;
+
         [Tooltip("Le nom de chaque image est l'identifiant du vêtement.")]
         [SerializeField] private Texture2D[] clothing = Array.Empty<Texture2D>();
 
@@ -31,6 +37,8 @@ namespace AIIndustry.UI
 
         public Texture2D Product(string id) => Array.Find(products, image => image.name == id);
         public Texture2D Premises(Premises place) => premises[(int)place];
+        public Texture2D Map(Region region) => maps[(int)region];
+        public Texture2D Mountain => mountain;
         public Texture2D Wallpaper(int index) => wallpapers[Mathf.Clamp(index, 0, wallpapers.Length - 1)];
     }
 }
