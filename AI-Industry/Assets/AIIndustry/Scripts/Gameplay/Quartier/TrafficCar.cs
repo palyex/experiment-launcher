@@ -9,9 +9,9 @@ namespace AIIndustry.Gameplay
     /// </summary>
     public sealed class TrafficCar : MonoBehaviour
     {
-        public const float HalfLength = 2.05f;
         private const float Gap = 1.4f, Speeding = 2.2f, Braking = 3.2f, HardBraking = 9f, HonkSeconds = 3.5f, LookSeconds = 0.1f;
 
+        [SerializeField, Min(1f)] private float halfLength = 2.05f;
         [SerializeField] private Transform body;
         [SerializeField] private Transform[] wheels = System.Array.Empty<Transform>();
         [SerializeField, Min(0.1f)] private float wheelRadius = 0.325f;
@@ -20,8 +20,10 @@ namespace AIIndustry.Gameplay
 
         private TownLife _town;
         private RoutePoint[] _junctions, _crossings;
+        private float _tilt;
         private float _spin, _clear, _look, _blocked, _dive, _lean;
 
+        public float HalfLength => halfLength;
         public TrafficRoute Route { get; private set; }
         public float Distance { get; private set; }
         public float Speed { get; private set; }
@@ -34,10 +36,12 @@ namespace AIIndustry.Gameplay
         public void Begin(TrafficRoute route, float distance)
         {
             Route = route;
-            _junctions = TownPlan.Junctions.SelectMany((zone, i) => route.Through(i, zone)).ToArray();
-            _crossings = TownPlan.Crossings.SelectMany((zone, i) => route.Through(i, zone)).ToArray();
+            _junctions = _town.Plan.Junctions.SelectMany((zone, i) => route.Through(i, zone)).ToArray();
+            _crossings = _town.Plan.Crossings.SelectMany((zone, i) => route.Through(i, zone)).ToArray();
             Distance = distance;
             Speed = route.Limit(distance);
+            IsAway = false;
+            engine.mute = false;
             _clear = float.MaxValue;
             _look = _blocked = _dive = _lean = 0f;
             Place();
@@ -56,8 +60,21 @@ namespace AIIndustry.Gameplay
             return true;
         }
 
+        /// <summary>Attend dans le tunnel que la route rouvre : on ne la voit ni ne l'entend.</summary>
+        public bool IsAway { get; private set; }
+
+        public void GoAway()
+        {
+            IsAway = true;
+            Speed = 0f;
+            foreach (RoutePoint point in _junctions) _town.Leave(point.Id, this);
+            transform.position += Vector3.down * 40f;
+            engine.mute = true;
+        }
+
         public void Drive(float seconds)
         {
+            if (IsAway) return;
             _look -= seconds;
             if (_look <= 0f)
             {
@@ -78,7 +95,7 @@ namespace AIIndustry.Gameplay
                 if (left > -0.6f && left >= Speed * Speed / (2f * HardBraking * 0.7f) - 0.6f && _town.IsWanted(point.Id)) stop = Mathf.Min(stop, left);
             }
 
-            float wanted = Mathf.Min(Route.Limit(Distance), Mathf.Sqrt(2f * Braking * Mathf.Max(0f, stop - 0.05f))), before = Speed;
+            float wanted = Mathf.Min(Route.Limit(Distance) * _town.Pace, Mathf.Sqrt(2f * Braking * Mathf.Max(0f, stop - 0.05f))), before = Speed;
             Speed = wanted > Speed ? Mathf.Min(wanted, Speed + Speeding * seconds) : Mathf.Max(wanted, Speed - HardBraking * seconds);
             float moved = Mathf.Min(Speed * seconds, Mathf.Max(0f, stop + Gap * 0.6f));
             Distance += moved;
@@ -98,8 +115,11 @@ namespace AIIndustry.Gameplay
 
         private void Place()
         {
+            const float axle = 1.3f;
             Vector2 at = Route.At(Distance), forward = Route.Direction(Distance);
-            transform.SetPositionAndRotation(new Vector3(at.x, transform.position.y, at.y), Quaternion.LookRotation(new Vector3(forward.x, 0f, forward.y)));
+            // Dans la pente de la montagne, elle se penche avec la route.
+            _tilt = (Route.Height(Mathf.Min(Route.Length, Distance + axle)) - Route.Height(Mathf.Max(0f, Distance - axle))) / (2f * axle);
+            transform.SetPositionAndRotation(new Vector3(at.x, Route.Height(Distance), at.y), Quaternion.LookRotation(new Vector3(forward.x, _tilt, forward.y)));
         }
     }
 }

@@ -545,9 +545,13 @@ namespace AIIndustry.Core
         }
 
         /// <summary>Le PC porté change de propriétaire, avec toutes ses pièces.</summary>
-        internal void SellCarried()
+        internal void SellCarried() => Sell(CarriedComputer.Id);
+
+        /// <summary>Vendu : le PC part avec ses pièces.</summary>
+        internal void Sell(int computerId)
         {
-            Computer sold = CarriedComputer;
+            Computer sold = _computers.Find(computer => computer.Id == computerId);
+            if (_endComputer == sold) _endComputer = null; // le câble tenu en main revient avec les autres
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
                 if (sold.Build.Installed(category) is HardwareItem item)
                 {

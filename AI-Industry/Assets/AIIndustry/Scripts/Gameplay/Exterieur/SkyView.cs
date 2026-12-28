@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AIIndustry.Core;
+using System.Linq;
 using UnityEngine;
 
 namespace AIIndustry.Gameplay
@@ -46,7 +47,7 @@ namespace AIIndustry.Gameplay
             CloudShade = Shader.PropertyToID("_CloudShade"), Hills = Shader.PropertyToID("_Hills"), SunDirection = Shader.PropertyToID("_SunDirection"), MoonDirection = Shader.PropertyToID("_MoonDirection"),
             Photos = Shader.PropertyToID("_Photos"), Cover = Shader.PropertyToID("_Cover"), Haze = Shader.PropertyToID("_Haze"), Night = Shader.PropertyToID("_Night"), Glow = Shader.PropertyToID("_Glow"),
             AirDensity = Shader.PropertyToID("_AirDensite"), AirLamps = Shader.PropertyToID("_AirLampes"), WindForce = Shader.PropertyToID("_QuartierVent"), RainForce = Shader.PropertyToID("_PluieForce"), RainLight = Shader.PropertyToID("_PluieLumiere"),
-            ShelterMin = Shader.PropertyToID("_PluieAbrisMin"), ShelterMax = Shader.PropertyToID("_PluieAbrisMax");
+            WindBlown = Shader.PropertyToID("_QuartierSouffle"), ShelterMin = Shader.PropertyToID("_PluieAbrisMin"), ShelterMax = Shader.PropertyToID("_PluieAbrisMax");
 
         [Tooltip("Soleil le jour, lune la nuit.")]
         [SerializeField] private Light sun;
@@ -55,7 +56,7 @@ namespace AIIndustry.Gameplay
         [Tooltip("Gouttes et éclaboussures.")]
         [SerializeField] private Renderer[] rain = Array.Empty<Renderer>();
         [Tooltip("Flocons, à la montagne.")]
-        [SerializeField] private Renderer snow;
+        [SerializeField] private Renderer[] snow = Array.Empty<Renderer>();
         [SerializeField] private Light[] nightLights = Array.Empty<Light>();
         [SerializeField] private NightMaterial[] nightMaterials = Array.Empty<NightMaterial>();
         [Tooltip("Sols et routes : ils foncent et brillent sous la pluie.")]
@@ -71,10 +72,10 @@ namespace AIIndustry.Gameplay
         private ReflectionProbe _probe;
         private readonly List<(Light Light, float Power)> _lights = new List<(Light, float)>();
         private readonly List<PlayerSpaceView> _buildings = new List<PlayerSpaceView>();
-        private readonly List<Bounds> _shops = new List<Bounds>();
+        private readonly List<Bounds> _shops = new List<Bounds>(), _covers = new List<Bounds>();
         private Look _look;
         private bool _isCold;
-        private float _wetness, _lamps = -1f, _flash, _nextFlash, _thunderIn = -1f, _thunderDelay = 1f;
+        private float _blown, _wetness, _lamps = -1f, _flash, _nextFlash, _thunderIn = -1f, _thunderDelay = 1f;
         private float _reflectedDay = -1f, _reflectedCover, _reflectionDelay;
 
         /// <summary>Un coup de tonnerre se fait entendre, de 0 (loin) à 1 (tout près).</summary>
@@ -134,6 +135,13 @@ namespace AIIndustry.Gameplay
             Shelter();
         }
 
+        /// <summary>Passage couvert, un tunnel : il n'y neige pas, mais on y est toujours dehors.</summary>
+        public void AdoptCover(Bounds inside)
+        {
+            _covers.Add(inside);
+            Shelter();
+        }
+
         /// <summary>Objet apparu en cours de partie : ses phares et ses vitres suivent le ciel.</summary>
         public void Follow(MeshRenderer[] renderers) => UseCopies(renderers);
 
@@ -150,10 +158,10 @@ namespace AIIndustry.Gameplay
             var min = new Vector4[MaxShelters];
             var max = new Vector4[MaxShelters];
             int count = 0;
-            foreach (Bounds shop in _shops)
+            foreach (Bounds cover in _shops.Concat(_covers))
             {
-                min[count] = shop.min;
-                max[count++] = shop.max;
+                min[count] = cover.min;
+                max[count++] = cover.max;
             }
             foreach (PlayerSpaceView building in _buildings)
                 foreach (Bounds roof in building.Roofs)
@@ -192,7 +200,7 @@ namespace AIIndustry.Gameplay
                 case Weather.Cloudy: return new Look(0.45f, 0f, 0.06f, 0.0017f, 0.16f, 0.3f);
                 case Weather.Overcast: return new Look(0.92f, 0.12f, 0.35f, 0.0036f, 0.75f, 0.35f);
                 case Weather.Rain: return new Look(1f, 0.2f, 0.7f, 0.0065f, 0.95f, 0.55f);
-                case Weather.Storm: return new Look(1f, 0.4f, 1f, 0.016f, 1f, 1.5f);
+                case Weather.Storm: return new Look(1f, 0.4f, 1f, 0.026f, 1f, 1.7f);
                 case Weather.Fog: return new Look(0.75f, 0.05f, 0.12f, 0.022f, 1f, 0.1f);
                 default: return new Look(0.14f, 0f, 0f, 0.0013f, 0.05f, 0.2f);
             }
@@ -302,9 +310,13 @@ namespace AIIndustry.Gameplay
             // Pluie et vent
             bool falls = _look.Rain > 0.01f;
             foreach (Renderer item in rain) item.enabled = falls && !_isCold;
-            snow.enabled = falls && _isCold;
+            foreach (Renderer item in snow) item.enabled = falls && _isCold;
             Shader.SetGlobalFloat(RainForce, _look.Rain);
-            Shader.SetGlobalFloat(WindForce, _look.Wind);
+            // Le vent d'une tempête souffle par rafales. Il avance dans le temps : une rafale ne fait pas sauter les flocons.
+            float gust = _look.Wind * (_look.Wind > 1f ? 0.72f + 0.5f * Mathf.PerlinNoise(Time.time * 0.23f, 3.7f) : 1f);
+            _blown += gust * Time.deltaTime;
+            Shader.SetGlobalFloat(WindForce, gust);
+            Shader.SetGlobalFloat(WindBlown, _blown);
             Shader.SetGlobalColor(RainLight, Color.Lerp(horizon * 1.25f + Color.white * 0.06f, Color.white, _flash * 0.6f));
             foreach (Material item in _wet)
             {

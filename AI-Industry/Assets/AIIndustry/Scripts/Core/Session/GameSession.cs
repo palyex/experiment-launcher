@@ -27,6 +27,7 @@ namespace AIIndustry.Core
         public event Action<EnergyChanged> EnergyChanged;
         public event Action<PremisesChanged> PremisesChanged;
         public event Action<ClientsChanged> ClientsChanged;
+        public event Action<MarketChanged> MarketChanged;
         public event Action<StyleChanged> StyleChanged;
         public event Action<LookChanged> LookChanged;
         public event Action<BonusReceived> BonusReceived;
@@ -61,6 +62,7 @@ namespace AIIndustry.Core
             profile.Moved += premises => PremisesChanged?.Invoke(new PremisesChanged(id, premises));
             profile.Clients.Changed += (change, client, reward) => ClientsChanged?.Invoke(new ClientsChanged(id, change, client, reward));
             profile.Orders.Changed += (change, customer, reward) => ClientsChanged?.Invoke(new ClientsChanged(id, change, null, reward, customer));
+            profile.Market.Changed += (change, buyer, amount) => MarketChanged?.Invoke(new MarketChanged(id, change, buyer, amount));
             profile.Style.Changed += target => StyleChanged?.Invoke(new StyleChanged(id, target));
             profile.Avatar.Changed += () => LookChanged?.Invoke(new LookChanged(id, LookPart.Avatar));
             profile.Garage.Changed += () => LookChanged?.Invoke(new LookChanged(id, LookPart.Vehicle));

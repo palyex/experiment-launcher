@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using AIIndustry.Core;
@@ -29,9 +30,12 @@ namespace AIIndustry.Gameplay
 
         public VehicleView Find(PlayerId id) => _vehicles.TryGetValue(id, out VehicleView vehicle) ? vehicle : null;
 
-        public void Initialize(IGameGateway gateway, Multiplayer shared, PlayerSpaceView home, VehicleDriver driver, SkyView sky, SoundPlayer sounds, ScreenChannel screens, Region region)
+        private Func<Vector3, float> _snowDepth;
+
+        public void Initialize(IGameGateway gateway, Multiplayer shared, PlayerSpaceView home, VehicleDriver driver, SkyView sky, SoundPlayer sounds, ScreenChannel screens, Region region, Func<Vector3, float> snowDepth)
         {
             _region = region;
+            _snowDepth = snowDepth;
             _screens = screens;
             _gateway = gateway;
             _shared = shared;
@@ -104,7 +108,7 @@ namespace AIIndustry.Gameplay
                 vehicle = Instantiate(library.Vehicle(garage.Out.Definition.Id), transform);
                 vehicle.name = $"Vehicule {id.Value}";
                 _sky.Follow(vehicle.GetComponentsInChildren<MeshRenderer>(true));
-                vehicle.Initialize(() => _sky.AreLampsLit, _sky.IsCold);
+                vehicle.Initialize(() => _sky.AreLampsLit, _sky.IsCold, _snowDepth);
                 if (isMine) vehicle.Give(_driver.Enter, _ => _gateway.Send(new StoreVehicleCommand()), () => _screens.Open(GameScreen.Trunk), profile.Hardware);
                 else vehicle.gameObject.SetActive(false); // jusqu'à ce que l'on sache où il est
                 _vehicles[id] = vehicle;

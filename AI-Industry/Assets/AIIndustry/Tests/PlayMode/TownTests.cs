@@ -59,7 +59,7 @@ namespace AIIndustry.Tests
             Game.Player.GetComponent<PlayerMotor>().Teleport(new Vector3(at.x, 0f, at.y), 0f);
             for (int i = 0; i < 60 * 9; i++) yield return null;
             Assert.Less(car.Speed, 0.2f);
-            Assert.Greater(Player.position.x - car.transform.position.x, TrafficCar.HalfLength, "Elle s'arrête avant lui.");
+            Assert.Greater(Player.position.x - car.transform.position.x, car.HalfLength, "Elle s'arrête avant lui.");
             Assert.IsTrue(car.IsAnnoyed);
             Game.Player.GetComponent<PlayerMotor>().Teleport(new Vector3(at.x, 0f, -8f), 0f);
             // Un passant peut traverser à ce moment-là : elle le laisse d'abord passer.

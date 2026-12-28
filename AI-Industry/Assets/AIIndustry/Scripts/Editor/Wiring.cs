@@ -31,6 +31,15 @@ namespace AIIndustry.Editor
                     property.arraySize = points.Length;
                     for (int i = 0; i < points.Length; i++) property.GetArrayElementAtIndex(i).vector2Value = points[i];
                     break;
+                case UnityEngine.Vector3[] places:
+                    property.arraySize = places.Length;
+                    for (int i = 0; i < places.Length; i++) property.GetArrayElementAtIndex(i).vector3Value = places[i];
+                    break;
+                case int[] numbers:
+                    property.arraySize = numbers.Length;
+                    for (int i = 0; i < numbers.Length; i++) property.GetArrayElementAtIndex(i).intValue = numbers[i];
+                    break;
+                case UnityEngine.Rect rect: property.rectValue = rect; break;
                 case Object reference: property.objectReferenceValue = reference; break;
                 default: throw new ArgumentException($"Type non géré pour « {field} ».");
             }

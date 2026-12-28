@@ -95,7 +95,9 @@ namespace AIIndustry.Editor
                 new RegionView.Place { name = "Tunnel, vers la montagne", position = new Vector3(96f, 0f, -13.4f), icon = "signpost" });
             var mountain = new MountainBuilder(art, products, outside);
             GameObject mountainRoot = mountain.Build();
-            RegionView mountainView = BuildRegion(Core.Region.Mountain, mountain.FreeHouses, avatars.BuildShop(avatar, MountainBuilder.ClothesFront), animals.BuildShop(petLibrary, MountainBuilder.PetFront), mountainRoot);
+            SnowyRoads snow = mountain.BuildSnowCovers();
+            TownLife village = new TownBuilder(art, products).BuildMountain(mountain.Road, snow);
+            RegionView mountainView = BuildRegion(Core.Region.Mountain, mountain.FreeHouses, avatars.BuildShop(avatar, MountainBuilder.ClothesFront), animals.BuildShop(petLibrary, MountainBuilder.PetFront), mountainRoot, snow.gameObject, village.gameObject);
             mountain.Dress(mountainView);
             SkyView sky = outside.BuildSky();
             PetsView pets = new GameObject("Animaux").AddComponent<PetsView>().Set("library", petLibrary);
@@ -103,7 +105,7 @@ namespace AIIndustry.Editor
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("regions", new Object[] { townView, mountainView }).Set("pets", pets).Set("town", town).Set("titleCamera", BuildTitleCamera());
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("regions", new Object[] { townView, mountainView }).Set("pets", pets).Set("towns", new Object[] { town, village }).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();

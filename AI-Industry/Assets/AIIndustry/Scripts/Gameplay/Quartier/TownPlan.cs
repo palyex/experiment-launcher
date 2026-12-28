@@ -14,7 +14,7 @@ namespace AIIndustry.Gameplay
         private const float BoulevardEast = 102.5f, BoulevardWest = 105.5f, SouthEast = -69.5f, SouthWest = -66.5f;
 
         private static TrafficRoute Route(params (float X, float Z, float Radius)[] corners) =>
-            new TrafficRoute(corners.Select(item => new Vector2(item.X, item.Z)).ToArray(), corners.Select(item => item.Radius).ToArray(), TopSpeed);
+            new TrafficRoute(corners.Select(item => new Vector2(item.X, item.Z)).ToArray(), corners.Select(item => item.Radius).ToArray(), TopSpeed, TownLife.RoadY);
 
         /// <summary>Chaque trajet part d'un tunnel et finit dans un tunnel.</summary>
         public static readonly TrafficRoute[] Routes =
@@ -44,6 +44,8 @@ namespace AIIndustry.Gameplay
 
         /// <summary>Passages piétons, sur la chaussée.</summary>
         public static readonly Rect[] Crossings = { Rect.MinMaxRect(7.4f, -16.4f, 10.6f, -10.4f), Rect.MinMaxRect(-1.6f, 38f, 1.6f, 44f), Rect.MinMaxRect(-1.6f, 101f, 1.6f, 107f), Rect.MinMaxRect(-1.6f, -71f, 1.6f, -65f) };
+
+        public static readonly TrafficPlan Traffic = new TrafficPlan(Routes, Junctions, Crossings);
 
         /// <summary>Barrières automatiques, à l'entrée du quartier.</summary>
         public const float GateX = 60.3f;

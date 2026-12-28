@@ -267,6 +267,36 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator Un_PC_se_vend_sur_La_Bonne_Puce()
+        {
+            Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.ToArray());
+            yield return ReopenGame();
+            BuildFromStorage();
+            yield return Frames(200);
+            int id = Pc.Id;
+            if (!Device("ordinateur").State.IsRunning) Device("ordinateur").Interact(Game.Gateway);
+            Game.Screens.Open(GameScreen.PersonalDesktop);
+            Click(Root.Q<Button>("icone-occasion"));
+            yield return Frames(3);
+            Click(Root.Q<Button>($"occasion-pc-{id}"));
+            Click(Root.Q<Button>("occasion-tarif-0"));
+            Click(Root.Q<Button>("occasion-publier"));
+            Assert.AreEqual(1, Profile.Market.Listings.Count, "L'annonce est en ligne.");
+            Assert.IsNotNull(Root.Q("occasion-attente"));
+
+            Time.captureDeltaTime = 0.1f;
+            for (int i = 0; i < 10 * 240 && Profile.Market.Listings[0].Offers.Count == 0; i++) yield return null;
+            Assert.IsNotEmpty(Profile.Market.Listings[0].Offers, "Un acheteur écrit.");
+            IReadOnlyOffer offer = Profile.Market.Listings[0].Offers[0];
+            Money before = Profile.Wallet.Balance;
+            Click(Root.Q<Button>($"occasion-vendre-{offer.Id}"));
+            yield return Frames(5);
+            Assert.AreEqual(0, Profile.Market.Listings.Count);
+            Assert.AreEqual(0, Profile.Hardware.Computers.Count(computer => computer.Id == id), "Le PC est parti avec son acheteur.");
+            Assert.IsTrue(Profile.Wallet.Balance >= before + offer.Amount, "L'argent est là.");
+        }
+
+        [UnityTest]
         public IEnumerator La_fiche_arrete_demonte_et_deplace_le_PC()
         {
             Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.Append("cordon-5").Append("reseau-5").ToArray());

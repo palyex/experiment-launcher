@@ -86,6 +86,24 @@ namespace AIIndustry.Core
         public Money Reward { get; }
     }
 
+    public readonly struct MarketChanged
+    {
+        public MarketChanged(PlayerId owner, MarketChange change, int buyer, Money amount)
+        {
+            Owner = owner;
+            Change = change;
+            Buyer = buyer;
+            Amount = amount;
+        }
+
+        public PlayerId Owner { get; }
+        public MarketChange Change { get; }
+
+        /// <summary>Numéro de l'acheteur, ou -1.</summary>
+        public int Buyer { get; }
+        public Money Amount { get; }
+    }
+
     /// <summary>Ce qui a changé dans l'apparence d'un joueur ou dans ce qu'il conduit.</summary>
     public enum LookPart { Avatar, Vehicle, Pet }
 

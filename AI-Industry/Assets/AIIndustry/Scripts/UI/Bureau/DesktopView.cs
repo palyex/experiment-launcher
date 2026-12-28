@@ -33,7 +33,7 @@ namespace AIIndustry.UI
         /// <summary>Applications du bureau, rangées par usage.</summary>
         private readonly (string Title, DesktopApp[] Apps)[] _groups =
         {
-            ("Construire", new DesktopApp[] { new ShopApp(), new LabApp(), new ClientsApp() }),
+            ("Construire", new DesktopApp[] { new ShopApp(), new LabApp(), new ClientsApp(), new MarketApp() }),
             ("Gérer", new DesktopApp[] { new PropertyApp(), new RegionApp(), new EnergyApp(), new BankApp(), new StyleApp(), new GarageApp(), new BonusApp() }),
             ("Ordinateur", new DesktopApp[] { new MapApp(), new MonitorApp(), new TerminalApp(), new GuideApp(), new SettingsApp() })
         };
@@ -89,6 +89,7 @@ namespace AIIndustry.UI
             game.Gateway.EnergyChanged += OnEnergyChanged;
             game.Gateway.ProgressChanged += OnProgressChanged;
             game.Gateway.ClientsChanged += OnClientsChanged;
+            game.Gateway.MarketChanged += OnMarketChanged;
             game.Gateway.StyleChanged += OnStyleChanged;
             game.Gateway.LookChanged += OnLookChanged;
             _panel.schedule.Execute(Tick).Every(TickMs);
@@ -105,6 +106,7 @@ namespace AIIndustry.UI
             _game.Gateway.EnergyChanged -= OnEnergyChanged;
             _game.Gateway.ProgressChanged -= OnProgressChanged;
             _game.Gateway.ClientsChanged -= OnClientsChanged;
+            _game.Gateway.MarketChanged -= OnMarketChanged;
             _game.Gateway.StyleChanged -= OnStyleChanged;
             _game.Gateway.LookChanged -= OnLookChanged;
         }
@@ -241,6 +243,7 @@ namespace AIIndustry.UI
         private void OnLabChanged(LabChanged change) => Refresh();
         private void OnEnergyChanged(EnergyChanged change) => Refresh();
         private void OnClientsChanged(ClientsChanged change) => Refresh();
+        private void OnMarketChanged(MarketChanged change) => Refresh();
         private void OnStyleChanged(StyleChanged change) => Refresh();
         private void OnLookChanged(LookChanged change) => Refresh();
         private void OnProgressChanged(ProgressChanged change)

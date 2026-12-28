@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AIIndustry.Gameplay;
 using UnityEngine;
 
 namespace AIIndustry.Editor
@@ -199,6 +200,8 @@ namespace AIIndustry.Editor
             // Rue du plateau : le terrain passe dessous
             if (x > -58f && x < 51f && Mathf.Abs(z - CenterZ) < 4.7f) return -0.4f;
 
+            if ((new Vector2(x, z) - ValleyPlan.PlateauTurn).magnitude < ValleyPlan.TurnRadius + 1.6f) return -0.6f;
+
             // Le torrent creuse son lit
             float river = Mathf.Abs(z - RiverCenter(x)), bed = Smooth(HalfRiver + 1.6f, HalfRiver - 0.8f, river) * Smooth(210f, 150f, Mathf.Abs(x));
             height = Mathf.Lerp(height, Mathf.Min(height, Valley - 2.6f), bed);
@@ -219,6 +222,7 @@ namespace AIIndustry.Editor
             if (bed > 0.01f) return height; // le pont passe au-dessus
             bool flat = village <= 0f;
             float beside = Mathf.Lerp(under, edge, Smooth(HalfRoad + 1.2f, HalfRoad + 2.8f, toRoad));
+            if ((new Vector2(x, z) - ValleyPlan.BelvedereTurn).magnitude < ValleyPlan.TurnRadius + 1.2f) return under;
             return flat ? Mathf.Lerp(under, height, Smooth(HalfRoad + 0.4f, HalfRoad + 2.4f, toRoad)) : Mathf.Lerp(beside, height, Smooth(HalfRoad + 3f, Reach, toRoad));
         }
 

@@ -14,6 +14,7 @@ namespace AIIndustry.Core
         IReadOnlyPlayerEnergy Energy { get; }
         IReadOnlyPlayerClients Clients { get; }
         IReadOnlyPlayerOrders Orders { get; }
+        IReadOnlyPlayerMarket Market { get; }
         IReadOnlyPlayerStyle Style { get; }
         IReadOnlyPlayerAvatar Avatar { get; }
         IReadOnlyPlayerGarage Garage { get; }
@@ -60,6 +61,7 @@ namespace AIIndustry.Core
             Lab = new AiLab(Wallet, Progress, () => ExactCompute, () => AiMemory, () => Clients.TrainingShare * Bonus.TrainingFactor, () => RegionCatalog.Of(Progress.Premises).IncomeFactor);
             Orders = new PlayerOrders(Wallet, Progress, Hardware, CheckUnlocked, (uint)id.GetHashCode() * 5087u + 362436069u);
             Clients = new PlayerClients(Wallet, Progress, () => Lab.Model, () => ExactCompute, (uint)id.GetHashCode() * 7919u + 2463534242u);
+            Market = new PlayerMarket(Wallet, Hardware, Progress.Local, (uint)id.GetHashCode() * 4391u + 521288629u);
             Style = new PlayerStyle(Wallet, Progress);
             Avatar = new PlayerAvatar(Wallet, Progress);
             Garage = new PlayerGarage(Wallet, Progress, () => Hardware.LoadedSpace);
@@ -81,6 +83,7 @@ namespace AIIndustry.Core
         public PlayerEnergy Energy { get; }
         public PlayerClients Clients { get; }
         public PlayerOrders Orders { get; }
+        public PlayerMarket Market { get; }
         public PlayerStyle Style { get; }
         public PlayerAvatar Avatar { get; }
         public PlayerGarage Garage { get; }
@@ -98,6 +101,7 @@ namespace AIIndustry.Core
         IReadOnlyPlayerEnergy IReadOnlyPlayerProfile.Energy => Energy;
         IReadOnlyPlayerClients IReadOnlyPlayerProfile.Clients => Clients;
         IReadOnlyPlayerOrders IReadOnlyPlayerProfile.Orders => Orders;
+        IReadOnlyPlayerMarket IReadOnlyPlayerProfile.Market => Market;
         IReadOnlyPlayerStyle IReadOnlyPlayerProfile.Style => Style;
         IReadOnlyPlayerAvatar IReadOnlyPlayerProfile.Avatar => Avatar;
         IReadOnlyPlayerPets IReadOnlyPlayerProfile.Pets => Pets;
@@ -124,6 +128,7 @@ namespace AIIndustry.Core
                 Lab.Advance(step);
                 Clients.Advance(step);
                 Orders.Advance(step);
+                Market.Advance(step);
                 Bonus.Advance(step);
             }
         }
@@ -197,6 +202,7 @@ namespace AIIndustry.Core
             Lab.Reset();
             Clients.Reset();
             Orders.Reset();
+            Market.Reset();
             Style.Reset();
             Bonus.Reset();
             Space.Load(site.Devices);
@@ -222,6 +228,7 @@ namespace AIIndustry.Core
             premises = (int)Progress.Premises,
             clients = Clients.CreateSave(),
             orders = Orders.CreateSave(),
+            market = Market.CreateSave(),
             style = Style.CreateSave(),
             avatar = Avatar.CreateSave(),
             garage = Garage.CreateSave(),
@@ -239,6 +246,7 @@ namespace AIIndustry.Core
             Lab.Restore(save.lab);
             Clients.Restore(save.clients);
             Orders.Restore(save.orders);
+            Market.Restore(save.market); // après le matériel : une annonce montre un PC
             Style.Restore(save.style);
             Avatar.Restore(save.avatar);
             Garage.Restore(save.garage);

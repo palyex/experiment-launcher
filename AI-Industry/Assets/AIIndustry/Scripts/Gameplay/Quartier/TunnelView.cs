@@ -20,6 +20,17 @@ namespace AIIndustry.Gameplay
         /// <summary>Direction de celui qui en sort, en degrés.</summary>
         public float ExitYaw => transform.eulerAngles.y + 180f;
 
+        /// <summary>Volume couvert par la voûte.</summary>
+        public Bounds Inside
+        {
+            get
+            {
+                var inside = new Bounds(transform.TransformPoint(new Vector3(-HalfWidth, -0.5f, Entrance + 0.3f)), Vector3.zero);
+                inside.Encapsulate(transform.TransformPoint(new Vector3(HalfWidth, 6f, 40f)));
+                return inside;
+            }
+        }
+
         public bool Contains(Vector3 point)
         {
             Vector3 local = transform.InverseTransformPoint(point);

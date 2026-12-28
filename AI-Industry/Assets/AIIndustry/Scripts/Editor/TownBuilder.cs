@@ -3,6 +3,7 @@ using System.Linq;
 using AIIndustry.Gameplay;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace AIIndustry.Editor
 {
@@ -25,10 +26,79 @@ namespace AIIndustry.Editor
             return root.AddComponent<TownLife>().Set("cars", cars).Set("people", people).Set("gates", gates.ToArray());
         }
 
-        private TrafficCar BuildCar(GameObject street, int index, string paint)
+        /// <summary>À la montagne : voitures du village et déneigeuses.</summary>
+        public TownLife BuildMountain(Vector3[] road, SnowyRoads snow)
         {
-            GameObject car = Group(street, "Voiture_" + (index + 1), new Vector3(0f, TownLife.RoadY, 0f)), body = Group(car, "Carrosserie");
-            Transform model = _products.Place("rue-voiture", body).transform;
+            var root = new GameObject("Vie_Du_Village");
+            GameObject street = Group(root, "Voitures"), ploughs = Group(root, "Deneigeuses");
+            Object[] cars = s_paints.Take(9).Select((paint, i) => (Object)BuildCar(street, i, paint)).ToArray();
+            int[][] rounds = { new[] { 0, 1 }, new[] { 2 }, new[] { 3, 1, 0 } };
+            return root.AddComponent<TownLife>().Set("cars", cars).Set("road", road).Set("snow", snow).Set("ploughs", rounds.Select((round, i) => (Object)BuildPlough(ploughs, i, round)).ToArray());
+        }
+
+        private SnowPlough BuildPlough(GameObject street, int index, int[] rounds)
+        {
+            TrafficCar car = BuildCar(street, index, "AutoOrange", "rue-deneigeuse", "Deneigeuse_");
+            car.Set("halfLength", 3.4f);
+            Object.DestroyImmediate(car.GetComponent<BoxCollider>());
+            Collider(car.gameObject, new Vector3(2.2f, 2.5f, 5.6f), new Vector3(0f, 1.6f, -0.3f));
+            Collider(car.gameObject, new Vector3(3.6f, 1f, 0.5f), new Vector3(0f, 0.6f, 3.15f)); // la lame
+            GameObject body = car.transform.Find("Carrosserie").gameObject;
+            Object[] beacons = new[] { -0.62f, 0.62f }.Select((x, i) =>
+            {
+                Light beacon = Group(body, "Gyrophare_" + (i + 1), new Vector3(x, 2.6f, 1.5f)).AddComponent<Light>();
+                beacon.type = LightType.Spot;
+                beacon.spotAngle = 74f;
+                beacon.innerSpotAngle = 30f;
+                beacon.range = 17f;
+                beacon.intensity = 130f;
+                beacon.color = new Color(1f, 0.52f, 0.08f);
+                return (Object)beacon;
+            }).ToArray();
+            return car.gameObject.AddComponent<SnowPlough>().Set("spray", BuildSpray(car.gameObject)).Set("beacons", beacons).Set("rounds", rounds);
+        }
+
+        /// <summary>Neige que la lame rejette sur le côté droit de la route.</summary>
+        private ParticleSystem BuildSpray(GameObject plough)
+        {
+            GameObject holder = Group(plough, "Neige_Projetee", new Vector3(1.5f, 0.35f, 3.3f));
+            holder.transform.localRotation = Quaternion.LookRotation(new Vector3(1f, 0.55f, 0.35f));
+            var spray = holder.AddComponent<ParticleSystem>();
+            spray.Stop();
+            ParticleSystem.MainModule main = spray.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.5f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, 6.28f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.9f, 0.94f, 1f, 0.75f), new Color(1f, 1f, 1f, 0.5f));
+            main.gravityModifier = 0.75f;
+            main.maxParticles = 420;
+            ParticleSystem.EmissionModule emission = spray.emission;
+            emission.rateOverTime = 0f;
+            ParticleSystem.ShapeModule shape = spray.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 20f;
+            shape.radius = 0.3f;
+            ParticleSystem.SizeOverLifetimeModule size = spray.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 1.7f));
+            ParticleSystem.ColorOverLifetimeModule fade = spray.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) };
+            gradient.alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0f, 1f) };
+            fade.color = gradient;
+            var renderer = holder.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = _art.SnowDust("Neige_Poudre");
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return spray;
+        }
+
+        private TrafficCar BuildCar(GameObject street, int index, string paint, string shape = "rue-voiture", string name = "Voiture_")
+        {
+            GameObject car = Group(street, name + (index + 1), new Vector3(0f, TownLife.RoadY, 0f)), body = Group(car, "Carrosserie");
+            Transform model = _products.Place(shape, body).transform;
             PrefabUtility.UnpackPrefabInstance(model.gameObject, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             Object.DestroyImmediate(model.GetComponent<ProductModel>());
             Material from = _products.Material("AutoBleue"), to = _products.Material(paint);

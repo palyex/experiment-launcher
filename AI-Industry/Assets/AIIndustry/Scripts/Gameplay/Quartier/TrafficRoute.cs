@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace AIIndustry.Gameplay
@@ -31,11 +32,16 @@ namespace AIIndustry.Gameplay
         private const float Step = 0.5f, Comfort = 2.6f, Turning = 2.4f;
 
         private readonly Vector2[] _points;
+        private readonly float[] _heights;
         private readonly float[] _limits;
 
+        /// <summary>Trajet à plat, à la hauteur donnée.</summary>
+        public TrafficRoute(Vector2[] corners, float[] radii, float topSpeed, float height = 0f) : this(Round(corners, radii).Select(at => new Vector3(at.x, height, at.y)).ToArray(), topSpeed) { }
+
+        /// <summary>Arrondit les coins d'un trajet.</summary>
         /// <param name="corners">Coins du trajet, en X et Z.</param>
         /// <param name="radii">Rayon du virage à chaque coin. Le premier et le dernier ne servent pas.</param>
-        public TrafficRoute(Vector2[] corners, float[] radii, float topSpeed)
+        public static List<Vector2> Round(Vector2[] corners, float[] radii)
         {
             var line = new List<Vector2> { corners[0] };
             for (int i = 1; i < corners.Length - 1; i++)
@@ -48,7 +54,15 @@ namespace AIIndustry.Gameplay
                 }
             }
             line.Add(corners[corners.Length - 1]);
-            _points = Resample(line);
+            return line;
+        }
+
+        /// <param name="line">Trajet déjà arrondi, avec le relief.</param>
+        public TrafficRoute(Vector3[] line, float topSpeed)
+        {
+            Vector3[] even = Resample(line);
+            _points = even.Select(at => new Vector2(at.x, at.z)).ToArray();
+            _heights = even.Select(at => at.y).ToArray();
             Length = (_points.Length - 1) * Step;
             _limits = new float[_points.Length];
             for (int i = 0; i < _points.Length; i++)
@@ -62,15 +76,16 @@ namespace AIIndustry.Gameplay
 
         public float Length { get; }
 
-        private static Vector2[] Resample(List<Vector2> line)
+        /// <summary>Un point tous les demi-mètres, mesurés à plat.</summary>
+        private static Vector3[] Resample(Vector3[] line)
         {
-            var points = new List<Vector2> { line[0] };
+            var points = new List<Vector3> { line[0] };
             float left = Step;
-            for (int i = 1; i < line.Count; i++)
+            for (int i = 1; i < line.Length; i++)
             {
-                Vector2 from = line[i - 1], to = line[i];
-                float length = Vector2.Distance(from, to), at = left;
-                for (; at <= length; at += Step) points.Add(Vector2.Lerp(from, to, at / length));
+                Vector3 from = line[i - 1], to = line[i];
+                float length = new Vector2(to.x - from.x, to.z - from.z).magnitude, at = left;
+                for (; at <= length; at += Step) points.Add(Vector3.Lerp(from, to, at / length));
                 left = at - length;
             }
             return points.ToArray();
@@ -81,6 +96,13 @@ namespace AIIndustry.Gameplay
             float place = Mathf.Clamp(distance / Step, 0f, _points.Length - 1.001f);
             int index = (int)place;
             return Vector2.Lerp(_points[index], _points[index + 1], place - index);
+        }
+
+        public float Height(float distance)
+        {
+            float place = Mathf.Clamp(distance / Step, 0f, _points.Length - 1.001f);
+            int index = (int)place;
+            return Mathf.Lerp(_heights[index], _heights[index + 1], place - index);
         }
 
         public Vector2 Direction(float distance) => (At(Mathf.Min(Length, distance + 0.6f)) - At(Mathf.Max(0f, distance - 0.6f))).normalized;

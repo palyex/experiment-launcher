@@ -94,8 +94,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private RegionView[] regions = Array.Empty<RegionView>();
         [Tooltip("Animaux qui suivent les joueurs.")]
         [SerializeField] private PetsView pets;
-        [Tooltip("Voitures et passants du quartier.")]
-        [SerializeField] private TownLife town;
+        [Tooltip("Circulation de chaque région, dans l'ordre de Region.")]
+        [SerializeField] private TownLife[] towns;
         [SerializeField] private TitleCamera titleCamera;
 
         private GameSession _session;
@@ -219,10 +219,11 @@ namespace AIIndustry.Gameplay
             region.Shop.Initialize(gateway, profile, screens);
             sky.AdoptShop(region.PetShop.Inside);
             region.PetShop.Initialize(player.transform, screens);
-            vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer, screens, here);
+            vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer, screens, here, towns[(int)here].SnowAt);
+            foreach (TunnelView tunnel in region.Tunnels) sky.AdoptCover(tunnel.Inside);
             pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);
-            if (here == Region.Town) town.Initialize(Game, sky);
+            towns[(int)here].Initialize(Game, sky);
             foreach (CustomerView customer in Game.Customers) customer.Initialize(gateway, profile, notifications);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;

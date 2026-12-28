@@ -125,6 +125,15 @@ namespace AIIndustry.Core
             Add<LoadVehicleCommand>((_, __) => { }, _ => new LoadVehicleCommand());
             Add((writer, command) => writer.Write(command.ComputerId), reader => new UnloadComputerCommand(reader.ReadInt32()));
             Add((writer, command) => writer.Write(command.ItemId), reader => new UnloadItemCommand(reader.ReadInt32()));
+            Add((writer, command) =>
+            {
+                writer.Write(command.ComputerId);
+                writer.Write((int)command.Asking);
+            }, reader => new ListComputerCommand(reader.ReadInt32(), Choice<AskingPrice>(reader)));
+            Add((writer, command) => writer.Write(command.ComputerId), reader => new WithdrawListingCommand(reader.ReadInt32()));
+            Add((writer, command) => writer.Write(command.OfferId), reader => new AcceptOfferCommand(reader.ReadInt32()));
+            Add((writer, command) => writer.Write(command.OfferId), reader => new DeclineOfferCommand(reader.ReadInt32()));
+            Add((writer, command) => writer.Write(command.OfferId), reader => new NegotiateOfferCommand(reader.ReadInt32()));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>

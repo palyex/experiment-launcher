@@ -150,6 +150,31 @@ namespace AIIndustry.Editor
             return material;
         }
 
+        /// <summary>Neige qui recouvre les routes pendant une tempête.</summary>
+        public Material RoadSnow(string name, string snow)
+        {
+            Material material = LoadOrCreate(name, "AI Industry/NeigeRoute");
+            material.SetTexture("_Snow", Texture(snow));
+            return material;
+        }
+
+        /// <summary>Poudre de neige soulevée, éclairée et translucide.</summary>
+        public Material SnowDust(string name)
+        {
+            Material material = LoadOrCreate(name, "Universal Render Pipeline/Particles/Lit");
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_Smoothness", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            material.SetTexture("_BaseMap", Texture("Poudre"));
+            return material;
+        }
+
         /// <summary>Flammes animées.</summary>
         public Material Fire(string name, float strength)
         {

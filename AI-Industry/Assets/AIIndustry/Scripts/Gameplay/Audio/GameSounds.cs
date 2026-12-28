@@ -22,6 +22,7 @@ namespace AIIndustry.Gameplay
             game.Gateway.EnergyChanged += OnEnergyChanged;
             game.Gateway.PremisesChanged += OnPremisesChanged;
             game.Gateway.ClientsChanged += OnClientsChanged;
+            game.Gateway.MarketChanged += OnMarketChanged;
             game.Gateway.StyleChanged += OnStyleChanged;
             game.Gateway.BonusReceived += OnBonusReceived;
             game.Space.Machines.SoundEmitted += OnMachineSound;
@@ -39,6 +40,7 @@ namespace AIIndustry.Gameplay
             _game.Gateway.EnergyChanged -= OnEnergyChanged;
             _game.Gateway.PremisesChanged -= OnPremisesChanged;
             _game.Gateway.ClientsChanged -= OnClientsChanged;
+            _game.Gateway.MarketChanged -= OnMarketChanged;
             _game.Gateway.StyleChanged -= OnStyleChanged;
             _game.Gateway.BonusReceived -= OnBonusReceived;
             if (_game.Space.Machines != null) _game.Space.Machines.SoundEmitted -= OnMachineSound;
@@ -111,6 +113,15 @@ namespace AIIndustry.Gameplay
             if (change.Change == ClientChange.Delivered || change.Change == ClientChange.OrderDelivered) _player.Play(SoundId.Reussite);
             else if (change.Change == ClientChange.Accepted || change.Change == ClientChange.OrderAccepted) _player.Play(SoundId.Achat);
             else if (change.Change == ClientChange.Late || change.Change == ClientChange.OrderLate) _player.Play(SoundId.Refus);
+        }
+
+        private void OnMarketChanged(MarketChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            if (change.Change == MarketChange.Sold) _player.Play(SoundId.Reussite);
+            else if (change.Change == MarketChange.OfferReceived || change.Change == MarketChange.OfferRaised) _player.Play(SoundId.Livraison);
+            else if (change.Change == MarketChange.Listed) _player.Play(SoundId.Achat);
+            else if (change.Change == MarketChange.BuyerLeft || change.Change == MarketChange.ListingLost) _player.Play(SoundId.Refus);
         }
 
         private void OnStyleChanged(StyleChanged change)

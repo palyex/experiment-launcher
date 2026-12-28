@@ -87,6 +87,7 @@ namespace AIIndustry.UI
                 case RejectionReason.NoVehicleOut: return "Sortez d'abord un véhicule de votre parking.";
                 case RejectionReason.VehicleFull: return "Le coffre est plein. Il vous faut un véhicule plus grand.";
                 case RejectionReason.VehicleLoaded: return "Videz d'abord le coffre de votre véhicule.";
+                case RejectionReason.TooManyListings: return "Vous avez déjà six annonces en ligne. Retirez-en une ou vendez un PC.";
                 case RejectionReason.OrderTooWeak: return "Ce PC n'est pas assez puissant pour cette commande.";
                 case RejectionReason.AlreadyOwned: return "Vous l'avez déjà.";
                 default: return "Action impossible.";

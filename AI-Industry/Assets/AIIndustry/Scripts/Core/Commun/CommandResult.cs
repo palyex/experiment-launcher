@@ -105,7 +105,10 @@ namespace AIIndustry.Core
         VehicleFull,
         VehicleLoaded,
         /// <summary>Le PC n'a pas la puissance ou la mémoire demandée.</summary>
-        OrderTooWeak
+        OrderTooWeak,
+
+        // Vente d'occasion
+        TooManyListings
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

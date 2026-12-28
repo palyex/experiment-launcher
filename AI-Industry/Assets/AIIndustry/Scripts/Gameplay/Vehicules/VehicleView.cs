@@ -41,6 +41,7 @@ namespace AIIndustry.Gameplay
         private float _targetYaw, _targetSteering;
         private Vector3 _target, _lastPosition;
         private bool _hasPose, _isOnSnow;
+        private Func<Vector3, float> _snowDepth;
 
         public string VehicleId => vehicleId;
         public override float Speed => _speed;
@@ -68,10 +69,12 @@ namespace AIIndustry.Gameplay
         }
 
         /// <param name="isOnSnow">Vrai si les routes de cette région sont enneigées.</param>
-        public void Initialize(Func<bool> isNight, bool isOnSnow)
+        /// <param name="snowDepth">Neige tombée à cet endroit, de 0 (dégagé) à 1.</param>
+        public void Initialize(Func<bool> isNight, bool isOnSnow, Func<Vector3, float> snowDepth)
         {
             _isNight = isNight;
             _isOnSnow = isOnSnow;
+            _snowDepth = snowDepth;
         }
 
         /// <summary>Remet ce véhicule au joueur de cet ordinateur.</summary>
@@ -168,7 +171,10 @@ namespace AIIndustry.Gameplay
             IReadOnlyVehicle data = profile.Garage.Out;
             if (data == null) return;
             float throttle = move.y, turn = move.x;
-            float top = data.TopSpeed / 3.6f, reverse = Mathf.Min(6f, top * 0.4f), grip = data.Grip * (_isOnSnow ? data.Definition.SnowGrip : 1f);
+            float top = data.TopSpeed / 3.6f, reverse = Mathf.Min(6f, top * 0.4f), deep = _snowDepth(transform.position), snowGrip = data.Definition.SnowGrip;
+            // La neige fraîche freine et fait glisser, moins avec de bons pneus. Derrière la déneigeuse, tout redevient normal.
+            top *= Mathf.Lerp(1f, 0.45f + 0.35f * snowGrip, deep);
+            float grip = data.Grip * (_isOnSnow ? snowGrip * Mathf.Lerp(1f, 0.55f + 0.3f * snowGrip, deep) : 1f);
             if (handbrake) _speed = Mathf.MoveTowards(_speed, 0f, 13f * grip * seconds);
             else if (throttle * _speed < -0.05f) _speed = Mathf.MoveTowards(_speed, 0f, 11f * grip * seconds);
             else if (Mathf.Abs(throttle) > 0.01f)

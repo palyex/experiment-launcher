@@ -645,3 +645,59 @@
 .commande__etat--pret { background-color: rgb(20, 104, 78); }
 .commande__etat-ico { width: 16px; height: 16px; margin-right: 9px; flex-shrink: 0; -unity-background-image-tint-color: rgb(206, 214, 236); }
 .commande__etat-texte { flex-shrink: 1; font-size: 14px; white-space: normal; }
+
+/* La Bonne Puce : vente d'occasion */
+.occasion { flex-direction: row; }
+.occasion__cote { width: 330px; flex-shrink: 0; padding: 26px 14px 14px 26px; background-color: rgb(233, 243, 240); }
+.occasion__ventes { margin: 2px 12px 18px 0; font-size: 14px; color: rgb(66, 96, 90); white-space: normal; }
+.occasion__liste { flex-grow: 1; flex-shrink: 1; }
+.occasion__page { flex-grow: 1; flex-shrink: 1; padding: 26px 20px 26px 30px; }
+.occasion__section { margin: 26px 0 12px 0; font-size: 21px; letter-spacing: -0.3px; -unity-font: var(--police-forte); }
+.occasion__bouton { background-color: rgb(20, 116, 98); color: white; }
+.occasion__bouton:hover { background-color: rgb(28, 138, 117); }
+.occasion__vide { height: 640px; }
+.occasion__vide-ico { -unity-background-image-tint-color: rgb(20, 116, 98); }
+
+.lot { flex-direction: row; align-items: center; height: 82px; margin: 0 12px 8px 0; padding: 0 14px 0 8px; border-radius: 16px; transition-property: background-color; transition-duration: 0.12s; }
+.lot:hover { background-color: rgba(255, 255, 255, 0.55); }
+.lot--choisi, .lot--choisi:hover { background-color: white; }
+.lot__photo { width: 58px; height: 64px; margin-right: 10px; flex-shrink: 0; }
+.lot__textes { flex-grow: 1; flex-shrink: 1; align-items: flex-start; }
+.lot__nom { font-size: 16px; color: var(--texte); -unity-font: var(--police-forte); }
+.lot__etat { font-size: 14px; color: rgb(84, 104, 104); }
+.lot__etat--enligne { color: rgb(16, 104, 86); -unity-font: var(--police-forte); }
+.lot__offres { min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; font-size: 14px; color: white; background-color: var(--corail-fonce); -unity-text-align: middle-center; -unity-font: var(--police-forte); }
+
+.annonce { flex-direction: row; margin-right: 12px; }
+.annonce__scene { width: 330px; min-height: 360px; margin-right: 30px; border-radius: 24px; background-color: rgb(214, 231, 226); align-items: center; justify-content: center; flex-shrink: 0; }
+.annonce__photo { width: 270px; height: 310px; }
+.annonce__vues { position: absolute; left: 14px; bottom: 14px; height: 30px; padding: 0 12px; border-radius: 15px; background-color: white; justify-content: center; }
+.annonce__vues-texte { font-size: 14px; color: var(--texte); -unity-font: var(--police-forte); }
+.annonce__textes { flex-grow: 1; flex-shrink: 1; align-items: flex-start; }
+.annonce__nom { font-size: 34px; letter-spacing: -0.9px; -unity-font: var(--police-forte); }
+.annonce__fiche { align-self: stretch; margin: 10px 0 18px 0; }
+.annonce__ligne { flex-direction: row; padding: 7px 0; border-bottom-width: 1px; border-bottom-color: var(--trait); }
+.annonce__libelle { width: 150px; font-size: 14px; color: var(--texte-doux); }
+.annonce__piece { flex-shrink: 1; font-size: 15px; white-space: normal; -unity-font: var(--police-forte); }
+.annonce__pied { flex-direction: row; align-items: center; align-self: stretch; justify-content: space-between; margin-top: auto; }
+.annonce__prix { font-size: 40px; letter-spacing: -1.2px; -unity-font: var(--police-forte); color: rgb(16, 104, 86); }
+.annonce__refus { padding: 14px 16px; border-radius: 14px; font-size: 15px; white-space: normal; background-color: rgb(253, 238, 228); color: rgb(140, 58, 26); }
+.annonce__aide { margin: 18px 12px 0 0; font-size: 15px; white-space: normal; color: var(--texte-doux); }
+
+.tarifs { flex-direction: row; align-self: stretch; margin-bottom: 18px; }
+.tarif { flex-grow: 1; flex-basis: 0; height: 96px; margin-right: 10px; padding: 0 12px; align-items: flex-start; justify-content: center; border-radius: 16px; border-width: 2px; border-color: rgba(0, 0, 0, 0); background-color: var(--brume); transition-property: background-color; transition-duration: 0.12s; }
+.tarif:hover { background-color: rgb(230, 240, 238); }
+.tarif--choisi, .tarif--choisi:hover { border-color: rgb(20, 116, 98); background-color: rgb(233, 243, 240); }
+.tarif__nom { font-size: 14px; color: var(--texte); }
+.tarif__prix { font-size: 21px; letter-spacing: -0.5px; color: var(--texte); -unity-font: var(--police-forte); }
+.tarif__detail { font-size: 12px; color: var(--texte-doux); white-space: normal; -unity-text-align: upper-left; }
+
+.offre { flex-direction: row; margin: 0 12px 20px 0; }
+.offre__visage { width: 46px; height: 46px; margin-right: 14px; border-radius: 23px; flex-shrink: 0; font-size: 20px; color: white; -unity-text-align: middle-center; -unity-font: var(--police-forte); }
+.offre__milieu { flex-grow: 1; flex-shrink: 1; align-items: flex-start; }
+.offre__tete { flex-direction: row; align-items: flex-end; margin-bottom: 5px; }
+.offre__nom { font-size: 15px; -unity-font: var(--police-forte); }
+.offre__temps { margin-left: 10px; font-size: 13px; color: var(--texte-doux); }
+.offre__bulle { max-width: 620px; padding: 12px 16px; border-radius: 18px; border-top-left-radius: 4px; background-color: var(--brume); font-size: 16px; white-space: normal; }
+.offre__reponses { flex-direction: row; margin-top: 10px; }
+.offre__reponses > .bouton { margin-right: 8px; }

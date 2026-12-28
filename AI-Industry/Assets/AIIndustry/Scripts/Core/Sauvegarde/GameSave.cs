@@ -28,6 +28,38 @@ namespace AIIndustry.Core
         public BonusSave bonus = new BonusSave();
         public PetsSave pets = new PetsSave();
         public OrdersSave orders = new OrdersSave();
+        public MarketSave market = new MarketSave();
+    }
+
+    /// <summary>Annonces d'occasion. « random » vaut 0 dans les parties d'avant la version 0.16.0.</summary>
+    [Serializable]
+    public sealed class MarketSave
+    {
+        public long random;
+        public int sold;
+        public int lastOffer;
+        public List<ListingSave> listings = new List<ListingSave>();
+    }
+
+    [Serializable]
+    public sealed class ListingSave
+    {
+        public int computer;
+        public int asking;
+        public int views;
+        public double nextBuyer;
+        public double nextView;
+        public List<OfferSave> offers = new List<OfferSave>();
+    }
+
+    [Serializable]
+    public sealed class OfferSave
+    {
+        public int id;
+        public int buyer;
+        public long cents;
+        public double secondsLeft;
+        public bool isFinal;
     }
 
     /// <summary>PC à livrer. « random » vaut 0 dans les parties d'avant la version 0.14.0.</summary>

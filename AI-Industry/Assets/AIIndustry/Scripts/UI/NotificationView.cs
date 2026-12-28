@@ -29,6 +29,7 @@ namespace AIIndustry.UI
             game.Gateway.EnergyChanged += OnEnergyChanged;
             game.Gateway.ProgressChanged += OnProgressChanged;
             game.Gateway.ClientsChanged += OnClientsChanged;
+            game.Gateway.MarketChanged += OnMarketChanged;
             game.Gateway.MoneyChanged += OnMoneyChanged;
             game.Gateway.BonusReceived += OnBonusReceived;
             _shared = Multiplayer.Current;
@@ -47,6 +48,7 @@ namespace AIIndustry.UI
             _game.Gateway.EnergyChanged -= OnEnergyChanged;
             _game.Gateway.ProgressChanged -= OnProgressChanged;
             _game.Gateway.ClientsChanged -= OnClientsChanged;
+            _game.Gateway.MarketChanged -= OnMarketChanged;
             _game.Gateway.MoneyChanged -= OnMoneyChanged;
             _game.Gateway.BonusReceived -= OnBonusReceived;
             if (_shared == null) return;
@@ -147,6 +149,21 @@ namespace AIIndustry.UI
                 case ClientChange.OrderLate: Show($"Trop tard : {name} a acheté son PC ailleurs.", "hourglass", "notification--refus"); break;
                 case ClientChange.OrderAbandoned: Show($"Commande annulée. {name} ne vous attend plus.", "x", ""); break;
                 case ClientChange.Abandoned: Show("Contrat abandonné. Vos clients vous font un peu moins confiance.", "x", ""); break;
+            }
+        }
+
+        private void OnMarketChanged(MarketChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            string name = change.Buyer >= 0 ? BuyerText.Of(change.Buyer).Name : "";
+            switch (change.Change)
+            {
+                case MarketChange.Listed: Show($"Annonce en ligne à {change.Amount}. Les acheteurs vont vous écrire.", "banknote", ""); break;
+                case MarketChange.OfferReceived: Show($"{name} vous propose {change.Amount} pour votre PC. Répondez dans La Bonne Puce.", "message-square-text", "notification--succes"); break;
+                case MarketChange.OfferRaised: Show($"{name} monte à {change.Amount}.", "trending-up", "notification--succes"); break;
+                case MarketChange.BuyerLeft: Show($"{name} trouve ça trop cher et s'en va.", "user-x", "notification--refus"); break;
+                case MarketChange.Sold: Show($"PC vendu à {name} pour {change.Amount}.", "handshake", "notification--succes"); break;
+                case MarketChange.ListingLost: Show("Ce PC a changé : son annonce est retirée.", "x", "notification--refus"); break;
             }
         }
 

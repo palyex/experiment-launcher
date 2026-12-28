@@ -75,7 +75,7 @@ namespace AIIndustry.Tests
             string[] solids = { "muret", "barrage", "lanterne", "boite-lettres", "bonhomme" };
             Transform[] items = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(item => item.parent != null && !item.parent.name.StartsWith("rue-") && solids.Any(name => item.name.StartsWith("rue-" + name))).ToArray();
             Assert.Greater(items.Count(item => item.name.StartsWith("rue-muret")), 40);
-            Assert.AreEqual(9, items.Count(item => item.name.StartsWith("rue-barrage")));
+            Assert.AreEqual(6, items.Count(item => item.name.StartsWith("rue-barrage")));
             const int solid = Physics.DefaultRaycastLayers | Physics.IgnoreRaycastLayer;
             string[] wrong = items.Where(item => !Physics.CheckSphere(item.position + Vector3.up * 0.5f, 0.12f, solid, QueryTriggerInteraction.Ignore)).Select(item => $"{item.name} {item.position}").ToArray();
             Assert.IsEmpty(wrong, string.Join("\n", wrong));

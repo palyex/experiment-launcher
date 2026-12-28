@@ -811,10 +811,17 @@ string roof = RoofOf(plan.Style);
 
             Material flakes = _art.Rain("Neige_Flocons", new Color(1f, 1f, 1f, 0.86f), false, road);
             flakes.SetFloat("_Flake", 1f);
-            GameObject snow = Part(holder, "Flocons", Drops("Neige_Flocons", 9000), Vector3.zero, flakes);
+            GameObject snow = Part(holder, "Flocons", Drops("Neige_Flocons", 14000), Vector3.zero, flakes);
             var falling = snow.GetComponent<MeshRenderer>();
             falling.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             falling.receiveShadows = falling.enabled = false;
+
+            // Poudrerie : la neige que le vent soulève au ras du sol pendant une tempête
+            Material drift = _art.Rain("Neige_Poudrerie", new Color(1f, 1f, 1f, 0.3f), false, road);
+            drift.SetFloat("_Flake", 2f);
+            var blown = Part(holder, "Poudrerie", Drops("Neige_Poudrerie", 420), Vector3.zero, drift).GetComponent<MeshRenderer>();
+            blown.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            blown.receiveShadows = blown.enabled = false;
 
             // Fenêtres, lampadaires et phares, dans l'ordre de ProductBuilder.NightNames
             var glows = new[] { new Color(1f, 0.66f, 0.32f) * 1.15f, new Color(1f, 0.8f, 0.5f) * 6f, new Color(1f, 0.93f, 0.8f) * 5f };
@@ -822,7 +829,7 @@ string roof = RoofOf(plan.Style);
             for (int i = 0; i < night.Length; i++) night[i] = new SkyView.NightMaterial { material = _products.Material(ProductBuilder.NightNames[i]), glow = glows[i] };
             foreach (Object item in _nightLights) ((Light)item).enabled = false;
 
-            var sky = holder.AddComponent<SkyView>().Set("sun", sun).Set("skyReflections", probe).Set("skyMaterial", _art.Sky()).Set("rain", renderers.ToArray()).Set("snow", falling).Set("nightLights", _nightLights.ToArray())
+            var sky = holder.AddComponent<SkyView>().Set("sun", sun).Set("skyReflections", probe).Set("skyMaterial", _art.Sky()).Set("rain", renderers.ToArray()).Set("snow", new Object[] { falling, blown }).Set("nightLights", _nightLights.ToArray())
                 .Set("wetMaterials", new Object[] { _asphalt, _concrete, _pavers, _paint });
             return sky.Define(night);
         }

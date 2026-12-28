@@ -24,10 +24,15 @@ namespace AIIndustry.Gameplay
         [SerializeField] private TrafficCar[] cars = Array.Empty<TrafficCar>();
         [SerializeField] private Passerby[] people = Array.Empty<Passerby>();
         [SerializeField] private BoomGate[] gates = Array.Empty<BoomGate>();
+        [Tooltip("À la montagne : milieu de la route en colimaçon. Vide en ville.")]
+        [SerializeField] private Vector3[] road = Array.Empty<Vector3>();
+        [Tooltip("À la montagne : neige sur les routes. Vide en ville.")]
+        [SerializeField] private SnowyRoads snow;
+        [SerializeField] private SnowPlough[] ploughs = Array.Empty<SnowPlough>();
 
         private readonly List<Obstacle> _obstacles = new List<Obstacle>();
-        private readonly TrafficCar[] _inJunction = new TrafficCar[TownPlan.Junctions.Length];
-        private readonly bool[] _wanted = new bool[TownPlan.Crossings.Length];
+        private TrafficCar[] _inJunction;
+        private bool[] _wanted;
         private LocalGame _game;
         private SkyView _sky;
         private ServiceVan[] _vans = Array.Empty<ServiceVan>();
@@ -39,6 +44,17 @@ namespace AIIndustry.Gameplay
         public IReadOnlyList<TrafficCar> Cars => cars;
         public IReadOnlyList<Passerby> People => people;
         public IReadOnlyList<BoomGate> Gates => gates;
+        public IReadOnlyList<SnowPlough> Ploughs => ploughs;
+        public SnowyRoads Snow => snow;
+
+        /// <summary>Neige fraîche sur la route à cet endroit, de 0 (dégagée) à 1.</summary>
+        public float SnowAt(Vector3 place) => snow != null && IsEnabled ? snow.DepthAt(place) : 0f;
+
+        /// <summary>Routes de cette région.</summary>
+        public TrafficPlan Plan { get; private set; }
+
+        /// <summary>Allure de tout le monde, de 0 à 1.</summary>
+        public float Pace => snow != null ? snow.Pace : 1f;
         public bool IsNight => _sky.AreLampsLit;
         public Vector3 PlayerPosition => _game.Player.transform.position;
 
@@ -46,12 +62,23 @@ namespace AIIndustry.Gameplay
         {
             _game = game;
             _sky = sky;
-            gameObject.SetActive(IsEnabled);
+            Plan = road.Length > 0 ? ValleyPlan.Create(road) : TownPlan.Traffic;
+            _inJunction = new TrafficCar[Plan.Junctions.Length];
+            _wanted = new bool[Plan.Crossings.Length];
+            if (snow != null) snow.Initialize(sky, game.Notifications, Plan);
+            foreach (SnowPlough plough in ploughs) plough.gameObject.SetActive(IsEnabled);
+            foreach (TrafficCar car in cars) car.gameObject.SetActive(IsEnabled);
+            foreach (Passerby person in people) person.gameObject.SetActive(IsEnabled);
             if (!IsEnabled) return;
             foreach (TrafficCar car in cars) sky.Follow(car.GetComponentsInChildren<MeshRenderer>(true));
+            foreach (SnowPlough plough in ploughs)
+            {
+                sky.Follow(plough.GetComponentsInChildren<MeshRenderer>(true));
+                plough.Initialize(this, snow);
+            }
             for (int i = 0; i < cars.Length; i++)
             {
-                TrafficRoute route = TownPlan.Routes[i % TownPlan.Routes.Length];
+                TrafficRoute route = Plan.Routes[i % Plan.Routes.Length];
                 cars[i].Initialize(this);
                 cars[i].Begin(route, StartPlace(i, route));
             }
@@ -66,8 +93,8 @@ namespace AIIndustry.Gameplay
             {
                 Vector2 place = route.At(at);
                 bool isFree = true;
-                foreach (Rect zone in TownPlan.Junctions) isFree &= (zone.center - place).magnitude > 18f;
-                foreach (Rect zone in TownPlan.Crossings) isFree &= (zone.center - place).magnitude > 9f;
+                foreach (Rect zone in Plan.Junctions) isFree &= (zone.center - place).magnitude > 18f;
+                foreach (Rect zone in Plan.Crossings) isFree &= (zone.center - place).magnitude > 9f;
                 for (int i = 0; i < index; i++) isFree &= (cars[i].Route.At(cars[i].Distance) - place).magnitude > 12f;
                 if (isFree) return at;
             }
@@ -83,7 +110,7 @@ namespace AIIndustry.Gameplay
             const float step = 0.8f;
             for (float ahead = 0f; ahead < reach; ahead += step)
             {
-                float distance = car.Distance + TrafficCar.HalfLength + ahead;
+                float distance = car.Distance + car.HalfLength + ahead;
                 if (distance > car.Route.Length) break;
                 Vector2 at = car.Route.At(distance);
                 foreach (Obstacle item in _obstacles)
@@ -118,7 +145,7 @@ namespace AIIndustry.Gameplay
         {
             foreach (TrafficCar car in cars)
                 if (!car.LetsCross(crossing)) return false;
-            Vector2 middle = TownPlan.Crossings[crossing].center;
+            Vector2 middle = Plan.Crossings[crossing].center;
             foreach (ServiceVan van in _vans)
                 if (van != null && van.IsVisible && (Flat(van.transform.position) - middle).sqrMagnitude < 13f * 13f) return false;
             VehicleView mine = _game.Player.Driver.Vehicle;
@@ -159,7 +186,10 @@ namespace AIIndustry.Gameplay
                 if (vehicle.gameObject.activeSelf) AddLong(vehicle.transform, vehicle.Box.size.z / 2f, vehicle.Box.size.x / 2f, true);
             foreach (ServiceVan van in _vans)
                 if (van != null && van.IsVisible) AddLong(van.transform, 2.5f, 0.98f, false);
-            foreach (TrafficCar car in cars) AddLong(car.transform, TrafficCar.HalfLength, 0.9f, false, car);
+            foreach (TrafficCar car in cars)
+                if (!car.IsAway) AddLong(car.transform, car.HalfLength, 0.9f, false, car);
+            foreach (SnowPlough plough in ploughs)
+                if (!plough.Car.IsAway) AddLong(plough.transform, plough.Car.HalfLength, 1.1f, false, plough.Car);
             Array.Clear(_wanted, 0, _wanted.Length);
             foreach (Passerby person in people)
             {
@@ -170,7 +200,7 @@ namespace AIIndustry.Gameplay
 
         private void Update()
         {
-            if (_game == null || Time.deltaTime <= 0f) return;
+            if (_game == null || !IsEnabled || Time.deltaTime <= 0f) return;
             float seconds = Mathf.Min(Time.deltaTime, 0.1f);
             if ((_search -= seconds) <= 0f)
             {
@@ -179,9 +209,14 @@ namespace AIIndustry.Gameplay
             }
             Look();
             _honk = Mathf.Max(0f, _honk - seconds);
+            if (snow != null) Plough(seconds);
+            if (snow != null)
+                foreach (VehicleView vehicle in _game.Vehicles.All)
+                    if (vehicle.gameObject.activeSelf && Mathf.Abs(vehicle.Speed) > 0.3f) snow.Track(vehicle.transform, vehicle.Box.size.x * 0.4f, vehicle.Box.size.z / 2f);
             foreach (TrafficCar car in cars)
             {
                 car.Drive(seconds);
+                if (snow != null && !car.IsAway) snow.Track(car.transform, 0.72f, 1.5f);
                 if (car.IsAnnoyed && _honk <= 0f)
                 {
                     _honk = 5f;
@@ -206,12 +241,41 @@ namespace AIIndustry.Gameplay
         /// <summary>Au fond du tunnel, la voiture repart pour un autre trajet dès que l'entrée est libre.</summary>
         private void Restart(TrafficCar car)
         {
-            TrafficRoute route = TownPlan.Routes[UnityEngine.Random.Range(0, TownPlan.Routes.Length)];
+            if (snow != null && snow.IsClosed)
+            {
+                if (!car.IsAway) car.GoAway(); // elle attend dans le tunnel que la route rouvre
+                return;
+            }
+            TrafficRoute route = Plan.Routes[UnityEngine.Random.Range(0, Plan.Routes.Length)];
+            if (IsStartFree(car, route)) car.Begin(route, 0f);
+        }
+
+        /// <summary>Déneigeuses : elles sortent tant qu'il reste de la neige, chacune sur ses trajets.</summary>
+        private void Plough(float seconds)
+        {
+            foreach (SnowPlough plough in ploughs)
+            {
+                TrafficCar car = plough.Car;
+                car.Drive(seconds);
+                plough.Work(seconds);
+                if (!car.IsAway && car.Distance < car.Route.Length - 0.6f) continue;
+                if (snow.NeedsPloughs)
+                {
+                    if (IsStartFree(car, plough.NextRoute(Plan))) plough.Leave(Plan);
+                }
+                else if (!car.IsAway) plough.Rest();
+            }
+        }
+
+        private bool IsStartFree(TrafficCar car, TrafficRoute route)
+        {
+            foreach (SnowPlough plough in ploughs)
+                if (plough.Car != car && !plough.Car.IsAway && (Flat(plough.transform.position) - route.At(0f)).sqrMagnitude < 16f * 16f) return false;
             foreach (TrafficCar other in cars)
-                if (other != car && (Flat(other.transform.position) - route.At(0f)).sqrMagnitude < 14f * 14f) return;
+                if (other != car && !other.IsAway && (Flat(other.transform.position) - route.At(0f)).sqrMagnitude < 14f * 14f) return false;
             foreach (Obstacle item in _obstacles)
-                if (item.IsPlayer && (item.At - route.At(0f)).sqrMagnitude < 9f * 9f) return; // un joueur est dans le tunnel
-            car.Begin(route, 0f);
+                if (item.IsPlayer && (item.At - route.At(0f)).sqrMagnitude < 9f * 9f) return false; // un joueur est dans le tunnel
+            return true;
         }
     }
 }

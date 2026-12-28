@@ -34,7 +34,7 @@ namespace AIIndustry.Editor
             (5, -10f, 206.6f, 0f, "musicien"), (3, 5f, 206.4f, 0f, null), (1, 20f, 206.6f, 0f, null), (4, 38f, 207f, 0f, "hotel"), (2, 56f, 206.6f, 0f, null), (5, 73f, 206.6f, 0f, null), (3, 90f, 206.4f, 0f, null),
             (1, 62f, 185.4f, 180f, null), (5, 80f, 185.4f, 180f, null), (3, 96f, 185.4f, 180f, null),
             // Route du Belvédère, de l'autre côté du pont
-            (2, -88f, 254.4f, 0f, null), (4, -68f, 254.8f, 0f, "station"), (3, -48f, 254f, 0f, null), (5, -8f, 254.2f, 0f, null), (1, 10f, 254.2f, 0f, "meteo"), (2, 29f, 254.4f, 0f, null), (3, 47f, 254f, 0f, null), (4, 67f, 254.8f, 0f, null), (5, 88f, 254.2f, 0f, null),
+            (2, -82f, 254.4f, 0f, null), (4, -66f, 254.8f, 0f, "station"), (3, -48f, 254f, 0f, null), (5, -8f, 254.2f, 0f, null), (1, 10f, 254.2f, 0f, "meteo"), (2, 29f, 254.4f, 0f, null), (3, 47f, 254f, 0f, null), (4, 67f, 254.8f, 0f, null), (5, 88f, 254.2f, 0f, null),
             (5, -58f, 233.4f, 180f, null), (3, 18f, 233.4f, 180f, null), (1, 38f, 233.4f, 180f, null), (5, 60f, 233.4f, 180f, null),
             // Derrière l'église
             (2, 74f, 160f, 90f, null), (1, 86f, 141f, 180f, null), (3, 62f, 141f, 180f, null)
@@ -56,7 +56,8 @@ namespace AIIndustry.Editor
             _paving = outside.Textured("Trottoir", new Color32(214, 222, 236, 255), 0.25f, 0.4f, "Paves_Givres");
             _land = new MountainTerrain(new[]
             {
-                Street((-26f, 124f), (-26f, 243f)), Street((-26f, 150f), (MountainTerrain.Tunnel.x - 5.4f, MountainTerrain.Tunnel.y)), Street((-26f, 196f), (104f, 196f)), Street((-104f, 244f), (104f, 244f))
+                Street((-26f, 124f), (-26f, 243f)), Street((-26f, 150f), (MountainTerrain.Tunnel.x - 5.4f, MountainTerrain.Tunnel.y)), Street((-26f, 196f), (103.6f, 196f)), Street((ValleyPlan.BelvedereTurn.x, 244f), (103.6f, 244f)),
+                Street((ValleyPlan.East, 196f), (ValleyPlan.East, 244f)) // seconde traversée du torrent : le tour du village est complet
             });
         }
 
@@ -204,17 +205,20 @@ namespace AIIndustry.Editor
         private void BuildPlateau(GameObject parent)
         {
             GameObject ground = Group(parent, "Sols");
-            const float west = -57f, east = 49.4f;
+            const float west = -46f, east = 49.4f;
             Surface(Box(ground, "Rue", new Vector3(east - west, 0.1f, HalfStreet * 2f), new Vector3((west + east) / 2f, RoadTop - 0.05f, RoadCenter), _road, 0f, true), SoundId.PasDur);
             foreach (float side in new[] { 1f, -1f })
             {
-                const float walk = 1.8f, from = -57f, to = 49.6f;
+                const float walk = 1.8f, from = -43.2f, to = 49.6f;
                 float z = RoadCenter + side * (HalfStreet + walk / 2f);
                 Surface(Box(ground, side > 0f ? "Trottoir_Nord" : "Trottoir_Sud", new Vector3(to - from, 0.14f, walk), new Vector3((from + to) / 2f, Ground - 0.07f, z), _packed, 0.02f, true), SoundId.PasNeige);
                 // Le terrain ne remonte qu'à deux mètres du trottoir : la neige tassée comble le creux.
                 Surface(Box(ground, "Accotement", new Vector3(to - from, 0.36f, 2.6f), new Vector3((from + to) / 2f, Ground - 0.186f, RoadCenter + side * (HalfStreet + walk + 1.3f)), _packed, 0f, true), SoundId.PasNeige);
-                for (int i = 0; i < 7; i++) Lantern(parent, new Vector3(-46f + i * 14f + (side > 0f ? 0f : 7f), Ground, RoadCenter + side * (HalfStreet + 0.35f)), i % 2 == 0);
+                for (int i = side > 0f ? 1 : 0; i < 7; i++) Lantern(parent, new Vector3(-46f + i * 14f + (side > 0f ? 0f : 7f), Ground, RoadCenter + side * (HalfStreet + 0.35f)), i % 2 == 0);
             }
+
+            Roundabout(ground, ValleyPlan.PlateauTurn, RoadTop, Ground - 0.004f);
+            foreach (float side in new[] { 1f, -1f }) Lantern(parent, new Vector3(-46.4f, Ground, RoadCenter + side * 7.7f), true);
 
             for (int plot = 0; plot < SharedGame.MaxPlayers; plot++)
             {
@@ -242,7 +246,7 @@ namespace AIIndustry.Editor
             foreach (float z in new[] { -4.6f, 4.6f }) Solid("longue-vue", view, new Vector3(-2.6f, 0f, z), -90f, new Vector3(0.5f, 1.5f, 0.5f)).gameObject.AddComponent<InfoInteractable>()
                 .Set("displayName", "Longue-vue").Set("actionText", "Regarder").Set("message", "Par temps clair, on voit Valcime et son clocher, tout en bas de la route.");
             foreach (float z in new[] { -1.6f, 1.6f }) Solid("banc", view, new Vector3(-1.2f, 0f, z), 90f, new Vector3(1.7f, 0.9f, 0.6f));
-            Solid("bonhomme", parent, new Vector3(-50f, Ground, -7.6f), 150f, new Vector3(0.9f, 1.9f, 0.9f));
+            Solid("bonhomme", parent, new Vector3(-40.6f, Ground, -7.4f), 150f, new Vector3(0.9f, 1.9f, 0.9f));
             Solid("bonhomme", parent, new Vector3(24.6f, Ground, -7.8f), 200f, new Vector3(0.9f, 1.9f, 0.9f), 0.8f);
         }
 
@@ -364,6 +368,116 @@ namespace AIIndustry.Editor
             return new Vector3(along.z, 0f, -along.x).normalized;
         }
 
+        /// <summary>Rond-point : chaussée, accotement et îlot planté d'un sapin.</summary>
+        private void Roundabout(GameObject parent, Vector2 middle, float road, float verge)
+        {
+            GameObject turn = Group(parent, "Rond_Point");
+            const float edge = ValleyPlan.TurnRadius, island = ValleyPlan.IslandRadius;
+            GameObject lane = Ring(turn, "Rond_Chaussee", middle, _road, 0f, new Vector2(island - 0.2f, road), new Vector2(edge, road), new Vector2(edge + 0.3f, road - 0.03f));
+            Surface(lane, SoundId.PasDur);
+            // L'accotement s'interrompt là où la route arrive, par l'est.
+            Surface(Ring(turn, "Rond_Accotement", middle, _packed, HalfStreet + 0.5f, new Vector2(edge - 0.02f, Mathf.Min(road - 0.02f, verge - 0.02f)), new Vector2(edge + 0.04f, verge), new Vector2(edge + 3f, verge), new Vector2(edge + 3.5f, verge - 0.5f)), SoundId.PasNeige);
+            Surface(Ring(turn, "Rond_Bordure", middle, _products.Material("PierreGrise"), 0f, new Vector2(island, road - 0.05f), new Vector2(island, road + 0.24f), new Vector2(island - 0.28f, road + 0.26f)), SoundId.PasDur);
+            Surface(Ring(turn, "Rond_Neige", middle, _snow, 0f, new Vector2(island - 0.24f, road + 0.24f), new Vector2(island - 0.6f, road + 0.38f), new Vector2(0.9f, road + 0.56f), new Vector2(0.02f, road + 0.62f)), SoundId.PasNeige);
+            Transform tree = Model("sapin-neige-2", turn, new Vector3(middle.x, road + 0.4f, middle.y), 40f, 0.8f);
+            Collider(tree.gameObject, new Vector3(0.7f, 4f, 0.7f), new Vector3(0f, 2f, 0f));
+        }
+
+        /// <summary>Anneau posé au sol. « opening » : demi-largeur laissée libre du côté est. « section » : rayon et hauteur, du centre vers le bord ou l'inverse.</summary>
+        private GameObject Ring(GameObject parent, string name, Vector2 middle, Material material, float opening, params Vector2[] section)
+        {
+            const int sides = 96;
+            var points = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            bool isInward = section[section.Length - 1].x < section[0].x;
+            for (int i = 0; i <= sides; i++)
+            {
+                float angle = i * 2f * Mathf.PI / sides;
+                foreach (Vector2 edge in section)
+                {
+                    var at = new Vector2(middle.x + Mathf.Cos(angle) * edge.x, middle.y + Mathf.Sin(angle) * edge.x);
+                    points.Add(new Vector3(at.x, edge.y, at.y));
+                    uvs.Add(at);
+                }
+            }
+            int wide = section.Length;
+            for (int i = 0; i < sides; i++)
+                for (int k = 0; k + 1 < wide; k++)
+                {
+                    float middleAngle = (i + 0.5f) * 2f * Mathf.PI / sides;
+                    if (Mathf.Cos(middleAngle) > 0f && Mathf.Abs(Mathf.Sin(middleAngle)) * section[1].x < opening) continue;
+                    int a = i * wide + k, b = a + 1, c = a + wide, d = c + 1;
+                    triangles.AddRange(isInward ? new[] { a, b, c, b, d, c } : new[] { a, c, b, b, c, d });
+                }
+            GameObject ring = Show(parent, name + "_" + (middle.y > 100f ? "Village" : "Plateau"), points, null, null, triangles, material, ShadowCastingMode.On, uvs);
+            ring.AddComponent<MeshCollider>().sharedMesh = ring.GetComponent<MeshFilter>().sharedMesh;
+            return ring;
+        }
+
+        // ---------- Neige sur les routes ----------
+
+        /// <summary>Tapis de neige au-dessus des chaussées : SnowyRoads lui donne son épaisseur pendant les tempêtes.</summary>
+        public SnowyRoads BuildSnowCovers()
+        {
+            var root = new GameObject("Neige_Des_Routes");
+            Material material = _art.RoadSnow("Neige_Route", "Ext_Neige");
+            var covers = new List<Object>();
+            void Cover(string name, IReadOnlyList<Vector3> path, float half)
+            {
+                const int length = 30;
+                for (int from = 0, part = 1; from < path.Count - 1; from += length, part++) covers.Add(Carpet(root, $"{name}_{part}", path, from, Mathf.Min(path.Count - 1, from + length), half, material));
+            }
+            float width = MountainTerrain.HalfRoad + 0.42f; // jusque sur l'accotement
+            Cover("Tapis_Montee", _land.Road.Select(point => point + Vector3.up * 0.05f).ToArray(), width);
+            for (int i = 0; i < _land.Streets.Count; i++) Cover("Tapis_Rue_" + (i + 1), Evenly(_land.Streets[i], Valley + 0.085f), width);
+            Cover("Tapis_Plateau", Evenly(new[] { new Vector3(ValleyPlan.PlateauTurn.x + ValleyPlan.TurnRadius - 0.6f, 0f, RoadCenter), new Vector3(49.2f, 0f, RoadCenter) }, RoadTop + 0.02f), HalfStreet + 0.02f);
+            foreach ((Vector2 middle, float height, string name) in new[] { (ValleyPlan.PlateauTurn, RoadTop + 0.02f, "Plateau"), (ValleyPlan.BelvedereTurn, Valley + 0.09f, "Village") })
+            {
+                var circle = new List<Vector3>();
+                float radius = (ValleyPlan.TurnRadius + ValleyPlan.IslandRadius) / 2f;
+                for (int i = 0; i <= 40; i++) circle.Add(new Vector3(middle.x + Mathf.Cos(i * Mathf.PI / 20f) * radius, height, middle.y + Mathf.Sin(i * Mathf.PI / 20f) * radius));
+                covers.Add(Carpet(root, "Tapis_Rond_" + name, circle, 0, 40, (ValleyPlan.TurnRadius - ValleyPlan.IslandRadius) / 2f, material));
+            }
+            return root.AddComponent<SnowyRoads>().Set("area", Rect.MinMaxRect(-146f, -128f, 146f, 252f)).Set("covers", covers.ToArray());
+        }
+
+        private static Vector3[] Evenly(IReadOnlyList<Vector3> path, float height)
+        {
+            Vector3 from = path[0], to = path[path.Count - 1];
+            from.y = to.y = height;
+            int count = Mathf.CeilToInt(Vector3.Distance(from, to) / 1.2f);
+            return Enumerable.Range(0, count + 1).Select(i => Vector3.Lerp(from, to, i / (float)count)).ToArray();
+        }
+
+        private Object Carpet(GameObject parent, string name, IReadOnlyList<Vector3> path, int from, int to, float half, Material material)
+        {
+            const int wide = 19;
+            var points = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            for (int i = from; i <= to; i++)
+                for (int k = 0; k < wide; k++)
+                {
+                    float side = Mathf.Lerp(-1f, 1f, k / (wide - 1f)) * half;
+                    points.Add(path[i] + Right(path, i) * side);
+                    uvs.Add(new Vector2(Mathf.Clamp01((half - Mathf.Abs(side)) / 0.5f), 0f)); // le bord s'amincit
+                }
+            for (int row = 0; row < to - from; row++)
+                for (int k = 0; k + 1 < wide; k++)
+                {
+                    int a = row * wide + k, b = a + 1, c = a + wide, d = c + 1;
+                    triangles.AddRange(new[] { a, c, b, b, c, d });
+                }
+            GameObject carpet = Show(parent, name, points, null, null, triangles, material, ShadowCastingMode.Off, uvs);
+            var renderer = carpet.GetComponent<MeshRenderer>();
+            renderer.enabled = false;
+            return renderer;
+        }
+
+        /// <summary>Milieu de la montée, pour les voitures.</summary>
+        public Vector3[] Road => _land.Road.ToArray();
+
         // ---------- Village ----------
 
         private void BuildVillage(GameObject parent)
@@ -379,6 +493,7 @@ namespace AIIndustry.Editor
                 lane.AddComponent<MeshCollider>().sharedMesh = lane.GetComponent<MeshFilter>().sharedMesh;
                 Surface(lane, SoundId.PasDur);
             }
+            Roundabout(streets, ValleyPlan.BelvedereTurn, Valley + 0.066f, Valley + 0.036f);
             BuildSquare(Group(parent, "Place"));
             BuildRiver(Group(parent, "Torrent"));
 
@@ -497,15 +612,18 @@ namespace AIIndustry.Editor
                 float x = Next(-150f, 150f), side = Next(0f, 1f) < 0.5f ? -1f : 1f;
                 Model("rocher-neige-1", river, new Vector3(x, level - 0.5f, MountainTerrain.RiverCenter(x) + side * Next(1.6f, 4.6f)), Next(0f, 360f), Next(0.4f, 0.9f));
             }
-            Model("pont", river, new Vector3(street, Valley - 0.03f, MountainTerrain.RiverZ), 0f, 1f).localScale = new Vector3(1f, 1f, 1.36f);
-            foreach (float side in new[] { 1f, -1f }) Collider(river, new Vector3(0.6f, 3f, 12.6f), new Vector3(street + side * 4.5f, Valley + 1.5f, MountainTerrain.RiverZ));
+            foreach (float x in new[] { street, ValleyPlan.East })
+            {
+                Model("pont", river, new Vector3(x, Valley - 0.03f, MountainTerrain.RiverZ), 0f, 1f).localScale = new Vector3(1f, 1f, 1.36f);
+                foreach (float side in new[] { 1f, -1f }) Collider(river, new Vector3(0.6f, 3f, 12.6f), new Vector3(x + side * 4.5f, Valley + 1.5f, MountainTerrain.RiverZ));
+            }
             Material wood = _products.Material("BoisVieux");
             Rect village = MountainTerrain.Village;
             foreach (float side in new[] { 1f, -1f })
-                foreach ((float from, float to) in new[] { (village.xMin, street - bridge), (street + bridge, village.xMax) })
+                foreach ((float from, float to) in new[] { (village.xMin, street - bridge), (street + bridge, ValleyPlan.East - bridge), (ValleyPlan.East + bridge, village.xMax) })
                 {
                     float z = MountainTerrain.RiverZ + side * edge;
-                    _outside.Fence(river, $"Barriere_{(side > 0f ? "Nord" : "Sud")}_{(from < street ? "Ouest" : "Est")}", wood, new Vector3(from, Valley, z), new Vector3(to, Valley, z));
+                    _outside.Fence(river, $"Barriere_{(side > 0f ? "Nord" : "Sud")}_{from:0}", wood, new Vector3(from, Valley, z), new Vector3(to, Valley, z));
                     Collider(river, new Vector3(to - from, 3f, 0.2f), new Vector3((from + to) / 2f, Valley + 1.5f, z));
                 }
         }
@@ -583,7 +701,7 @@ namespace AIIndustry.Editor
             Wall(limits, new Vector3(back, y, street - TunnelView.HalfWidth), new Vector3(back, y, street + TunnelView.HalfWidth), 6f);
             Wall(limits, new Vector3(area.xMax, y, area.yMin), new Vector3(area.xMax, y, area.yMax), 6f);
             // Au bout des rues, une barrière : on comprend que la route est fermée.
-            foreach ((float x, float z) in new[] { (area.xMax, 196f), (area.xMin, 244f), (area.xMax, 244f) })
+            foreach ((float x, float z) in new[] { (area.xMax, 196f), (area.xMax, 244f) })
                 for (int k = -1; k <= 1; k++) Solid("barrage", limits, new Vector3(x - Mathf.Sign(x) * 1.2f, y + 0.04f, z + k * 3f), Mathf.Sign(x) * 90f, new Vector3(2.9f, 1.4f, 0.4f));
         }
 
@@ -631,7 +749,7 @@ namespace AIIndustry.Editor
             for (int tries = 0; tries < 900 && taken.Count < 235; tries++)
             {
                 var p = new Vector2(Next(-58f, 58f), Next(-42f, 15f));
-                if (Mathf.Abs(p.x) < 38f && p.y > -41f && p.y < 12f || Mathf.Abs(p.y - RoadCenter) < 7.5f || MountainTerrain.FromPlateau(p.x, p.y) > -1f || _land.ToRoad(p.x, p.y, out _) < 9f || !Take(p, 4.4f)) continue;
+                if (Mathf.Abs(p.x) < 38f && p.y > -41f && p.y < 12f || Mathf.Abs(p.y - RoadCenter) < 7.5f || (p - ValleyPlan.PlateauTurn).magnitude < 12f || MountainTerrain.FromPlateau(p.x, p.y) > -1f || _land.ToRoad(p.x, p.y, out _) < 9f || !Take(p, 4.4f)) continue;
                 Plant(p);
                 Collider(parent, new Vector3(0.6f, 3f, 0.6f), new Vector3(p.x, 1.4f, p.y));
             }
@@ -640,7 +758,7 @@ namespace AIIndustry.Editor
             for (int tries = 0; tries < 4000 && taken.Count < 330; tries++)
             {
                 var p = new Vector2(Next(area.xMin + 2f, area.xMax - 2f), Next(area.yMin + 2f, area.yMax - 2f));
-                bool isFree = _land.ToRoad(p.x, p.y, out _) > 8f && Mathf.Abs(p.y - MountainTerrain.RiverZ) > 8f && !Rect.MinMaxRect(-24f, 145f, 62f, 194f).Contains(p);
+                bool isFree = _land.ToRoad(p.x, p.y, out _) > 8f && (p - ValleyPlan.BelvedereTurn).magnitude > 11f && Mathf.Abs(p.y - MountainTerrain.RiverZ) > 8f && !Rect.MinMaxRect(-24f, 145f, 62f, 194f).Contains(p);
                 foreach (var chalet in Chalets) isFree &= (new Vector2(chalet.X, chalet.Z) - p).magnitude > 8.4f;
                 if (!isFree || !Take(p, 4f)) continue;
                 Plant(p);

@@ -30,7 +30,9 @@ namespace AIIndustry.Core
         /// <summary>Caisse du jour ou code.</summary>
         Bonus = 15,
         /// <summary>Adoption d'un animal.</summary>
-        Pet = 16
+        Pet = 16,
+        /// <summary>PC vendu d'occasion.</summary>
+        SecondHand = 17
     }
 
     /// <summary>Un mouvement d'argent, avec le solde qui en résulte.</summary>
