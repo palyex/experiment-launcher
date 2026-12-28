@@ -17,6 +17,7 @@ namespace AIIndustry.Gameplay
         private VehicleDriver _driver;
         private SkyView _sky;
         private SoundPlayer _sounds;
+        private ScreenChannel _screens;
         private int _calls;
 
         /// <summary>Véhicule du joueur de cet ordinateur, ou null s'il est rangé.</summary>
@@ -27,8 +28,9 @@ namespace AIIndustry.Gameplay
 
         public VehicleView Find(PlayerId id) => _vehicles.TryGetValue(id, out VehicleView vehicle) ? vehicle : null;
 
-        public void Initialize(IGameGateway gateway, Multiplayer shared, PlayerSpaceView home, VehicleDriver driver, SkyView sky, SoundPlayer sounds)
+        public void Initialize(IGameGateway gateway, Multiplayer shared, PlayerSpaceView home, VehicleDriver driver, SkyView sky, SoundPlayer sounds, ScreenChannel screens)
         {
+            _screens = screens;
             _gateway = gateway;
             _shared = shared;
             _home = home;
@@ -38,6 +40,7 @@ namespace AIIndustry.Gameplay
             _calls = -1;
             driver.Honked += OnHonked;
             gateway.LookChanged += OnLookChanged;
+            gateway.HardwareChanged += OnHardwareChanged;
             if (shared != null) shared.PlayersChanged += Refresh;
             Refresh();
         }
@@ -56,7 +59,11 @@ namespace AIIndustry.Gameplay
 
         private void OnDestroy()
         {
-            if (_gateway != null) _gateway.LookChanged -= OnLookChanged;
+            if (_gateway != null)
+            {
+                _gateway.LookChanged -= OnLookChanged;
+                _gateway.HardwareChanged -= OnHardwareChanged;
+            }
             if (_shared != null) _shared.PlayersChanged -= Refresh;
         }
 
@@ -65,15 +72,22 @@ namespace AIIndustry.Gameplay
             if (change.Part == LookPart.Vehicle) Refresh();
         }
 
+        private void OnHardwareChanged(HardwareChanged change)
+        {
+            VehicleView vehicle = Find(change.Owner);
+            if (vehicle != null && _gateway.TryGetProfile(change.Owner, out IReadOnlyPlayerProfile profile)) vehicle.ShowCargo(profile.Hardware.LoadedSpace);
+        }
+
         private void Refresh()
         {
             foreach (PlayerId gone in _vehicles.Keys.Where(id => _shared != null && !_shared.Game.Has(id)).ToArray()) Remove(gone);
             foreach (PlayerId id in _shared != null ? _shared.Game.Players.ToArray() : new[] { _gateway.LocalPlayer })
-                if (_gateway.TryGetProfile(id, out IReadOnlyPlayerProfile profile)) Refresh(id, profile.Garage);
+                if (_gateway.TryGetProfile(id, out IReadOnlyPlayerProfile profile)) Refresh(id, profile);
         }
 
-        private void Refresh(PlayerId id, IReadOnlyPlayerGarage garage)
+        private void Refresh(PlayerId id, IReadOnlyPlayerProfile profile)
         {
+            IReadOnlyPlayerGarage garage = profile.Garage;
             bool isMine = id == _gateway.LocalPlayer;
             VehicleView vehicle = Find(id);
             if (vehicle != null && vehicle.VehicleId != garage.Out?.Definition.Id)
@@ -89,12 +103,13 @@ namespace AIIndustry.Gameplay
                 vehicle.name = $"Vehicule {id.Value}";
                 _sky.Follow(vehicle.GetComponentsInChildren<MeshRenderer>(true));
                 vehicle.Initialize(() => _sky.AreLampsLit);
-                if (isMine) vehicle.Give(_driver.Enter, _ => _gateway.Send(new StoreVehicleCommand()));
+                if (isMine) vehicle.Give(_driver.Enter, _ => _gateway.Send(new StoreVehicleCommand()), () => _screens.Open(GameScreen.Trunk), profile.Hardware);
                 else vehicle.gameObject.SetActive(false); // jusqu'à ce que l'on sache où il est
                 _vehicles[id] = vehicle;
                 if (isMine) _calls = -1;
             }
             vehicle.Dress(library, garage.Out.Current);
+            vehicle.ShowCargo(profile.Hardware.LoadedSpace);
             if (!isMine || _calls == garage.Calls) return;
             _calls = garage.Calls;
             _driver.Exit();
@@ -121,6 +136,6 @@ namespace AIIndustry.Gameplay
             }
         }
 
-        private void OnHonked() => _sounds.PlayAt(SoundId.Klaxon, _driver.Vehicle.transform.position, 1f, _driver.Vehicle.VehicleId == "camion" ? 0.72f : _driver.Vehicle.VehicleId == "quad" ? 1.3f : 1f);
+        private void OnHonked() => _sounds.PlayAt(SoundId.Klaxon, _driver.Vehicle.transform.position, 1f, _driver.Vehicle.VehicleId == "camion" || _driver.Vehicle.VehicleId == "chenillette" ? 0.72f : _driver.Vehicle.VehicleId == "quad" ? 1.3f : 1f);
     }
 }

@@ -26,6 +26,10 @@ namespace AIIndustry.Editor
                     property.arraySize = items.Length;
                     for (int i = 0; i < items.Length; i++) property.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
                     break;
+                case UnityEngine.Vector2[] points:
+                    property.arraySize = points.Length;
+                    for (int i = 0; i < points.Length; i++) property.GetArrayElementAtIndex(i).vector2Value = points[i];
+                    break;
                 case Object reference: property.objectReferenceValue = reference; break;
                 default: throw new ArgumentException($"Type non géré pour « {field} ».");
             }

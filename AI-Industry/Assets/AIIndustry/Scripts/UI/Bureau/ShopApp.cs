@@ -323,13 +323,15 @@ namespace AIIndustry.UI
         {
             switch (Profile.CheckUnlocked(product))
             {
+                case RejectionReason.RegionMissing: return "À la montagne";
                 case RejectionReason.PremisesMissing: return HardwareTexts.Name(product.RequiredPremises);
                 case RejectionReason.LevelTooLow: return $"Niveau {product.RequiredLevel}";
                 default: return null;
             }
         }
 
-        private string LockText(ProductKit kit) => Profile.Progress.Premises < kit.RequiredPremises ? HardwareTexts.Name(kit.RequiredPremises)
+        private string LockText(ProductKit kit) => kit.RequiredRegion > PremisesCatalog.Get(Profile.Progress.Premises).Region ? "À la montagne"
+            : Profile.Progress.Premises < kit.RequiredPremises ? HardwareTexts.Name(kit.RequiredPremises)
             : Profile.Progress.Level < kit.RequiredLevel ? $"Niveau {kit.RequiredLevel}" : null;
 
         /// <summary>Prévient avant l'achat si la pièce ne va pas avec ce qui est déjà monté.</summary>

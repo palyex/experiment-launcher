@@ -102,6 +102,8 @@ namespace AIIndustry.UI
 
         private VehicleOption Shown(VehicleSlot slot) => _tried.TryGetValue(slot, out VehicleOption option) ? option : Current(slot);
 
+        private bool IsAway(VehicleDefinition vehicle) => vehicle.RequiredRegion > PremisesCatalog.Get(Profile.Progress.Premises).Region;
+
         // ---------- Studio ----------
 
         private void ShowModels()
@@ -118,7 +120,7 @@ namespace AIIndustry.UI
                 button.EnableInClassList("garage__modele--actif", item == _vehicle);
                 button.Text(item.Name, "garage__nom-modele");
                 IReadOnlyVehicle owned = Profile.Garage.Find(item.Id);
-                button.Text(owned != null ? owned == Profile.Garage.Out ? "Sorti" : "Au garage" : item.RequiredLevel > Profile.Progress.Level ? $"Niveau {item.RequiredLevel}" : item.Price.ToString(), "garage__etat");
+                button.Text(owned != null ? owned == Profile.Garage.Out ? "Sorti" : "Au garage" : IsAway(item) ? "À la montagne" : item.RequiredLevel > Profile.Progress.Level ? $"Niveau {item.RequiredLevel}" : item.Price.ToString(), "garage__etat");
             }
         }
 
@@ -132,6 +134,7 @@ namespace AIIndustry.UI
             Measure("Vitesse", $"{speed:0} km/h", speed / (78f * engine));
             Measure("Accélération", $"0 à 50 en {(13.9f / push).ToString("0.0", French)} s", push / (6.5f * (1f + 0.18f * VehicleCatalog.MaxUpgrade)));
             Measure("Tenue de route", $"{grip / best * 100f:0} %", grip / best);
+            Measure("Coffre", _vehicle.Cargo == 1 ? $"{_vehicle.Space} cartons, ou 1 PC" : $"{_vehicle.Space} cartons, ou {_vehicle.Cargo} PC", _vehicle.Space / (float)VehicleCatalog.LargestSpace);
         }
 
         private void Measure(string name, string value, float ratio)
@@ -226,8 +229,9 @@ namespace AIIndustry.UI
             VehicleDefinition vehicle = _vehicle;
             if (Owned == null)
             {
-                bool isLocked = vehicle.RequiredLevel > Profile.Progress.Level;
-                _foot.Text(isLocked ? $"Il se vend à partir du niveau {vehicle.RequiredLevel}. Vous êtes au niveau {Profile.Progress.Level}."
+                bool isAway = IsAway(vehicle), isLocked = vehicle.RequiredLevel > Profile.Progress.Level;
+                _foot.Text(isAway ? "Il se vend seulement à la montagne. Vous pourrez vous y installer avec l'application Région."
+                    : isLocked ? $"Il se vend à partir du niveau {vehicle.RequiredLevel}. Vous êtes au niveau {Profile.Progress.Level}."
                     : _tried.Count > 0 ? "Achetez d'abord le véhicule, vous pourrez ensuite changer ses couleurs." : "Il arrive tout de suite sur la place devant chez vous.", "garage__note");
                 _foot.Text(vehicle.Price.ToString(), "garage__prix");
                 Pay(_foot.Button("Acheter", "bouton bouton--grand garage__acheter", () => Context.Send(new BuyVehicleCommand(vehicle.Id))).Named("vehicule-acheter"), () => Profile.Garage.CanBuy(vehicle).IsAccepted);

@@ -270,6 +270,8 @@ namespace AIIndustry.Gameplay
         /// <summary>Suit la partie : posé dans le local, ou dans les bras du joueur.</summary>
         private void Place()
         {
+            place.gameObject.SetActive(!Data.IsLoaded); // dans le coffre d'un véhicule, on ne le voit plus
+            if (Data.IsLoaded) return;
             Transform carrier = !isServer ? _carrier : Context.Space.Forklift != null ? Context.Space.Forklift.Load : null;
             bool carried = Data.IsCarried && carrier != null;
             if (carried != _isCarried)

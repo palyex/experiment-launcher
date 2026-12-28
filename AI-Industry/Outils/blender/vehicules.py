@@ -25,9 +25,11 @@ def galet(m, mat, c, t, q=0.45, n=40, k=24, creux=None):
 
 from camion import camion
 from citadine import citadine
+from montagne import chenillette, patin, toutterrain
 from quad import quad
 
-OBJETS = {"vehicule-voiture": (citadine, F()), "vehicule-quad": (quad, F()), "vehicule-camion": (camion, F())}
+OBJETS = {"vehicule-voiture": (citadine, F()), "vehicule-quad": (quad, F()), "vehicule-camion": (camion, F()),
+          "vehicule-montagne": (toutterrain, F()), "vehicule-chenillette": (chenillette, F()), "vehicule-patin": (patin, F())}
 C.COMPOSANTS.update(OBJETS)
 C.VUES.update({f: (0.85, 1.0, 0.42) for f, _ in OBJETS.values()})
 

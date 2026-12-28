@@ -201,7 +201,7 @@ namespace AIIndustry.Gameplay
             shop.Initialize(gateway, profile, screens);
             sky.AdoptShop(petShop.Inside);
             petShop.Initialize(player.transform, screens);
-            vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer);
+            vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer, screens);
             pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);
             town.Initialize(Game, sky);

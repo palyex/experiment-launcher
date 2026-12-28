@@ -31,6 +31,36 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator On_charge_un_carton_dans_le_coffre_et_on_le_reprend()
+        {
+            GetRich();
+            Game.Gateway.Send(new BuyVehicleCommand("voiture"));
+            Game.Gateway.Send(new OrderCommand("boitier-compact"));
+            for (int i = 0; i < 1800 && Profile.Hardware.Items.All(item => item.Place != ItemPlace.Parcel); i++) yield return null;
+            Game.Gateway.Send(new PickUpParcelsCommand());
+            Assert.AreEqual(HandsContent.Parcels, Profile.Hardware.Hands);
+            int carried = Profile.Hardware.CarriedCount;
+
+            yield return StandAndLookAt(Mine.transform.TransformPoint(-1.9f, 0.05f, 0f), Mine.Box.bounds.center);
+            Assert.AreEqual("Ranger", Game.Player.Interactor.Target.ActionText);
+            yield return Tap(Keys.eKey);
+            Assert.AreEqual(HandsContent.Empty, Profile.Hardware.Hands);
+            Assert.AreEqual(carried, Profile.Hardware.LoadedSpace);
+            Assert.IsFalse(Game.Player.Driver.IsDriving);
+
+            yield return Tap(Keys.rKey);
+            Assert.IsTrue(Has("coffre", "voile--visible"));
+            Assert.AreEqual($"{carried} places prises sur 8", Text("coffre-nombre"));
+            int box = Profile.Hardware.Items.First(item => item.Place == ItemPlace.LoadedBox).Id;
+            Click(Root.Q<Button>($"coffre-{box}"));
+            yield return Frames(2);
+            Assert.AreEqual(HandsContent.Parcels, Profile.Hardware.Hands);
+            Assert.AreEqual(carried - 1, Profile.Hardware.LoadedSpace);
+            Click(Root.Q<Button>("coffre-fermer"));
+            Assert.IsFalse(Has("coffre", "voile--visible"));
+        }
+
+        [UnityTest]
         public IEnumerator On_achete_une_voiture_sur_l_ordinateur_et_on_la_conduit()
         {
             GetRich();

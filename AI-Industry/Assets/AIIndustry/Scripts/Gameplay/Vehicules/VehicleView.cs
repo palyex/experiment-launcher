@@ -19,6 +19,10 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Transform body;
         [SerializeField] private Transform[] wheels = Array.Empty<Transform>();
         [SerializeField, Min(0.1f)] private float wheelRadius = 0.31f;
+        [Tooltip("Chenilles. Un véhicule à chenilles ne braque pas ses roues.")]
+        [SerializeField] private TrackView[] tracks = Array.Empty<TrackView>();
+        [Tooltip("Cartons que l'on voit dans une benne ou sur un porte-bagages, un par place du coffre.")]
+        [SerializeField] private GameObject[] cargo = Array.Empty<GameObject>();
         [SerializeField] private Light beam;
         [SerializeField] private Light underGlow;
         [SerializeField] private AudioSource engine;
@@ -30,6 +34,8 @@ namespace AIIndustry.Gameplay
         private readonly List<Material> _copies = new List<Material>();
         private Material _paint, _rims, _glow;
         private Action<VehicleView> _drive, _store;
+        private Action _openTrunk;
+        private IReadOnlyPlayerHardware _hardware;
         private Func<bool> _isNight;
         private float _spin, _steering, _speed, _pitch, _roll, _lean, _dive, _lastSpeed, _engineLevel;
         private float _targetYaw, _targetSteering;
@@ -44,17 +50,30 @@ namespace AIIndustry.Gameplay
         /// <summary>Vrai pour le véhicule du joueur de cet ordinateur.</summary>
         public bool IsMine => _drive != null;
 
-        public override string ActionText => "Conduire";
-        public override string SecondaryText => IsMine && !IsDriven ? "Rentrer au garage" : null;
+        /// <summary>Vrai si le joueur porte quelque chose qui se met dans un coffre.</summary>
+        private bool IsLoading => _hardware != null && (_hardware.Hands == HandsContent.Computer || _hardware.Hands == HandsContent.Part || _hardware.Hands == HandsContent.Parcels);
+
+        public override string DisplayName => IsLoading ? "dans le coffre" : base.DisplayName;
+        public override string ActionText => IsLoading ? "Ranger" : "Conduire";
+        public override string SecondaryText => IsMine && !IsDriven && !IsLoading ? "Rentrer au garage" : null;
+        public override string TertiaryText => IsMine && !IsDriven && !IsLoading ? "Ouvrir le coffre" : null;
         public override bool IsAvailable => IsMine && !IsDriven;
-        public override void Interact(IGameGateway gateway) => _drive(this);
         public override void InteractSecondary(IGameGateway gateway) => _store(this);
+        public override void InteractTertiary(IGameGateway gateway) => _openTrunk();
+
+        public override void Interact(IGameGateway gateway)
+        {
+            if (IsLoading) gateway.Send(new LoadVehicleCommand());
+            else _drive(this);
+        }
 
         public void Initialize(Func<bool> isNight) => _isNight = isNight;
 
         /// <summary>Remet ce véhicule au joueur de cet ordinateur.</summary>
-        public void Give(Action<VehicleView> drive, Action<VehicleView> store)
+        public void Give(Action<VehicleView> drive, Action<VehicleView> store, Action openTrunk, IReadOnlyPlayerHardware hardware)
         {
+            _openTrunk = openTrunk;
+            _hardware = hardware;
             _drive = drive;
             _store = store;
         }
@@ -76,6 +95,12 @@ namespace AIIndustry.Gameplay
             _glow.SetColor(EmissionColor, isLit ? color.linear * 5f : Color.black);
             underGlow.color = color;
             underGlow.enabled = isLit;
+        }
+
+        /// <summary>Montre ce qui est chargé, sur les véhicules dont le coffre est ouvert.</summary>
+        public void ShowCargo(int places)
+        {
+            for (int i = 0; i < cargo.Length; i++) cargo[i].SetActive(i < places);
         }
 
         private static void Tint(Material target, VehicleLibrary.Entry look)
@@ -138,7 +163,7 @@ namespace AIIndustry.Gameplay
             IReadOnlyVehicle data = profile.Garage.Out;
             if (data == null) return;
             float throttle = move.y, turn = move.x;
-            float top = data.TopSpeed / 3.6f, reverse = Mathf.Min(6f, top * 0.4f), grip = data.Grip;
+            float top = data.TopSpeed / 3.6f, reverse = Mathf.Min(6f, top * 0.4f), grip = data.Grip * (RegionCatalog.Of(profile.Progress.Premises).IsCold ? data.Definition.SnowGrip : 1f);
             if (handbrake) _speed = Mathf.MoveTowards(_speed, 0f, 13f * grip * seconds);
             else if (throttle * _speed < -0.05f) _speed = Mathf.MoveTowards(_speed, 0f, 11f * grip * seconds);
             else if (Mathf.Abs(throttle) > 0.01f)
@@ -188,7 +213,8 @@ namespace AIIndustry.Gameplay
             Settle(blend);
 
             _spin = Mathf.Repeat(_spin + _speed * Time.deltaTime / wheelRadius * Mathf.Rad2Deg, 360f);
-            foreach (Transform wheel in wheels) wheel.localRotation = Quaternion.Euler(0f, wheel.localPosition.z > 0f ? _steering : 0f, 0f) * Quaternion.Euler(_spin, 0f, 0f);
+            foreach (Transform wheel in wheels) wheel.localRotation = Quaternion.Euler(0f, wheel.localPosition.z > 0f && tracks.Length == 0 ? _steering : 0f, 0f) * Quaternion.Euler(_spin, 0f, 0f);
+            foreach (TrackView track in tracks) track.Turn(_speed * Time.deltaTime);
             Sound();
             if (beam != null) beam.enabled = IsDriven && _isNight != null && _isNight();
         }
@@ -197,15 +223,20 @@ namespace AIIndustry.Gameplay
         private void Settle(float blend)
         {
             float front = 0f, back = 0f, left = 0f, right = 0f, length = 1f, width = 1f;
+            int half = 0; // autant de roues devant que derrière, et à gauche qu'à droite
             foreach (Transform wheel in wheels)
             {
                 Vector3 place = wheel.localPosition;
+                if (Mathf.Abs(place.z) < 0.5f) continue; // le galet du milieu ne porte rien
+                half++;
                 float height = GroundAt(transform.TransformPoint(new Vector3(place.x, 0f, place.z)));
-                if (place.z > 0f) front += height / 2f; else back += height / 2f;
-                if (place.x < 0f) left += height / 2f; else right += height / 2f;
+                if (place.z > 0f) front += height; else back += height;
+                if (place.x < 0f) left += height; else right += height;
                 length = Mathf.Abs(place.z) * 2f;
                 width = Mathf.Abs(place.x) * 2f;
             }
+            half = Mathf.Max(1, half / 2);
+            (front, back, left, right) = (front / half, back / half, left / half, right / half);
             Vector3 position = transform.position;
             position.y = Mathf.Lerp(position.y, (front + back) / 2f, blend);
             transform.position = position;

@@ -77,6 +77,8 @@ namespace AIIndustry.Gameplay
                 case HardwareChange.DevicePlaced: _player.Play(SoundId.Ranger); break;
                 case HardwareChange.Stored: _player.Play(SoundId.Armoire); break;
                 case HardwareChange.Started: _player.Play(SoundId.Demarrage); break;
+                case HardwareChange.Loaded: _player.Play(SoundId.Ranger); break;
+                case HardwareChange.Unloaded: _player.Play(SoundId.Prendre); break;
                 case HardwareChange.Stopped: _player.Play(SoundId.Interrupteur); break;
             }
         }
@@ -106,9 +108,9 @@ namespace AIIndustry.Gameplay
         private void OnClientsChanged(ClientsChanged change)
         {
             if (change.Owner != _game.Gateway.LocalPlayer) return;
-            if (change.Change == ClientChange.Delivered) _player.Play(SoundId.Reussite);
-            else if (change.Change == ClientChange.Accepted) _player.Play(SoundId.Achat);
-            else if (change.Change == ClientChange.Late) _player.Play(SoundId.Refus);
+            if (change.Change == ClientChange.Delivered || change.Change == ClientChange.OrderDelivered) _player.Play(SoundId.Reussite);
+            else if (change.Change == ClientChange.Accepted || change.Change == ClientChange.OrderAccepted) _player.Play(SoundId.Achat);
+            else if (change.Change == ClientChange.Late || change.Change == ClientChange.OrderLate) _player.Play(SoundId.Refus);
         }
 
         private void OnStyleChanged(StyleChanged change)

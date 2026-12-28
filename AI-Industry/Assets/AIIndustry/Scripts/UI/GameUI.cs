@@ -12,7 +12,7 @@ namespace AIIndustry.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class GameUI : MonoBehaviour
     {
-        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet, Friends, Moving, Title, Wardrobe, PetShop }
+        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet, Friends, Moving, Title, Wardrobe, PetShop, Trunk }
 
         [SerializeField] private GameBootstrap bootstrap;
         [SerializeField] private InterfaceArt art;
@@ -24,6 +24,7 @@ namespace AIIndustry.UI
         private DebugPanelView _debug;
         private DesktopView _desktop;
         private StorageScreenView _storage;
+        private TrunkView _trunk;
         private ComputerSheetView _sheet;
         private WardrobeView _wardrobe;
         private PetShopView _petShop;
@@ -47,6 +48,7 @@ namespace AIIndustry.UI
             _notifications.Dispose();
             _desktop.Dispose();
             _storage.Dispose();
+            _trunk.Dispose();
             _sheet.Dispose();
             _wardrobe.Dispose();
             _petShop.Dispose();
@@ -68,6 +70,7 @@ namespace AIIndustry.UI
             _debug = new DebugPanelView(root, game, bootstrap.RestartFromZero);
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
             _storage = new StorageScreenView(root, game, profile, art, CloseMenu);
+            _trunk = new TrunkView(root, game.Gateway, profile, art, CloseMenu);
             _sheet = new ComputerSheetView(root, game, profile, CloseMenu);
             _wardrobe = new WardrobeView(root, game, profile, art, CloseMenu);
             _petShop = new PetShopView(root, game, profile, art, CloseMenu);
@@ -124,6 +127,7 @@ namespace AIIndustry.UI
                 case GameScreen.ComputerSheet: Open(Menu.ComputerSheet); break;
                 case GameScreen.Wardrobe: Open(Menu.Wardrobe); break;
                 case GameScreen.PetShop: Open(Menu.PetShop); break;
+                case GameScreen.Trunk: Open(Menu.Trunk); break;
                 case GameScreen.Storage: Open(Menu.Storage); break;
             }
         }
@@ -144,6 +148,7 @@ namespace AIIndustry.UI
             _desktop.SetOpen(menu == Menu.Desktop);
             _storage.SetOpen(menu == Menu.Storage);
             _sheet.SetOpen(menu == Menu.ComputerSheet);
+            _trunk.SetOpen(menu == Menu.Trunk);
             _wardrobe.SetOpen(menu == Menu.Wardrobe);
             _petShop.SetOpen(menu == Menu.PetShop);
             _friends.SetOpen(menu == Menu.Friends);

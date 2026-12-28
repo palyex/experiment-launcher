@@ -14,6 +14,7 @@ import bpy
 import bmesh  # disponible seulement une fois bpy chargé
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.geometry import tessellate_polygon
 
 RACINE = Path(__file__).resolve().parents[2] / "Assets/AIIndustry"
 SORTIE, PHOTOS, POLICE = RACINE / "Art/Composants", RACINE / "UI/Images/Produits", RACINE / "UI/Polices/Manrope_700Bold.ttf"
@@ -35,6 +36,8 @@ MATERIAUX = {
     "Feuille": ((46, 104, 58), 0.0, 0.42, 0), "FeuilleClaire": ((112, 156, 74), 0.0, 0.42, 0),
     "Menthe": ((130, 206, 178), 0.0, 0.42, 0), "Givre": ((206, 222, 236), 0.4, 0.24, 0), "LedCyan": ((64, 232, 232), 0.0, 0.4, 5), "LedVerte": ((112, 255, 150), 0.0, 0.4, 5), "LedViolette": ((168, 104, 255), 0.0, 0.4, 5), "LedRouge": ((255, 72, 60), 0.0, 0.4, 5), "LedBlanche": ((236, 242, 255), 0.0, 0.4, 5),
     "Translucide": ((214, 222, 230), 0.0, 0.18, 0),
+    # Montagne
+    "Meleze": ((122, 74, 42), 0.0, 0.5, 0), "Glace": ((150, 204, 232), 0.15, 0.1, 0), "Neige": ((240, 246, 252), 0.0, 0.6, 0), "Sapin": ((26, 88, 64), 0.0, 0.5, 0), "Polaire": ((24, 160, 150), 0.7, 0.25, 0),
     # Extérieur. Une vitre « VitreSoir » s'allume la nuit, comme « Lanterne » et « Phare » (voir NightGlow dans Unity).
     "EnduitCreme": ((232, 220, 196), 0.0, 0.92, 0), "EnduitSable": ((208, 178, 142), 0.0, 0.92, 0), "EnduitBlanc": ((236, 234, 228), 0.0, 0.92, 0), "EnduitBleu": ((150, 172, 186), 0.0, 0.92, 0), "EnduitRose": ((206, 160, 140), 0.0, 0.92, 0),
     "Brique": ((255, 255, 255), 0.0, 0.92, 0), "BriqueClaire": ((255, 255, 255), 0.0, 0.92, 0), "Tuile": ((255, 255, 255), 0.0, 0.88, 0), "Ardoise": ((255, 255, 255), 0.0, 0.7, 0), "Soubassement": ((255, 255, 255), 0.0, 0.9, 0), "BardageGris": ((150, 164, 176), 0.3, 0.5, 0), "BardageSombre": ((58, 66, 78), 0.3, 0.5, 0), "Graviers": ((255, 255, 255), 0.0, 0.95, 0),
@@ -273,6 +276,32 @@ class Modele:
         bords = [e for e in bm.edges if e.is_boundary]; neuf = bmesh.ops.extrude_edge_only(bm, edges=bords)["geom"]
         bmesh.ops.translate(bm, vec=(-0.004, 0, 0), verts=[x for x in neuf if isinstance(x, bmesh.types.BMVert)]); return self._objet(bm, mat, lisse=False)
 
+    def decoupe(self, mat, points, axe, a, b):
+        """Plaque découpée selon un contour. « x » : points (z, y), entre deux x. « z » : points (x, y), entre deux z."""
+        bm = bmesh.new(); pos = (lambda p, e: (e, p[0], p[1])) if axe == "x" else (lambda p, e: (p[0], e, p[1])); n = len(points)
+        s = [[bm.verts.new(pos(p, e)) for p in points] for e in (a, b)]
+        for t in tessellate_polygon([[(p[0], p[1], 0) for p in points]]): bm.faces.new([s[0][i] for i in t]); bm.faces.new([s[1][i] for i in t[::-1]])
+        for i in range(n): j = (i + 1) % n; bm.faces.new((s[0][i], s[1][i], s[1][j], s[0][j]))
+        self._objet(bm, mat, lisse=False)
+
+    def montagnes(self, mat, u0, u1, bas, base, haut, axe, a, b, graine, neige=None, n=9):
+        """Crête de montagnes, avec de la neige sur les sommets."""
+        import random; g = random.Random(graine); cols = [u0 + (u1 - u0) * i / (n - 1) for i in range(n)]
+        ligne = [(u, base + (haut - base) * (g.uniform(0.55, 1) if i % 2 else g.uniform(0.0, 0.35))) for i, u in enumerate(cols)]
+        self.decoupe(mat, [(u0, bas)] + ligne + [(u1, bas)], axe, a, b)
+        if not neige: return
+        d = (b - a) * (0.3 if axe == "x" else -0.3)   # posée devant : +X en façade, -Z sur une tranche
+        for i in range(1, n - 1, 2):
+            p, q, r = ligne[i - 1], ligne[i], ligne[i + 1]; k = 0.36; m1 = (q[0] + (p[0] - q[0]) * k, q[1] + (p[1] - q[1]) * k); m2 = (q[0] + (r[0] - q[0]) * k, q[1] + (r[1] - q[1]) * k); h = (q[1] - min(p[1], r[1])) * 0.14
+            self.decoupe(neige, [m1, q, m2, (m2[0] * 0.66 + m1[0] * 0.34, m2[1] - h * 0.2), (q[0], min(m1[1], m2[1]) - h), (m2[0] * 0.34 + m1[0] * 0.66, m1[1] + h * 0.5)], axe, a + d, b + d)
+
+    def aurore(self, u0, u1, y, ampleur, haut, axe, e, mats=("LedVerte", "LedCyan", "LedViolette"), n=46, rideaux=1.0):
+        """Voiles d'aurore boréale : de fins rideaux de lumière qui ondulent."""
+        for k, mat in enumerate(mats):
+            for i in range(n):
+                t = i / (n - 1); u = u0 + (u1 - u0) * t; c = y + ampleur * math.sin(t * 5.2 + k * 0.9) + k * haut * 0.52; h = haut * (0.42 + 0.58 * abs(math.sin(t * 9.1 + k * 1.7))) * (0.35 + 0.65 * math.sin(math.pi * t))
+                l = (u1 - u0) / n * 0.5 * rideaux; self.boite(mat, (e, c + h / 2, u) if axe == "x" else (u, c + h / 2, e), (0.0008, h, l) if axe == "x" else (l, h, 0.0008), 0)
+
     def _convertir(self, courbe, mat):
         ob = bpy.data.objects.new("c", courbe); bpy.context.collection.objects.link(ob); bpy.context.view_layer.update()
         me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob)
@@ -434,6 +463,43 @@ def boitier(m, lx, hy, corps="NoirMetal", cadre="Noir", board=0.305, facade="gri
             for a in (-1, 1):
                 zp = mz + a * (pz / 2 - 0.011); m.cyl("Alu", (xf + 0.024, hy / 2, zp), 0.0052, hy - 0.10, "y", 24, biseau=0.001)
                 for y in (0.066, hy - 0.066): m.cyl("Alu", (xf + 0.012, y, zp), 0.0045, 0.026, "x", 20); m.cyl("NoirMetal", (xf + 0.002, y, zp), 0.0085, 0.004, "x", 24, biseau=0.0008)
+        elif facade == "chalet":
+            # madriers de mélèze empilés, têtes croisées aux angles, volet au cœur ajouré, crête de laiton
+            m.boite("Tissu", (xf - 0.001, hy / 2, mz), (0.002, hy - 0.02, pz - 0.016), 0.0008); f = 13; h = (hy - 0.022) / f
+            for i in range(f):
+                y = 0.011 + h * (i + 0.5); m.cyl(fin, (xf + 0.001, y, mz), h * 0.53, pz - 0.006, "z", 28, biseau=0.002)
+                if i % 2:
+                    for a in (-1, 1): m.cyl(fin, (xf - 0.004, y, mz + a * (pz / 2 - 0.02)), h * 0.5, 0.044, "x", 28, biseau=0.0022); m.cyl("BoisClair", (xf + 0.0184, y, mz + a * (pz / 2 - 0.02)), h * 0.4, 0.0012, "x", 28); m.anneau(fin, (xf + 0.0188, y, mz + a * (pz / 2 - 0.02)), h * 0.18, h * 0.22, 0.0008, "x", 24)
+            cy = hy * 0.47; m.boite("Meleze" if fin != "Meleze" else "BoisClair", (xf + 0.0195, cy, mz), (0.007, 0.17, 0.094), 0.002, 3)
+            for i in range(1, 5): m.boite("Puce", (xf + 0.0231, cy, mz - 0.047 + i * 0.0188), (0.0004, 0.166, 0.0009), 0)
+            for a in (-1, 1): m.boite("Or", (xf + 0.0236, cy + a * 0.062, mz), (0.0016, 0.009, 0.088), 0.0006); [m.vis((xf + 0.0244, cy + a * 0.062, mz + b), 0.0026, "x", 1, "Or") for b in (-0.036, 0.0, 0.036)]
+            coeur = [(0.019 * math.sin(t) ** 3, (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) * 0.0012) for t in [i * math.pi / 24 for i in range(48)]]
+            m.decoupe(m.led, [(mz + u, cy + 0.004 + v) for u, v in coeur], "x", xf + 0.0228, xf + 0.0242)
+            m.montagnes("Or", mz - 0.042, mz + 0.042, cy - 0.052, cy - 0.046, cy - 0.018, "x", xf + 0.0228, xf + 0.0246, 5)
+            m.boite("Cuir", (lx + av * 0.6, hy + 0.003, mz), (0.05, 0.003, 0.026), 0.0012); m.cyl("Or", (lx + av * 0.6 + 0.016, hy + 0.005, mz), 0.0042, 0.002, "y", 24, biseau=0.0005)
+            for z in (z1 + 0.012, z0 - 0.012): m.cyl(fin, (lx * 0.5, hy - 0.002, z), 0.0085, lx * 0.94, "x", 24, biseau=0.0015)
+        elif facade == "glacier":
+            # lames de glace dressées, éclairées du dedans par une crevasse de lumière
+            import random; g = random.Random(4); m.boite("Bleu", (xf - 0.001, hy / 2, mz), (0.003, hy - 0.012, pz - 0.01), 0.001)
+            for r, (n1, e, bas, hautr) in enumerate(((8, 0.004, 0.72, 0.99), (7, 0.012, 0.4, 0.72), (6, 0.02, 0.16, 0.42))):
+                l = (pz - 0.012) / n1
+                for i in range(n1):
+                    # chaque lame a une arête : un pan clair et un pan d'ombre
+                    u = z1 + 0.006 + l * (i + 0.5); h = (hy - 0.016) * g.uniform(bas, hautr); q = u + g.uniform(-0.25, 0.25) * l; d = l * 0.46; x0, x1 = xf + e - 0.004, xf + e + g.uniform(0.003, 0.0055)
+                    m.decoupe("Glace", [(u - d, 0.008), (u - d, h * 0.86), (q, h), (q, 0.008)], "x", x0, x1); m.decoupe("Givre" if (i + r) % 3 else "Neige", [(q, 0.008), (q, h), (u + d, h * 0.8), (u + d, 0.008)], "x", x0, x1 - 0.0016)
+                for i in range(n1 - 1): m.boite(m.led, (xf + e - 0.0015, hy * bas * 0.55, z1 + 0.006 + l * (i + 1)), (0.0012, hy * bas * 0.95, 0.0022), 0)
+            m.boite("Glace", (xf + 0.012, 0.016, mz), (0.034, 0.02, pz - 0.004), 0.004, 3); m.texte("Puce", "KOLM", (xf + 0.0292, 0.016, mz), 0.0125, "x", 0.0003)
+            for a in (-1, 1): m.boite("Glace", (lx * 0.52, hy + 0.0016, mz + a * (pz / 2 - 0.009)), (lx * 0.94, 0.007, 0.012), 0.0025, 1)
+        elif facade == "aurore":
+            # la nuit derrière une vitre : trois crêtes enneigées, une aurore boréale et des étoiles
+            import random; g = random.Random(8); m.boite("Nuit", (xf - 0.001, hy / 2, mz), (0.004, hy - 0.012, pz - 0.01), 0.001); u0, u1 = z1 + 0.008, z0 - 0.008
+            m.aurore(u0 + 0.004, u1 - 0.004, hy * 0.54, 0.024, 0.085, "x", xf + 0.0016)
+            for i in range(54): r = g.choice((0.0008, 0.0011, 0.0016)); m.boite("LedBlanche", (xf + 0.0014, g.uniform(hy * 0.5, hy - 0.022), g.uniform(u0 + 0.004, u1 - 0.004)), (0.0008, r, r), 0)
+            m.montagnes("Bleu", u0, u1, 0.01, hy * 0.34, hy * 0.6, "x", xf + 0.0024, xf + 0.0046, 3, "Neige", 9); m.montagnes("Nuit", u0, u1, 0.01, hy * 0.2, hy * 0.42, "x", xf + 0.005, xf + 0.008, 6, "Neige", 7); m.montagnes("Laque", u0, u1, 0.01, hy * 0.08, hy * 0.22, "x", xf + 0.010, xf + 0.013, 9, None, 11)
+            for i in range(9): u = u0 + (u1 - u0) * (i + 0.5) / 9 + g.uniform(-0.006, 0.006); h = g.uniform(0.036, 0.06); y = hy * 0.07; [m.decoupe("Sapin", [(u - h * 0.3 * (1 - k * 0.24), y + h * 0.26 * k), (u, y + h * (0.46 + 0.27 * k)), (u + h * 0.3 * (1 - k * 0.24), y + h * 0.26 * k)], "x", xf + 0.0138, xf + 0.0152) for k in range(3)]
+            for a in (-1, 1): m.boite(fin, (xf + 0.009, hy / 2 + a * (hy / 2 - 0.006), mz), (0.026, 0.012, pz), 0.002, 3); m.boite(fin, (xf + 0.009, hy / 2, mz + a * (pz / 2 - 0.004)), (0.026, hy - 0.022, 0.008), 0.002, 3)
+            m.texte("Laque", "KOLM", (xf + 0.0222, 0.0065, mz), 0.0085, "x", 0.0002)
+            for a in (-1, 1): m.boite(fin, (lx * 0.52, hy + 0.0014, mz + a * (pz / 2 - 0.006)), (lx * 0.95, 0.004, 0.006), 0.0012); m.boite("LedVerte" if a > 0 else "LedViolette", (lx * 0.52, hy + 0.0034, mz + a * (pz / 2 - 0.006)), (lx * 0.92, 0.0006, 0.0016), 0)
         elif facade == "couronne":
             # laque noire, couronne de rayons dorés autour d'un anneau lumineux
             m.boite("Laque", (xf - 0.001, hy / 2, mz), (0.004, hy - 0.01, pz - 0.008), 0.0016); cy = hy * 0.56; ri = pz * 0.25
@@ -757,6 +823,15 @@ def carte_graphique(m, nom, L, ep, P, n, acc="Bleu", coque="Noir", rang=1, pcb="
     if style == "ecran":
         # petit écran sur la tranche visible
         zt0 = z0 - P; m.boite("Laque", (L * 0.52, bas * 0.5, zt0 - 0.0036), (0.074, ep * 0.52, 0.0025), 0.0012); m.texte(m.led, "62°  %s" % nom.split()[0], (L * 0.52, bas * 0.44, zt0 - 0.005), ep * 0.24); [m.boite(m.led, (L * 0.52 - 0.028 + i * 0.004, bas * 0.68, zt0 - 0.005), (0.0026, ep * (0.03 + 0.09 * abs(math.sin(i * 1.1))), 0.0002), 0) for i in range(15)]
+    if style in ("glacier", "aurore"):
+        # crête enneigée le long de la tranche visible, sous une aurore
+        zt0 = z0 - P; m.boite("Nuit" if style == "aurore" else coque, (L * 0.62, bas * 0.5, zt0 - 0.0034), (L * 0.68, ep * 0.86, 0.003), 0.0012); u0, u1 = L * 0.3, L * 0.94; y0 = bas * 0.9
+        m.aurore(u0, u1, bas * 0.56, ep * 0.07, ep * 0.2, "z", zt0 - 0.0053, ("LedCyan", "Led") if style == "glacier" else ("LedVerte", "LedCyan", "LedViolette"), 64)
+        m.montagnes("Glace" if style == "glacier" else "Bleu", u0, u1, y0, bas * 0.78, bas * 0.34, "z", zt0 - 0.0072, zt0 - 0.0058, 12, "Neige", 21); m.montagnes("Givre" if style == "glacier" else "Laque", u0, u1, y0, bas * 0.86, bas * 0.64, "z", zt0 - 0.0092, zt0 - 0.0078, 21, None, 27)
+        for i in range(1, max(n, 1)):
+            # éclats taillés entre les ventilateurs
+            x = 0.006 + (L - 0.012) * i / n
+            for k, (dx, h) in enumerate(((-0.012, 0.6), (0.0, 1.0), (0.012, 0.72))): m.boite("Glace" if style == "glacier" else "Nuit", (x + dx, bas - 0.0012, zc + (k - 1) * P * 0.08), (0.0095, 0.006, P * h), 0.0022, 1, rot=Matrix.Rotation(0.16 * (k - 1), 3, "Y")); m.boite(m.led, (x + dx * 0.5, bas - 0.0038, zc), (0.0014, 0.0012, P * 0.7), 0.0003, 1)
     m.boite(coque, (0.004, yf, zc), (0.008, 0.013, P), 0.002); m.boite(coque, (L - 0.004, yf, zc), (0.008, 0.013, P), 0.002)
     if soufflante:
         # carte de calcul : coque pleine, une seule turbine au bout, rainures
@@ -777,7 +852,7 @@ def carte_graphique(m, nom, L, ep, P, n, acc="Bleu", coque="Noir", rang=1, pcb="
             for i in range(5): m.boite(acc if i == 0 else "Puce", (L * 0.5 + s * (L * 0.36 + i * 0.005), bas * 0.52, z0 - P - 0.003), (0.002, ep * 0.34, 0.001), 0, rot=Matrix.Rotation(0.35, 3, "Y"))
     # tranche visible à travers la vitre (-Z)
     zt = z0 - P
-    m.boite(coque, (L / 2, bas * 0.52, zt - 0.0008), (L * 0.97, ep * 0.5, 0.004), 0.0014); m.texte("Etiquette" if coque != "Blanc" else "Puce", marque, (L * 0.24, bas * 0.52, zt - 0.003), ep * 0.3); m.texte(acc, nom, (L * 0.24 + ep * (0.75 + 0.105 * len(nom)), bas * 0.52, zt - 0.003), ep * 0.3)
+    if style not in ("glacier", "aurore"): m.boite(coque, (L / 2, bas * 0.52, zt - 0.0008), (L * 0.97, ep * 0.5, 0.004), 0.0014); m.texte("Etiquette" if coque != "Blanc" else "Puce", marque, (L * 0.24, bas * 0.52, zt - 0.003), ep * 0.3); m.texte(acc, nom, (L * 0.24 + ep * (0.75 + 0.105 * len(nom)), bas * 0.52, zt - 0.003), ep * 0.3)
     m.boite(m.led if rang else acc, (L * 0.5, bas * 0.83, zt - 0.0024), (L * 0.88, 0.0018, 0.0016), 0.0004)
     m.boite("Puce", (L * 0.82, -0.006, zt - 0.001), (0.0195 + 0.012 * (rang == 2), 0.0115, 0.009), 0.0008)
     # équerre
@@ -1008,6 +1083,18 @@ COMPOSANTS = {
     "graphique-pro-24": (carte_graphique, F(nom="PRO 24", L=0.25, ep=0.036, P=0.11, n=1, coque="Nuit", acc="Alu", led="LedCyan", soufflante=True)), "graphique-pro-128": (carte_graphique, F(nom="PRO 128", L=0.29, ep=0.04, P=0.114, n=1, coque="NoirMetal", acc="Cuivre", led="LedAmbre", style="passive")),
     "graphique-pro-192": (carte_graphique, F(nom="PRO 192", L=0.31, ep=0.044, P=0.118, n=1, coque="Laque", acc="Or", led="LedBlanche", style="passive")),
     "cables-noirs": (cables, F(couleur="Noir")), "cables-violets": (cables, F(couleur="Violet")), "cables-menthe": (cables, F(couleur="Menthe")), "cables-roses": (cables, F(couleur="Rose")),
+    # Montagne (0.14)
+    "boitier-chalet": (boitier, F(lx=0.42, hy=0.46, corps="NoirMetal", cadre="Meleze", facade="chalet", fin="Bois", pale="Gris", led="LedAmbre")),
+    "boitier-glacier": (boitier, F(lx=0.45, hy=0.48, corps="Blanc", cadre="Blanc", facade="glacier", fin="Alu", pale="Blanc", led="LedCyan")),
+    "boitier-aurore": (boitier, F(lx=0.45, hy=0.48, corps="Nuit", cadre="Nuit", facade="aurore", fin="Or", pale="Gris", led="LedVerte")),
+    "carte-mere-b5-boreale": (carte_mere, F(grand=True, pcb="CircuitNoir", acc="Glace", gamme=3, nom="B5 BORÉALE", led="LedCyan")), "carte-mere-c6-sommet": (carte_mere, F(grand=True, pcb="CircuitNoir", acc="Polaire", gamme=3, nom="C6 SOMMET", led="LedVerte")),
+    "processeur-28": (processeur, F(nom="28X", support="B5", ligne="Polaire")), "processeur-pro-128": (processeur, F(nom="PRO 128", support="C6", ligne="Polaire", large=True)),
+    "watercooling-glacier": (watercooling, F(corps="Blanc", tuyaux="CableBlanc", pale="Blanc", led="LedCyan", acc="Glace", ecran="-8°")), "watercooling-sommet": (watercooling, F(corps="Nuit", tuyaux="Polaire", led="LedVerte", acc="Or", ecran="-21°")),
+    "memoire-ddr5-128-givre": (memoire, F(n=2, h=0.048, coque="Glace", acc="Alu", eclaire=True, pas=0.019, pcb="CircuitNoir", led="LedCyan")), "memoire-ddr5-512": (memoire, F(n=2, h=0.05, coque="Polaire", acc="Or", eclaire=True, pas=0.019, pcb="CircuitNoir", led="LedVerte")),
+    "stockage-6000": (stockage, F(go=6000, radiateur="Glace", acc="Alu")), "stockage-32000": (stockage, F(go=32000, radiateur="Polaire", acc="Or")),
+    "alimentation-2800": (alimentation, F(watts=2800, coque="Nuit", acc="Polaire", prises=6, fond="Nuit", encre="Etiquette")),
+    "graphique-56": (carte_graphique, F(nom="56 GLACIER", L=0.335, ep=0.064, P=0.134, n=3, coque="Blanc", acc="Glace", rang=2, led="LedCyan", style="glacier")), "graphique-pro-256": (carte_graphique, F(nom="PRO 256", L=0.325, ep=0.062, P=0.13, n=2, coque="Nuit", acc="Or", rang=2, led="LedVerte", style="aurore")),
+    "cables-sapin": (cables, F(couleur="Sapin")), "cables-aurore": (cables, F(couleur="Polaire")),
     "fiche-secteur": (bout_secteur, F()), "fiche-appareil": (bout_appareil, F()), "fiche-reseau": (bout_reseau, F()),
     "ventilateur": (ventilateur_pied, F()), "climatiseur": (climatiseur, F()), "tableau": (tableau, F()),
 }
@@ -1047,7 +1134,8 @@ def exporter(nom):
 # ---------- Photos ----------
 
 VUES = {boitier: (0.62, -1.0, 0.34), carte_mere: (0.3, -1.0, 0.3), processeur: (0.34, -1.0, 0.42), refroidisseur: (0.75, -1.0, 0.5), watercooling: (-0.35, -1.0, -0.22), memoire: (0.9, -0.55, 0.32),
-        stockage: (0.35, -1.0, 0.45), alimentation: (0.55, -1.0, 0.55), carte_graphique: (0.4, -0.75, -0.62), cables: (0.2, -1.0, 0.5), cordon: (0.25, -1.0, 0.62), reseau: (0.25, -1.0, 0.62), ventilateur_pied: (0.45, -1.0, 0.16), climatiseur: (0.4, -1.0, -0.12)}
+        stockage: (0.35, -1.0, 0.45), alimentation: (0.55, -1.0, 0.55), carte_graphique: (0.4, -0.75, -0.62), cables: (0.2, -1.0, 0.5), cordon: (0.25, -1.0, 0.62), reseau: (0.25, -1.0, 0.62), ventilateur_pied: (0.45, -1.0, 0.16), climatiseur: (0.4, -1.0, -0.12),
+        **{n: (1.0, -0.9, 0.26) for n in ("boitier-chalet", "boitier-glacier", "boitier-aurore")}}   # de face : leur façade fait tout
 
 
 def zone(nom, position, cible, taille, energie, couleur=(1, 1, 1)):
@@ -1071,7 +1159,7 @@ def photo(nom):
     if nom == "ventilateur": pts = [Vector((p.x, p.y, max(p.z, (mx.z - 0.56 - centre.z) * k))) for p in pts]   # cadré sur la tête, le pied sort de l'image
     s = rendu(600, 468, 40); s.render.film_transparent = True
     w = bpy.data.worlds.new("m"); s.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.62, 0.74, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.55
-    d = Vector(VUES[f]).normalized(); cam = bpy.data.cameras.new("c"); cam.lens = 85; co = bpy.data.objects.new("c", cam); bpy.context.collection.objects.link(co); s.camera = co
+    d = Vector(VUES.get(nom, VUES[f])).normalized(); cam = bpy.data.cameras.new("c"); cam.lens = 85; co = bpy.data.objects.new("c", cam); bpy.context.collection.objects.link(co); s.camera = co
     co.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); r = co.rotation_euler.to_matrix(); droite, haut = r.col[0], r.col[1]
     # cadrage serré : on recule jusqu'à ce que chaque coin tienne dans l'image
     tx = 18 / 85 * 0.93; ty = tx * 468 / 600; u = [p.dot(droite) for p in pts]; v = [p.dot(haut) for p in pts]; dec = droite * ((min(u) + max(u)) / 2) + haut * ((min(v) + max(v)) / 2)
