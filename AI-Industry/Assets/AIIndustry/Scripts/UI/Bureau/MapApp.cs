@@ -143,7 +143,7 @@ namespace AIIndustry.UI
             VisualElement badge = marker.Box("repere__pastille");
             badge.pickingMode = PickingMode.Ignore;
             badge.Icon(icon, "repere__ico");
-            marker.Text(name, "repere__nom");
+            marker.Text(name.Split(',')[0], "repere__nom"); // le nom complet est dans la liste
             return marker;
         }
 
