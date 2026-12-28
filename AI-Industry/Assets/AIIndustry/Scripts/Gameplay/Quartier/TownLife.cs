@@ -196,6 +196,9 @@ namespace AIIndustry.Gameplay
                 bool open = false;
                 foreach (TrafficCar car in cars) open |= (Flat(car.transform.position) - at).sqrMagnitude < 13f * 13f && Mathf.Abs(car.transform.position.z - gate.transform.position.z) < 2f;
                 foreach (ServiceVan van in _vans) open |= van != null && van.IsVisible && (Flat(van.transform.position) - at).sqrMagnitude < 13f * 13f;
+                // Un joueur roule plus vite que les habitants : on lui ouvre de plus loin.
+                foreach (VehicleView vehicle in _game.Vehicles.All) open |= vehicle.gameObject.activeSelf && vehicle.IsDriven && (Flat(vehicle.transform.position) - at).sqrMagnitude < 28f * 28f;
+                open |= !_game.IsAtTitle && (Flat(PlayerPosition) - at).sqrMagnitude < 6f * 6f;
                 gate.Move(open, seconds);
             }
         }
@@ -206,6 +209,8 @@ namespace AIIndustry.Gameplay
             TrafficRoute route = TownPlan.Routes[UnityEngine.Random.Range(0, TownPlan.Routes.Length)];
             foreach (TrafficCar other in cars)
                 if (other != car && (Flat(other.transform.position) - route.At(0f)).sqrMagnitude < 14f * 14f) return;
+            foreach (Obstacle item in _obstacles)
+                if (item.IsPlayer && (item.At - route.At(0f)).sqrMagnitude < 9f * 9f) return; // un joueur est dans le tunnel
             car.Begin(route, 0f);
         }
     }

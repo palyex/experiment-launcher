@@ -1,0 +1,32 @@
+using AIIndustry.Core;
+using UnityEngine;
+
+namespace AIIndustry.Gameplay
+{
+    /// <summary>
+    /// Entrée d'un tunnel qui mène à une autre région, à pied comme au volant. L'ouverture est vers -Z, l'origine au milieu de la chaussée.
+    /// GameBootstrap regarde si le joueur y entre.
+    /// </summary>
+    public sealed class TunnelView : MonoBehaviour
+    {
+        /// <summary>Demi-largeur du passage, trottoirs compris, et profondeur jusqu'au fond.</summary>
+        public const float HalfWidth = 4.8f, Depth = 5f;
+        private const float Entrance = -0.4f, ArrivalAt = -7.5f, Lane = 1.5f, Walk = 3.9f;
+
+        [SerializeField] private Region leadsTo;
+
+        public Region LeadsTo => leadsTo;
+
+        /// <summary>Direction de celui qui en sort, en degrés.</summary>
+        public float ExitYaw => transform.eulerAngles.y + 180f;
+
+        public bool Contains(Vector3 point)
+        {
+            Vector3 local = transform.InverseTransformPoint(point);
+            return Mathf.Abs(local.x) < HalfWidth + 0.5f && local.z > Entrance && local.z < Depth + 1f && local.y > -1f && local.y < 6f;
+        }
+
+        /// <summary>Là où l'on ressort : sur la voie de droite en véhicule, sur le trottoir à pied. Toujours hors du tunnel, sinon on y rentrerait aussitôt.</summary>
+        public Vector3 Exit(bool drives) => transform.TransformPoint(new Vector3(drives ? -Lane : -Walk, drives ? 0f : 0.25f, ArrivalAt));
+    }
+}

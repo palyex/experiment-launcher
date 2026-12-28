@@ -5,7 +5,7 @@ using UnityEngine;
 namespace AIIndustry.Gameplay
 {
     /// <summary>
-    /// Une carte du jeu et ce qu'on y trouve. Toutes sont dans la scène, au même endroit : GameBootstrap ne montre que celle où habite le joueur.
+    /// Une carte du jeu et ce qu'on y trouve. Toutes sont dans la scène, au même endroit : GameBootstrap ne montre que celle où se trouve le joueur.
     /// </summary>
     public sealed class RegionView : MonoBehaviour
     {
@@ -27,6 +27,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private GameObject[] freeHouses = Array.Empty<GameObject>();
         [SerializeField] private ClothesShop shop;
         [SerializeField] private PetShop petShop;
+        [Tooltip("Tunnels vers l'autre région. On ressort toujours par le premier.")]
+        [SerializeField] private TunnelView[] tunnels = Array.Empty<TunnelView>();
         [Tooltip("Ce que montre l'application Carte, en x et z.")]
         [SerializeField] private Rect map;
         [SerializeField] private Place[] places = Array.Empty<Place>();
@@ -35,6 +37,7 @@ namespace AIIndustry.Gameplay
         public GameObject[] FreeHouses => freeHouses;
         public ClothesShop Shop => shop;
         public PetShop PetShop => petShop;
+        public TunnelView[] Tunnels => tunnels;
         public Rect Map => map;
         public Place[] Places => places;
 

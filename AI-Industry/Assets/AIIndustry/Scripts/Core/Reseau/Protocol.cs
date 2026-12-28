@@ -47,8 +47,9 @@ namespace AIIndustry.Core
     /// <summary>Où se tient un joueur et où il regarde. Purement visuel : aucune règle n'en dépend.</summary>
     public readonly struct PlayerPose
     {
-        public PlayerPose(float x, float y, float z, float yaw, float pitch, VehiclePose? vehicle = null)
+        public PlayerPose(float x, float y, float z, float yaw, float pitch, Region region = Region.Town, VehiclePose? vehicle = null)
         {
+            Region = region;
             Vehicle = vehicle;
             X = x;
             Y = y;
@@ -63,12 +64,16 @@ namespace AIIndustry.Core
         public float Yaw { get; }
         public float Pitch { get; }
 
+        /// <summary>Carte où il se promène, qui n'est pas toujours celle où il habite.</summary>
+        public Region Region { get; }
+
         /// <summary>Null si aucun véhicule n'est sorti.</summary>
         public VehiclePose? Vehicle { get; }
 
         internal void Write(BinaryWriter writer)
         {
             foreach (float value in new[] { X, Y, Z, Yaw, Pitch }) writer.Write(value);
+            writer.Write((byte)Region);
             writer.Write(Vehicle.HasValue);
             if (!(Vehicle is VehiclePose vehicle)) return;
             foreach (float value in new[] { vehicle.X, vehicle.Y, vehicle.Z, vehicle.Yaw, vehicle.Steering }) writer.Write(value);
@@ -82,7 +87,12 @@ namespace AIIndustry.Core
                 float value = reader.ReadSingle();
                 return Math.Abs(value) < 10000f ? value : throw new InvalidDataException("Position invalide."); // écarte aussi NaN
             }
-            return new PlayerPose(Number(), Number(), Number(), Number(), Number(), reader.ReadBoolean() ? new VehiclePose(Number(), Number(), Number(), Number(), Number(), reader.ReadBoolean()) : (VehiclePose?)null);
+            Region Place()
+            {
+                byte value = reader.ReadByte();
+                return value < RegionCatalog.All.Count ? (Region)value : throw new InvalidDataException("Région inconnue.");
+            }
+            return new PlayerPose(Number(), Number(), Number(), Number(), Number(), Place(), reader.ReadBoolean() ? new VehiclePose(Number(), Number(), Number(), Number(), Number(), reader.ReadBoolean()) : (VehiclePose?)null);
         }
     }
 

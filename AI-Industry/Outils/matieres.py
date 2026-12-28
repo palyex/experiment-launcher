@@ -2,6 +2,7 @@
 
     pip install pillow numpy
     python matieres.py [nom...]     -> Assets/AIIndustry/Art/Textures/Ext_*.jpg
+    python matieres.py neige        -> Ext_Neige et Ext_NeigeTassee, calculées ici : les photos de neige étaient couvertes de traces de pas
     python matieres.py feuillages   -> Plante_*.png, dessinés ici : rameaux, herbe et fleurs découpés
 """
 import io, math, random, sys, urllib.request
@@ -19,7 +20,7 @@ MATIERES = {
     "Tuile": ("clay_roof_tiles_03", (158, 88, 62), 0.85, 1.0), "Ardoise": ("grey_roof_tiles_02", (92, 98, 106), 0.8, 1.0), "Enduit": ("white_plaster_02", (232, 230, 226), 0.35, 0.75),
     "Bardage": ("corrugated_iron_02", (214, 218, 222), 0.4, 0.8), "Ecorce": ("bark_brown_02", (112, 98, 80), 0.55, 1.0), "Planches": ("weathered_planks", (150, 122, 92), 0.8, 1.1), "Graviers": ("tarred_gravel", (96, 96, 98), 0.6, 1.1),
     "Rocher": ("cliff_side", (132, 126, 118), 0.55, 1.15),
-    "Neige": ("snow_02", (228, 233, 243), 0.3, 0.5), "NeigeTassee": ("snow_01", (222, 227, 238), 0.3, 1.0), "RouteNeige": ("asphalt_snow", (150, 155, 166), 0.4, 1.1),
+    "RouteNeige": ("asphalt_snow", (150, 155, 166), 0.4, 1.1),
 }
 
 
@@ -32,6 +33,22 @@ def accorder(image, moyenne, saturation, contraste):
     a = np.asarray(image, np.float32); gris = a.mean(axis=2, keepdims=True); a = gris + (a - gris) * saturation
     m = a.mean(axis=(0, 1)); a = (a - m) * contraste + (m if moyenne is None else np.array(moyenne, np.float32))
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+# ---------- Neige fraîche, sans une trace de pas ----------
+
+def neige(nom, graine, bosses, grain, teinte, n=1024):
+    """Relief de neige qui se répète sans couture : congères douces, ondulations du vent, cristaux. Sa lumière et ses normales en découlent."""
+    g = np.random.default_rng(graine); fy, fx = np.fft.fftfreq(n)[:, None] * n, np.fft.fftfreq(n)[None] * n
+    def bruit(centre, largeur, etire=1.0):
+        f = np.hypot(fx * etire, fy); f[0, 0] = 1e-6; b = np.fft.ifft2(np.fft.fft2(g.standard_normal((n, n))) * np.exp(-(np.log(f / centre) / largeur) ** 2)).real; return b / b.std()
+    doux = bruit(3, .5) + .45 * bruit(8, .5); vent = bruit(26, .42, .38); croute = bruit(90, .5); fin = bruit(300, .45)
+    h = bosses * (3.2 * doux + .2 * vent * (.6 + .4 * np.tanh(doux))) + grain * (.13 * croute + .055 * fin)
+    dx, dy = np.roll(h, -1, 1) - np.roll(h, 1, 1), np.roll(h, -1, 0) - np.roll(h, 1, 0); v = np.dstack([-dx, dy, np.full_like(h, 1.0)]); v /= np.linalg.norm(v, axis=2, keepdims=True)
+    Image.fromarray(np.uint8(np.clip(v * 127.5 + 127.5, 0, 255))).save(SORTIE / f"Ext_{nom}_Normales.jpg", quality=94)
+    creux = np.clip(-doux * .32 - vent * .16, -1, 1)[..., None]; c = np.array(teinte, float) + creux * np.array([-9, -6, -2.5]) + (croute * 1.1 + fin * 1.7 * grain)[..., None]
+    c[g.random((n, n)) > .9985] += 22   # cristaux qui accrochent la lumière
+    Image.fromarray(np.uint8(np.clip(c, 0, 255))).save(SORTIE / f"Ext_{nom}.jpg", quality=92); print(nom)
 
 
 # ---------- Feuillages dessinés ----------
@@ -114,6 +131,7 @@ def feuillages():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["neige"]: neige("Neige", 3, .34, .85, (232, 237, 246)); neige("NeigeTassee", 8, .26, 1.0, (226, 231, 241)); sys.exit()
     if sys.argv[1:] == ["feuillages"]: feuillages(); sys.exit()
     for nom in sys.argv[1:] or MATIERES:
         matiere, *reglages = MATIERES[nom]

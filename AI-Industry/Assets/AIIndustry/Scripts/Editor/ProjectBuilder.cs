@@ -89,7 +89,8 @@ namespace AIIndustry.Editor
             GameObject townRoot = outside.BuildNeighbourhood();
             TownLife town = new TownBuilder(art, products).Build(avatar, outside.Gates);
             RegionView townView = BuildRegion(Core.Region.Town, outside.FreeHouses, avatars.BuildShop(avatar, AvatarBuilder.ShopFront), animals.BuildShop(petLibrary, PetBuilder.ShopFront), townRoot, town.gameObject);
-            townView.Define(Rect.MinMaxRect(-100f, -70f, 100f, 80f), new RegionView.Place { name = "Fil Rouge, vêtements", position = AvatarBuilder.ShopFront, icon = "shirt" }, new RegionView.Place { name = "Patte Douce, animalerie", position = PetBuilder.ShopFront, icon = "paw-print" });
+            townView.Define(Rect.MinMaxRect(-100f, -70f, 100f, 80f), new RegionView.Place { name = "Fil Rouge, vêtements", position = AvatarBuilder.ShopFront, icon = "shirt" }, new RegionView.Place { name = "Patte Douce, animalerie", position = PetBuilder.ShopFront, icon = "paw-print" },
+                new RegionView.Place { name = "Tunnel, vers la montagne", position = new Vector3(96f, 0f, -13.4f), icon = "signpost" });
             var mountain = new MountainBuilder(art, products, outside);
             GameObject mountainRoot = mountain.Build();
             RegionView mountainView = BuildRegion(Core.Region.Mountain, mountain.FreeHouses, avatars.BuildShop(avatar, MountainBuilder.ClothesFront), animals.BuildShop(petLibrary, MountainBuilder.PetFront), mountainRoot);
@@ -117,6 +118,7 @@ namespace AIIndustry.Editor
         /// <summary>Réunit ce qui n'existe que dans une région.</summary>
         private static RegionView BuildRegion(Core.Region region, IEnumerable<GameObject> freeHouses, ClothesShop shop, PetShop petShop, params GameObject[] roots) =>
             new GameObject("Region_" + region).AddComponent<RegionView>().Set("region", region).Set("freeHouses", freeHouses.Cast<Object>().ToArray()).Set("shop", shop).Set("petShop", petShop)
+                .Set("tunnels", roots.SelectMany(root => root.GetComponentsInChildren<TunnelView>(true)).Cast<Object>().ToArray())
                 .Set("roots", roots.Append(shop.gameObject).Append(petShop.gameObject).Cast<Object>().ToArray());
 
         [MenuItem("AI Industry/Créer le jeu pour Windows (version d'essai)", priority = 40)]
@@ -347,7 +349,7 @@ namespace AIIndustry.Editor
             images.Set("clothing", Load("/Vetements/"));
             images.Set("premises", new[] { "Chambre", "Garage", "Entrepot", "CentreDeDonnees", "PetitChalet", "GrandChalet", "Refuge", "Observatoire" }.Select(name => Load($"/Locaux/{name}.").Single()).ToArray());
             images.Set("maps", new[] { "Ville", "Montagne" }.Select(name => Load($"/Cartes/{name}.").Single()).ToArray());
-            images.Set("mountain", Load("/Regions/Montagne.").Single());
+            images.Set("landscapes", new[] { "Ville", "Montagne" }.Select(name => Load($"/Regions/{name}.").Single()).ToArray());
             foreach (Core.ProductDefinition product in Core.ProductCatalog.All)
                 if (images.Product(product.Id) == null) throw new FileNotFoundException($"Aucune photo pour « {product.Id} ».");
             return images;

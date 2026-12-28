@@ -56,7 +56,7 @@ namespace AIIndustry.Editor
             _paving = outside.Textured("Trottoir", new Color32(214, 222, 236, 255), 0.25f, 0.4f, "Paves_Givres");
             _land = new MountainTerrain(new[]
             {
-                Street((-26f, 124f), (-26f, 243f)), Street((-26f, 150f), (-104f, 150f)), Street((-26f, 196f), (104f, 196f)), Street((-104f, 244f), (104f, 244f))
+                Street((-26f, 124f), (-26f, 243f)), Street((-26f, 150f), (MountainTerrain.Tunnel.x - 5.4f, MountainTerrain.Tunnel.y)), Street((-26f, 196f), (104f, 196f)), Street((-104f, 244f), (104f, 244f))
             });
         }
 
@@ -93,7 +93,8 @@ namespace AIIndustry.Editor
             var places = new List<RegionView.Place>
             {
                 new RegionView.Place { name = "Fil Rouge, vêtements", position = ClothesFront, icon = "shirt" }, new RegionView.Place { name = "Patte Douce, animalerie", position = PetFront, icon = "paw-print" },
-                new RegionView.Place { name = "Belvédère", position = new Vector3(-61f, 0f, RoadCenter), icon = "mountain-snow" }, new RegionView.Place { name = "Église de Valcime", position = new Vector3(47f, Valley, 165f), icon = "map-pin" }
+                new RegionView.Place { name = "Belvédère", position = new Vector3(-61f, 0f, RoadCenter), icon = "mountain-snow" }, new RegionView.Place { name = "Église de Valcime", position = new Vector3(47f, Valley, 165f), icon = "map-pin" },
+                new RegionView.Place { name = "Tunnel, vers la ville", position = new Vector3(MountainTerrain.Tunnel.x, Valley, MountainTerrain.Tunnel.y), icon = "signpost" }
             };
             Rect near = MountainTerrain.Near;
             region.Define(Rect.MinMaxRect(near.xMin, near.yMin + 10f, near.xMax, near.yMax - 10f), places.ToArray());
@@ -380,6 +381,15 @@ namespace AIIndustry.Editor
 
             foreach ((float x, float z) in new[] { (-21f, 134f), (-31f, 145f), (-51f, 155f), (-70f, 145f), (-88f, 155f), (-21f, 172f), (-31f, 190f), (-2f, 201f), (28f, 191f), (48f, 201f), (68f, 191f), (86f, 201f), (-78f, 249f), (-56f, 239f), (-31f, 237f), (0f, 249f), (24f, 239f), (48f, 249f), (78f, 239f) })
                 Lantern(parent, new Vector3(x, Valley, z), true);
+            GameObject tunnel = Model("tunnel", parent, new Vector3(MountainTerrain.Tunnel.x, Valley + 0.012f, MountainTerrain.Tunnel.y), -90f).gameObject;
+            tunnel.AddComponent<TunnelView>().Set("leadsTo", Core.Region.Town);
+            _outside.LightAtNight(PointLight(tunnel, "Lumiere", new Vector3(0f, 4.9f, 0.7f), new Color(1f, 0.7f, 0.36f), 6f, 14f, false));
+            foreach (float side in new[] { 1f, -1f })
+            {
+                Lantern(parent, new Vector3(-105f, Valley, MountainTerrain.Tunnel.y + side * 5.6f), true);
+                Model("congere-2", parent, new Vector3(MountainTerrain.Tunnel.x + 3f, Valley - 0.05f, MountainTerrain.Tunnel.y + side * 8.6f), side * 28f, 1.1f, 1.2f);
+            }
+            Solid("panneau-ville", parent, new Vector3(-83.4f, Valley, 155.6f), -90f, new Vector3(2.7f, 2f, 0.3f));
             Solid("panneau-village", parent, new Vector3(-20.4f, Valley, 127f), 0f, new Vector3(2.7f, 2f, 0.3f));
             Solid("bonhomme", parent, new Vector3(-14f, Valley, 151.5f), 30f, new Vector3(0.9f, 1.9f, 0.9f));
             Solid("bonhomme", parent, new Vector3(30f, Valley, 236.5f), 160f, new Vector3(0.9f, 1.9f, 0.9f), 1.15f);
@@ -520,10 +530,18 @@ namespace AIIndustry.Editor
             Wall(limits, new Vector3(area.xMin, y, area.yMin), new Vector3(-26f - gap, y, area.yMin), 6f);
             Wall(limits, new Vector3(-26f + gap, y, area.yMin), new Vector3(area.xMax, y, area.yMin), 6f);
             Wall(limits, new Vector3(area.xMin, y, area.yMax), new Vector3(area.xMax, y, area.yMax), 6f);
-            Wall(limits, new Vector3(area.xMin, y, area.yMin), new Vector3(area.xMin, y, area.yMax), 6f);
+            // À l'ouest, la rue continue entre deux murs jusqu'au fond du tunnel.
+            float street = MountainTerrain.Tunnel.y, back = MountainTerrain.Tunnel.x - TunnelView.Depth + 0.3f;
+            foreach (float side in new[] { 1f, -1f })
+            {
+                float edge = street + side * (TunnelView.HalfWidth + 0.15f);
+                Wall(limits, new Vector3(area.xMin, y, side > 0f ? area.yMax : area.yMin), new Vector3(area.xMin, y, edge), 6f);
+                Wall(limits, new Vector3(area.xMin, y, edge), new Vector3(back, y, edge), 6f);
+            }
+            Wall(limits, new Vector3(back, y, street - TunnelView.HalfWidth), new Vector3(back, y, street + TunnelView.HalfWidth), 6f);
             Wall(limits, new Vector3(area.xMax, y, area.yMin), new Vector3(area.xMax, y, area.yMax), 6f);
             // Au bout des rues, des congères : on comprend que la route n'est pas déneigée plus loin.
-            foreach ((float x, float z) in new[] { (area.xMin, 150f), (area.xMax, 196f), (area.xMin, 244f), (area.xMax, 244f) })
+            foreach ((float x, float z) in new[] { (area.xMax, 196f), (area.xMin, 244f), (area.xMax, 244f) })
                 for (int k = -1; k <= 1; k++) Model("congere-2", limits, new Vector3(x - Mathf.Sign(x) * 1.2f, y - 0.05f, z + k * 3f), 90f, 1.1f, 0.8f);
         }
 

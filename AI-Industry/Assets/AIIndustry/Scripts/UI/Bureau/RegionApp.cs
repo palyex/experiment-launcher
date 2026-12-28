@@ -23,7 +23,7 @@ namespace AIIndustry.UI
         {
             body.AddToClassList("region");
             _photo = body.Box("region__photo");
-            _photo.style.backgroundImage = Context.Art.Mountain;
+            _photo.style.backgroundImage = Context.Art.Landscape(Region.Mountain);
             VisualElement titles = _photo.Box("region__titres");
             _name = titles.Text("", "region__nom").Named("region-nom");
             _pitch = titles.Text("", "region__pitch");
@@ -83,12 +83,12 @@ namespace AIIndustry.UI
             RegionDefinition next = Next;
             if (next == null)
             {
-                _foot.Text("Vous vivez ici. Il n'y a pas encore d'autre région où partir.", "region__situation").Named("region-situation");
+                _foot.Text("Vous vivez ici. Pour vous promener en ville, prenez le tunnel au bout de la montée des Sapins.", "region__situation").Named("region-situation");
                 return;
             }
             if (_isConfirming)
             {
-                _foot.Text("C'est un aller simple : vous ne pourrez pas revenir en ville avec cette partie.", "region__situation region__situation--alerte");
+                _foot.Text("Votre maison sera là-bas pour de bon. Vous pourrez toujours revenir vous promener en ville par le tunnel.", "region__situation region__situation--alerte");
                 _foot.Button("Rester en ville", "bouton bouton--discret bouton--grand", () => Confirm(false)).Named("region-annuler");
                 _foot.IconButton("mountain-snow", "Partir pour de bon", "bouton bouton--principal bouton--grand region__partir", () => Context.Send(new ChangeRegionCommand())).Named("region-confirmer");
                 return;
@@ -98,7 +98,7 @@ namespace AIIndustry.UI
             Condition(conditions, $"Habiter le {HardwareTexts.Name(next.RequiredPremises).ToLowerInvariant()}", Profile.Progress.Premises == next.RequiredPremises, null);
             Condition(conditions, $"Une IA en version {next.RequiredVersion}", version >= next.RequiredVersion, version > 0 ? $"la vôtre : {version}" : null);
             Money missing = next.Price - Profile.Wallet.Balance;
-            Condition(conditions, $"{next.Price} pour le petit chalet", !missing.IsPositive, missing.IsPositive ? $"il manque {missing}" : null);
+            Condition(conditions, $"{next.Price} pour le terrain et le petit chalet", !missing.IsPositive, missing.IsPositive ? $"il manque {missing}" : null);
             _foot.IconButton("mountain-snow", "Partir à la montagne", "bouton bouton--principal bouton--grand region__partir", () => Confirm(true)).Named("region-partir").SetEnabled(Profile.CanChangeRegion().IsAccepted);
         }
 

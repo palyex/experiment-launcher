@@ -19,6 +19,7 @@ namespace AIIndustry.Gameplay
         private SoundPlayer _sounds;
         private ScreenChannel _screens;
         private int _calls;
+        private Region _region;
 
         /// <summary>Véhicule du joueur de cet ordinateur, ou null s'il est rangé.</summary>
         public VehicleView Mine => Find(_gateway.LocalPlayer);
@@ -28,8 +29,9 @@ namespace AIIndustry.Gameplay
 
         public VehicleView Find(PlayerId id) => _vehicles.TryGetValue(id, out VehicleView vehicle) ? vehicle : null;
 
-        public void Initialize(IGameGateway gateway, Multiplayer shared, PlayerSpaceView home, VehicleDriver driver, SkyView sky, SoundPlayer sounds, ScreenChannel screens)
+        public void Initialize(IGameGateway gateway, Multiplayer shared, PlayerSpaceView home, VehicleDriver driver, SkyView sky, SoundPlayer sounds, ScreenChannel screens, Region region)
         {
+            _region = region;
             _screens = screens;
             _gateway = gateway;
             _shared = shared;
@@ -102,7 +104,7 @@ namespace AIIndustry.Gameplay
                 vehicle = Instantiate(library.Vehicle(garage.Out.Definition.Id), transform);
                 vehicle.name = $"Vehicule {id.Value}";
                 _sky.Follow(vehicle.GetComponentsInChildren<MeshRenderer>(true));
-                vehicle.Initialize(() => _sky.AreLampsLit);
+                vehicle.Initialize(() => _sky.AreLampsLit, _sky.IsCold);
                 if (isMine) vehicle.Give(_driver.Enter, _ => _gateway.Send(new StoreVehicleCommand()), () => _screens.Open(GameScreen.Trunk), profile.Hardware);
                 else vehicle.gameObject.SetActive(false); // jusqu'à ce que l'on sache où il est
                 _vehicles[id] = vehicle;
@@ -126,11 +128,11 @@ namespace AIIndustry.Gameplay
 
         private void Update()
         {
-            if (_shared == null || !_gateway.TryGetProfile(_gateway.LocalPlayer, out IReadOnlyPlayerProfile me)) return;
+            if (_shared == null) return;
             foreach (KeyValuePair<PlayerId, VehicleView> entry in _vehicles)
             {
                 if (entry.Key == _gateway.LocalPlayer) continue;
-                bool isKnown = _shared.TryGetPose(entry.Key, out PlayerPose pose) && pose.Vehicle.HasValue && _gateway.TryGetProfile(entry.Key, out IReadOnlyPlayerProfile owner) && HomesView.AreNeighbours(me, owner);
+                bool isKnown = _shared.TryGetPose(entry.Key, out PlayerPose pose) && pose.Vehicle.HasValue && pose.Region == _region;
                 entry.Value.gameObject.SetActive(isKnown);
                 if (isKnown) entry.Value.Follow(pose.Vehicle.Value);
             }

@@ -65,10 +65,10 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
-        public IEnumerator Impossible_de_quitter_le_quartier()
+        public IEnumerator Impossible_de_quitter_le_quartier_autrement_que_par_la_rue()
         {
             Press(Keys.leftShiftKey);
-            var starts = new[] { new Vector3(-54f, 0.1f, -13.4f), new Vector3(54f, 0.1f, -13.4f), new Vector3(30f, 0.1f, 61f), new Vector3(3f, 0.1f, -33f) };
+            var starts = new[] { new Vector3(-54f, 0.1f, 4f), new Vector3(54f, 0.1f, 4f), new Vector3(30f, 0.1f, 61f), new Vector3(3f, 0.1f, -33f) };
             var directions = new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
             for (int i = 0; i < starts.Length; i++)
             {

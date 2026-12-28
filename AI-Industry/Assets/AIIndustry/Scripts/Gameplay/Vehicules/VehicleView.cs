@@ -40,7 +40,7 @@ namespace AIIndustry.Gameplay
         private float _spin, _steering, _speed, _pitch, _roll, _lean, _dive, _lastSpeed, _engineLevel;
         private float _targetYaw, _targetSteering;
         private Vector3 _target, _lastPosition;
-        private bool _hasPose;
+        private bool _hasPose, _isOnSnow;
 
         public string VehicleId => vehicleId;
         public override float Speed => _speed;
@@ -67,7 +67,12 @@ namespace AIIndustry.Gameplay
             else _drive(this);
         }
 
-        public void Initialize(Func<bool> isNight) => _isNight = isNight;
+        /// <param name="isOnSnow">Vrai si les routes de cette région sont enneigées.</param>
+        public void Initialize(Func<bool> isNight, bool isOnSnow)
+        {
+            _isNight = isNight;
+            _isOnSnow = isOnSnow;
+        }
 
         /// <summary>Remet ce véhicule au joueur de cet ordinateur.</summary>
         public void Give(Action<VehicleView> drive, Action<VehicleView> store, Action openTrunk, IReadOnlyPlayerHardware hardware)
@@ -163,7 +168,7 @@ namespace AIIndustry.Gameplay
             IReadOnlyVehicle data = profile.Garage.Out;
             if (data == null) return;
             float throttle = move.y, turn = move.x;
-            float top = data.TopSpeed / 3.6f, reverse = Mathf.Min(6f, top * 0.4f), grip = data.Grip * (RegionCatalog.Of(profile.Progress.Premises).IsCold ? data.Definition.SnowGrip : 1f);
+            float top = data.TopSpeed / 3.6f, reverse = Mathf.Min(6f, top * 0.4f), grip = data.Grip * (_isOnSnow ? data.Definition.SnowGrip : 1f);
             if (handbrake) _speed = Mathf.MoveTowards(_speed, 0f, 13f * grip * seconds);
             else if (throttle * _speed < -0.05f) _speed = Mathf.MoveTowards(_speed, 0f, 11f * grip * seconds);
             else if (Mathf.Abs(throttle) > 0.01f)

@@ -346,10 +346,12 @@ namespace AIIndustry.Tests
             PlayerPose seen = default;
             bob.PoseReceived += (from, pose) => { if (from == alice.LocalPlayer) seen = pose; };
             alice.SendChat("  <b>salut</b>\n ");
-            alice.SendPose(new PlayerPose(1f, 2f, 3f, 90f, 5f));
+            alice.SendPose(new PlayerPose(1f, 2f, 3f, 90f, 5f, Region.Mountain, new VehiclePose(4f, 5f, 6f, 7f, 8f, true)));
             Exchange(alice, bob);
             CollectionAssert.AreEqual(new[] { "Alice:bsalut/b", "Alice:bsalut/b" }, heard);
             Assert.AreEqual(3f, seen.Z);
+            Assert.AreEqual(Region.Mountain, seen.Region, "Les autres savent sur quelle carte elle est.");
+            Assert.AreEqual(8f, seen.Vehicle.Value.Steering);
             for (int i = 0; i < 30; i++) alice.SendChat("spam");
             Exchange(alice, bob);
             Assert.Less(heard.Count, 14, "Une rafale de messages est coupée.");

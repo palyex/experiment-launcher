@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using AIIndustry.Core;
 using AIIndustry.Gameplay;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
@@ -39,6 +40,10 @@ namespace AIIndustry.UI
                 case Travel.GameOpened: Show(who, "Votre rue est ouverte", $"Vos amis peuvent entrer avec le code {FriendTexts.Code(shared)}.", GameBootstrap.TravelSeconds); break;
                 case Travel.GameJoined: Show(who, "Vous rejoignez la rue", "Votre base s'installe en face des autres, avec tout ce que vous avez.", GameBootstrap.TravelSeconds); break;
                 case Travel.Relay: Show(who, "La partie change d'ordinateur", "Un joueur est parti. On vous reconnecte aux autres.", GameBootstrap.RelaySeconds); break;
+                case Travel.Tunnel:
+                    Region region = _bootstrap.Destination;
+                    Show(null, RegionTexts.Name(region), region == Region.Mountain ? "Au bout du tunnel, la neige." : "Au bout du tunnel, les rues du quartier.", GameBootstrap.TravelSeconds, _art.Landscape(region));
+                    break;
                 case Travel.Title: Show(null, "À bientôt", "Votre partie est enregistrée.", GameBootstrap.TravelSeconds); break;
                 case Travel.GameLeft: Show(null, "Retour en solo", "Vous gardez tout ce que vous avez gagné.", GameBootstrap.TravelSeconds); break;
             }
@@ -46,10 +51,11 @@ namespace AIIndustry.UI
 
         private Premises PremisesOf(PlayerId id) => _game.Gateway.TryGetProfile(id, out IReadOnlyPlayerProfile profile) ? profile.Progress.Premises : Premises.Bedroom;
 
-        private void Show(PlayerId? place, string title, string detail, float seconds)
+        private void Show(PlayerId? place, string title, string detail, float seconds, Texture2D landscape = null)
         {
             _panel.Clear();
             VisualElement photo = _panel.Box("demenagement__photo");
+            if (landscape != null) photo.style.backgroundImage = landscape;
             if (place.HasValue) photo.style.backgroundImage = _art.Premises(PremisesOf(place.Value));
             VisualElement foot = _panel.Box("demenagement__bas");
             foot.Text(title, "demenagement__titre");

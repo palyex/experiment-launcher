@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AIIndustry.Gameplay;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -38,8 +39,8 @@ namespace AIIndustry.Editor
             Show(parent, "Relief", land, material);
             PlantFarForest(parent);
             PlantEdge(parent);
-            foreach (float side in new[] { 1f, -1f })
-                _model("tunnel", parent, new Vector3(side > 0f ? _town.xMax + TunnelAt : _town.xMin - TunnelAt, _ground - 0.11f, _road), side * 90f, 1f);
+            foreach (float side in new[] { 1f, -1f }) // à l'est d'abord : c'est de là que l'on arrive
+                _model("tunnel", parent, new Vector3(side > 0f ? _town.xMax + TunnelAt : _town.xMin - TunnelAt, _ground - 0.11f, _road), side * 90f, 1f).gameObject.AddComponent<TunnelView>().Set("leadsTo", Core.Region.Mountain);
         }
 
         private static void Show(GameObject parent, string name, Mesh mesh, Material material)

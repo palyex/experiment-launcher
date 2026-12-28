@@ -14,6 +14,9 @@ namespace AIIndustry.Gameplay
     {
         private const float Side = 14f, Across = -26.8f;
 
+        /// <summary>Là où attend la base d'un joueur parti dans une autre région : ses machines y tournent toujours, mais personne ne la voit.</summary>
+        private static readonly Vector3 Elsewhere = new Vector3(0f, 0f, -3000f);
+
         [Tooltip("Prefabs des bâtiments, du plus petit au plus grand.")]
         [SerializeField] private PlayerSpaceView[] prefabs = Array.Empty<PlayerSpaceView>();
 
@@ -27,11 +30,17 @@ namespace AIIndustry.Gameplay
         public static Vector3 PlotPosition(int plot) => new Vector3(plot < 2 ? 0f : plot < 4 ? -Side : Side, 0f, plot % 2 == 0 ? 0f : Across);
         public static float PlotYaw(int plot) => plot % 2 == 0 ? 0f : 180f;
 
-        /// <summary>Choisit la carte. Les joueurs qui habitent une autre région ne sont pas montrés.</summary>
+        /// <summary>Choisit la carte. Les bases d'une autre région ne sont pas montrées.</summary>
         public void Settle(RegionView region) => _region = region;
 
-        /// <summary>Vrai si ce joueur habite la même région que celui de cet ordinateur.</summary>
-        public static bool AreNeighbours(IReadOnlyPlayerProfile a, IReadOnlyPlayerProfile b) => RegionCatalog.Of(a.Progress.Premises) == RegionCatalog.Of(b.Progress.Premises);
+        private bool IsHere(Premises premises) => RegionCatalog.Of(premises).Region == _region.Region;
+
+        /// <summary>En solo, de passage dans une autre région : le local du joueur l'attend chez lui. Celui de la scène est figé sur son terrain, on en prend donc un autre.</summary>
+        public PlayerSpaceView BuildAway(IReadOnlyPlayerProfile profile)
+        {
+            foreach (GameObject house in _region.FreeHouses) house.SetActive(true);
+            return Raise(profile.Progress.Premises, Elsewhere, 0f);
+        }
 
         /// <summary>En solo : le local du joueur sur le premier terrain, des voisins sur les autres.</summary>
         public void ShowAlone(PlayerSpaceView home)
@@ -45,7 +54,9 @@ namespace AIIndustry.Gameplay
         public PlayerSpaceView BuildOwn(Multiplayer shared, IReadOnlyPlayerProfile profile)
         {
             _shared = shared;
-            return Build(shared.LocalPlayer, profile.Progress.Premises);
+            if (IsHere(profile.Progress.Premises)) return Build(shared.LocalPlayer, profile.Progress.Premises);
+            ShowFreeHouses();
+            return Raise(profile.Progress.Premises, Elsewhere, 0f);
         }
 
         /// <summary>Ajoute les bases des autres joueurs, puis suit les arrivées et les départs.</summary>
@@ -90,7 +101,7 @@ namespace AIIndustry.Gameplay
             foreach (PlayerId gone in _homes.Keys.Where(id => !_shared.Game.Has(id)).ToArray()) Remove(gone);
             foreach (PlayerId id in _shared.Game.Players)
             {
-                if (_homes.ContainsKey(id) || !_shared.Game.Session.TryGetPlayer(id, out PlayerProfile profile) || RegionCatalog.Of(profile.Progress.Premises).Region != _region.Region) continue;
+                if (_homes.ContainsKey(id) || !_shared.Game.Session.TryGetPlayer(id, out PlayerProfile profile) || !IsHere(profile.Progress.Premises)) continue;
                 PlayerSpaceView home = Build(id, profile.Progress.Premises);
                 _bind(id, home);
                 _sky.Adopt(home);
@@ -101,13 +112,19 @@ namespace AIIndustry.Gameplay
         private PlayerSpaceView Build(PlayerId id, Premises premises)
         {
             int plot = _shared.Game.PlotOf(id);
-            PlayerSpaceView home = Instantiate(prefabs.First(item => item.Premises == premises), transform);
+            PlayerSpaceView home = Raise(premises, PlotPosition(plot), PlotYaw(plot));
             home.name = "Base " + id.Value;
-            home.PlaceOn(PlotPosition(plot), PlotYaw(plot));
-            home.SetOccupied(true);
-            home.CreateSite(); // mesure ses prises et ses limites
             _homes[id] = home;
             ShowFreeHouses();
+            return home;
+        }
+
+        private PlayerSpaceView Raise(Premises premises, Vector3 place, float yaw)
+        {
+            PlayerSpaceView home = Instantiate(prefabs.First(item => item.Premises == premises), transform);
+            home.PlaceOn(place, yaw);
+            home.SetOccupied(true);
+            home.CreateSite(); // mesure ses prises et ses limites
             return home;
         }
 

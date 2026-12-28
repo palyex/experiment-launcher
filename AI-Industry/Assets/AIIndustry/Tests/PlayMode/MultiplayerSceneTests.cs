@@ -149,6 +149,46 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator On_prend_le_tunnel_sans_quitter_la_partie()
+        {
+            yield return OpenMyGame();
+            GuestClient guest = null;
+            yield return Arrive("Sam", value => guest = value);
+            Multiplayer shared = Multiplayer.Current;
+            LocalGame before = Game;
+            yield return StandAndLookAt(Game.Region.Tunnels[0].Exit(false), Game.Region.Tunnels[0].transform.position + Vector3.up);
+            Game.Player.GetComponent<PlayerMotor>().Teleport(Game.Region.Tunnels[0].transform.TransformPoint(0f, 0.2f, 1f), 0f);
+            yield return WaitForScene(before, "traverser le tunnel");
+            Assert.AreEqual(Region.Mountain, Game.Region.Region);
+            Assert.AreSame(shared, Multiplayer.Current, "La partie continue.");
+            Assert.AreEqual(2, shared.Game.Players.Count);
+            Assert.IsNull(Game.Homes.Find(guest.LocalPlayer), "La base de Sam est restée en ville.");
+
+            // Sam est en ville : on ne le voit pas. Il prend le tunnel à son tour : le voilà.
+            FriendView friend = Game.Friends.Friends.Single();
+            Vector3 here = Player.position + new Vector3(0f, 0f, 0.8f);
+            guest.SendPose(new PlayerPose(here.x, here.y, here.z, 180f, 0f));
+            for (float end = Time.realtimeSinceStartup + 1f; Time.realtimeSinceStartup < end;)
+            {
+                guest.Poll();
+                yield return null;
+                Assert.IsFalse(friend.IsVisible);
+            }
+            yield return Until(() =>
+            {
+                guest.SendPose(new PlayerPose(here.x, here.y, here.z, 180f, 0f, Region.Mountain));
+                return friend.IsVisible;
+            }, "le voir sortir du tunnel");
+
+            before = Game;
+            Game.Player.GetComponent<PlayerMotor>().Teleport(Game.Region.Tunnels[0].transform.TransformPoint(0f, 0.2f, 1f), 0f);
+            yield return WaitForScene(before, "rentrer en ville");
+            Assert.AreEqual(Region.Town, Game.Region.Region);
+            Assert.IsNotNull(Game.Homes.Find(guest.LocalPlayer));
+            Assert.IsNotNull(Game.Homes.Find(shared.LocalPlayer));
+        }
+
+        [UnityTest]
         public IEnumerator On_traverse_la_rue_chez_un_voisin_puis_on_ferme_la_partie()
         {
             yield return OpenMyGame();

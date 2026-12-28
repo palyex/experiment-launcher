@@ -52,7 +52,7 @@ namespace AIIndustry.Gameplay
         public VehiclesView Vehicles { get; }
         public VehicleStudio Studio { get; }
 
-        /// <summary>Carte où habite le joueur.</summary>
+        /// <summary>Carte où se trouve le joueur : celle où il habite, ou l'autre s'il a pris le tunnel.</summary>
         public RegionView Region { get; }
 
         /// <summary>Portes des habitants à qui livrer des PC. Aucune en ville.</summary>
@@ -64,7 +64,7 @@ namespace AIIndustry.Gameplay
     }
 
     /// <summary>Pourquoi le décor change.</summary>
-    public enum Travel { Moved, GameOpened, GameJoined, GameLeft, Relay, Title }
+    public enum Travel { Moved, GameOpened, GameJoined, GameLeft, Relay, Title, Tunnel }
 
     /// <summary>
     /// Démarre la partie : crée la session, le joueur, puis relie le local où il habite.
@@ -87,7 +87,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private HomesView homes;
         [SerializeField] private VehiclesView vehicles;
         [SerializeField] private VehicleStudio studio;
-        [Tooltip("Les cartes du jeu. Seule celle du joueur est montrée.")]
+        [Tooltip("Les cartes du jeu. Seule celle où se trouve le joueur est montrée.")]
         [SerializeField] private RegionView[] regions = Array.Empty<RegionView>();
         [Tooltip("Animaux qui suivent les joueurs.")]
         [SerializeField] private PetsView pets;
@@ -101,6 +101,9 @@ namespace AIIndustry.Gameplay
         private AutoSave _autoSave;
         private static bool s_hasJustMoved;
         private bool _isMoving;
+
+        /// <summary>Trajet en cours par le tunnel, gardé pendant que la scène se recharge. Toute autre raison de recharger ramène chez soi.</summary>
+        private static (Region To, bool Drives)? s_tunnel;
 
         /// <summary>Panneau F1 : présent dans l'éditeur et les versions d'essai (OUTILS_DE_TEST), absent de la version finale.</summary>
         private static bool TestToolsEnabled =>
@@ -155,7 +158,9 @@ namespace AIIndustry.Gameplay
                 gateway = new LocalGameGateway(_session, localPlayer);
             }
             _session.TryGetPlayer(localPlayer, out PlayerProfile profile);
-            Region here = RegionCatalog.Of(profile.Progress.Premises).Region;
+            (Region To, bool Drives)? arrival = s_tunnel;
+            s_tunnel = null;
+            Region home = RegionCatalog.Of(profile.Progress.Premises).Region, here = arrival?.To ?? home;
             foreach (RegionView item in regions) item.SetShown(item.Region == here);
             RegionView region = regions.First(item => item.Region == here);
             homes.Settle(region);
@@ -167,9 +172,9 @@ namespace AIIndustry.Gameplay
             }
             else
             {
-                space = spaces.First(item => item.Premises == profile.Progress.Premises);
+                space = here == home ? spaces.First(item => item.Premises == profile.Progress.Premises) : homes.BuildAway(profile);
                 foreach (PlayerSpaceView item in spaces) item.gameObject.SetActive(item == space); // déménager remplace le bâtiment
-                homes.ShowAlone(space);
+                if (here == home) homes.ShowAlone(space);
             }
 
             var notifications = new NotificationChannel();
@@ -182,7 +187,7 @@ namespace AIIndustry.Gameplay
             SoundPlayer soundPlayer = sounds.GetComponent<SoundPlayer>();
             PlayerRig player = Instantiate(playerPrefab);
             player.name = "Joueur local";
-            if (shared != null) friends.Initialize(shared, gateway, vehicles);
+            if (shared != null) friends.Initialize(shared, gateway, vehicles, here);
             space.Bind(localPlayer, gateway, notifications, screens, player.HeldItem.CarryPoint);
             player.InitializeLocal(gateway, preferences, space, soundPlayer, notifications);
             if (space.Forklift != null) space.Forklift.Give(player.Driver);
@@ -211,7 +216,7 @@ namespace AIIndustry.Gameplay
             region.Shop.Initialize(gateway, profile, screens);
             sky.AdoptShop(region.PetShop.Inside);
             region.PetShop.Initialize(player.transform, screens);
-            vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer, screens);
+            vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer, screens, here);
             pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);
             if (here == Region.Town) town.Initialize(Game, sky);
@@ -219,10 +224,39 @@ namespace AIIndustry.Gameplay
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
             Ready?.Invoke(Game);
+            if (arrival.HasValue) Arrive(arrival.Value.Drives, here == home);
             if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Count == 0 ? $"Bienvenue {(here == Region.Mountain ? "à la montagne" : "chez vous")}. Tout est à reconstruire : commandez votre premier PC dans la boutique."
                 : profile.Hardware.Computers.Any(computer => computer.Build.NextPlug != null) ? "Bienvenue chez vous. Certains câbles sont trop courts pour ce local : rebranchez vos PC, puis démarrez-les."
                 : "Bienvenue chez vous. Vos PC sont déjà branchés, il reste à les démarrer.");
             s_hasJustMoved = false;
+        }
+
+        /// <summary>Le joueur est entré dans un tunnel. Il garde tout : on enregistre, puis la scène se recharge sur l'autre carte.</summary>
+        private void TakeTunnel(TunnelView tunnel)
+        {
+            _autoSave.SaveNow();
+            Destination = tunnel.LeadsTo;
+            s_tunnel = (tunnel.LeadsTo, Game.Player.Driver.Vehicle != null);
+            Go(Travel.Tunnel, Game.Gateway.LocalPlayer, TravelSeconds);
+        }
+
+        /// <summary>Région au bout du tunnel que l'on traverse.</summary>
+        public Region Destination { get; private set; }
+
+        /// <summary>Sort du tunnel, au volant si l'on y est entré ainsi.</summary>
+        private void Arrive(bool drives, bool isBack)
+        {
+            TunnelView tunnel = Game.Region.Tunnels[0];
+            VehicleView vehicle = drives ? vehicles.Mine : null;
+            Game.Player.GetComponent<PlayerMotor>().Teleport(tunnel.Exit(vehicle != null), tunnel.ExitYaw);
+            if (vehicle != null)
+            {
+                vehicle.PlaceAt(tunnel.Exit(true), tunnel.ExitYaw);
+                Game.Player.Driver.Enter(vehicle);
+            }
+            Game.Notifications.Post(isBack ? "Vous voilà de retour dans votre région."
+                : Game.Region.Region == Region.Mountain ? "Vous visitez la montagne. Pour rentrer chez vous, reprenez le tunnel."
+                : "Vous visitez la ville. Votre chalet vous attend : reprenez le tunnel pour rentrer.");
         }
 
         /// <summary>La partie est déjà dans le nouveau local : on l'enregistre, puis on recharge la scène pour l'y montrer.</summary>
@@ -310,6 +344,7 @@ namespace AIIndustry.Gameplay
         private void Update()
         {
             if (Game == null) return;
+            if (!_isMoving && !Game.IsAtTitle && Array.Find(Game.Region.Tunnels, item => item.Contains(Game.Player.transform.position)) is TunnelView tunnel) TakeTunnel(tunnel);
             if (Multiplayer.Current == null)
             {
                 if (!_isMoving && !Game.IsAtTitle) _session.Advance(Time.deltaTime);
@@ -317,7 +352,7 @@ namespace AIIndustry.Gameplay
             }
             if (_isMoving) return;
             Transform body = Game.Player.transform;
-            Multiplayer.Current.ReportPose(body.position, body.eulerAngles.y, Mathf.DeltaAngle(0f, Game.Player.ViewCamera.transform.localEulerAngles.x), vehicles.Pose);
+            Multiplayer.Current.ReportPose(body.position, body.eulerAngles.y, Mathf.DeltaAngle(0f, Game.Player.ViewCamera.transform.localEulerAngles.x), Game.Region.Region, vehicles.Pose);
         }
 
         private void OnDestroy()

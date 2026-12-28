@@ -1,7 +1,7 @@
 # Sons du jeu
 
 Tous viennent de freesound.org et sont en licence **CC0** (domaine public) : utilisation libre, même commerciale, sans obligation de citer l'auteur.
-Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqué à partir du son de bouton. `Disjoncteur` mélange les sons d'interrupteur et de montage, ralentis ; `BoucleClimatiseur` est le ventilateur, ralenti et assourdi. `Plier` et `Jeter` viennent des sons de carton et d'objets posés, accélérés ou ralentis.
+Ils ont été raccourcis, nettoyés et mis au même niveau.
 
 | Son | Auteur | Source |
 |---|---|---|
@@ -13,15 +13,12 @@ Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqu
 | dorm door opening.wav | pagancow | https://freesound.org/people/pagancow/sounds/15419/ |
 | Door close.wav | soundmary | https://freesound.org/people/soundmary/sounds/117614/ |
 | Open-Wardrobe-2.wav | toefur | https://freesound.org/people/toefur/sounds/280240/ |
-| Purchase Ka-Ching | Qvantor | https://freesound.org/people/Qvantor/sounds/878619/ |
-| Soft-Notifications - Bell - Ding-Dong.mp3 | LegitCheese | https://freesound.org/people/LegitCheese/sounds/571513/ |
 | open-cardboard-box-compartment.wav | newagesoup | https://freesound.org/people/newagesoup/sounds/364740/ |
 | Satisfying Plastic Handle Unlock | LordForklift | https://freesound.org/people/LordForklift/sounds/448393/ |
 | click1.wav | florian_reinke | https://freesound.org/people/florian_reinke/sounds/63531/ |
 | R19-09-Putting Objects onto Wooden Table.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/481870/ |
 | Plug IN | unfa | https://freesound.org/people/unfa/sounds/170379/ |
 | Computer Fan Loop | Ezcah | https://freesound.org/people/Ezcah/sounds/242042/ |
-| Soft UI Button Click | Jummit | https://freesound.org/people/Jummit/sounds/528561/ |
 | Diesel Truck Idling Front.wav | ibirdfilm | https://freesound.org/people/ibirdfilm/sounds/128160/ |
 | Spring Birds Loop with Low-Cut (New Jersey) | hargissssound | https://freesound.org/people/hargissssound/sounds/345852/ |
 | Footstep_Grass_5.wav | GiocoSound | https://freesound.org/people/GiocoSound/sounds/421135/ |
@@ -32,21 +29,30 @@ Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqu
 | Nintendo DS cartridge removal and insertion | rothgarblue | https://freesound.org/people/rothgarblue/sounds/504658/ |
 | Inserting and Removing GBA Cartridge | DexD73 | https://freesound.org/people/DexD73/sounds/677386/ |
 | Attaching Joy-cons to a Nintendo Switch 2 | cb9382 | https://freesound.org/people/cb9382/sounds/876257/ |
-| Putting magnets on a fridge Added a low shelf.wav | GH0STY_XD | https://freesound.org/people/GH0STY_XD/sounds/594451/ |
-| LTT Screwdriver | tannernet | https://freesound.org/people/tannernet/sounds/698699/ |
-| suitcase_click_open_sqeeeek.wav | sqeeeek | https://freesound.org/people/sqeeeek/sounds/381854/ |
 | Mechanical switch (latch) 02 | xkeril | https://freesound.org/people/xkeril/sounds/815493/ |
 | Mechanical1.wav | BMacZero | https://freesound.org/people/BMacZero/sounds/94120/ |
 | comp_cover_02.wav | Noisehag | https://freesound.org/people/Noisehag/sounds/110548/ |
 | Plastic Metal Bang Bass | qubodup | https://freesound.org/people/qubodup/sounds/822566/ |
-| On/Off Button | Fission9 | https://freesound.org/people/Fission9/sounds/693859/ |
-| CPU fan startup and shutdown | Fewes | https://freesound.org/people/Fewes/sounds/170658/ |
 | Clip In.wav | slappy13 | https://freesound.org/people/slappy13/sounds/151778/ |
-| briefcase locks.wav | xyzr_kx | https://freesound.org/people/xyzr_kx/sounds/156649/ |
 | Car Honking | MicktheMicGuy | https://freesound.org/people/MicktheMicGuy/sounds/434878/ |
 | Collision | qubodup | https://freesound.org/people/qubodup/sounds/332058/ |
 | Footsteps_Mountain_Boots_Snow_Walk_Mono.wav | Nox_Sound | https://freesound.org/people/Nox_Sound/sounds/613849/ |
+| Kill Switch (Large Breaker Switch) .WAV | EchoCinematics | https://freesound.org/people/EchoCinematics/sounds/131599/ |
+| A/C Hum.aif | timgormly | https://freesound.org/people/timgormly/sounds/148906/ |
+| Cash Register Purchase | Zott820 | https://freesound.org/people/Zott820/sounds/209578/ |
+| service bell ring | AlaskaRobotics | https://freesound.org/people/AlaskaRobotics/sounds/221515/ |
+| vibnot06.wav | Komponist | https://freesound.org/people/Komponist/sounds/33188/ |
+| 20 Cardboard Folding.mp3 | Coral_Island_Studios | https://freesound.org/people/Coral_Island_Studios/sounds/459447/ |
+| Screwdriver 1 | 16GPanskaToman_Kristian | https://freesound.org/people/16GPanskaToman_Kristian/sounds/496286/ |
+| Trash can falling | Nestra | https://freesound.org/people/Nestra/sounds/498434/ |
+| HARP GLISSANDO UP.wav | olver | https://freesound.org/people/olver/sounds/505063/ |
+| computerstartup.wav | guitarguy1985 | https://freesound.org/people/guitarguy1985/sounds/52050/ |
+| Plugging Cable 2 | Sheyvan | https://freesound.org/people/Sheyvan/sounds/523612/ |
+| Vibraphone Transition Music Cue | DanJFilms | https://freesound.org/people/DanJFilms/sounds/528980/ |
+| Opening Computer Case.wav | JakeEaton | https://freesound.org/people/JakeEaton/sounds/557389/ |
+| Knocking on Wood Door (1) | Flem0527 | https://freesound.org/people/Flem0527/sounds/629987/ |
+| computer mouse click | florianreichelt | https://freesound.org/people/florianreichelt/sounds/683099/ |
+| doorbell1.wav | guitarguy1985 | https://freesound.org/people/guitarguy1985/sounds/69384/ |
 
-Les sons du montage (`Barrette`, `Processeur`, `CarteMere`, `CarteGraphique`, `Ventirad`, `Alimentation`, `Boitier`, `Fiche`, `Panneau`, `Visser`, `Demarrage`) superposent plusieurs de ces enregistrements à un coup grave fabriqué. `Carillon` et `Termine` sont des créations originales. Tous sortent de `Outils/monter_sons.py`.
-
-`Reussite` et `Niveau` sont des créations originales du projet, fabriquées par `Outils/generer_sons.py`.
+Aucun son n'est fabriqué : ni note, ni coup grave, ni écho calculés. Les sons du montage, de la progression et de l'interface sortent de `Outils/monter_sons.py`, qui ne fait que découper ces enregistrements, régler leur niveau et, pour quelques gestes, en enchaîner deux.
+`Carillon` et `Termine` sont joués au vibraphone, `Niveau` à la harpe, `Reussite` sur une sonnette de comptoir, `Refus` en frappant sur du bois.

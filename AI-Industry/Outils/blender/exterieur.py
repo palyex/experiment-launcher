@@ -102,7 +102,7 @@ def tunnel(m, l=9.6, h=3.3, prof=5.0, mur_l=20.0, mur_h=8.6):
     for (a, b), (c, d) in zip(zip(arc, dehors), zip(arc[1:], dehors[1:])):
         bm.faces.new([bm.verts.new(V(x, y, 0)) for x, y in (a, c, d, b)])
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); m._objet(bm, "Soubassement", lisse=False)
-    surface(m, "BardageSombre", lambda u, v: (lambda i: (*arc[i], prof * v))(round(u * (len(arc) - 1))), len(arc) - 1, 6)
+    surface(m, "BardageSombre", lambda u, v: (lambda i: (*arc[i], prof * v))(round(u * (len(arc) - 1))), len(arc) - 1, 6, 0.12)   # épaisse : on la voit de dedans comme de dehors
     for (x0, y0), (x1, y1) in zip(arc, arc[1:]):   # claveaux
         a = math.atan2(y1 - y0, x1 - x0); lg = math.hypot(x1 - x0, y1 - y0); k = max(1, round(lg / 0.6))
         for i in range(k):
@@ -111,7 +111,12 @@ def tunnel(m, l=9.6, h=3.3, prof=5.0, mur_l=20.0, mur_h=8.6):
     for s in (-1, 1):
         m.boite("Rocher", (s * (mur_l / 2 - 0.4), mur_h / 2, -0.1), (0.9, mur_h, 0.7), 0.05); dalle(m, "Soubassement", (s * mur_l / 2, mur_h, 0), (s * mur_l / 2, 0, 0), (s * (mur_l / 2 + 5), 0, -5.5), (s * (mur_l / 2 + 5), 2.2, -5.5), 0.5)
         for i in range(3): m.boite("LampeSodium" if "LampeSodium" in C.MATERIAUX else "Lanterne", (s * (l / 2 - 0.35), h - 0.35, 0.8 + i * 1.7), (0.16, 0.14, 0.9), 0.03)
-    m.boite("Puce", (0, 2.9, prof), (l + 0.4, 7.4, 0.1), 0); m.boite("Bleu", (0, 7.35, -0.1), (3.6, 0.7, 0.08), 0.03); m.texte("Etiquette", "TUNNEL", (0, 7.35, -0.145), 0.42)
+    # Au fond, le tunnel semble continuer : lampes et arceaux peints de plus en plus petits vers le point de fuite.
+    m.boite("Puce", (0, 2.9, prof), (l + 0.4, 7.8, 0.1), 0)
+    for i in range(7):
+        k = 0.8 * 0.74 ** i; oeil = 1.7; q = [(x * k, max(0.02, oeil + (y - oeil) * k), prof - 0.07) for x, y in arc]; m.tuyau("Gris" if i < 3 else "Noir", q, 0.05 * k)
+        for s in (-1, 1): m.boite("LampeSodium" if "LampeSodium" in C.MATERIAUX else "Lanterne", (s * (l / 2 - 0.35) * k, oeil + (h - 0.35 - oeil) * k, prof - 0.08), (0.34 * k, 0.15 * k, 0.02), 0)
+    m.boite("Bleu", (0, 7.35, -0.1), (3.6, 0.7, 0.08), 0.03); m.texte("Etiquette", "TUNNEL", (0, 7.35, -0.145), 0.42)
 
 
 def buisson(m, l=1.1, h=0.9, graine=1, feuille="PlanteHaie", rameaux=110, fleurs=0):

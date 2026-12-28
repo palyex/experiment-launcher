@@ -551,16 +551,21 @@ string roof = RoofOf(plan.Style);
         /// <summary>Clôtures et barrières au bout du quartier, doublées d'un mur invisible.</summary>
         private void BuildLimits(GameObject limits)
         {
-            float height = (LimitNorth - LimitSouth), middle = (LimitNorth + LimitSouth) / 2f;
             Material wood = _products.Material("PlanchesBlanches");
             foreach (float side in new[] { 1f, -1f })
             {
-                Collider(limits, new Vector3(1f, 8f, height), new Vector3(side * (LimitX + 0.5f), 4f, middle));
+                // Le mur du quartier s'ouvre sur la rue, qui continue entre deux murs jusqu'au fond du tunnel.
+                const float north = RoadNear + Walk, south = RoadFar - Walk, mouth = TownX + LandscapeBuilder.TunnelAt, end0 = mouth + TunnelView.Depth - 0.3f;
+                Collider(limits, new Vector3(1f, 8f, LimitNorth - north), new Vector3(side * (LimitX + 0.5f), 4f, (LimitNorth + north) / 2f));
+                Collider(limits, new Vector3(1f, 8f, south - LimitSouth), new Vector3(side * (LimitX + 0.5f), 4f, (south + LimitSouth) / 2f));
+                foreach (float z in new[] { north + 0.25f, south - 0.25f }) Collider(limits, new Vector3(end0 - LimitX, 8f, 0.5f), new Vector3(side * (LimitX + end0) / 2f, 4f, z));
+                Collider(limits, new Vector3(0.5f, 8f, north - south), new Vector3(side * (end0 + 0.25f), 4f, RoadCenter));
+                Model("panneau-montagne", limits, new Vector3(side * 71f, Ground, side > 0f ? south - 0.9f : north + 0.9f), side * 90f);
                 string end = side > 0f ? "Est" : "Ouest";
                 Fence(limits, "Cloture_" + end, wood, new Vector3(side * LimitX, Ground, RoadNear + Walk + 0.6f), new Vector3(side * LimitX, Ground, LimitNorth));
                 Fence(limits, "Cloture_Bas_" + end, wood, new Vector3(side * LimitX, Ground, LimitSouth), new Vector3(side * LimitX, Ground, RoadFar - Walk - 0.6f));
                 Fence(limits, "Cloture_Sud_" + end, wood, new Vector3(side * 23f, Ground, LimitSouth), new Vector3(side * LimitX, Ground, LimitSouth));
-                // La rue continue : seules les voitures des habitants passent la barrière.
+                // Les barrières se lèvent devant ce qui arrive.
                 foreach (float lane in new[] { 1f, -1f }) BuildGate(limits, side, lane);
             }
             Fence(limits, "Cloture_Nord", wood, new Vector3(-LimitX, Ground, LimitNorth), new Vector3(LimitX, Ground, LimitNorth));

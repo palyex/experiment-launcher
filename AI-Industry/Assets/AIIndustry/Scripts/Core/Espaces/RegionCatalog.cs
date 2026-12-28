@@ -22,8 +22,8 @@ namespace AIIndustry.Core
         /// <summary>Version que l'IA doit avoir atteinte pour y partir.</summary>
         public int RequiredVersion { get; internal set; }
 
-        /// <summary>Ce que doit avoir de côté celui qui part : le prix de son premier local là-bas.</summary>
-        public Money Price => PremisesCatalog.Get(FirstPremises).Price;
+        /// <summary>Ce que paie celui qui part : la route, le terrain et son premier local là-bas.</summary>
+        public Money Price { get; internal set; }
 
         /// <summary>Multiplie les prix des composants, des décors et des données : le joueur arrive avec tout son argent.</summary>
         public int PriceFactor { get; internal set; }
@@ -43,8 +43,8 @@ namespace AIIndustry.Core
     {
         private static readonly RegionDefinition[] Definitions =
         {
-            new RegionDefinition { Region = Region.Town, FirstPremises = Premises.Bedroom, PriceFactor = 1, IncomeFactor = 1 },
-            new RegionDefinition { Region = Region.Mountain, FirstPremises = Premises.SmallChalet, RequiredPremises = Premises.DataCenter, RequiredVersion = 18, PriceFactor = 10, IncomeFactor = 6, IsCold = true, HasOrders = true }
+            new RegionDefinition { Region = Region.Town, FirstPremises = Premises.Bedroom, Price = Money.Zero, PriceFactor = 1, IncomeFactor = 1 },
+            new RegionDefinition { Region = Region.Mountain, FirstPremises = Premises.SmallChalet, RequiredPremises = Premises.DataCenter, RequiredVersion = 20, Price = Money.FromEuros(2000000), PriceFactor = 10, IncomeFactor = 6, IsCold = true, HasOrders = true }
         };
 
         public static IReadOnlyList<RegionDefinition> All => Definitions;

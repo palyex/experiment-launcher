@@ -24,6 +24,9 @@ namespace AIIndustry.Editor
         /// <summary>Terrain fin, où l'on marche. Au-delà commence le décor.</summary>
         public static readonly Rect Near = Rect.MinMaxRect(-168f, -128f, 168f, 304f);
 
+        /// <summary>Entrée du tunnel vers la ville, au bout de la montée des Sapins. Il s'enfonce vers l'ouest.</summary>
+        public static readonly Vector2 Tunnel = new Vector2(-112f, 150f);
+
         /// <summary>Milieu du torrent, en z.</summary>
         public const float RiverZ = 222f, HalfRiver = 4.2f;
 
@@ -199,6 +202,15 @@ namespace AIIndustry.Editor
             // Le torrent creuse son lit
             float river = Mathf.Abs(z - RiverCenter(x)), bed = Smooth(HalfRiver + 1.6f, HalfRiver - 0.8f, river) * Smooth(210f, 150f, Mathf.Abs(x));
             height = Mathf.Lerp(height, Mathf.Min(height, Valley - 2.6f), bed);
+
+            // Tunnel : la rue suit un vallon jusqu'à l'entrée, puis la colline passe par-dessus.
+            float along = Tunnel.x - x, across = Mathf.Abs(z - Tunnel.y);
+            if (x < Village.xMin && across < 40f && along < 60f)
+            {
+                float hill = Mathf.Max(height, Valley + 9.6f * Smooth(30f, 10f, across) * Smooth(60f, 25f, along));
+                float valley = Mathf.Lerp(Valley + 0.02f, height, Smooth(9f, 34f, across)) - 0.32f * Smooth(HalfRoad + 2.2f, HalfRoad + 0.6f, across);
+                return Mathf.Lerp(valley, hill, Smooth(5.2f, 7.9f, along));
+            }
 
             // La route : un replat, puis le terrain rejoint sa pente naturelle
             float toRoad = ToRoad(x, z, out float road);

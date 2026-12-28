@@ -52,7 +52,7 @@ namespace AIIndustry.Tests
         [UnityTest]
         public IEnumerator On_part_a_la_montagne_avec_argent_vehicules_avatar_et_animaux_seulement()
         {
-            yield return Open(Rich(Premises.DataCenter, 18));
+            yield return Open(Rich(Premises.DataCenter, 20));
             Assert.AreEqual(Region.Town, Game.Region.Region);
             Send(new BuyVehicleCommand("voiture"));
             Send(new CallPetCommand(PetCatalog.All[0].Id));
@@ -74,8 +74,8 @@ namespace AIIndustry.Tests
             Assert.AreEqual(pets, Profile.Pets.Owned.Count);
             Assert.AreEqual(0, Profile.Hardware.Items.Count);
             Assert.AreEqual(0, Profile.Lab.Model?.Version ?? 0);
-            Assert.IsTrue(Profile.Wallet.Balance <= before - PremisesCatalog.Get(Premises.SmallChalet).Price + Money.FromEuros(100), "Le chalet est payé.");
-            Assert.IsTrue(Profile.Wallet.Balance > Money.FromEuros(4000000), "Le reste de l'argent est gardé.");
+            Assert.IsTrue(Profile.Wallet.Balance <= before - RegionCatalog.Get(Region.Mountain).Price + Money.FromEuros(100), "Le chalet est payé.");
+            Assert.IsTrue(Profile.Wallet.Balance > Money.FromEuros(2500000), "Le reste de l'argent est gardé.");
             Assert.IsTrue(Game.Space.Contains(Player.position));
 
             yield return OpenApp("region");

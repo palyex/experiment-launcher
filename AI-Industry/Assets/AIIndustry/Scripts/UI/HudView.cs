@@ -121,7 +121,7 @@ namespace AIIndustry.UI
             if (_game.Space.Contains(here)) return _game.Space.DisplayName;
             if (_game.Shop.Inside.Contains(here + Vector3.up)) return "Fil Rouge";
             if (_game.Pets.Inside.Contains(here + Vector3.up)) return "Patte Douce";
-            return _game.Homes != null && Multiplayer.Current != null && _game.Homes.TryFindAt(here, out PlayerId owner) ? $"Chez {Multiplayer.Current.Game.NameOf(owner)}" : "Dehors";
+            return _game.Homes != null && Multiplayer.Current != null && _game.Homes.TryFindAt(here, out PlayerId owner) ? $"Chez {Multiplayer.Current.Game.NameOf(owner)}" : _game.Region.Region == RegionCatalog.Of(_profile.Progress.Premises).Region ? "Dehors" : RegionTexts.Name(_game.Region.Region);
         }
 
         public void SetVisible(bool visible) => _panel.Show(visible);
@@ -165,8 +165,9 @@ namespace AIIndustry.UI
             _temperature.text = slowed ? $"PC à {EnergyTexts.Degrees(energy.ComputerTemperature)}" : EnergyTexts.Degrees(energy.RoomTemperature);
             _heat.EnableInClassList("mesure--alerte", slowed);
             _hour.text = WorldTexts.Hour(_game.Gateway.World);
-            WorldTexts.ShowIcon(_weather, _game.Gateway.World, WorldTexts.IsCold(_profile));
-            _outdoor.text = EnergyTexts.Degrees(WorldTexts.Temperature(_game.Gateway.World, WorldTexts.IsCold(_profile)));
+            bool isCold = RegionCatalog.Get(_game.Region.Region).IsCold; // le temps qu'il fait là où l'on est
+            WorldTexts.ShowIcon(_weather, _game.Gateway.World, isCold);
+            _outdoor.text = EnergyTexts.Degrees(WorldTexts.Temperature(_game.Gateway.World, isCold));
             Money income = _profile.Lab.IncomePerMinute;
             _income.text = income.IsPositive ? $"+{income} par min" : "";
             _income.Show(income.IsPositive);
