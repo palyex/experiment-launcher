@@ -30,6 +30,8 @@ namespace AIIndustry.Gameplay
         [Header("Machine")]
         [Tooltip("Suit l'endroit où le PC est posé.")]
         [SerializeField] private Transform place;
+        [Tooltip("Film que l'on décolle du panneau quand un PC est terminé.")]
+        [SerializeField] private ProtectiveFilm film;
         [Tooltip("Tourne pour se coucher ou se relever. Porte les pièces.")]
         [SerializeField] private Transform chassis;
         [Tooltip("Dans l'ordre du montage : une pièce qui en porte d'autres vient avant elles.")]
@@ -67,6 +69,7 @@ namespace AIIndustry.Gameplay
         private ProductModel _box;
 
         public AssemblyCamera Camera => assemblyCamera;
+        public ProtectiveFilm Film => film;
 
         /// <summary>Vrai quand tout l'intérieur est monté : le panneau est refermé et la machine debout.</summary>
         public bool IsClosed { get; private set; }
@@ -262,6 +265,9 @@ namespace AIIndustry.Gameplay
             {
                 Emit(isServer ? SoundId.Armoire : SoundId.Panneau, chassis.position);
                 if (isServer && _isComplete) Celebrate(); // un PC attend d'être relevé
+                if (isServer || !_isComplete || _wasFinished) return;
+                film.Peel(box.Bounds);
+                SoundEmitted?.Invoke(SoundId.Deballer, chassis.position, 1.45f);
             };
         }
 
@@ -277,7 +283,7 @@ namespace AIIndustry.Gameplay
             if (_glide < 1f) Glide();
             if (assemblyCamera.IsOpen) assemblyCamera.Follow(slots.FirstOrDefault(slot => slot.IsMoving && slot.Category != ComponentCategory.Case)?.transform);
             // On attend la dernière vis et le dernier câble avant de relever la machine.
-            bool wait = IsClosed && _upright <= 0f && (slots.Any(slot => slot.IsMoving) || cables.Any(cable => cable.IsMoving));
+            bool wait = IsClosed && _upright <= 0f && (film.IsPeeling || slots.Any(slot => slot.IsMoving) || cables.Any(cable => cable.IsMoving));
             if (!wait) _upright = Mathf.MoveTowards(_upright, isServer || IsClosed ? 1f : 0f, Time.deltaTime / StandSeconds);
             if (Mathf.Approximately(_upright, _shownUpright)) return;
             Stand(_upright);

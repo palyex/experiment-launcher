@@ -376,7 +376,7 @@ namespace AIIndustry.Editor
             GameObject lane = Ring(turn, "Rond_Chaussee", middle, _road, 0f, new Vector2(island - 0.2f, road), new Vector2(edge, road), new Vector2(edge + 0.3f, road - 0.03f));
             Surface(lane, SoundId.PasDur);
             // L'accotement s'interrompt là où la route arrive, par l'est.
-            Surface(Ring(turn, "Rond_Accotement", middle, _packed, HalfStreet + 0.5f, new Vector2(edge - 0.02f, Mathf.Min(road - 0.02f, verge - 0.02f)), new Vector2(edge + 0.04f, verge), new Vector2(edge + 3f, verge), new Vector2(edge + 3.5f, verge - 0.5f)), SoundId.PasNeige);
+            Surface(Ring(turn, "Rond_Accotement", middle, _packed, HalfStreet + 0.15f, new Vector2(edge - 0.02f, Mathf.Min(road - 0.02f, verge - 0.02f)), new Vector2(edge + 0.04f, verge), new Vector2(edge + 3f, verge), new Vector2(edge + 3.5f, verge - 0.5f)), SoundId.PasNeige);
             Surface(Ring(turn, "Rond_Bordure", middle, _products.Material("PierreGrise"), 0f, new Vector2(island, road - 0.05f), new Vector2(island, road + 0.24f), new Vector2(island - 0.28f, road + 0.26f)), SoundId.PasDur);
             Surface(Ring(turn, "Rond_Neige", middle, _snow, 0f, new Vector2(island - 0.24f, road + 0.24f), new Vector2(island - 0.6f, road + 0.38f), new Vector2(0.9f, road + 0.56f), new Vector2(0.02f, road + 0.62f)), SoundId.PasNeige);
             Transform tree = Model("sapin-neige-2", turn, new Vector3(middle.x, road + 0.4f, middle.y), 40f, 0.8f);

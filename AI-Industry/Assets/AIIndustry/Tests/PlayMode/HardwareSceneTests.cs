@@ -267,6 +267,44 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator Le_montage_montre_la_pate_le_tournevis_et_le_film()
+        {
+            Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.ToArray());
+            yield return ReopenGame();
+            bool sawFilm = false;
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+            {
+                IReadOnlyHardwareItem item = Profile.Hardware.Items.FirstOrDefault(candidate => candidate.Product.Category == category);
+                if (item == null) continue;
+                Send(new TakeItemCommand(item.Id));
+                if (category == ComponentCategory.Case)
+                {
+                    PutDown(Spot);
+                    yield return Frames(5);
+                    continue;
+                }
+                Install();
+                PartSlot slot = Machine.Slot(category);
+                bool hasScrews = slot.Model.Point("Vis1") != null, sawPaste = false, sawDriver = false;
+                yield return Until(() =>
+                {
+                    sawPaste |= slot.Tools != null && slot.Tools.HasPaste;
+                    sawDriver |= slot.Tools != null && slot.Tools.IsScrewing;
+                    sawFilm |= Machine.Film.IsPeeling;
+                    return !Machine.IsMoving;
+                }, $"{category} se pose.");
+                Assert.AreEqual(category == ComponentCategory.Cooler, sawPaste, $"Pâte thermique, {category}");
+                Assert.AreEqual(hasScrews, sawDriver, $"Tournevis, {category}");
+                Assert.IsTrue(slot.Tools == null || !slot.Tools.IsScrewing && !slot.Tools.HasPaste, "Les outils sont rangés.");
+            }
+            for (int i = 0; i < 3; i++) if (Computer.NextCable != null) Send(new ConnectCableCommand(Pc.Id));
+            yield return Until(() => sawFilm |= Machine.Film.IsPeeling, "On décolle le film du panneau neuf.");
+            Assert.Less(Machine.Slot(ComponentCategory.Case).transform.up.y, 0.5f, "Le PC attend, couché.");
+            yield return Until(() => Machine.Slot(ComponentCategory.Case).transform.up.y > 0.99f, "Puis il se relève.");
+            Assert.IsFalse(Machine.Film.isActiveAndEnabled);
+        }
+
+        [UnityTest]
         public IEnumerator Un_PC_se_vend_sur_La_Bonne_Puce()
         {
             Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.ToArray());

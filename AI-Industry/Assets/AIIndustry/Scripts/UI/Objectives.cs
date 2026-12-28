@@ -40,13 +40,13 @@ namespace AIIndustry.UI
             Objective[] start =
             {
                 new Objective(onlyCords ? "Commandez les câbles" : "Commandez un PC en pièces",
-                    onlyCords ? "Il faut un câble d'alimentation et un câble internet pour brancher le PC." : "Touche B, puis la boutique Vis & Puces. Prenez un kit, un câble d'alimentation et un câble internet.", built || missing.Length == 0),
+                    onlyCords ? "Il faut un câble d'alimentation et un câble internet pour brancher le PC." : "Allumez l'ordinateur du bureau et ouvrez la boutique Vis & Puces. Prenez un kit, un câble d'alimentation et un câble internet.", built || missing.Length == 0),
                 new Objective("Allez chercher vos colis", "Un livreur les dépose sur le parking, devant chez vous.", built || missing.Length == 0 && atHome),
                 new Objective(hardware.CarriedCount > 0 ? "Posez vos cartons chez vous" : "Ouvrez vos cartons",
                     hardware.CarriedCount > 0 ? "Visez le sol, là où vous voulez monter votre PC." : "Ouvrez d'abord celui du boîtier et posez-le par terre.", built || missing.Length == 0 && atHome && hardware.CarriedCount == 0 && computer != null),
                 new Objective("Montez votre PC", "Ouvrez les autres cartons et visez le boîtier avec chaque pièce. Commencez par l'alimentation et la carte mère.", built || interior),
                 new Objective("Branchez et démarrez le PC", "Fixez un câble au PC, puis visez une prise murale avec l'autre bout. Même chose avec la box internet, près de la porte.", built),
-                new Objective("Créez votre IA", "Dans l'Atelier IA, sur l'ordinateur du bureau ou votre tablette.", model != null),
+                new Objective("Créez votre IA", "Dans l'Atelier IA, sur l'ordinateur du bureau.", model != null),
                 new Objective("Sortez la version 1", "Entraînez-la, puis faites-lui passer son test. Vous gagnez de l'argent chaque seconde.", version >= 1),
                 new Objective("Jetez vos cartons vides", "Pliez-les, prenez-en plusieurs, et portez-les au bac devant chez vous.", built && hardware.EmptyBoxes.Count == 0),
                 new Objective("Livrez votre premier contrat", "Des clients vous attendent dans l'application Clients. Gardez vos PC allumés jusqu'à la livraison.", profile.Clients.Delivered > 0)

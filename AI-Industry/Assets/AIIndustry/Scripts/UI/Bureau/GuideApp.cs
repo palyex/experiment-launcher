@@ -11,6 +11,7 @@ namespace AIIndustry.UI
 
         public override string Id => "guide";
         public override string Title => "Premiers pas";
+        public override bool IsOnTablet => true;
         public override Vector2 Size => new Vector2(720f, 740f);
 
         protected override void Build(VisualElement body)

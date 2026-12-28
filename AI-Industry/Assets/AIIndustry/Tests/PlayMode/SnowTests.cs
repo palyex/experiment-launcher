@@ -54,7 +54,7 @@ namespace AIIndustry.Tests
                     RaycastHit[] under = Physics.RaycastAll(at + Vector3.up * 1.2f, Vector3.down, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).Where(hit => hit.collider.GetComponentInParent<TrafficCar>() == null && hit.collider.GetComponentInParent<VehicleView>() == null).OrderBy(hit => hit.distance).ToArray();
                     Assert.IsNotEmpty(under, $"Rien sous la voiture {i} en {at}.");
                     Assert.AreEqual(under[0].point.y, at.y, 0.16f, $"Voiture {i} au-dessus ou au-dessous de {under[0].collider.name} en {at}.");
-                    StringAssert.IsMatch("Rue_|Chaussee|Rond_Chaussee|Route|tunnel|pont", under[0].collider.name, $"Voiture {i} hors de la route en {at}.");
+                    StringAssert.IsMatch("^Rue|Chaussee|Route|tunnel|pont", under[0].collider.name, $"Voiture {i} hors de la route en {at}.");
                 }
             }
             Assert.IsTrue(driven.All(length => length > 60f), "Chaque voiture roule : " + string.Join(", ", driven.Select(length => length.ToString("0"))));

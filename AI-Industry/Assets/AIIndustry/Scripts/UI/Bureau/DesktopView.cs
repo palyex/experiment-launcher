@@ -14,6 +14,7 @@ namespace AIIndustry.UI
     internal sealed class DesktopView
     {
         private const long TickMs = 250;
+        private const long NoticeMs = 4000;
         private const float TaskbarHeight = 72f;
 
         private readonly LocalGame _game;
@@ -42,6 +43,9 @@ namespace AIIndustry.UI
         private readonly Dictionary<string, Button> _taskButtons = new Dictionary<string, Button>();
         private readonly List<AppWindow> _windows = new List<AppWindow>(); // la dernière est au premier plan
         private readonly DesktopWidgets _widgets;
+        private readonly Label _hint;
+        private readonly Label _notice;
+        private readonly IVisualElementScheduledItem _hideNotice;
         private GameScreen _machineScreen;
 
         public DesktopView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, InterfaceArt art, Action close)
@@ -59,6 +63,10 @@ namespace AIIndustry.UI
             });
 
             _widgets = new DesktopWidgets(_desk, _context);
+            _notice = _desk.Text("", "bureau__avis").Named("bureau-avis");
+            _notice.pickingMode = PickingMode.Ignore;
+            _hideNotice = _notice.schedule.Execute(() => _notice.RemoveFromClassList("bureau__avis--visible"));
+            _hideNotice.Pause();
 
             VisualElement bar = _panel.Box("taches");
             _tasks = bar.Box("taches__apps");
@@ -71,6 +79,7 @@ namespace AIIndustry.UI
                 foreach (DesktopApp app in apps) AddIcons(row, app);
                 _apps.AddRange(apps);
             }
+            _hint = icons.Text("Boutique, Atelier IA, logements et autres applications : sur l'ordinateur de votre bureau.", "bureau__rappel").Named("tablette-rappel");
             VisualElement status = bar.Box("taches__etat");
             _machine = status.Text("", "taches__machine");
             _compute = status.Text("", "taches__puce").Named("bureau-puissance");
@@ -111,11 +120,23 @@ namespace AIIndustry.UI
             _game.Gateway.LookChanged -= OnLookChanged;
         }
 
-        /// <summary>Choisit l'appareil que le joueur utilise : le vieil ordinateur ou la tablette. Les deux montrent les mêmes applications.</summary>
+        /// <summary>Choisit l'appareil que le joueur utilise : le vieil ordinateur ou la tablette. La tablette n'a que les applications utiles en déplacement.</summary>
         public void SelectMachine(GameScreen machine)
         {
             _machineScreen = machine;
             _panel.EnableInClassList("bureau--tablette", machine == GameScreen.Tablet);
+            foreach ((string _, DesktopApp[] apps) in _groups)
+            {
+                foreach (DesktopApp app in apps)
+                {
+                    _icons[app.Id].style.display = Shown(CanOpen(app));
+                    _taskButtons[app.Id].style.display = Shown(CanOpen(app));
+                }
+                _icons[apps[0].Id].parent.parent.style.display = Shown(Array.Exists(apps, CanOpen));
+            }
+            _hint.style.display = Shown(machine == GameScreen.Tablet);
+            _notice.RemoveFromClassList("bureau__avis--visible");
+            foreach (AppWindow window in _windows.FindAll(window => window.IsVisible && !CanOpen(window.App))) Minimize(window);
         }
 
         public void SetOpen(bool open)
@@ -131,6 +152,11 @@ namespace AIIndustry.UI
         {
             DesktopApp app = _apps.Find(candidate => candidate.Id == id);
             if (app == null) return;
+            if (!CanOpen(app))
+            {
+                Warn($"« {app.Title} » s'ouvre sur l'ordinateur de votre bureau.");
+                return;
+            }
             AppWindow window = _windows.Find(candidate => candidate.App == app);
             if (window == null)
             {
@@ -141,6 +167,19 @@ namespace AIIndustry.UI
             window.SetVisible(true);
             app.Refresh();
             Focus(window);
+        }
+
+        private bool CanOpen(DesktopApp app) => _machineScreen != GameScreen.Tablet || app.IsOnTablet;
+
+        private static DisplayStyle Shown(bool shown) => shown ? DisplayStyle.Flex : DisplayStyle.None;
+
+        /// <summary>Message bref, au-dessus des fenêtres.</summary>
+        private void Warn(string message)
+        {
+            _notice.text = message;
+            _notice.BringToFront();
+            _notice.AddToClassList("bureau__avis--visible");
+            _hideNotice.ExecuteLater(NoticeMs);
         }
 
         private void AddIcons(VisualElement icons, DesktopApp app)

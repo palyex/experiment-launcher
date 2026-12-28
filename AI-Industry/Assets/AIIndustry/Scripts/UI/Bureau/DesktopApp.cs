@@ -48,6 +48,9 @@ namespace AIIndustry.UI
         public virtual Vector2 Size => new Vector2(980f, 660f);
         public virtual bool IsDark => false;
 
+        /// <summary>Vrai pour ce qui sert en déplacement. Le reste demande l'ordinateur du bureau.</summary>
+        public virtual bool IsOnTablet => false;
+
         public void Start(DesktopContext context, VisualElement body)
         {
             Context = context;

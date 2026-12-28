@@ -65,10 +65,11 @@ namespace AIIndustry.Editor
             var machine = new GameObject(name);
             GameObject place = Group(machine, "Place"), chassis = Group(place, "Chassis");
             GameObject screw = BuildScrew(chassis);
+            AssemblyTools tools = BuildTools(chassis);
             var slots = new Dictionary<ComponentCategory, PartSlot>();
             foreach ((ComponentCategory part, ComponentCategory? support) in Mounts)
             {
-                PartSlot slot = Group(chassis, "Place_" + part).AddComponent<PartSlot>().Set("models", _models).Set("category", part).Set("screw", screw).Set("hologram", _hologram).Set("isServer", isServer);
+                PartSlot slot = Group(chassis, "Place_" + part).AddComponent<PartSlot>().Set("models", _models).Set("category", part).Set("screw", screw).Set("tools", tools).Set("hologram", _hologram).Set("isServer", isServer);
                 if (support != null) slot.Set("support", slots[support.Value]);
                 slots.Add(part, slot);
             }
@@ -81,7 +82,7 @@ namespace AIIndustry.Editor
             };
 
             MachineView view = machine.AddComponent<MachineView>().Set("displayName", "votre PC").Set("isServer", isServer)
-                .Set("place", place.transform).Set("chassis", chassis.transform)
+                .Set("place", place.transform).Set("film", BuildFilm(chassis)).Set("chassis", chassis.transform)
                 .Set("slots", slots.Values.ToArray()).Set("cables", cables).Set("assemblyCamera", BuildCamera(place, isServer)).Set("sparkle", BuildSparkle(machine))
                 .Set("powerCord", WallCord(machine, "Cordon_Secteur", "fiche-appareil", "fiche-secteur", 0.0038f)).Set("powerSleeve", _products.Material("CableNoir"))
                 .Set("networkCord", WallCord(machine, "Cordon_Internet", "fiche-reseau", "fiche-reseau", 0.0029f)).Set("networkSleeve", _products.Material("CableBleu"))
@@ -217,6 +218,30 @@ namespace AIIndustry.Editor
                 new Block(new Vector3(0.0034f, 0.0007f, 0.0004f), new Vector3(0f, 0f, -0.0018f)), new Block(new Vector3(0.0007f, 0.0034f, 0.0004f), new Vector3(0f, 0f, -0.0018f))), Vector3.zero, _black);
             screw.SetActive(false);
             return screw;
+        }
+
+        /// <summary>Tournevis, seringue et pâte. Chaque place en fait sa copie quand elle en a besoin.</summary>
+        private AssemblyTools BuildTools(GameObject machine)
+        {
+            GameObject holder = Group(machine, "Outils_Modele");
+            Transform Tool(string id, GameObject parent) => _products.Place(id, parent).transform;
+            Transform syringe = Tool("outil-seringue", holder);
+            AssemblyTools tools = holder.AddComponent<AssemblyTools>().Set("screwdriver", Tool("outil-tournevis", holder)).Set("syringe", syringe).Set("plunger", Tool("outil-piston", syringe.gameObject)).Set("paste", Tool("outil-pate", holder));
+            foreach (Collider item in holder.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(item);
+            holder.SetActive(false);
+            return tools;
+        }
+
+        private ProtectiveFilm BuildFilm(GameObject chassis)
+        {
+            GameObject holder = Group(chassis, "Film_Protection");
+            holder.AddComponent<MeshFilter>();
+            var renderer = holder.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _art.Transparent("Film_Protection", new Color(0.5f, 0.74f, 1f, 0.3f), 0.92f, true);
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ProtectiveFilm film = holder.AddComponent<ProtectiveFilm>();
+            holder.SetActive(false);
+            return film;
         }
 
         /// <summary>Éclats dorés et lueur brève, déplacés là où une pièce s'enclenche.</summary>

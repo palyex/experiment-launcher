@@ -8,6 +8,7 @@ namespace AIIndustry.UI
     {
         public override string Id => "reglages";
         public override string Title => "Réglages";
+        public override bool IsOnTablet => true;
         public override Vector2 Size => new Vector2(1000f, 720f);
 
         protected override void Build(VisualElement body)

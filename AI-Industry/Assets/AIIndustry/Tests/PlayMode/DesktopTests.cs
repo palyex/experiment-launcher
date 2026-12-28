@@ -140,11 +140,26 @@ namespace AIIndustry.Tests
             yield return Tap(Keys.bKey);
             Assert.IsTrue(Has("bureau", "bureau--visible"));
             Assert.IsTrue(Has("bureau", "bureau--tablette"));
-            Click(Root.Q<Button>("icone-boutique"));
+            foreach (string app in new[] { "carte", "clients", "energie", "banque", "vehicules", "guide", "reglages" })
+                Assert.AreEqual(DisplayStyle.Flex, Root.Q<Button>("icone-" + app).resolvedStyle.display, app);
+            foreach (string app in new[] { "boutique", "atelier", "occasion", "immobilier", "region", "style", "bonus", "moniteur", "terminal" })
+            {
+                Assert.AreEqual(DisplayStyle.None, Root.Q<Button>("icone-" + app).resolvedStyle.display, app);
+                Assert.AreEqual(DisplayStyle.None, Root.Q<Button>("tache-" + app).resolvedStyle.display, app);
+            }
+            Click(Root.Q<Button>("icone-carte"));
             yield return Frames(30);
-            Assert.IsNotNull(Root.Q("fenetre-boutique"), "Elle ne dépend d'aucun ordinateur allumé.");
+            Assert.IsNotNull(Root.Q("fenetre-carte"), "Elle ne dépend d'aucun ordinateur allumé.");
+            Click(Root.Q<Button>("resume-ia"));
+            yield return Frames(3);
+            Assert.IsNull(Root.Q("fenetre-atelier"), "L'Atelier IA demande l'ordinateur.");
+            Assert.IsTrue(Has("bureau-avis", "bureau__avis--visible"));
             yield return Tap(Keys.escapeKey);
             Assert.IsTrue(Game.Player.Input.GameplayEnabled);
+
+            OpenDesktop();
+            yield return Frames(3);
+            Assert.AreEqual(DisplayStyle.Flex, Root.Q<Button>("icone-boutique").resolvedStyle.display, "L'ordinateur garde tout.");
         }
 
         [UnityTest]

@@ -28,6 +28,7 @@ namespace AIIndustry.UI
 
         public override string Id => "clients";
         public override string Title => "Clients";
+        public override bool IsOnTablet => true;
         public override Vector2 Size => new Vector2(1240f, 800f);
 
         protected override void Build(VisualElement body)

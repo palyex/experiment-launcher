@@ -28,6 +28,7 @@ namespace AIIndustry.UI
 
         public override string Id => "carte";
         public override string Title => "Carte";
+        public override bool IsOnTablet => true;
         public override Vector2 Size => new Vector2(1420f, 880f);
 
         protected override void Build(VisualElement body)

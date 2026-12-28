@@ -18,6 +18,7 @@ namespace AIIndustry.UI
 
         public override string Id => "banque";
         public override string Title => "Banque";
+        public override bool IsOnTablet => true;
         public override Vector2 Size => new Vector2(940f, 680f);
 
         protected override void Build(VisualElement body)
