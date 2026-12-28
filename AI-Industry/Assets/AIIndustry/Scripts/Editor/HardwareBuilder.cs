@@ -256,7 +256,7 @@ namespace AIIndustry.Editor
         /// <summary>Anneaux plats de 1 m de rayon, agrandis par AssemblySparkle.</summary>
         private Object[] BuildRings(GameObject holder)
         {
-            Mesh ring = _art.Save(Lathe("Onde_Montage", 72, new Vector2(0.86f, 0f), new Vector2(0.95f, 0f), new Vector2(1f, 0f)));
+            Mesh ring = _art.Save(Lathe("Onde_Montage", 72, new Vector2(0.945f, 0f), new Vector2(0.975f, 0f), new Vector2(1f, 0f)));
             Material light = _art.Transparent("Onde_Montage", new Color(1f, 0.83f, 0.5f, 0.75f), 0f, false);
             light.SetFloat("_Cull", 0f);
             var rings = new Object[4];

@@ -1,6 +1,6 @@
 # La montagne : nouvelle région, carte et PC à livrer (version 0.14.0)
 
-![Le petit chalet](captures/montagne-14.jpg)
+![La route et le village de Valcime](captures/montagne-14.jpg)
 
 Rien à installer. Votre partie est conservée et vous restez en ville tant que vous n'avez pas choisi de partir.
 

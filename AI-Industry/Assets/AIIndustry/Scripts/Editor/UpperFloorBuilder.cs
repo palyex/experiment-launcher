@@ -126,7 +126,9 @@ namespace AIIndustry.Editor
                 mesh.Add(new Block(new Vector3(0.012f, tall, 0.012f), new Vector3(right - 0.02f, tall / 2f, z)));
             }
             Part(parent, "Grille", Blocks(s.Name + "_Escalier_Grille", 0f, mesh.ToArray()), Vector3.zero, s.Steel);
-            Collider(Group(parent, "Dessous"), new Vector3(width, 1f, shut - s.StairsStart - 0.9f), new Vector3(x, 0.5f, (shut + s.StairsStart + 0.9f) / 2f + 0.25f));
+            // Il commence là où les marches passent au-dessus de lui, sinon il fait un ressaut sur la montée.
+            float from = s.StairsStart + 1.05f * run / s.Height, to = shut + 0.25f;
+            Collider(Group(parent, "Dessous"), new Vector3(width, 1f, to - from), new Vector3(x, 0.5f, (from + to) / 2f));
         }
 
         private void BuildGuards(GameObject parent, Shape s)

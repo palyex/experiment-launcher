@@ -15,7 +15,8 @@ namespace AIIndustry.Gameplay
 
         private const float FadeSeconds = 0.4f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        private static readonly Color Gold = new Color(1f, 0.83f, 0.5f, 0.75f), Ice = new Color(0.45f, 0.82f, 1f, 0.8f);
+        // Plus clairs que le blanc : ils rayonnent un peu.
+        private static readonly Color Gold = new Color(2.6f, 1.9f, 0.9f, 0.7f), Ice = new Color(0.7f, 1.9f, 2.9f, 0.75f);
 
         [SerializeField] private ParticleSystem sparks;
         [SerializeField] private ParticleSystem confetti;

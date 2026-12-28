@@ -47,7 +47,7 @@ namespace AIIndustry.Tests
         [UnityTest]
         public IEnumerator La_pluie_tombe_puis_sarrete()
         {
-            Renderer drops = GameObject.Find("Quartier/Ciel/Gouttes").GetComponent<Renderer>();
+            Renderer drops = GameObject.Find("Gouttes").GetComponent<Renderer>();
             Assert.IsFalse(drops.enabled);
             float clearFog = RenderSettings.fogDensity;
             Game.Gateway.Send(new DebugWeatherCommand(Weather.Rain));
