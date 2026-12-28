@@ -10,6 +10,9 @@ namespace AIIndustry.Core
         Placement Placement { get; }
         bool IsCarried { get; }
 
+        /// <summary>Ami qui le porte, ou null si c'est son propriétaire. N'a de sens que s'il est porté.</summary>
+        PlayerId? Holder { get; }
+
         /// <summary>Vrai s'il est dans le véhicule du joueur, prêt à être livré.</summary>
         bool IsLoaded { get; }
 
@@ -37,6 +40,7 @@ namespace AIIndustry.Core
         IReadOnlyComputerBuild IReadOnlyComputer.Build => Build;
         public Placement Placement { get; internal set; }
         public bool IsCarried { get; internal set; }
+        public PlayerId? Holder { get; internal set; }
         public bool IsLoaded { get; internal set; }
         public double Temperature { get; internal set; } = EnergyCatalog.OutsideTemperature;
         public double Speed => EnergyCatalog.SpeedAt(Temperature);

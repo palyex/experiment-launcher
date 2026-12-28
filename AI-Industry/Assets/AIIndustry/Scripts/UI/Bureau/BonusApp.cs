@@ -1,5 +1,6 @@
 using System;
 using AIIndustry.Core;
+using AIIndustry.Gameplay;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -17,6 +18,7 @@ namespace AIIndustry.UI
         private VisualElement _wait;
         private Label _boost;
         private TextField _code;
+        private Label _status;
         private VisualElement _used;
         private BonusGift? _gift;
         private float _openUntil;
@@ -49,6 +51,7 @@ namespace AIIndustry.UI
             }, TrickleDown.TrickleDown);
             row.Add(_code);
             row.Button("Utiliser", "bouton bouton--principal bonus__valider", Use).Named("bonus-valider");
+            _status = side.Text("", "bonus__reponse").Named("bonus-reponse");
             side.Text("Les codes sont annoncés avec les nouveautés du jeu, dans VYRA. Chacun marche une fois.", "note");
             _used = side.Box("bonus__utilises");
             Context.Game.Gateway.BonusReceived += OnReceived;
@@ -57,9 +60,23 @@ namespace AIIndustry.UI
 
         private void Use()
         {
-            if (BonusCatalog.Clean(_code.value).Length == 0) return;
-            Context.Send(new UseCodeCommand(BonusCatalog.Clean(_code.value)));
+            string code = BonusCatalog.Clean(_code.value);
+            if (code.Length == 0) return;
             _code.value = "";
+            if (BonusCatalog.TryFind(code, out _) || Profile.IsAdmin) Context.Send(new UseCodeCommand(code));
+            else AskCounter(code);
+        }
+
+        /// <summary>Code que le jeu ne connaît pas : il est peut-être en nombre limité, et c'est le compteur en ligne qui répond.</summary>
+        private void AskCounter(string code)
+        {
+            _status.text = "On vérifie ce code…";
+            new WorldCounter(() => Context.Game.Preferences.FriendKey).Claim(WorldCounter.CodeItem(code), (number, problem) =>
+            {
+                _status.text = problem == WorldCounter.Problem.Offline ? "Pas de réponse. Vérifiez votre connexion, puis réessayez." : problem == WorldCounter.Problem.Empty ? "Ce code a déjà servi deux fois." : "";
+                if (number > 0) Context.Send(new UnlockAdminCommand());
+                else if (_status.text.Length == 0) Context.Send(new UseCodeCommand(code)); // inconnu : la partie le refuse avec ses mots
+            });
         }
 
         private void OnReceived(BonusReceived received)
@@ -109,6 +126,7 @@ namespace AIIndustry.UI
             {
                 case BonusKind.Money: return $"{gift.Money} pour vous";
                 case BonusKind.Boost: return $"{Math.Round(gift.Seconds / 60)} minutes de turbo";
+                case BonusKind.Admin: return "Panneau admin débloqué";
                 case BonusKind.Statue: return "Une statue à votre image";
                 default: return AvatarCatalog.Find(gift.Item)?.Name ?? "Un vêtement";
             }
@@ -120,6 +138,7 @@ namespace AIIndustry.UI
             {
                 case BonusKind.Money: return "La somme est déjà sur votre compte.";
                 case BonusKind.Boost: return "Votre IA s'entraîne deux fois plus vite.";
+                case BonusKind.Admin: return "Ouvrez-le quand vous voulez avec la touche F1.";
                 case BonusKind.Statue: return "Elle est dorée et se dresse devant chez vous.";
                 default: return "C'est dans votre armoire. Portez-le au magasin Fil Rouge.";
             }

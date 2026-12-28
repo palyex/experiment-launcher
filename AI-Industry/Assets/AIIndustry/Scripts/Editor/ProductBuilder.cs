@@ -42,6 +42,8 @@ namespace AIIndustry.Editor
                     image.StartsWith("Plante_") ? art.Foliage(name, image, color, image == "Plante_Haie" ? 0.35f : 0.6f)
                     : image != "" ? art.Lit(name, color, entry.lisse, entry.metal, image, image + "_Normales", 1f, entry.pas / 10f)
                     : Array.IndexOf(NightNames, entry.nom) >= 0 ? art.NightGlow(name, color, entry.lisse)
+                    : entry.nom.StartsWith("Voyants") ? art.Activity(name, color, new Color32(255, 170, 70, 255), entry.emission * 0.5f, false)
+                    : entry.nom.StartsWith("Ecran") && entry.nom.EndsWith("Serveur") ? art.Activity(name, color, Color.Lerp(color, Color.white, 0.7f), entry.emission * 0.4f, true)
                     : entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
                     : entry.nom == "Vitrine_Verre" ? art.Transparent(name, new Color32(196, 216, 228, 16), 0.97f, true)
                     : entry.nom == "Verre" ? art.Transparent(name, new Color32(120, 140, 156, 46), 0.94f, true)
@@ -66,7 +68,7 @@ namespace AIIndustry.Editor
             AssetDatabase.DeleteAsset(Prefabs);
             AssetDatabase.CreateFolder(ArtLibrary.Root + "/Prefabs", "Produits");
             library.Set("photos", AssetDatabase.FindAssets("t:Texture2D", new[] { ArtLibrary.Root + "/UI/Images/Produits" }).Select(guid => (Object)AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guid))).ToArray());
-            return library.Set("models", ProductCatalog.All.Select(product => (Object)Build(product.Id, product.Category == ComponentCategory.Case)).ToArray());
+            return library.Set("models", ProductCatalog.Everything.Select(product => (Object)Build(product.Id, product.Category == ComponentCategory.Case)).ToArray());
         }
 
         /// <summary>Modèle placé directement dans le décor : ventilateur, climatiseur, tableau électrique, fiches des câbles.</summary>
@@ -124,12 +126,15 @@ namespace AIIndustry.Editor
             return _built[id] = prefab.GetComponent<ProductModel>();
         }
 
+        /// <summary>Les carrosseries se déforment en jeu : il faut pouvoir relire leurs points.</summary>
+        private static bool IsDented(string path) => path.Contains("/vehicule-") || path.EndsWith("/rue-voiture.fbx") || path.EndsWith("/rue-deneigeuse.fbx");
+
         private static GameObject Import(string path)
         {
             if (!(AssetImporter.GetAtPath(path) is ModelImporter importer)) throw new FileNotFoundException(path);
             // Les pièces sont très détaillées : de loin, Unity en dessine une version allégée. Le décor de rue est regroupé, il a ses propres distances.
             bool lods = !path.Contains("/rue-") && !path.Contains("/magasin-");
-            if (!importer.preserveHierarchy || importer.generateMeshLods != lods)
+            if (!importer.preserveHierarchy || importer.generateMeshLods != lods || importer.isReadable != IsDented(path))
             {
                 importer.preserveHierarchy = true; // sinon un modèle d'une seule pièce perd son étage « Corps »
                 importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
@@ -137,6 +142,7 @@ namespace AIIndustry.Editor
                 importer.importTangents = path.Contains("/rue-") || path.Contains("/magasin-") ? ModelImporterTangents.CalculateMikk : ModelImporterTangents.None; // le relief des murs en a besoin
                 importer.meshCompression = ModelImporterMeshCompression.Low;
                 importer.generateMeshLods = lods;
+                importer.isReadable = IsDented(path);
                 importer.SaveAndReimport();
             }
             if (lods) LimitMeshLods(importer, path);

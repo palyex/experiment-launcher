@@ -182,7 +182,11 @@ namespace AIIndustry.Core
         private static readonly ProductDefinition[] Products = Parts.Concat(ServerCatalog.Products).ToArray();
         private static readonly Dictionary<string, ProductDefinition> ById = Index();
 
+        /// <summary>Ce qui se vend dans la boutique.</summary>
         public static IReadOnlyList<ProductDefinition> All => Products;
+
+        /// <summary>Tout ce qui existe, séries limitées comprises.</summary>
+        public static IEnumerable<ProductDefinition> Everything => ById.Values;
 
         public static bool TryGet(string id, out ProductDefinition product)
         {
@@ -193,7 +197,7 @@ namespace AIIndustry.Core
         private static Dictionary<string, ProductDefinition> Index()
         {
             var index = new Dictionary<string, ProductDefinition>();
-            foreach (ProductDefinition product in Products) index.Add(product.Id, product);
+            foreach (ProductDefinition product in Products.Concat(EditionCatalog.Products)) index.Add(product.Id, product);
             return index;
         }
     }

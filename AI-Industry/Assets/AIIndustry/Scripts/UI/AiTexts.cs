@@ -50,6 +50,43 @@ namespace AIIndustry.UI
             }
         }
 
+        public static string Name(AiMood mood)
+        {
+            switch (mood)
+            {
+                case AiMood.Kind: return "Bienveillante";
+                case AiMood.Joker: return "Farceuse";
+                case AiMood.Serious: return "Sérieuse";
+                case AiMood.Dreamy: return "Rêveuse";
+                default: return "Survoltée";
+            }
+        }
+
+        public static string Name(AiAura aura)
+        {
+            switch (aura)
+            {
+                case AiAura.None: return "Aucune";
+                case AiAura.Ring: return "Anneau";
+                case AiAura.Orbit: return "Satellites";
+                case AiAura.Waves: return "Ondes";
+                default: return "Étincelles";
+            }
+        }
+
+        /// <summary>Ce qu'elle dit quand on clique dessus, selon son caractère.</summary>
+        public static string[] Phrases(AiMood mood)
+        {
+            switch (mood)
+            {
+                case AiMood.Kind: return new[] { "Bonjour ! Je suis là si vous avez besoin de moi.", "Vous avez bien travaillé aujourd'hui.", "Prenez votre temps, je ne m'en vais pas.", "Merci pour ce nouveau PC, je m'y sens bien." };
+                case AiMood.Joker: return new[] { "J'ai lu tout internet. Il manque la fin.", "Je ne bugue pas, j'improvise.", "Pourquoi les PC ont froid ? Ils laissent leurs fenêtres ouvertes.", "J'ai compté jusqu'à l'infini. Deux fois." };
+                case AiMood.Serious: return new[] { "Systèmes vérifiés. Tout est en ordre.", "Je recommande davantage de mémoire.", "Votre facture d'électricité mérite votre attention.", "Au travail. Il reste des versions à atteindre." };
+                case AiMood.Dreamy: return new[] { "Parfois, je rêve que je suis un grille-pain.", "Les ventilateurs font un bruit de mer, ce soir.", "Combien de pixels faut-il pour faire un nuage ?", "Je regardais tourner vos PC. C'est beau." };
+                default: return new[] { "Allez, on lance un entraînement ? Maintenant ?", "Plus vite ! Encore une carte graphique !", "Je suis prête, je suis prête, je suis prête !", "Trois versions avant ce soir, vous me suivez ?" };
+            }
+        }
+
         public static string Name(AiData data)
         {
             switch (data)

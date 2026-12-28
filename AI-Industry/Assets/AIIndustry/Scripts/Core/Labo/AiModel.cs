@@ -71,6 +71,7 @@ namespace AIIndustry.Core
         int Version { get; }
         int Quality { get; }
         Money Earned { get; }
+        AiLook Look { get; }
     }
 
     public sealed class AiModel : IReadOnlyAiModel
@@ -83,6 +84,7 @@ namespace AIIndustry.Core
 
         public string Name { get; internal set; }
         public AiKind Kind { get; }
+        public AiLook Look { get; internal set; }
         public int Version { get; internal set; }
         public int Quality => AiCatalog.Quality(Version);
         public Money Earned => Money.FromCents((long)EarnedCents);

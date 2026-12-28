@@ -90,10 +90,24 @@
 .piece__detail { font-size: 14px; color: var(--clair-doux); margin-bottom: 12px; }
 .vide { padding: 26px 4px; font-size: 16px; color: rgb(134, 145, 172); white-space: normal; }
 
-.test { position: absolute; left: 32px; top: 200px; width: 260px; padding: 18px; border-radius: 16px; background-color: rgba(17, 22, 38, 0.92); display: none; }
-.test--visible { display: flex; }
-.test__titre { -unity-font: var(--police-forte); margin-bottom: 10px; }
-.test > .bouton { margin-top: 8px; }
+.admin { position: absolute; left: 32px; top: 176px; width: 404px; padding: 22px 24px 24px 24px; border-radius: 22px; background-color: rgba(14, 18, 32, 0.96); color: white; display: none; }
+.admin--visible { display: flex; }
+.admin__entete { flex-direction: row; align-items: center; justify-content: space-between; }
+.admin__titre { font-size: 24px; letter-spacing: -0.5px; -unity-font: var(--police-forte); }
+.admin__fermer { width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: 17px; background-color: rgba(255, 255, 255, 0.08); }
+.admin__fermer:hover { background-color: rgba(255, 255, 255, 0.18); }
+.admin__fermer .bouton__ico { width: 16px; height: 16px; margin: 0; }
+.admin__groupe { margin-top: 18px; }
+.admin__legende { flex-direction: row; justify-content: space-between; margin-bottom: 8px; }
+.admin__nom { font-size: 15px; color: rgb(164, 174, 200); }
+.admin__valeur { font-size: 15px; -unity-font: var(--police-forte); }
+.admin__rang { flex-direction: row; }
+.admin__geste { flex-grow: 1; flex-basis: 0; height: 44px; margin-right: 6px; align-items: center; justify-content: center; border-radius: 12px; font-size: 14px; color: white; -unity-font: var(--police-forte); background-color: rgb(38, 46, 72); transition-property: background-color, scale; transition-duration: 0.12s; }
+.admin__geste:last-child { margin-right: 0; }
+.admin__geste:hover { background-color: rgb(58, 70, 108); }
+.admin__geste:active { scale: 0.95; }
+.admin__geste--actif, .admin__geste--actif:hover { background-color: rgb(206, 40, 50); }
+.admin__geste .bouton__ico { width: 20px; height: 20px; margin: 0; }
 
 /* Fiche du PC, à côté de la vue rapprochée */
 .fiche-pc { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
@@ -420,8 +434,8 @@
 .selecteur__valeur { flex-grow: 1; font-size: 18px; -unity-font: var(--police-forte); -unity-text-align: middle-center; }
 .option:disabled { opacity: 0.45; }
 
-.fenetre .parametres__onglet { color: rgb(66, 75, 98); }
-.fenetre .parametres__onglet > .bouton__ico { -unity-background-image-tint-color: rgb(98, 107, 130); }
+.fenetre .parametres__onglet { color: var(--texte-moyen); }
+.fenetre .parametres__onglet > .bouton__ico { -unity-background-image-tint-color: var(--texte-doux); }
 .fenetre .parametres__onglet:hover { background-color: var(--brume); }
 .fenetre .parametres__onglet--actif, .fenetre .parametres__onglet--actif:hover { color: white; background-color: var(--encre-claire); }
 .fenetre .parametres__onglet--actif > .bouton__ico { -unity-background-image-tint-color: white; }
@@ -430,10 +444,10 @@
 .fenetre .option__aide { font-size: 14px; color: var(--texte-doux); }
 .fenetre .option > .glissiere { width: 320px; }
 .fenetre .glissiere__plein { background-color: var(--bleu); }
-.fenetre .option > .bascule { background-color: rgb(190, 199, 218); }
+.fenetre .option > .bascule { background-color: var(--eteint); }
 .fenetre .option > .bascule--allumee { background-color: var(--vert); }
 .fenetre .selecteur { height: 46px; background-color: var(--brume); }
 .fenetre .selecteur__fleche { width: 36px; height: 36px; }
 .fenetre .selecteur__fleche:hover { background-color: white; }
-.fenetre .selecteur__fleche > .bouton__ico { -unity-background-image-tint-color: rgb(24, 30, 48); }
+.fenetre .selecteur__fleche > .bouton__ico { -unity-background-image-tint-color: var(--texte); }
 .pause .glissiere .unity-base-slider__dragger { background-color: rgb(38, 24, 4); }

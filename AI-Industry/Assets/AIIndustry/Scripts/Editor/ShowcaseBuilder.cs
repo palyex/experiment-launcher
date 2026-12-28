@@ -164,6 +164,17 @@ namespace AIIndustry.Editor
         private static Triangle[] Triangles(GameObject interior)
         {
             var result = new List<Triangle>();
+            // La gaine de l'ascenseur est presque vide, mais la cabine y passe : elle compte pour un bloc plein.
+            foreach (ElevatorView elevator in interior.GetComponentsInChildren<ElevatorView>())
+            {
+                Bounds shaft = elevator.GetComponentsInChildren<MeshFilter>().Where(filter => filter.sharedMesh != null).Select(filter => filter.GetComponent<Renderer>().bounds).Aggregate((all, next) =>
+                {
+                    all.Encapsulate(next);
+                    return all;
+                });
+                Vector3 from = interior.transform.InverseTransformPoint(shaft.min), to = interior.transform.InverseTransformPoint(shaft.max);
+                result.Add(new Triangle(from, to, to));
+            }
             foreach (MeshFilter filter in interior.GetComponentsInChildren<MeshFilter>())
             {
                 if (filter.sharedMesh == null) continue;

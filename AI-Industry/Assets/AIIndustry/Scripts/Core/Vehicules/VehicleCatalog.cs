@@ -49,6 +49,9 @@ namespace AIIndustry.Core
         /// <summary>Places de son coffre : un carton ou une pièce en prend une, un PC BoxesPerComputer.</summary>
         public int Space => Cargo * VehicleCatalog.BoxesPerComputer;
 
+        /// <summary>Places assises, conducteur compris.</summary>
+        public int Seats => 2;
+
         /// <summary>Part de sa tenue de route qui lui reste sur la neige.</summary>
         public float SnowGrip { get; }
         public Region RequiredRegion { get; }

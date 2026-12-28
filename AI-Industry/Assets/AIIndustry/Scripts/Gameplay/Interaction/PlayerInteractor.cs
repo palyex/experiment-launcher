@@ -22,7 +22,7 @@ namespace AIIndustry.Gameplay
 
         public Interactable Target { get; private set; }
 
-        /// <param name="home">Local du joueur. Chez les autres, on regarde et on ouvre les portes : on ne touche à rien.</param>
+        /// <param name="home">Local du joueur. Chez les autres, on regarde et on ouvre les portes ; on touche au matériel si l'ami l'a permis.</param>
         public void Initialize(PlayerInputReader input, IGameGateway gateway, PlayerSpaceView home)
         {
             _home = home;
@@ -41,9 +41,12 @@ namespace AIIndustry.Gameplay
             // Curseur libre = un menu est ouvert : on ne vise plus rien.
             SetTarget(_input.GameplayEnabled ? FindTarget() : null);
             if (Target == null) return;
-            if (_input.InteractPressed && Target.IsAvailable) Target.Interact(_gateway);
-            else if (_input.SecondaryPressed && Target.SecondaryText != null) Target.InteractSecondary(_gateway);
-            else if (_input.TurnPressed && Target.TertiaryText != null) Target.InteractTertiary(_gateway);
+            // Chez un ami, tout est demandé en son nom : la partie vérifie que l'on y est autorisé.
+            var place = Target.GetComponentInParent<PlayerSpaceView>();
+            IGameGateway gateway = place != null && place != _home && place.Gateway != null ? place.Gateway : _gateway;
+            if (_input.InteractPressed && Target.IsAvailable) Target.Interact(gateway);
+            else if (_input.SecondaryPressed && Target.SecondaryText != null) Target.InteractSecondary(gateway);
+            else if (_input.TurnPressed && Target.TertiaryText != null) Target.InteractTertiary(gateway);
         }
 
         private Interactable FindTarget()
@@ -60,7 +63,7 @@ namespace AIIndustry.Gameplay
         private bool IsAllowed(Interactable found)
         {
             var place = found.GetComponentInParent<PlayerSpaceView>();
-            return place == null || place == _home || found is InfoInteractable || found is DeviceView device && EnergyCatalog.IsDoor(device.DeviceId);
+            return place == null || place == _home || found is HardwareInteractable item && item.IsForFriends && place.AllowsHelp || found is InfoInteractable || found is DeviceView device && EnergyCatalog.IsDoor(device.DeviceId);
         }
 
         private void SetTarget(Interactable target)

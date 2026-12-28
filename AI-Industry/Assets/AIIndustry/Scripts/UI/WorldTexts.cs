@@ -45,16 +45,18 @@ namespace AIIndustry.UI
             element.userData = icon;
         }
 
-        private static string Icon(IReadOnlyWorld world, bool isCold)
+        private static string Icon(IReadOnlyWorld world, bool isCold) => Icon(world.Weather, world.IsNight, isCold);
+
+        public static string Icon(Weather weather, bool isNight, bool isCold)
         {
-            switch (world.Weather)
+            switch (weather)
             {
-                case Weather.Cloudy: return world.IsNight ? "cloud-moon" : "cloud-sun";
+                case Weather.Cloudy: return isNight ? "cloud-moon" : "cloud-sun";
                 case Weather.Overcast: return "cloud";
                 case Weather.Rain: return isCold ? "cloud-snow" : "cloud-rain";
                 case Weather.Storm: return isCold ? "cloud-snow" : "cloud-lightning";
                 case Weather.Fog: return "cloud-fog";
-                default: return world.IsNight ? "moon" : "sun";
+                default: return isNight ? "moon" : "sun";
             }
         }
     }

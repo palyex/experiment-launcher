@@ -154,6 +154,14 @@ namespace AIIndustry.Gameplay
             return mine == null || Mathf.Abs(mine.Speed) < 0.5f || (Flat(mine.transform.position) - middle).sqrMagnitude > 18f * 18f;
         }
 
+        /// <summary>Personne d'autre que cette voiture n'occupe cet endroit.</summary>
+        public bool IsClear(Vector2 at, float radius, TrafficCar except)
+        {
+            foreach (Obstacle item in _obstacles)
+                if (item.Car != except && (item.At - at).sqrMagnitude < (radius + item.Radius) * (radius + item.Radius)) return false;
+            return true;
+        }
+
         /// <summary>Le joueur, ou un véhicule de joueur, est juste devant.</summary>
         public bool IsInTheWay(Vector3 from, Vector3 forward)
         {

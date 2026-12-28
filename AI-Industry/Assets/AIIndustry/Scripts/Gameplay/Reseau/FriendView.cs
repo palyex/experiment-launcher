@@ -25,6 +25,7 @@ namespace AIIndustry.Gameplay
         private bool _hasPose;
         private float _bodyHeight;
         private VehicleView _vehicle;
+        private int _seat;
 
         public PlayerId Id { get; private set; }
 
@@ -66,13 +67,15 @@ namespace AIIndustry.Gameplay
         }
 
         /// <summary>Au volant, il suit son véhicule. On le voit par les vitres.</summary>
-        public void Ride(VehicleView vehicle)
+        /// <param name="seat">0 pour le conducteur, à partir de 1 pour un passager.</param>
+        public void Ride(VehicleView vehicle, int seat)
         {
-            if (vehicle == _vehicle) return;
+            if (vehicle == _vehicle && seat == _seat) return;
             _vehicle = vehicle;
+            _seat = seat;
             look.SetActive(IsVisible);
             avatar.LeftArm.localScale = avatar.RightArm.localScale = Vector3.one;
-            look.transform.localScale = vehicle != null ? vehicle.Seat.localScale : Vector3.one;
+            look.transform.localScale = vehicle != null ? vehicle.SeatAt(seat).localScale : Vector3.one;
             body.localPosition = new Vector3(0f, _bodyHeight, 0f);
         }
 
@@ -89,9 +92,10 @@ namespace AIIndustry.Gameplay
         private void LateUpdate()
         {
             if (_vehicle == null) return;
-            transform.SetPositionAndRotation(_vehicle.Seat.position, _vehicle.Seat.rotation);
+            Transform place = _vehicle.SeatAt(_seat);
+            transform.SetPositionAndRotation(place.position, place.rotation);
             avatar.Sit();
-            if (_vehicle.Grips is Transform[] grips && grips.Length == 2) avatar.Reach(grips[0], grips[1]);
+            if (_seat == 0 && _vehicle.Grips is Transform[] grips && grips.Length == 2) avatar.Reach(grips[0], grips[1]);
         }
 
         private void Update()
@@ -112,7 +116,7 @@ namespace AIIndustry.Gameplay
             _swing = Mathf.Lerp(_swing, Mathf.Clamp01(speed / 2.4f) * MaxSwing, blend);
             bool isKnown = _gateway.TryGetProfile(Id, out IReadOnlyPlayerProfile profile), isDriving = isKnown && profile.Hardware.IsOnForklift;
             if (isDriving) _swing = 0f; // debout sur son chariot élévateur
-            bool isCarrying = isKnown && (isDriving || profile.Hardware.Hands != HandsContent.Empty);
+            bool isCarrying = isKnown && (isDriving || _gateway.WorkOf(Id).Hardware.Hands != HandsContent.Empty);
             _carry = Mathf.MoveTowards(_carry, isCarrying ? 1f : 0f, Time.deltaTime * 4f);
 
             float stride = Mathf.Sin(_walk) * _swing, breath = Mathf.Sin(Time.time * 1.7f);

@@ -166,11 +166,11 @@ namespace AIIndustry.Gameplay
         public void Kick(PlayerId id) => _host?.Kick(id);
 
         /// <summary>À appeler à chaque image : la position n'est envoyée qu'une quinzaine de fois par seconde.</summary>
-        public void ReportPose(Vector3 position, float yaw, float pitch, Region region, VehiclePose? vehicle)
+        public void ReportPose(Vector3 position, float yaw, float pitch, Region region, VehiclePose? vehicle, VehiclePose? borrowed = null)
         {
             if (Time.unscaledTime < _nextPose) return;
             _nextPose = Time.unscaledTime + PoseInterval;
-            var pose = new PlayerPose(position.x, position.y, position.z, yaw, pitch, region, vehicle);
+            var pose = new PlayerPose(position.x, position.y, position.z, yaw, pitch, region, vehicle, borrowed);
             if (_host != null) _host.SendPose(pose);
             else _guest.SendPose(pose);
         }

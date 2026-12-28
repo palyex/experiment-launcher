@@ -11,7 +11,9 @@ namespace AIIndustry.Core
         Boost,
         /// <summary>Statue dorée de son personnage, devant chez soi.</summary>
         Statue,
-        Clothes
+        Clothes,
+        /// <summary>Panneau admin, donné par un code très rare.</summary>
+        Admin
     }
 
     /// <summary>Ce que donne une caisse ou un code.</summary>

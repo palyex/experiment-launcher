@@ -59,9 +59,10 @@ namespace AIIndustry.Gameplay
             gameObject.SetActive(_context.Profile.Energy.Owns(equipment));
             if (!IsMovable) return;
             IReadOnlyPlayerHardware hardware = _context.Profile.Hardware;
-            bool carried = hardware.CarriedDevice == _device.DeviceId && _context.Space.Hands != null;
-            _device.CanMove = hardware.Hands == HandsContent.Empty;
-            transform.SetParent(carried ? _context.Space.Hands : _parent, false);
+            Transform hands = hardware.IsDeviceHeld(_device.DeviceId, out PlayerId? holder) ? _context.Space.HandsOf(holder) : null;
+            bool carried = hands != null;
+            _device.CanMove = !_context.IsGuest && hardware.Hands == HandsContent.Empty;
+            transform.SetParent(carried ? hands : _parent, false);
             if (carried) transform.SetLocalPositionAndRotation(heldAt, Quaternion.Euler(0f, 18f, 0f));
             else if (hardware.TryGetDevicePlacement(_device.DeviceId, out Placement place)) _context.Space.Apply(place, transform);
             else transform.SetLocalPositionAndRotation(_homePosition, _homeRotation);

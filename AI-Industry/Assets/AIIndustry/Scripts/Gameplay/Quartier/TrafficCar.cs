@@ -17,7 +17,15 @@ namespace AIIndustry.Gameplay
         [SerializeField, Min(0.1f)] private float wheelRadius = 0.325f;
         [SerializeField] private Light beam;
         [SerializeField] private AudioSource engine;
+        [Tooltip("Tôles qui s'enfoncent quand on lui rentre dedans.")]
+        [SerializeField] private DentedBody sheets;
 
+        private const float KnockedSeconds = 3f, LongestKnock = 9f, ReturnSeconds = 2f;
+
+        private Rigidbody _solid;
+        private Vector3 _knockedPlace;
+        private Quaternion _knockedTurn;
+        private float _knocked = -1f, _return = -1f;
         private TownLife _town;
         private RoutePoint[] _junctions, _crossings;
         private float _tilt;
@@ -31,7 +39,65 @@ namespace AIIndustry.Gameplay
         /// <summary>Ce qui la retient depuis un moment est un joueur.</summary>
         public bool IsAnnoyed => _blocked > HonkSeconds;
 
-        public void Initialize(TownLife town) => _town = town;
+        /// <summary>Percutée, elle glisse ou roule sur elle-même ; ensuite son conducteur la remet sur la route.</summary>
+        public bool IsKnocked => _knocked >= 0f;
+
+        /// <summary>Elle vient d'être percutée : le véhicule qui l'a touchée ne bute plus dessus.</summary>
+        public bool IsFlying => _knocked >= 0f && _knocked < 0.45f;
+        public DentedBody Sheets => sheets;
+
+        public void Initialize(TownLife town)
+        {
+            _town = town;
+            _solid = GetComponent<Rigidbody>();
+        }
+
+        /// <param name="velocity">Vitesse que lui donne le choc.</param>
+        /// <param name="point">Point du choc.</param>
+        public void Knock(Vector3 velocity, Vector3 point, float strength)
+        {
+            if (IsAway || _solid == null) return;
+            if (sheets != null) sheets.Dent(point, velocity, strength);
+            _knocked = 0f;
+            _return = -1f;
+            Speed = 0f;
+            _solid.isKinematic = false;
+            _solid.useGravity = true;
+            _solid.mass = 1200f;
+            _solid.linearDamping = 0.5f;
+            _solid.angularDamping = 1.4f;
+            _solid.centerOfMass = new Vector3(0f, 0.42f, 0f);
+            _solid.linearVelocity = velocity + Vector3.up * Mathf.Min(2.4f, strength * 0.12f);
+            Vector3 arm = point - transform.TransformPoint(_solid.centerOfMass);
+            _solid.angularVelocity = Vector3.ClampMagnitude(new Vector3(0f, Vector3.Cross(arm, velocity).y * 0.32f, 0f) + Vector3.Cross(Vector3.up, velocity) * 0.05f, 4.5f);
+        }
+
+        /// <summary>Le choc, puis le retour en douceur sur la route.</summary>
+        private void Recover(float seconds)
+        {
+            if (_return < 0f)
+            {
+                _knocked += seconds;
+                foreach (Transform wheel in wheels) wheel.localRotation *= Quaternion.Euler(Vector3.Dot(_solid.linearVelocity, transform.forward) * seconds / wheelRadius * Mathf.Rad2Deg, 0f, 0f);
+                bool isLost = transform.position.y < Route.Height(Distance) - 4f;
+                if (!isLost && (_knocked < KnockedSeconds || _knocked < LongestKnock && _solid.linearVelocity.sqrMagnitude > 0.05f)) return;
+                if (!_town.IsClear(Route.At(Distance), HalfLength + 1.4f, this)) return; // quelqu'un est à sa place : elle attend
+                _solid.isKinematic = true;
+                _solid.useGravity = false;
+                _return = 0f;
+                (_knockedPlace, _knockedTurn) = (transform.position, transform.rotation);
+            }
+            _return += seconds / ReturnSeconds;
+            Place();
+            if (_return >= 1f)
+            {
+                _knocked = _return = -1f;
+                _look = 0f;
+                return;
+            }
+            float share = Mathf.SmoothStep(0f, 1f, _return);
+            transform.SetPositionAndRotation(Vector3.Lerp(_knockedPlace, transform.position, share), Quaternion.Slerp(_knockedTurn, transform.rotation, share));
+        }
 
         public void Begin(TrafficRoute route, float distance)
         {
@@ -41,6 +107,8 @@ namespace AIIndustry.Gameplay
             Distance = distance;
             Speed = route.Limit(distance);
             IsAway = false;
+            _knocked = _return = -1f;
+            if (sheets != null) sheets.Repair(); // au fond du tunnel, c'est une autre voiture qui repart
             engine.mute = false;
             _clear = float.MaxValue;
             _look = _blocked = _dive = _lean = 0f;
@@ -75,6 +143,11 @@ namespace AIIndustry.Gameplay
         public void Drive(float seconds)
         {
             if (IsAway) return;
+            if (IsKnocked)
+            {
+                Recover(seconds);
+                return;
+            }
             _look -= seconds;
             if (_look <= 0f)
             {

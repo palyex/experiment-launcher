@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using AIIndustry.Core;
@@ -43,6 +44,8 @@ namespace AIIndustry.Gameplay
         private readonly Dictionary<string, DeviceView> _devices = new Dictionary<string, DeviceView>();
         private IGameGateway _gateway;
         private PlayerId _owner;
+        private Func<PlayerId, Transform> _handsOf;
+        private IReadOnlyPlayerAccess _access;
         private HardwareInteractable[] _hardware = System.Array.Empty<HardwareInteractable>();
 
         public string DisplayName => displayName;
@@ -151,8 +154,9 @@ namespace AIIndustry.Gameplay
         public void Apply(Placement placement, Transform target) => target.SetPositionAndRotation(
             transform.TransformPoint(new Vector3((float)placement.X, (float)placement.Y, (float)placement.Z)), transform.rotation * Quaternion.Euler(0f, (float)placement.Yaw, 0f));
 
-        /// <param name="hands">Mains du joueur, où s'accrochent les PC portés.</param>
-        public void Bind(PlayerId owner, IGameGateway gateway, NotificationChannel notifications, ScreenChannel screens, Transform hands)
+        /// <param name="hands">Mains du propriétaire, où s'accrochent les PC portés.</param>
+        /// <param name="handsOf">Mains des autres joueurs, qui peuvent aider ici.</param>
+        public void Bind(PlayerId owner, IGameGateway gateway, NotificationChannel notifications, ScreenChannel screens, Transform hands, Func<PlayerId, Transform> handsOf = null)
         {
             Unbind();
             if (!gateway.TryGetProfile(owner, out IReadOnlyPlayerProfile profile))
@@ -171,8 +175,9 @@ namespace AIIndustry.Gameplay
             foreach (InfoInteractable info in GetComponentsInChildren<InfoInteractable>(true)) info.Initialize(notifications);
             _hardware = GetComponentsInChildren<HardwareInteractable>(true);
             Machines = GetComponentInChildren<MachinesView>(true);
-            Machines.SetCarrier(hands);
-            Hands = hands;
+            Hands = ActingHands = hands;
+            _handsOf = handsOf;
+            _access = profile.Access;
             var context = new SpaceContext(owner, profile, gateway, notifications, screens, this);
             Forklift = GetComponentInChildren<ForkliftView>(true);
             foreach (HardwareInteractable item in _hardware) item.Bind(context);
@@ -217,8 +222,22 @@ namespace AIIndustry.Gameplay
         private void OnHardwareChanged(HardwareChanged change)
         {
             // Après un déménagement, le matériel n'est plus ici : cette vue va être remplacée par celle du nouveau local.
-            if (change.Owner == _owner && change.Change != HardwareChange.Moved) RefreshHardware();
+            if (change.Owner != _owner || change.Change == HardwareChange.Moved) return;
+            ActingHands = HandsOf(change.By);
+            RefreshHardware();
         }
+
+        /// <summary>Mains de ce joueur, ou null si on ne le voit pas. Null ou le propriétaire : celles de la maison.</summary>
+        public Transform HandsOf(PlayerId? holder) => holder == null || holder == _owner ? Hands : _handsOf?.Invoke(holder.Value);
+
+        /// <summary>Mains qui viennent de faire le dernier geste : les pièces en partent.</summary>
+        public Transform ActingHands { get; private set; }
+
+        /// <summary>Passerelle à utiliser pour agir ici : chez un ami, tout est demandé en son nom.</summary>
+        public IGameGateway Gateway => _gateway;
+
+        /// <summary>Vrai si le joueur de cet ordinateur peut toucher au matériel d'ici.</summary>
+        public bool AllowsHelp => _gateway != null && _access.AllowsHelp(_gateway.LocalPlayer);
 
         private void OnEnergyChanged(EnergyChanged change)
         {

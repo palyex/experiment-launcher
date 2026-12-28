@@ -77,6 +77,7 @@ namespace AIIndustry.UI
 
         private void BuildInterface(VisualElement page)
         {
+            Choice(page, "theme", "Couleurs du PC du jeu", "Trois thèmes sombres et un clair.", DesktopThemes.Count, () => (int)_preferences.Theme, index => _preferences.Theme = (DesktopTheme)index, index => DesktopThemes.Name((DesktopTheme)index));
             Choice(page, "taille", "Taille de l'interface", "Textes, boutons et fenêtres.", Scales.Length, () => Mathf.Max(0, Array.IndexOf(Scales, _preferences.InterfaceScale)),
                 index => _preferences.InterfaceScale = Scales[index], index => $"{Scales[index]} %");
             Switch(page, "voir-objectif", "Afficher l'objectif", "Le prochain pas à faire, en bas à gauche.", () => _preferences.ShowsObjective, value => _preferences.ShowsObjective = value);

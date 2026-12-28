@@ -13,6 +13,7 @@ namespace AIIndustry.UI
         private readonly Label _sky;
         private readonly VisualElement _skyIcon;
         private readonly Card _ai;
+        private readonly AiFace _face;
         private readonly Card _client;
         private readonly Card _orders;
 
@@ -26,7 +27,9 @@ namespace AIIndustry.UI
             line.pickingMode = PickingMode.Ignore;
             _skyIcon = line.Box("resume__ciel-ico");
             _sky = line.Text("", "resume__ciel-texte");
+            _face = new AiFace("resume__visage", true);
             _ai = new Card(column, "resume-ia", "sparkles", () => context.OpenApp("atelier"));
+            _ai.Dress(_face);
             _client = new Card(column, "resume-client", "handshake", () => context.OpenApp("clients"));
             _orders = new Card(column, "resume-commandes", "package-check", () => context.OpenApp("clients"));
         }
@@ -41,6 +44,9 @@ namespace AIIndustry.UI
             WorldTexts.ShowIcon(_skyIcon, world, isCold);
 
             IReadOnlyAiLab lab = profile.Lab;
+            _face.Look = lab.Model?.Look ?? default;
+            _face.IsThinking = lab.IsTraining;
+            _ai.ShowFace(lab.Model != null);
             if (lab.Model == null) _ai.Show("Pas encore d'IA", "Créez la vôtre dans l'Atelier IA", -1);
             else if (lab.IsReadyToTest) _ai.Show(lab.Model.Name, $"La version {lab.NextVersion} attend son test", 1);
             else if (lab.IsTraining) _ai.Show(lab.Model.Name, double.IsInfinity(lab.TrainingSecondsLeft) ? $"Version {lab.NextVersion} en pause" : $"Version {lab.NextVersion} dans {Ui.Duration(lab.TrainingSecondsLeft)}", lab.TrainingProgress);
@@ -67,6 +73,8 @@ namespace AIIndustry.UI
         private sealed class Card
         {
             private readonly Button _card;
+            private readonly VisualElement _icon;
+            private VisualElement _face;
             private readonly Label _title;
             private readonly Label _detail;
             private readonly VisualElement _fill;
@@ -74,12 +82,21 @@ namespace AIIndustry.UI
             public Card(VisualElement parent, string name, string icon, System.Action open)
             {
                 Button card = _card = parent.Button("", "resume__carte", open).Named(name);
-                card.Icon(icon, "resume__ico");
+                _icon = card.Icon(icon, "resume__ico");
                 VisualElement texts = card.Box("resume__textes");
                 texts.pickingMode = PickingMode.Ignore;
                 _title = texts.Text("", "resume__titre");
                 _detail = texts.Text("", "resume__detail");
                 _fill = texts.Gauge("resume__jauge");
+            }
+
+            /// <summary>Un visage à la place de l'icône.</summary>
+            public void Dress(VisualElement face) => _card.Insert(0, _face = face);
+
+            public void ShowFace(bool isShown)
+            {
+                _face.Show(isShown);
+                _icon.Show(!isShown);
             }
 
             public void Show(bool isVisible) => _card.Show(isVisible);

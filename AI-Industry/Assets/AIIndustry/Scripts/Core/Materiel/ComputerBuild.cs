@@ -16,6 +16,9 @@ namespace AIIndustry.Core
         /// <summary>Vrai pour une baie de serveur, faux pour un PC.</summary>
         bool IsServer { get; }
 
+        /// <summary>Vrai pour un PC de série limitée : il ne se démonte pas et ne se vend pas.</summary>
+        bool IsSealed { get; }
+
         /// <summary>Composant monté à cette place, ou null.</summary>
         IReadOnlyHardwareItem Installed(ComponentCategory category);
         bool IsConnected(CableKind cable);
@@ -68,6 +71,7 @@ namespace AIIndustry.Core
         private readonly Dictionary<ComponentCategory, string> _plugs = new Dictionary<ComponentCategory, string>();
 
         public bool IsRunning { get; private set; }
+        public bool IsSealed => Part(ComponentCategory.Case)?.Product.Edition != null;
         public bool IsServer => Part(ComponentCategory.Case)?.Product.IsServer ?? false;
 
         public static bool IsCord(ComponentCategory category) => category == ComponentCategory.PowerCord || category == ComponentCategory.NetworkCable;
@@ -218,6 +222,7 @@ namespace AIIndustry.Core
         {
             item = Part(category);
             if (item == null) return Rejected(RejectionReason.UnknownItem);
+            if (IsSealed) return Rejected(RejectionReason.SealedEdition);
             if (IsRunning) return Rejected(RejectionReason.ComputerRunning);
 
             bool blocked = category == ComponentCategory.Case && _parts.Count > 1

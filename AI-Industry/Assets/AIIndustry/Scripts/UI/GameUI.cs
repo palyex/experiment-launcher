@@ -65,7 +65,7 @@ namespace AIIndustry.UI
             _notifications = new NotificationView(root, game);
             _pause = new PauseMenuView(root, game, profile, art, CloseMenu, () => Open(Menu.Friends), bootstrap.ReturnToTitle);
             _ = new AssemblyStripView(root, game, profile);
-            _debug = new DebugPanelView(root, game, bootstrap.RestartFromZero);
+            _debug = new DebugPanelView(root, game, profile, bootstrap.RestartFromZero, CloseMenu);
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
             _storage = new StorageScreenView(root, game, profile, art, CloseMenu);
             _sheet = new ComputerSheetView(root, game, profile, art, CloseMenu);
@@ -103,14 +103,18 @@ namespace AIIndustry.UI
             if (_open == Menu.None && _game.Player.Input.TabletPressed) _game.Screens.Open(GameScreen.Tablet);
             else if (_open == Menu.None && _game.Player.Input.FriendsPressed) Open(Menu.Friends);
             else if (_game.Player.Input.PausePressed) Open(_open == Menu.None ? Menu.Pause : Menu.None);
-            else if (_game.Player.Input.DebugPressed && _game.Gateway.AllowDebugCommands && (_open == Menu.None || _open == Menu.Debug))
+            else if (_game.Player.Input.DebugPressed && _debug.IsAvailable && (_open == Menu.None || _open == Menu.Debug))
                 Open(_open == Menu.None ? Menu.Debug : Menu.None);
         }
 
         /// <summary>Une interface plus grande revient à dessiner pour un écran plus petit.</summary>
         private void ApplyScale() => GetComponent<UIDocument>().panelSettings.referenceResolution = Vector2Int.RoundToInt(new Vector2(1920f, 1080f) * 100f / _game.Preferences.InterfaceScale);
 
-        private void LateUpdate() => _names?.Refresh();
+        private void LateUpdate()
+        {
+            _names?.Refresh();
+            _debug?.Refresh();
+        }
 
         private void OnScreenRequested(GameScreen screen)
         {

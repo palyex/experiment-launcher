@@ -120,6 +120,12 @@ namespace AIIndustry.Editor
             Transform place = Group(body, "Siege", seat).transform;
             place.localScale = Vector3.one * driver;
 
+            // Le passager est assis à côté ; sur un quad, derrière le pilote.
+            Transform beside = Group(body, "Siege_Passager", isOpen ? seat + new Vector3(0f, 0.04f, -0.46f) : new Vector3(-seat.x, seat.y, seat.z)).transform;
+            beside.localScale = place.localScale;
+            Vector3 view = eye.localPosition;
+            Transform besideEye = Group(body, "Oeil_Passager", isOpen ? view + new Vector3(0f, 0.12f, -0.46f) : new Vector3(-view.x, view.y, view.z)).transform;
+
             // Le volant tourne autour de sa colonne, les mains le suivent.
             Vector3 hub = Point("Volant").localPosition, column = Point("VolantAxe").localPosition - hub;
             Transform wheelPivot = Group(body, "Volant", hub).transform;
@@ -165,7 +171,9 @@ namespace AIIndustry.Editor
             engine.minDistance = 7f;
             engine.maxDistance = 45f;
 
-            root.AddComponent<VehicleView>().Set("displayName", label).Set("vehicleId", id).Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("wheelRadius", wheelRadius).Set("tracks", tracks.Cast<Object>().ToArray()).Set("trunk", trunk).Set("dashboard", dashboard)
+            // Toute la carrosserie se froisse, sauf les compteurs.
+            var sheets = root.AddComponent<DentedBody>().Set("sheets", model.GetComponentsInChildren<MeshFilter>().Where(part => part.GetComponentInParent<Dashboard>() == null).Cast<Object>().ToArray());
+            root.AddComponent<VehicleView>().Set("sheets", sheets).Set("passengerSeats", new Object[] { beside }).Set("passengerEyes", new Object[] { besideEye }).Set("displayName", label).Set("vehicleId", id).Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("wheelRadius", wheelRadius).Set("tracks", tracks.Cast<Object>().ToArray()).Set("trunk", trunk).Set("dashboard", dashboard)
                 .Set("eye", eye).Set("steeringWheel", wheelPivot).Set("steeringRatio", cabin.Ratio).Set("grips", grips).Set("gears", cabin.Gears).Set("softness", cabin.Softness)
                 .Set("glassOutside", _products.Material("VerreAuto")).Set("glassInside", _art.Transparent("Vitre_Habitacle", new Color32(196, 214, 222, 12), 0.9f, true))
                 .Set("seat", place).Set("isOpen", isOpen).Set("cameraDistance", cameraDistance).Set("beam", beam).Set("underGlow", glow).Set("engine", engine).Set("enginePitch", pitch)

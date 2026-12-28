@@ -23,6 +23,8 @@ namespace AIIndustry.Core
         event Action<StyleChanged> StyleChanged;
         event Action<LookChanged> LookChanged;
         event Action<BonusReceived> BonusReceived;
+        event Action<RideChanged> RideChanged;
+        event Action<AccessChanged> AccessChanged;
         event Action<Weather> WeatherChanged;
         event Action<RejectionReason> CommandRejected;
 
@@ -30,7 +32,13 @@ namespace AIIndustry.Core
 
         /// <summary>L'heure et la météo.</summary>
         IReadOnlyWorld World { get; }
+
+        /// <summary>Qui est assis dans quel véhicule.</summary>
+        IReadOnlyRideBook Rides { get; }
         bool AllowDebugCommands { get; }
+
+        /// <summary>Ce qu'un joueur tient, et chez qui.</summary>
+        Work WorkOf(PlayerId player);
 
         bool TryGetProfile(PlayerId id, out IReadOnlyPlayerProfile profile);
         void Send(IGameCommand command);

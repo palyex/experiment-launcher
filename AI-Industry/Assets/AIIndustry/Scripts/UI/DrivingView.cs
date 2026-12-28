@@ -47,6 +47,12 @@ namespace AIIndustry.UI
         private void ShowKeys()
         {
             _keys.Clear();
+            if (_driver.IsPassenger)
+            {
+                if (_driver.CanLookInside) Key(_input.ViewKeyName, _driver.IsInside ? "vue extérieure" : "vue du passager");
+                Key(_input.InteractKeyName, "descendre");
+                return;
+            }
             Key(_input.MoveKeyNames, "conduire");
             if (_driver.Ride is ForkliftView)
             {

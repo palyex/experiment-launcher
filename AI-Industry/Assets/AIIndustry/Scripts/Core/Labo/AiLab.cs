@@ -14,7 +14,9 @@ namespace AIIndustry.Core
         /// <summary>Entraînement fini : la version attend son test.</summary>
         Trained,
         /// <summary>Test réussi : la nouvelle version est en service.</summary>
-        Validated
+        Validated,
+        /// <summary>Son apparence ou son caractère a changé.</summary>
+        Dressed
     }
 
     public interface IReadOnlyAiLab
@@ -107,6 +109,13 @@ namespace AIIndustry.Core
             if (!IsValidName(name)) return Rejected(RejectionReason.InvalidName);
             _model = new AiModel(name.Trim(), kind);
             return Done(LabChange.Created);
+        }
+
+        public CommandResult Dress(AiLook look)
+        {
+            if (_model == null || !look.IsValid) return CommandResult.Rejected(RejectionReason.UnknownModel);
+            _model.Look = look;
+            return Done(LabChange.Dressed);
         }
 
         public CommandResult Rename(string name)
@@ -206,7 +215,7 @@ namespace AIIndustry.Core
         internal LabSave CreateSave() => new LabSave
         {
             hasModel = _model != null,
-            model = _model == null ? new ModelSave() : new ModelSave { name = _model.Name, kind = (int)_model.Kind, version = _model.Version, earnedCents = _model.Earned.Cents },
+            model = _model == null ? new ModelSave() : new ModelSave { name = _model.Name, kind = (int)_model.Kind, version = _model.Version, earnedCents = _model.Earned.Cents, look = new[] { (int)_model.Look.Shape, (int)_model.Look.Eyes, (int)_model.Look.Tint, (int)_model.Look.Aura, (int)_model.Look.Mood } },
             isTraining = IsTraining, isReady = IsReadyToTest, data = (int)Data, workDone = _workDone
         };
 
@@ -221,13 +230,21 @@ namespace AIIndustry.Core
             _workDone = double.IsNaN(save.workDone) ? 0 : Math.Max(0, save.workDone);
         }
 
+        private static AiLook ReadLook(int[] look)
+        {
+            if (look == null || look.Length != 5) return default;
+            var read = new AiLook((AiShape)look[0], (AiEyes)look[1], (AiTint)look[2], (AiAura)look[3], (AiMood)look[4]);
+            return read.IsValid ? read : default;
+        }
+
         private static AiModel Read(ModelSave entry)
         {
             if (entry == null || !IsValidName(entry.name) || !Enum.IsDefined(typeof(AiKind), entry.kind)) return null;
             return new AiModel(entry.name.Trim(), (AiKind)entry.kind)
             {
                 EarnedCents = Math.Max(0, entry.earnedCents),
-                Version = Math.Max(0, Math.Min(AiCatalog.MaxVersion, entry.version))
+                Version = Math.Max(0, Math.Min(AiCatalog.MaxVersion, entry.version)),
+                Look = ReadLook(entry.look)
             };
         }
 

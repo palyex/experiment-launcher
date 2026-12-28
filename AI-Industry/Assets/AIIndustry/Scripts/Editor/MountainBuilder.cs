@@ -234,7 +234,6 @@ namespace AIIndustry.Editor
                 {
                     float x = (i - 1.5f) * 14f, z0 = side > 0f ? -7.6f : -19.2f, z1 = side > 0f ? 6.4f : -33.2f;
                     _outside.Fence(parent, $"Barriere_{(side > 0f ? "Nord" : "Sud")}_{i + 1}", wood, new Vector3(x, Ground, Mathf.Min(z0, z1)), new Vector3(x, Ground, Mathf.Max(z0, z1)));
-                    Collider(parent, new Vector3(0.16f, 2.4f, 14f), new Vector3(x, 1.1f, (z0 + z1) / 2f));
                 }
 
             // Voisins, belvédère et bonhomme de neige

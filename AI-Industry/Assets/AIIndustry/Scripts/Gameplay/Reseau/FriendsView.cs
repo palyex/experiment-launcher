@@ -67,7 +67,9 @@ namespace AIIndustry.Gameplay
                 bool isHere = _shared.TryGetPose(friend.Id, out PlayerPose pose) && pose.Region == _region;
                 if (isHere) friend.MoveTo(pose);
                 friend.SetVisible(isHere);
-                friend.Ride(isHere && pose.Vehicle is VehiclePose vehicle && vehicle.IsDriven ? _vehicles.Find(friend.Id) : null);
+                RideSeat? seat = _gateway.Rides.SeatOf(friend.Id);
+                VehicleView vehicle = isHere && seat.HasValue ? _vehicles.Find(seat.Value.Owner) : null;
+                friend.Ride(vehicle != null && vehicle.gameObject.activeSelf ? vehicle : null, seat?.Seat ?? 0);
             }
         }
     }

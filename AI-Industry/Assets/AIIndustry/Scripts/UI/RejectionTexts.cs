@@ -16,6 +16,11 @@ namespace AIIndustry.UI
 
                 case RejectionReason.TooManyParcels: return "Pas assez de place sur le parking. Ramassez d'abord vos colis.";
                 case RejectionReason.HandsEmpty: return "Vous n'avez rien dans les mains.";
+                case RejectionReason.InOtherHands: return "Quelqu'un d'autre s'en occupe en ce moment.";
+                case RejectionReason.NoAccess: return "Ce joueur ne vous y a pas autorisé. Il peut le faire dans son application Accès.";
+                case RejectionReason.SealedEdition: return "PC de série limitée : il est scellé. Il ne se démonte pas, ne se vend pas et reste chez vous.";
+                case RejectionReason.NotAdmin: return "Réservé au panneau admin.";
+                case RejectionReason.SeatTaken: return "Cette place est déjà prise.";
                 case RejectionReason.HandsFull: return "Vous avez déjà les mains pleines. Posez ce que vous tenez.";
                 case RejectionReason.NothingToThrow: return "Vous n'avez aucun carton vide à jeter.";
                 case RejectionReason.OutsideSpace: return "Posez vos affaires chez vous, pas ici.";

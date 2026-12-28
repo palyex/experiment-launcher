@@ -19,7 +19,10 @@ AV, AR = -P / 2, P / 2     # plan avant et plan arrière
 TIROIR = .56               # largeur utile entre les montants
 FOND = .20                 # plan du fond de panier, où tout se branche
 
-C.MATERIAUX.update({"LaqueServeur": ((24, 27, 33), .55, .34, 0), "GrisServeur": ((70, 76, 86), .7, .4, 0), "BleuServeur": ((30, 74, 170), .35, .32, 0)})
+C.MATERIAUX.update({"LaqueServeur": ((24, 27, 33), .55, .34, 0), "GrisServeur": ((70, 76, 86), .7, .4, 0), "BleuServeur": ((30, 74, 170), .35, .32, 0),
+    # Voyants qui clignotent et écrans de contrôle : le jeu les anime (shader Activite)
+    "VoyantsVerts": ((112, 255, 150), 0, .4, 5), "VoyantsCyan": ((64, 232, 232), 0, .4, 5),
+    "EcranServeur": ((96, 170, 255), 0, .4, 5), "EcranGivreServeur": ((64, 232, 232), 0, .4, 5), "EcranRoyalServeur": ((255, 176, 84), 0, .4, 5)})
 
 
 # ---------- Aides ----------
@@ -38,13 +41,13 @@ def grille(m, c, l, h, pas=.0095, mat="Noir"):
     m.boite("Puce", (c[0], c[1], c[2] + .003), (l, h, .002), 0); m.maille(mat, c, (l, h), pas, pas * .24, .003, "z")
 
 
-def voyants(m, x, y, z, n, pas=.011, mats=("LedVerte", "LedCyan", "LedAmbre")):
+def voyants(m, x, y, z, n, pas=.011, mats=("VoyantsVerts", "VoyantsCyan", "VoyantsVerts")):
     for i in range(n): m.boite(mats[i % len(mats)], (x + i * pas, y, z - .0012), (.0058, .0034, .0024), .0006)
 
 
 # ---------- Armoire ----------
 
-def baie(m, h=1.86, corps="LaqueServeur", filet="Led", dore=False, unites=42):
+def baie(m, h=1.86, corps="LaqueServeur", filet="Led", dore=False, unites=42, ecran="EcranServeur"):
     """Armoire : montants percés, flancs, socle à roulettes, toit ventilé et porte de verre."""
     m.led = filet; e = .05; tole = .004; bas = .11
     fin = "Or" if dore else "Alu"
@@ -75,9 +78,14 @@ def baie(m, h=1.86, corps="LaqueServeur", filet="Led", dore=False, unites=42):
     # Toit : trois ventilateurs et leur capot
     m.boite(corps, (XC, h - .012, 0), (L, .024, P), .004, 3)
     for i in range(3): m.ventilateur((.14 + i * .22, h + .012, .05), .19, "y", 1, led=True, pale="Gris")
-    m.boite(corps, (XC, h - .055, AV + .05), (L - 2 * e, .07, .03), .003); m.texte("Etiquette" if not dore else "Or", "KOLM RACK", (XC - .19, h - .055, AV + .0345), .026)
-    voyants(m, XC + .16, h - .055, AV + .035, 4)
-    for x in (e * .5, L - e * .5): m.boite(m.led, (x, (h + bas) / 2, AV - .0008), (.004, h - bas - .12, .0016), .0004)
+    # Bandeau : la marque, des voyants, et l'écran de contrôle (de 1,70 à 1,80 m : le jeu y dessine la charge)
+    m.boite(corps, (XC, h - .0925, AV + .05), (L - 2 * e, .145, .03), .004, 3); m.texte("Etiquette" if not dore else "Or", "KOLM RACK", (XC - .29, h - .041, AV + .0345), .017)
+    m.boite("Noir", (XC, 1.75, AV + .0345), (.516, .112, .004), .002, 3); m.boite(ecran, (XC, 1.75, AV + .032), (.5, .0998, .0012), 0)
+    voyants(m, XC + .15, h - .037, AV + .035, 10)
+    # Deux profilés lumineux encastrés sur toute la hauteur, et un plafonnier qui éclaire les pièces
+    for x in (e * .5, L - e * .5): m.boite("Noir", (x, (h + bas) / 2, AV - .001), (.02, h - bas - .1, .002), .0008); m.boite(m.led, (x, (h + bas) / 2, AV - .0022), (.009, h - bas - .12, .0024), .001, 3)
+    for x in (e + .012, L - e - .012): m.boite("Noir", (x, .92, AV + .062), (.016, 1.5, .012), .003); m.boite(m.led, (x + (.0085 if x < XC else -.0085), .92, AV + .062), (.0022, 1.46, .006), .0008)
+    m.boite(m.led, (XC, bas - .038, AV + .02), (L - .16, .004, .01), .001)
     for x in (.1, L - .1):
         for z in (AV + .1, AR - .1): m.anneau(fin, (x, h + .012, z), .009, .016, .012, "z", 24)
     # Goulotte des câbles, à droite
@@ -104,7 +112,7 @@ def alimentation(m, blocs=3, corps="GrisServeur", levier="Corail"):
     for i in range(blocs):
         x = (i - (blocs - 1) / 2) * w; m.boite("Acier", (x, .155, z - .008), (w - .008, .2, .016), .002)
         t = min(w * .78, .115); m.ventilateur((x, .185, z - .017), t, "z", -1, pale="Gris"); grille(m, (x, .087, z - .017), w * .7, .036)
-        poignee(m, x - w * .36, .1, z - .016, .07); verrou(m, x + w * .36, .09, z - .016, levier); voyants(m, x + w * .1, .115, z - .016, 2, mats=("LedVerte", "LedCyan"))
+        poignee(m, x - w * .36, .1, z - .016, .07); verrou(m, x + w * .36, .09, z - .016, levier); voyants(m, x + w * .1, .115, z - .016, 2, mats=("VoyantsVerts", "VoyantsCyan"))
     m.boite("Puce", (0, .028, z - .006), (l - .03, .036, .01), .002)
     for i in range(blocs * 2): m.boite("Noir", (-l / 2 + .05 + i * (l - .1) / (blocs * 2 - 1), .028, z - .013), (.03, .024, .008), .003, 3); m.boite("Alu", (-l / 2 + .05 + i * (l - .1) / (blocs * 2 - 1), .034, z - .0175), (.012, .004, .002), .0006)
     m.points.update({"Sortie": (l / 2 - .02, h + .004, z + .06), "Secteur": (-.12, .06, .02)})
@@ -162,7 +170,7 @@ def stockage(m, n=12, corps="GrisServeur", levier="Corail"):
     pz = FOND - AV - .2; l = TIROIR - .04; w = l / n
     m.boite("Noir", (0, 0, -.06), (l + .012, .124, .12), .003); 
     for i in range(n):
-        x = (i - (n - 1) / 2) * w; m.boite(corps, (x, 0, -.13), (w - .004, .114, .04), .002); grille(m, (x, .012, -.1515), w - .014, .062, .0068); verrou(m, x, -.038, -.15, levier); voyants(m, x - .006, .05, -.15, 2, .012, ("LedVerte", "LedCyan"))
+        x = (i - (n - 1) / 2) * w; m.boite(corps, (x, 0, -.13), (w - .004, .114, .04), .002); grille(m, (x, .012, -.1515), w - .014, .062, .0068); verrou(m, x, -.038, -.15, levier); voyants(m, x - .006, .05, -.15, 2, .012, ("VoyantsVerts", "VoyantsCyan"))
 
 
 def refroidisseur(m, tubes="Bleu", bloc="Alu", ecran=False):
@@ -179,28 +187,45 @@ def refroidisseur(m, tubes="Bleu", bloc="Alu", ecran=False):
     for x in (-.094, .094): m.cyl("Alu", (x, .222, -.05), .011, .014, "y", 20)
 
 
-def accelerateurs(m, n=8, corps="LaqueServeur", filet="LedVerte", accent="Alu", nom="ORÉA H1"):
+def accelerateurs(m, n=8, corps="LaqueServeur", filet="LedVerte", accent="Alu", nom="ORÉA H1", face="grille", levier="Corail"):
     """Huit accélérateurs debout dans leur tiroir. Origine : milieu du bas, contre le fond de panier."""
     pz = FOND - .024 - AV - .12; z = -pz; l = TIROIR - .012; h = .5; w = (l - .02) / n
     m.boite("GrisServeur", (0, .006, z / 2), (l, .012, pz), .002); [m.boite("GrisServeur", (s * (l / 2 - .003), h / 2, z / 2), (.006, h, pz), .001) for s in (-1, 1)]
     for i in range(n):
         x = (i - (n - 1) / 2) * w; m.boite(corps, (x, h / 2 + .006, z / 2 - .002), (w - .006, h - .02, pz - .02), .004, 3); m.boite(accent, (x, h / 2 + .006, z - .004), (w - .008, h - .024, .008), .003, 3)
-        grille(m, (x, .3, z - .0105), w - .02, .28, .0085); m.boite(filet, (x, .464, z - .0092), (w - .022, .005, .0024), .0008); m.boite(filet, (x, .15, z - .0092), (.0045, .02, .0024), .0008)
-        poignee(m, x, .092, z - .008, .078, "Noir"); verrou(m, x, .034, z - .007)
+        t = w - .02
+        if face == "ventilateurs":   # H2 : quatre petites turbines l'une au-dessus de l'autre
+            m.boite("Noir", (x, .3, z - .0095), (t + .004, .29, .004), .002)
+            for k in range(5):       # hélices simples et immobiles : quarante de plus à tourner par serveur coûteraient cher
+                y = .186 + k * .057; m.boite("GrisServeur", (x, y, z - .0125), (t + .002, t + .002, .003), .003, 3); m.cyl("Noir", (x, y, z - .0145), t * .47, .002, "z", 40)
+                for a in range(4): m.boite("Alu", (x, y, z - .0165), (t * .84, .0042, .0009), 0, rot=C.Matrix.Rotation(a * math.pi / 4 + .2, 3, "Y") @ C.Matrix.Rotation(.45, 3, "X"))
+                m.cyl("Noir", (x, y, z - .0175), t * .17, .004, "z", 24, biseau=.0008); m.boite(filet, (x, y, z - .0197), (.003, .003, .0008), .0003)
+        elif face == "eau":          # H3 : plaque froide, deux raccords rapides et un tube de liquide lumineux
+            m.boite("Noir", (x, .3, z - .0095), (t + .004, .29, .004), .002); m.boite("GrisServeur", (x, .3, z - .013), (t - .006, .27, .006), .003, 3)
+            m.tuyau(filet, [(x - .011, .19, z - .018), (x - .011, .4, z - .018), (x, .418, z - .02), (x + .011, .4, z - .018), (x + .011, .19, z - .018)], .0042)
+            for a in (-.011, .011): m.cyl("Alu", (x + a, .182, z - .018), .0072, .022, "y", 18, biseau=.002)
+        elif face == "royale":       # H4 : losanges de lumière sous une résille dorée
+            m.boite("Noir", (x, .3, z - .0095), (t + .004, .29, .004), .002)
+            for k in range(6): m.boite(filet, (x, .187 + k * .045, z - .0125), (.0165, .0165, .003), .001, rot=C.Matrix.Rotation(math.pi / 4, 3, "Y"))
+            m.maille(accent, (x, .3, z - .0165), (t, .28), .0135, .0016, .003, "z")
+        else: grille(m, (x, .3, z - .0105), t, .28, .0085)
+        voyants(m, x - .011, .137, z - .0092, 3, .011)
+        m.boite(filet, (x, .464, z - .0092), (w - .022, .005, .0024), .0008); m.boite(filet, (x, .15, z - .0092), (.0045, .02, .0024), .0008)
+        poignee(m, x, .092, z - .008, .078, "Noir"); verrou(m, x, .034, z - .007, levier)
         m.boite("Puce", (x, .479, z - .0088), (w - .024, .012, .001), 0)
     m.texte("Etiquette", nom, (-l / 2 + .02, .4745, z - .0096), .0085)
     m.points["Prise"] = (l / 2 - .03, h + .004, z + .1)
 
 
 OBJETS = {
-    "serveur-baie": (baie, F()), "serveur-baie-givre": (baie, F(corps="Blanc", filet="LedCyan")), "serveur-baie-royale": (baie, F(corps="Nuit", filet="LedAmbre", dore=True)),
+    "serveur-baie": (baie, F()), "serveur-baie-givre": (baie, F(corps="Blanc", filet="LedCyan", ecran="EcranGivreServeur")), "serveur-baie-royale": (baie, F(corps="Nuit", filet="LedAmbre", dore=True, ecran="EcranRoyalServeur")),
     "serveur-alim-6": (alimentation, F(blocs=2)), "serveur-alim-12": (alimentation, F(blocs=3, levier="Bleu")), "serveur-alim-24": (alimentation, F(blocs=4, corps="Nuit", levier="Or")),
     "serveur-fond-s1": (fond, F()), "serveur-fond-s2": (fond, F(circuit="CircuitNoir", bord="Or", pins="Violet", luxe=True)),
     "serveur-cpu-128": (processeurs, F()), "serveur-cpu-192": (processeurs, F(coeurs="192")), "serveur-cpu-384": (processeurs, F(plaque="Or", marque="ORBE X", coeurs="384")),
     "serveur-memoire-512": (memoire, F(radiateur="Alu", bande="Etiquette")), "serveur-memoire-1024": (memoire, F()), "serveur-memoire-4096": (memoire, F(radiateur="Or", bande="LedAmbre")),
     "serveur-disques-32": (stockage, F()), "serveur-disques-128": (stockage, F(corps="Nuit", levier="Or")),
     "serveur-eau": (refroidisseur, F()), "serveur-eau-pro": (refroidisseur, F(tubes="Violet", ecran=True)),
-    "serveur-gpu-h1": (accelerateurs, F()), "serveur-gpu-h2": (accelerateurs, F(filet="LedCyan", nom="ORÉA H2")), "serveur-gpu-h3": (accelerateurs, F(corps="Nuit", filet="LedViolette", nom="ORÉA H3")), "serveur-gpu-h4": (accelerateurs, F(corps="Nuit", filet="LedAmbre", accent="Or", nom="ORÉA H4")),
+    "serveur-gpu-h1": (accelerateurs, F()), "serveur-gpu-h2": (accelerateurs, F(filet="LedCyan", nom="ORÉA H2", face="ventilateurs", levier="Bleu")), "serveur-gpu-h3": (accelerateurs, F(corps="Nuit", filet="LedViolette", nom="ORÉA H3", face="eau", levier="Violet")), "serveur-gpu-h4": (accelerateurs, F(corps="Nuit", filet="LedAmbre", accent="Or", nom="ORÉA H4", face="royale", levier="Or")),
 }
 C.COMPOSANTS.update(OBJETS)
 C.VUES.update({baie: (.62, -1.0, .22), alimentation: (.5, -1.0, .3), fond: (.4, -1.0, .15), processeurs: (.35, -1.0, .3), memoire: (.6, -1.0, .3), stockage: (.5, -1.0, .3), refroidisseur: (.5, -1.0, .35), accelerateurs: (.55, -1.0, .3)})

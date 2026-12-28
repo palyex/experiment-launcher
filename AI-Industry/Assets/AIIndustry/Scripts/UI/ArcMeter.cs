@@ -9,7 +9,6 @@ namespace AIIndustry.UI
     {
         private const float Start = 150f, Sweep = 240f, Thickness = 22f, Ease = 0.25f;
         private const long FrameMs = 16;
-        private static readonly Color Track = new Color32(228, 232, 242, 255), Mark = new Color32(24, 30, 48, 255);
 
         private readonly IVisualElementScheduledItem _animation;
         private float _target;
@@ -46,15 +45,16 @@ namespace AIIndustry.UI
             if (radius < 10f) return;
             var center = new Vector2(contentRect.width / 2f, radius + Thickness / 2f + 6f);
             Painter2D painter = context.painter2D;
+            Color ink = resolvedStyle.color, track = new Color(ink.r, ink.g, ink.b, 0.12f);
             painter.lineCap = LineCap.Round;
             painter.lineWidth = Thickness;
-            Arc(painter, center, radius, 1f, Track);
+            Arc(painter, center, radius, 1f, track);
             if (_shown > 0f) Arc(painter, center, radius, _shown, _color);
             if (_mark < 0f) return;
             float angle = (Start + Sweep * _mark) * Mathf.Deg2Rad;
             var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
             painter.lineWidth = 3f;
-            painter.strokeColor = Mark;
+            painter.strokeColor = ink;
             painter.BeginPath();
             painter.MoveTo(center + direction * (radius - Thickness / 2f - 4f));
             painter.LineTo(center + direction * (radius + Thickness / 2f + 4f));

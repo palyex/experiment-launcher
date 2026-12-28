@@ -30,14 +30,14 @@ namespace AIIndustry.Gameplay
 
         public Bounds Box => new Bounds(_place + Vector3.up * Room.y / 2f, Room);
 
-        public bool CanTake => _hardware != null && (_hardware.Hands == HandsContent.Empty || _isBox && _hardware.Hands == HandsContent.Parcels);
+        public bool CanTake => _hardware != null && _trunk.IsUsable && (_hardware.Hands == HandsContent.Empty || _isBox && _hardware.Hands == HandsContent.Parcels);
 
         public override string DisplayName => _name;
         public override string ActionText => "Prendre";
         public override string SecondaryText => _trunk.HasLid && _trunk.IsOpen ? "Fermer le coffre" : null;
         public override bool IsAvailable => CanTake;
 
-        public override void Interact(IGameGateway gateway) => gateway.Send(_isComputer ? (IGameCommand)new UnloadComputerCommand(_id) : new UnloadItemCommand(_id));
+        public override void Interact(IGameGateway gateway) => _trunk.Send(_isComputer ? (IGameCommand)new UnloadComputerCommand(_id) : new UnloadItemCommand(_id));
         public override void InteractSecondary(IGameGateway gateway) => _trunk.SetOpen(false);
 
         /// <summary>À appeler avant de l'éclairer : l'image d'un PC arrive après lui.</summary>

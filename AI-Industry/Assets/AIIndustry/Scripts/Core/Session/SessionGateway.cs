@@ -25,6 +25,8 @@ namespace AIIndustry.Core
             _session.StyleChanged += OnStyle;
             _session.LookChanged += OnLook;
             _session.BonusReceived += OnBonus;
+            _session.RideChanged += OnRide;
+            _session.AccessChanged += OnAccess;
             _session.WeatherChanged += OnWeather;
         }
 
@@ -42,12 +44,16 @@ namespace AIIndustry.Core
         public event Action<StyleChanged> StyleChanged;
         public event Action<LookChanged> LookChanged;
         public event Action<BonusReceived> BonusReceived;
+        public event Action<RideChanged> RideChanged;
+        public event Action<AccessChanged> AccessChanged;
         public event Action<Weather> WeatherChanged;
         public event Action<RejectionReason> CommandRejected;
 
         public PlayerId LocalPlayer { get; }
         public IReadOnlyWorld World => _session.World;
+        public IReadOnlyRideBook Rides => _session.Rides;
         public bool AllowDebugCommands => _session.AllowDebugCommands;
+        public Work WorkOf(PlayerId player) => _session.WorkOf(player);
 
         public bool TryGetProfile(PlayerId id, out IReadOnlyPlayerProfile profile)
         {
@@ -78,6 +84,8 @@ namespace AIIndustry.Core
             _session.StyleChanged -= OnStyle;
             _session.LookChanged -= OnLook;
             _session.BonusReceived -= OnBonus;
+            _session.RideChanged -= OnRide;
+            _session.AccessChanged -= OnAccess;
             _session.WeatherChanged -= OnWeather;
         }
 
@@ -95,6 +103,8 @@ namespace AIIndustry.Core
         private void OnStyle(StyleChanged change) => StyleChanged?.Invoke(change);
         private void OnBonus(BonusReceived received) => BonusReceived?.Invoke(received);
         private void OnLook(LookChanged change) => LookChanged?.Invoke(change);
+        private void OnRide(RideChanged change) => RideChanged?.Invoke(change);
+        private void OnAccess(AccessChanged change) => AccessChanged?.Invoke(change);
         private void OnWeather(Weather weather) => WeatherChanged?.Invoke(weather);
     }
 }

@@ -14,6 +14,7 @@ namespace AIIndustry.Gameplay
             Notifications = notifications;
             Screens = screens;
             Space = space;
+            Hardware = IsGuest ? profile.Hardware.HandsOf(gateway.LocalPlayer) : profile.Hardware;
         }
 
         public PlayerId Owner { get; }
@@ -22,5 +23,11 @@ namespace AIIndustry.Gameplay
         public NotificationChannel Notifications { get; }
         public ScreenChannel Screens { get; }
         public PlayerSpaceView Space { get; }
+
+        /// <summary>Vrai si le joueur de cet ordinateur n'est pas chez lui.</summary>
+        public bool IsGuest => Owner != Gateway.LocalPlayer;
+
+        /// <summary>Matériel du propriétaire, avec les mains du joueur de cet ordinateur.</summary>
+        public IReadOnlyPlayerHardware Hardware { get; }
     }
 }

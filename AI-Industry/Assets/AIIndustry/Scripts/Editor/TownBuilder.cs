@@ -132,7 +132,8 @@ namespace AIIndustry.Editor
             engine.rolloffMode = AudioRolloffMode.Linear;
             engine.minDistance = 3f;
             engine.maxDistance = 24f;
-            return car.AddComponent<TrafficCar>().Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("beam", beam).Set("engine", engine);
+            var sheets = car.AddComponent<DentedBody>().Set("sheets", model.GetComponentsInChildren<MeshFilter>().Cast<Object>().ToArray());
+            return car.AddComponent<TrafficCar>().Set("sheets", sheets).Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("beam", beam).Set("engine", engine);
         }
 
         private static Passerby BuildPasserby(GameObject parent, int index, AvatarView avatar)

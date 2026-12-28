@@ -1,4 +1,4 @@
-using System.Linq;
+using System;
 using AIIndustry.Core;
 using UnityEngine;
 
@@ -34,9 +34,10 @@ namespace AIIndustry.Gameplay
         private readonly Collider[] _hits = new Collider[8];
         private PlayerInputReader _input;
         private IGameGateway _gateway;
-        private PlayerSpaceView _space;
+        private PlayerSpaceView _home, _space;
+        private Func<PlayerId, PlayerSpaceView> _spaceOf;
+        private IReadOnlyPlayerHardware _hardware;
         private PlayerInteractor _interactor;
-        private IReadOnlyPlayerProfile _profile;
         private GameObject _preview;
         private Vector3 _size;
         private float _turn;
@@ -48,13 +49,13 @@ namespace AIIndustry.Gameplay
         /// <summary>Multiprise tenue : vrai si, posée là où l'on vise, elle trouve une prise murale libre.</summary>
         public bool FindsWallSocket { get; private set; }
 
-        public void Initialize(PlayerInputReader input, IGameGateway gateway, PlayerSpaceView space, PlayerInteractor interactor)
+        public void Initialize(PlayerInputReader input, IGameGateway gateway, PlayerSpaceView space, PlayerInteractor interactor, Func<PlayerId, PlayerSpaceView> spaceOf)
         {
             _input = input;
             _gateway = gateway;
-            _space = space;
+            _home = _space = space;
+            _spaceOf = spaceOf;
             _interactor = interactor;
-            _gateway.TryGetProfile(gateway.LocalPlayer, out _profile);
             _gateway.HardwareChanged += OnHardwareChanged;
             BuildPreview();
         }
@@ -67,7 +68,7 @@ namespace AIIndustry.Gameplay
 
         private void OnHardwareChanged(HardwareChanged change)
         {
-            if (change.Owner == _gateway.LocalPlayer && change.Change != HardwareChange.Delivered && change.Change != HardwareChange.Ordered) BuildPreview();
+            if ((change.By == _gateway.LocalPlayer || change.Owner == _gateway.LocalPlayer || change.Change == HardwareChange.HelperGone || change.Change == HardwareChange.Moved) && change.Change != HardwareChange.Delivered && change.Change != HardwareChange.Ordered) BuildPreview();
         }
 
         private void BuildPreview()
@@ -76,22 +77,27 @@ namespace AIIndustry.Gameplay
             _preview = null;
             _painted = null;
             _changedFrame = Time.frameCount;
-            IReadOnlyPlayerHardware hardware = _profile.Hardware;
+            Work work = _gateway.WorkOf(_gateway.LocalPlayer);
+            IReadOnlyPlayerHardware hardware = _hardware = work.Hardware;
+            _space = work.Owner == _gateway.LocalPlayer ? _home : _spaceOf(work.Owner);
+            if (_space == null) return; // cet ami est dans une autre région
             if (hardware.Hands == HandsContent.Empty || hardware.Hands == HandsContent.CableEnd) return;
             _preview = new GameObject("Apercu_Pose");
             switch (hardware.Hands)
             {
                 case HandsContent.Parcels:
-                    ProductDefinition parcel = hardware.Items.First(item => item.Place == ItemPlace.Carried).Product;
+                    ProductDefinition parcel = hardware.CarriedParcels[0].Product;
                     _size = AddCarton().Show(parcel.Category, parcel.IsServer, CartonState.Closed, null);
                     break;
                 case HandsContent.EmptyBoxes:
-                    IReadOnlyEmptyBox empty = hardware.EmptyBoxes.First(box => box.IsCarried);
+                    IReadOnlyEmptyBox empty = hardware.CarriedBoxes[0];
                     _size = AddCarton().Show(empty.Content, empty.IsLarge, CartonState.Open, null);
                     break;
                 case HandsContent.Computer:
-                    IReadOnlyComputer carried = hardware.Computers.First(computer => computer.IsCarried);
-                    _size = models.Create(carried.Build.Installed(ComponentCategory.Case).Product, _preview.transform).Rest(!_space.Machines.Find(carried.Id).IsClosed);
+                    IReadOnlyComputer carried = hardware.CarriedMachine;
+                    ProductDefinition tower = carried.Build.Installed(ComponentCategory.Case).Product;
+                    _preview.transform.localScale = Vector3.one * tower.Scale;
+                    _size = models.Create(tower, _preview.transform).Rest(!_space.Machines.Find(carried.Id).IsClosed) * tower.Scale;
                     break;
                 case HandsContent.Device:
                     EquipmentView device = _space.Equipment(hardware.CarriedDevice);
@@ -122,7 +128,7 @@ namespace AIIndustry.Gameplay
         // Après le regard et la recherche de la cible : l'aperçu ne traîne pas derrière la souris.
         private void LateUpdate()
         {
-            if (_gateway == null) return;
+            if (_gateway == null || _space == null) return;
             State = PlacementState.None;
             bool isFree = _interactor.Target == null || !_interactor.Target.IsAvailable;
             if (_preview != null && _input.GameplayEnabled && isFree)
@@ -133,15 +139,15 @@ namespace AIIndustry.Gameplay
                 if (State == PlacementState.Valid || State == PlacementState.Blocked)
                 {
                     _preview.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-                    IReadOnlyHardwareItem held = _profile.Hardware.Held;
-                    FindsWallSocket = held == null || held.Product.Category != ComponentCategory.PowerStrip || _profile.Hardware.WallSocketFor(held.Product, _space.ToPlacement(position, yaw)) != null;
+                    IReadOnlyHardwareItem held = _hardware.Held;
+                    FindsWallSocket = held == null || held.Product.Category != ComponentCategory.PowerStrip || _hardware.WallSocketFor(held.Product, _space.ToPlacement(position, yaw)) != null;
                     Paint(State == PlacementState.Valid && FindsWallSocket ? free : blocked);
                 }
                 // La touche qui vient de prendre un objet ne doit pas le reposer aussitôt.
-                if (State == PlacementState.Valid && _input.InteractPressed && Time.frameCount > _changedFrame) _gateway.Send(new PlaceHeldCommand(_space.ToPlacement(position, yaw)));
+                if (State == PlacementState.Valid && _input.InteractPressed && Time.frameCount > _changedFrame) _space.Gateway.Send(new PlaceHeldCommand(_space.ToPlacement(position, yaw)));
             }
             // Le bout d'un câble se lâche n'importe où, sauf en visant une prise qui l'accepte.
-            if (_profile.Hardware.Hands == HandsContent.CableEnd && isFree && _input.GameplayEnabled && _input.InteractPressed && Time.frameCount > _changedFrame) _gateway.Send(new DropCableEndCommand());
+            if (_hardware.Hands == HandsContent.CableEnd && isFree && _input.GameplayEnabled && _input.InteractPressed && Time.frameCount > _changedFrame) _space.Gateway.Send(new DropCableEndCommand());
             if (_preview != null) _preview.SetActive(State == PlacementState.Valid || State == PlacementState.Blocked);
         }
 
@@ -177,7 +183,7 @@ namespace AIIndustry.Gameplay
         private bool IsFree(RaycastHit surface, Vector3 position, Quaternion rotation)
         {
             Interactable below = surface.collider.GetComponentInParent<Interactable>();
-            HandsContent hands = _profile.Hardware.Hands;
+            HandsContent hands = _hardware.Hands;
             bool isStack = below is RoomItemView item && item.IsStackable && hands == HandsContent.Parcels;
             if (below != null && !isStack) return false;
 

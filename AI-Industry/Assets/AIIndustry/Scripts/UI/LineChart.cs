@@ -10,14 +10,12 @@ namespace AIIndustry.UI
     {
         private readonly List<float> _values = new List<float>();
         private readonly Color _line;
-        private readonly Color _grid;
         private float _max = 1f;
         private int _capacity;
 
-        public LineChart(Color line, Color grid)
+        public LineChart(Color line)
         {
             _line = line;
-            _grid = grid;
             generateVisualContent += Draw;
         }
 
@@ -37,7 +35,8 @@ namespace AIIndustry.UI
             if (area.width < 2f || area.height < 2f) return;
             Painter2D painter = context.painter2D;
             painter.lineWidth = 1f;
-            painter.strokeColor = _grid;
+            Color ink = resolvedStyle.color; // le texte du thème, à peine visible
+            painter.strokeColor = new Color(ink.r, ink.g, ink.b, 0.12f);
             for (int i = 0; i <= 3; i++)
             {
                 float y = Mathf.Round(area.height * i / 3f);

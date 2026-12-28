@@ -1,3 +1,4 @@
+using System;
 using AIIndustry.Core;
 using UnityEngine;
 
@@ -28,14 +29,14 @@ namespace AIIndustry.Gameplay
         public VehicleDriver Driver => driver;
         public Camera ViewCamera => viewCamera;
 
-        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, PlayerSpaceView space, SoundPlayer sounds, NotificationChannel notifications)
+        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, PlayerSpaceView space, SoundPlayer sounds, NotificationChannel notifications, Func<PlayerId, PlayerSpaceView> spaceOf)
         {
             motor.Initialize(input);
             look.Initialize(input, preferences);
             zoom.Initialize(preferences);
             interactor.Initialize(input, gateway, space);
             heldItem.Initialize(gateway.LocalPlayer, gateway);
-            placement.Initialize(input, gateway, space, interactor);
+            placement.Initialize(input, gateway, space, interactor, spaceOf);
             motor.Teleport(space.SpawnPoint.position, space.SpawnPoint.eulerAngles.y);
             footsteps.Initialize(sounds);
             if (gateway.TryGetProfile(gateway.LocalPlayer, out IReadOnlyPlayerProfile profile)) driver.Initialize(input, preferences, notifications, sounds, profile, gateway.World);

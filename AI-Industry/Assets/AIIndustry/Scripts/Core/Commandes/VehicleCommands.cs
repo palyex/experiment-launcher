@@ -52,6 +52,42 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Garage.Customize(VehicleId, OptionId);
     }
 
+    /// <summary>Monter dans un véhicule, le sien ou celui d'un autre. Le siège 0 est celui du conducteur.</summary>
+    public sealed class BoardVehicleCommand : IGameCommand
+    {
+        public BoardVehicleCommand(PlayerId owner, int seat)
+        {
+            Owner = owner;
+            Seat = seat;
+        }
+
+        public PlayerId Owner { get; }
+        public int Seat { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => session.Rides.Board(sender.Id, Owner, Seat);
+    }
+
+    /// <summary>Descendre du véhicule.</summary>
+    public sealed class LeaveVehicleCommand : IGameCommand
+    {
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => session.Rides.Leave(sender.Id);
+    }
+
+    /// <summary>Choisir ce qu'un autre joueur peut faire chez soi.</summary>
+    public sealed class SetAccessCommand : IGameCommand
+    {
+        public SetAccessCommand(PlayerId guest, AccessRight rights)
+        {
+            Guest = guest;
+            Rights = rights;
+        }
+
+        public PlayerId Guest { get; }
+        public AccessRight Rights { get; }
+
+        public CommandResult Execute(GameSession session, PlayerProfile sender) =>
+            Guest == sender.Id || !session.TryGetPlayer(Guest, out _) ? CommandResult.Rejected(RejectionReason.UnknownPlayer) : sender.Access.Set(Guest, Rights);
+    }
+
     /// <summary>Changer une partie de son personnage, en l'achetant au besoin.</summary>
     public sealed class WearCommand : IGameCommand
     {

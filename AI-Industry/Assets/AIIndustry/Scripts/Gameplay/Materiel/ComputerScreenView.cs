@@ -8,6 +8,7 @@ namespace AIIndustry.Gameplay
     {
         [SerializeField] private DeviceView computer;
 
+        public override bool IsForFriends => false;
         public override bool IsAvailable => Hardware.Hands == HandsContent.Empty;
         public override string ActionText => computer.State.IsRunning ? "Utiliser" : "Regarder";
         public override string DisplayName => "l'ordinateur";

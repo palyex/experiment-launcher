@@ -126,7 +126,19 @@ namespace AIIndustry.Core
         /// <summary>Un PC est branché dessus : on ne la déplace pas.</summary>
         StripInUse,
         /// <summary>Une multiprise se pose, elle ne se monte pas dans un PC.</summary>
-        StripIsNotAPart
+        StripIsNotAPart,
+
+        // À plusieurs
+        /// <summary>Le propriétaire ne l'a pas autorisé dans son application Accès.</summary>
+        NoAccess,
+        SeatTaken,
+        /// <summary>Un autre joueur s'en occupe en ce moment.</summary>
+        InOtherHands,
+
+        /// <summary>PC de série limitée : il reste entier et reste au joueur.</summary>
+        SealedEdition,
+        /// <summary>Réservé à ceux qui ont le panneau admin.</summary>
+        NotAdmin
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

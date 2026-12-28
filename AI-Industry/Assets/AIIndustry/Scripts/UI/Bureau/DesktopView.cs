@@ -35,7 +35,7 @@ namespace AIIndustry.UI
         private readonly (string Title, DesktopApp[] Apps)[] _groups =
         {
             ("Construire", new DesktopApp[] { new ShopApp(), new LabApp(), new ClientsApp(), new StaffApp(), new MarketApp() }),
-            ("Gérer", new DesktopApp[] { new PropertyApp(), new RegionApp(), new EnergyApp(), new BankApp(), new StyleApp(), new CarpenterApp(), new GarageApp(), new BonusApp() }),
+            ("Gérer", new DesktopApp[] { new PropertyApp(), new RegionApp(), new EnergyApp(), new BankApp(), new StyleApp(), new CarpenterApp(), new GarageApp(), new AccessApp(), new BonusApp() }),
             ("Ordinateur", new DesktopApp[] { new MapApp(), new MonitorApp(), new TerminalApp(), new GuideApp(), new SettingsApp() })
         };
         private readonly List<DesktopApp> _apps = new List<DesktopApp>();
@@ -91,6 +91,8 @@ namespace AIIndustry.UI
             bar.IconButton("log-out", "Quitter", "taches__quitter", close).Named("bureau-quitter");
 
             ShowWallpaper();
+            ShowTheme();
+            game.Preferences.Changed += ShowTheme;
             game.Gateway.MoneyChanged += OnMoneyChanged;
             game.Gateway.DeviceChanged += OnDeviceChanged;
             game.Gateway.HardwareChanged += OnHardwareChanged;
@@ -103,6 +105,7 @@ namespace AIIndustry.UI
             game.Gateway.ShowcaseChanged += OnShowcaseChanged;
             game.Gateway.StyleChanged += OnStyleChanged;
             game.Gateway.LookChanged += OnLookChanged;
+            game.Gateway.AccessChanged += OnAccessChanged;
             _panel.schedule.Execute(Tick).Every(TickMs);
         }
 
@@ -110,6 +113,7 @@ namespace AIIndustry.UI
 
         public void Dispose()
         {
+            _game.Preferences.Changed -= ShowTheme;
             _game.Gateway.MoneyChanged -= OnMoneyChanged;
             _game.Gateway.DeviceChanged -= OnDeviceChanged;
             _game.Gateway.HardwareChanged -= OnHardwareChanged;
@@ -122,6 +126,7 @@ namespace AIIndustry.UI
             _game.Gateway.ShowcaseChanged -= OnShowcaseChanged;
             _game.Gateway.StyleChanged -= OnStyleChanged;
             _game.Gateway.LookChanged -= OnLookChanged;
+            _game.Gateway.AccessChanged -= OnAccessChanged;
         }
 
         /// <summary>Choisit l'appareil que le joueur utilise : le vieil ordinateur ou la tablette. La tablette n'a que les applications utiles en déplacement.</summary>
@@ -271,6 +276,7 @@ namespace AIIndustry.UI
             }
         }
 
+        private void ShowTheme() => DesktopThemes.Dress(_panel, _game.Preferences.Theme);
         private void ShowWallpaper() => _panel.style.backgroundImage = _context.Art.Wallpaper(_game.Preferences.Wallpaper);
 
         // L'argent bouge chaque seconde : on ne refait que les montants, sinon un bouton changerait sous le clic.
@@ -282,7 +288,14 @@ namespace AIIndustry.UI
         }
 
         private void OnDeviceChanged(DeviceChanged change) => Refresh();
-        private void OnHardwareChanged(HardwareChanged change) => Refresh();
+        private void OnHardwareChanged(HardwareChanged change)
+        {
+            if (change.Change == HardwareChange.Ordered && change.By == _game.Gateway.LocalPlayer)
+                foreach (AppWindow window in _windows) window.App.OnOrdered();
+            Refresh();
+        }
+
+        private void OnAccessChanged(AccessChanged change) => Refresh();
         private void OnLabChanged(LabChanged change) => Refresh();
         private void OnEnergyChanged(EnergyChanged change) => Refresh();
         private void OnClientsChanged(ClientsChanged change) => Refresh();

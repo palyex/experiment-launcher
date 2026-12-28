@@ -57,6 +57,9 @@ namespace AIIndustry.Core
         public int Id { get; }
         public ProductDefinition Product { get; }
         public ItemPlace Place { get; internal set; }
+
+        /// <summary>Ami qui la tient, ou null si c'est son propriétaire. N'a de sens que dans des mains.</summary>
+        public PlayerId? Holder { get; internal set; }
         public int ParcelSlot { get; internal set; }
         public double SecondsLeft { get; internal set; }
         public Placement Placement { get; internal set; }
@@ -92,6 +95,7 @@ namespace AIIndustry.Core
         public ComponentCategory Content { get; }
         public bool IsLarge { get; }
         public bool IsCarried { get; internal set; }
+        internal PlayerId? Holder { get; set; }
         public Placement Placement { get; internal set; }
     }
 }

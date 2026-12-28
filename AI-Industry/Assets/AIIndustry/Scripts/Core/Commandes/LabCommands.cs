@@ -22,6 +22,15 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Lab.Rename(Name);
     }
 
+    /// <summary>Changer l'apparence et le caractère de son IA.</summary>
+    public sealed class DressModelCommand : IGameCommand
+    {
+        public DressModelCommand(AiLook look) => Look = look;
+
+        public AiLook Look { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Lab.Dress(Look);
+    }
+
     /// <summary>Entraîner la version suivante.</summary>
     public sealed class TrainVersionCommand : IGameCommand
     {

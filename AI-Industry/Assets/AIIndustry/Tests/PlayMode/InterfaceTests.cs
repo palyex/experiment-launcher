@@ -23,7 +23,7 @@ namespace AIIndustry.Tests
         public IEnumerator Loutil_de_test_modifie_largent_et_refuse_une_depense_impossible()
         {
             yield return Tap(Keys.f1Key);
-            Assert.IsTrue(Has("test", "test--visible"));
+            Assert.IsTrue(Has("test", "admin--visible"));
 
             Click(Root.Q<Button>("test-gagner"));
             Assert.AreEqual("600 €", Text("argent"));
@@ -38,7 +38,7 @@ namespace AIIndustry.Tests
             CollectionAssert.Contains(Notifications, "Vous n'avez pas assez d'argent.");
 
             yield return Tap(Keys.f1Key);
-            Assert.IsFalse(Has("test", "test--visible"));
+            Assert.IsFalse(Has("test", "admin--visible"));
             Assert.IsTrue(Game.Player.Input.GameplayEnabled);
         }
 
@@ -71,7 +71,7 @@ namespace AIIndustry.Tests
         {
             yield return Tap(Keys.f1Key);
             yield return Tap(Keys.escapeKey);
-            Assert.IsFalse(Has("test", "test--visible"));
+            Assert.IsFalse(Has("test", "admin--visible"));
             Assert.IsFalse(Has("pause", "voile--visible"));
             Assert.IsTrue(Game.Player.Input.GameplayEnabled);
         }

@@ -236,7 +236,7 @@ namespace AIIndustry.Gameplay
         {
             get
             {
-                foreach (IReadOnlyComputer computer in Hardware.Computers) if (computer.IsCarried) return computer;
+                foreach (IReadOnlyComputer computer in Hardware.Computers) if (computer.IsCarried && computer.Build.IsServer) return computer;
                 return null;
             }
         }

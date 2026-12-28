@@ -16,6 +16,7 @@ namespace AIIndustry.UI
             public StyleTarget? Target;
             public string Icon;
             public string Group;
+            public bool IsTheme;
         }
 
         private static readonly Section[] Sections =
@@ -24,6 +25,7 @@ namespace AIIndustry.UI
             new Section { Title = "Lumière du bureau", Target = StyleTarget.DeskLight, Icon = "lightbulb" },
             new Section { Title = "Chaise", Target = StyleTarget.Chair, Icon = "armchair" },
             new Section { Title = "Fond d'écran", Icon = "image" },
+            new Section { Title = "Thème du PC", Icon = "moon", IsTheme = true },
             new Section { Title = "Murs", Target = StyleTarget.Walls, Icon = "paint-roller", Group = "Intérieur" },
             new Section { Title = "Sol", Target = StyleTarget.Floor, Icon = "grid-2x2" },
             new Section { Title = "Façade", Target = StyleTarget.Facade, Icon = "brick-wall", Group = "Extérieur" },
@@ -55,7 +57,7 @@ namespace AIIndustry.UI
             foreach (Section section in Sections)
             {
                 if (section.Group != null) menu.Text(section.Group, "perso__groupe");
-                Button tab = menu.IconButton(section.Icon, section.Title, "rayon perso__rayon", () => Open(section)).Named($"perso-{(section.Target.HasValue ? section.Target.ToString() : "Wallpaper")}");
+                Button tab = menu.IconButton(section.Icon, section.Title, "rayon perso__rayon", () => Open(section)).Named($"perso-{(section.Target.HasValue ? section.Target.ToString() : section.IsTheme ? "Theme" : "Wallpaper")}");
                 _tabs.Add(tab);
             }
             _page = body.Box("perso__page");
@@ -87,6 +89,7 @@ namespace AIIndustry.UI
                 ShowChoice(target, null);
                 foreach (StyleDefinition style in StyleCatalog.All.Where(style => style.Target == target)) ShowChoice(target, style);
             }
+            else if (_section.IsTheme) ShowThemes();
             else ShowWallpapers();
             ShowFoot();
         }
@@ -152,6 +155,36 @@ namespace AIIndustry.UI
                 }).Named($"fond-{i}");
                 choice.style.backgroundImage = Context.Art.Wallpaper(i);
                 choice.EnableInClassList("fond--choisi", i == current);
+            }
+        }
+
+        /// <summary>Chaque thème se montre par une petite fenêtre à ses couleurs.</summary>
+        private void ShowThemes()
+        {
+            Space.Preview.Hide();
+            LocalPreferences preferences = Context.Game.Preferences;
+            _screen.style.backgroundImage = Context.Art.Wallpaper(preferences.Wallpaper);
+            _hint.text = "Les couleurs de vos applications, gratuites";
+            for (int i = 0; i < DesktopThemes.Count; i++)
+            {
+                var theme = (DesktopTheme)i;
+                Button choice = _choices.Button("", "style", () =>
+                {
+                    preferences.Theme = theme;
+                    Refresh();
+                }).Named($"theme-{i}");
+                choice.EnableInClassList("style--choisi", theme == preferences.Theme);
+                VisualElement window = choice.Box("style__echantillon apercu-theme");
+                window.pickingMode = PickingMode.Ignore;
+                DesktopThemes.Dress(window, theme);
+                window.Box("apercu-theme__barre");
+                VisualElement page = window.Box("apercu-theme__page");
+                page.Box("apercu-theme__menu");
+                VisualElement lines = page.Box("apercu-theme__lignes");
+                lines.Box("apercu-theme__titre");
+                lines.Box("apercu-theme__carte");
+                choice.Text(DesktopThemes.Name(theme), "style__nom");
+                choice.Text(theme == preferences.Theme ? "Choisi" : "À vous", theme == preferences.Theme ? "style__etat style__etat--pose" : "style__etat");
             }
         }
 

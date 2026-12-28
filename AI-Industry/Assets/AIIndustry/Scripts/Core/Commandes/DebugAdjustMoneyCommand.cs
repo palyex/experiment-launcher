@@ -1,7 +1,7 @@
 namespace AIIndustry.Core
 {
     /// <summary>
-    /// Outil de test (panneau F1) : ajoute ou retire de l'argent. Refusé dans la version finale du jeu.
+    /// Outil de test (panneau F1) : ajoute ou retire de l'argent. Réservé au panneau admin dans la version finale du jeu.
     /// </summary>
     public sealed class DebugAdjustMoneyCommand : IGameCommand
     {
@@ -11,19 +11,19 @@ namespace AIIndustry.Core
 
         public CommandResult Execute(GameSession session, PlayerProfile sender)
         {
-            if (!session.AllowDebugCommands) return CommandResult.Rejected(RejectionReason.NotAllowed);
+            if (!session.CanDebug(sender)) return CommandResult.Rejected(RejectionReason.NotAllowed);
             return Amount.IsNegative
                 ? sender.Wallet.Debit(-Amount, TransactionReason.Debug)
                 : sender.Wallet.Credit(Amount, TransactionReason.Debug);
         }
     }
 
-    /// <summary>Outil de test (panneau F1) : fait gagner un niveau. Refusé dans la version finale du jeu.</summary>
+    /// <summary>Outil de test (panneau F1) : fait gagner un niveau. Réservé au panneau admin dans la version finale du jeu.</summary>
     public sealed class DebugLevelUpCommand : IGameCommand
     {
         public CommandResult Execute(GameSession session, PlayerProfile sender)
         {
-            if (!session.AllowDebugCommands) return CommandResult.Rejected(RejectionReason.NotAllowed);
+            if (!session.CanDebug(sender)) return CommandResult.Rejected(RejectionReason.NotAllowed);
             sender.Progress.Add(sender.Progress.ExperienceForNextLevel - sender.Progress.Experience);
             return CommandResult.Accepted;
         }

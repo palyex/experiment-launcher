@@ -36,6 +36,8 @@ MATERIAUX = {
     "Feuille": ((46, 104, 58), 0.0, 0.42, 0), "FeuilleClaire": ((112, 156, 74), 0.0, 0.42, 0),
     "Menthe": ((130, 206, 178), 0.0, 0.42, 0), "Givre": ((206, 222, 236), 0.4, 0.24, 0), "LedCyan": ((64, 232, 232), 0.0, 0.4, 5), "LedVerte": ((112, 255, 150), 0.0, 0.4, 5), "LedViolette": ((168, 104, 255), 0.0, 0.4, 5), "LedRouge": ((255, 72, 60), 0.0, 0.4, 5), "LedBlanche": ((236, 242, 255), 0.0, 0.4, 5),
     "Translucide": ((214, 222, 230), 0.0, 0.18, 0), "Ferrite": ((82, 86, 92), 0.35, 0.62, 0), "PisteVerte": ((44, 112, 82), 0.1, 0.34, 0), "PisteNoire": ((44, 49, 60), 0.15, 0.34, 0),
+    # PC jojolebg35120 : tout est rouge
+    "RougeLaque": ((202, 10, 20), 0.2, 0.1, 0), "RougeMat": ((148, 8, 16), 0.1, 0.42, 0), "RougeMetal": ((190, 16, 26), 0.85, 0.26, 0), "CircuitRouge": ((96, 8, 14), 0.0, 0.38, 0), "CableRouge": ((206, 14, 24), 0.0, 0.55, 0),
     # Montagne
     "Meleze": ((122, 74, 42), 0.0, 0.5, 0), "Glace": ((150, 204, 232), 0.15, 0.1, 0), "Neige": ((240, 246, 252), 0.0, 0.6, 0), "Sapin": ((26, 88, 64), 0.0, 0.5, 0), "Polaire": ((24, 160, 150), 0.7, 0.25, 0),
     # Extérieur. Une vitre « VitreSoir » s'allume la nuit, comme « Lanterne » et « Phare » (voir NightGlow dans Unity).
@@ -560,6 +562,28 @@ def boitier(m, lx, hy, corps="NoirMetal", cadre="Noir", board=0.305, facade="gri
             for a in (-1, 1): m.boite(fin, (xf + 0.009, hy / 2 + a * (hy / 2 - 0.006), mz), (0.026, 0.012, pz), 0.002, 3); m.boite(fin, (xf + 0.009, hy / 2, mz + a * (pz / 2 - 0.004)), (0.026, hy - 0.022, 0.008), 0.002, 3)
             m.texte("Laque", "KOLM", (xf + 0.0222, 0.0065, mz), 0.0085, "x", 0.0002)
             for a in (-1, 1): m.boite(fin, (lx * 0.52, hy + 0.0014, mz + a * (pz / 2 - 0.006)), (lx * 0.95, 0.004, 0.006), 0.0012); m.boite("LedVerte" if a > 0 else "LedViolette", (lx * 0.52, hy + 0.0034, mz + a * (pz / 2 - 0.006)), (lx * 0.92, 0.0006, 0.0016), 0)
+        elif facade == "jojo":
+            # série limitée : deux turbines dans des entrées d'air taillées en pointe, son nom entre les deux, un aileron et une jupe
+            m.boite("RougeLaque", (xf - 0.001, hy / 2, mz), (0.004, hy - 0.008, pz - 0.006), 0.0016); ri = pz * 0.36; bas, haut = ri + 0.028, hy - ri - 0.028; milieu = (bas + haut) / 2
+            for cy in (bas, haut):
+                m.ventilateur((xf + 0.003, cy, mz), ri * 2 - 0.014, "x", 1, led=True, pales=11, epaisseur=0.012, carre=False, cadre="RougeMetal", pale="RougeLaque")
+                m.anneau("LedRouge", (xf + 0.011, cy, mz), ri - 0.004, ri + 0.001, 0.004, "x", 96); m.anneau("Laque", (xf + 0.008, cy, mz), ri + 0.001, ri + 0.009, 0.014, "x", 96)
+                for i in range(8): an = math.pi / 8 + i * math.pi / 4; m.cyl("Alu", (xf + 0.0158, cy + math.sin(an) * (ri + 0.005), mz + math.cos(an) * (ri + 0.005)), 0.0024, 0.002, "x", 6)
+            for a in (-1, 1):
+                bord = mz + a * (pz / 2 - 0.002)
+                for i in range(7):   # lames en chevron, de plus en plus longues vers le milieu
+                    y = milieu + (i - 3) * (hy - 0.09) / 7; l = 0.034 - abs(i - 3) * 0.004
+                    m.decoupe("RougeMetal" if i % 2 else "Laque", [(bord, y - 0.020), (bord, y + 0.012), (bord - a * l, y + 0.026), (bord - a * l * 0.82, y - 0.004)], "x", xf + 0.004, xf + 0.014 + (3 - abs(i - 3)) * 0.0025)
+                m.boite("LedRouge", (xf + 0.003, hy / 2, bord - a * 0.0015), (0.003, hy - 0.03, 0.002), 0.0004)
+            m.boite("Laque", (xf + 0.010, milieu, mz), (0.018, 0.044, pz - 0.03), 0.005, 3); m.boite("RougeMetal", (xf + 0.0185, milieu + 0.0205, mz), (0.004, 0.003, pz - 0.04), 0.001); m.boite("RougeMetal", (xf + 0.0185, milieu - 0.0205, mz), (0.004, 0.003, pz - 0.04), 0.001)
+            m.texte("LedBlanche", "jojolebg", (xf + 0.0192, milieu + 0.0075, mz), 0.027, "x", 0.0008); m.texte("LedRouge", "35120", (xf + 0.0192, milieu - 0.0125, mz), 0.016, "x", 0.0008)
+            # aileron
+            for a in (-1, 1):
+                m.decoupe("RougeLaque", [(0.012, hy), (0.115, hy), (0.075, hy + 0.040), (0.018, hy + 0.046)], "z", mz + a * (pz / 2 - 0.012) - 0.004, mz + a * (pz / 2 - 0.012) + 0.004)
+                m.boite("LedRouge", (0.052, hy + 0.0445, mz + a * (pz / 2 + 0.0035)), (0.080, 0.012, 0.002), 0.0004)
+            m.boite("RougeLaque", (0.050, hy + 0.0465, mz), (0.092, 0.0075, pz + 0.004), 0.0034, 4, rot=Matrix.Rotation(-0.10, 3, "Y")); m.boite("Laque", (0.050, hy + 0.0515, mz), (0.050, 0.0016, pz - 0.05), 0.0006, rot=Matrix.Rotation(-0.10, 3, "Y"))
+            # jupe et lueur sous la tour
+            for a in (-1, 1): m.boite("Laque", ((lx + av) / 2, 0.006, mz + a * (pz / 2 + 0.004)), (lx + av - 0.03, 0.020, 0.012), 0.004, 3); m.boite("LedRouge", ((lx + av) / 2, -0.0045, mz + a * (pz / 2 + 0.004)), (lx + av - 0.06, 0.002, 0.004), 0.0004)
         elif facade == "couronne":
             # laque noire, couronne de rayons dorés autour d'un anneau lumineux
             m.boite("Laque", (xf - 0.001, hy / 2, mz), (0.004, hy - 0.01, pz - 0.008), 0.0016); cy = hy * 0.56; ri = pz * 0.25
@@ -594,6 +618,9 @@ def boitier(m, lx, hy, corps="NoirMetal", cadre="Noir", board=0.305, facade="gri
     else:
         for i in range(12): m.boite("BeigeFonce" if corps == "Beige" else "Puce", (0.07 + i * 0.008, hy - 0.12, z1 - 0.0038), (0.003, 0.05, 0.0006), 0.0002, cible=p)
         m.boite("BeigeFonce" if corps == "Beige" else "Puce", (0.02, hy / 2, z1 - 0.004), (0.012, 0.08, 0.001), 0.0004, cible=p)
+    if facade == "jojo":   # son nom, en grand, en bas de la vitre
+        m.texte("LedRouge", "jojolebg35120", (lx / 2, 0.052, z1 - 0.0050), 0.050, "-z", 0.0005); p.append(m.formes.pop())
+        m.texte("LedBlanche", "série limitée à 50 exemplaires", (lx / 2, 0.0185, z1 - 0.0050), 0.0125, "-z", 0.0003); p.append(m.formes.pop())
     m.points = {"PowerSupply": (0.082, 0.05, 0.02), "Motherboard": (0.012, yb, z0 - t - 0.012), "Bouton": (lx + av * 0.5, hy + 0.0015, mz - 0.05)}
 
 
@@ -1383,6 +1410,16 @@ COMPOSANTS = {
     "alimentation-2800": (alimentation, F(watts=2800, coque="Nuit", acc="Polaire", prises=6, fond="Nuit", encre="Etiquette")),
     "graphique-56": (carte_graphique, F(nom="56 GLACIER", L=0.335, ep=0.064, P=0.134, n=3, coque="Blanc", acc="Glace", rang=2, led="LedCyan", style="glacier")), "graphique-pro-256": (carte_graphique, F(nom="PRO 256", L=0.325, ep=0.062, P=0.13, n=2, coque="Nuit", acc="Or", rang=2, led="LedVerte", style="aurore")),
     "cables-sapin": (cables, F(couleur="Sapin")), "cables-aurore": (cables, F(couleur="Polaire")),
+    # PC jojolebg35120 (0.19), 50 exemplaires dans le monde
+    "boitier-jojo": (boitier, F(lx=0.45, hy=0.48, corps="RougeMetal", cadre="RougeLaque", facade="jojo", fin="RougeMetal", pale="RougeLaque", led="LedRouge")),
+    "alimentation-jojo": (alimentation, F(watts=3500, coque="RougeMetal", acc="RougeLaque", prises=6, fond="Laque", encre="Etiquette")),
+    "carte-mere-jojo": (carte_mere, F(grand=True, pcb="CircuitRouge", acc="RougeMetal", gamme=3, nom="35120", led="LedRouge")),
+    "processeur-jojo": (processeur, F(nom="35120", support="C6", ligne="RougeLaque", large=True)),
+    "watercooling-jojo": (watercooling, F(corps="RougeMetal", tuyaux="CableRouge", pale="RougeLaque", led="LedRouge", acc="RougeLaque", ecran="35°")),
+    "memoire-jojo": (memoire, F(n=2, h=0.05, coque="RougeMetal", acc="RougeLaque", eclaire=True, pas=0.019, pcb="CircuitRouge", led="LedRouge")),
+    "stockage-jojo": (stockage, F(go=64000, radiateur="RougeMetal", acc="RougeLaque")),
+    "graphique-jojo": (carte_graphique, F(nom="35120", L=0.335, ep=0.064, P=0.134, n=3, coque="RougeMetal", acc="RougeLaque", rang=2, pcb="CircuitRouge", led="LedRouge", style="facettes")),
+    "cables-jojo": (cables, F(couleur="CableRouge")), "cordon-jojo": (cordon, F(metres=12, couleur="CableRouge")), "reseau-jojo": (reseau, F(metres=20, couleur="CableRouge")),
     # Multiprises (0.18)
     "multiprise-4": (multiprise, F(prises=4)), "multiprise-6": (multiprise, F(prises=6, corps="NoirMetal", bloc="Noir", interrupteur="LedAmbre", accent="Corail", usb=2, incline=math.radians(45))),
     "multiprise-8": (multiprise, F(prises=8, corps="AluBrosse", bloc="Noir", interrupteur="LedCyan", usb=2, jauge=True)),
@@ -1429,7 +1466,7 @@ def exporter(nom):
 
 VUES = {boitier: (0.62, -1.0, 0.34), carte_mere: (0.3, -1.0, 0.3), processeur: (0.34, -1.0, 0.42), refroidisseur: (0.75, -1.0, 0.5), watercooling: (-0.35, -1.0, -0.22), memoire: (0.9, -0.55, 0.32),
         stockage: (0.35, -1.0, 0.45), alimentation: (0.55, -1.0, 0.55), carte_graphique: (0.4, -0.75, -0.62), cables: (0.2, -1.0, 0.5), multiprise: (0.32, -1.0, 0.72), cordon: (0.25, -1.0, 0.62), reseau: (0.25, -1.0, 0.62), ventilateur_pied: (0.45, -1.0, 0.16), climatiseur: (0.4, -1.0, -0.12),
-        **{n: (1.0, -0.9, 0.26) for n in ("boitier-chalet", "boitier-glacier", "boitier-aurore")}}   # de face : leur façade fait tout
+        **{n: (1.0, -0.9, 0.26) for n in ("boitier-chalet", "boitier-glacier", "boitier-aurore", "boitier-jojo")}}   # de face : leur façade fait tout
 
 
 def zone(nom, position, cible, taille, energie, couleur=(1, 1, 1)):
@@ -1467,7 +1504,7 @@ def photo(nom):
 if __name__ == "__main__":
     action, noms = sys.argv[1], sys.argv[2:] or [n for n in COMPOSANTS if sys.argv[1] != "photos" or not n.startswith("fiche-")]
     if action == "textures":
-        texture_circuit("CircuitVert", (18, 66, 50), (34, 92, 68), 1); texture_circuit("CircuitNoir", (21, 24, 30), (38, 43, 52), 2); texture_brosse()
+        texture_circuit("CircuitVert", (18, 66, 50), (34, 92, 68), 1); texture_circuit("CircuitNoir", (21, 24, 30), (38, 43, 52), 2); texture_circuit("CircuitRouge", (70, 7, 12), (124, 16, 24), 3); texture_brosse()
     elif action == "modeles":
         for n in noms: exporter(n)
         ecrire_materiaux()

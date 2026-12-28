@@ -75,6 +75,18 @@ namespace AIIndustry.Editor
             return material;
         }
 
+        /// <summary>Lumières des serveurs : voyants qui clignotent, ou écran de contrôle.</summary>
+        public Material Activity(string name, Color32 color, Color32 second, float intensity, bool isScreen)
+        {
+            if (_materials.TryGetValue(name, out Material known)) return known;
+
+            Material material = LoadOrCreate(name, "AI Industry/Activite");
+            material.SetColor("_EmissionColor", ((Color)color).linear * intensity);
+            material.SetColor("_Second", ((Color)second).linear * intensity);
+            material.SetFloat("_Screen", isScreen ? 1f : 0f);
+            return material;
+        }
+
         public Material Transparent(string name, Color color, float smoothness, bool lit)
         {
             if (_materials.TryGetValue(name, out Material known)) return known;

@@ -170,6 +170,20 @@ namespace AIIndustry.Core
         public BonusGift Gift { get; }
     }
 
+    /// <summary>Quelqu'un monte dans le véhicule de ce joueur, ou en descend.</summary>
+    public readonly struct RideChanged
+    {
+        public RideChanged(PlayerId owner) => Owner = owner;
+        public PlayerId Owner { get; }
+    }
+
+    /// <summary>Ce joueur a changé ce que les autres peuvent faire chez lui.</summary>
+    public readonly struct AccessChanged
+    {
+        public AccessChanged(PlayerId owner) => Owner = owner;
+        public PlayerId Owner { get; }
+    }
+
     public readonly struct StyleChanged
     {
         public StyleChanged(PlayerId owner, StyleTarget target)
@@ -196,14 +210,18 @@ namespace AIIndustry.Core
 
     public readonly struct HardwareChanged
     {
-        public HardwareChanged(PlayerId owner, HardwareChange change, IReadOnlyHardwareItem item)
+        public HardwareChanged(PlayerId owner, HardwareChange change, IReadOnlyHardwareItem item, PlayerId? by = null)
         {
             Owner = owner;
+            By = by ?? owner;
             Change = change;
             Item = item;
         }
 
         public PlayerId Owner { get; }
+
+        /// <summary>Joueur qui a fait le geste : le propriétaire, ou un ami qui l'aide.</summary>
+        public PlayerId By { get; }
         public HardwareChange Change { get; }
 
         /// <summary>Objet concerné, ou null (câble, mise en marche, déménagement).</summary>

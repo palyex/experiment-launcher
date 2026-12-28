@@ -49,17 +49,14 @@ namespace AIIndustry.Gameplay
             if (_gateway != null) _gateway.HardwareChanged -= OnHardwareChanged;
         }
 
-        private void OnHardwareChanged(HardwareChanged change)
-        {
-            if (change.Owner == _player) Refresh();
-        }
+        private void OnHardwareChanged(HardwareChanged change) => Refresh();
 
         private void Refresh()
         {
-            if (!_gateway.TryGetProfile(_player, out IReadOnlyPlayerProfile profile)) return;
-            IReadOnlyPlayerHardware hardware = profile.Hardware;
-            string signature = hardware.Hands + ":" + (hardware.Hands == HandsContent.Part ? hardware.Held.Id
-                : hardware.Hands == HandsContent.EmptyBoxes ? hardware.EmptyBoxes.Count(box => box.IsCarried) : hardware.CarriedCount);
+            Work work = _gateway.WorkOf(_player); // chez lui, ou chez l'ami qu'il aide
+            IReadOnlyPlayerHardware hardware = work.Hardware;
+            string signature = hardware.Hands + ":" + work.Owner.Value + ":" + (hardware.Hands == HandsContent.Part ? hardware.Held.Id
+                : hardware.Hands == HandsContent.EmptyBoxes ? hardware.CarriedBoxes.Count : hardware.CarriedCount);
             if (signature == _signature) return;
             bool sameKind = signature.Split(':')[0] == _signature.Split(':')[0];
             _signature = signature;
@@ -70,11 +67,11 @@ namespace AIIndustry.Gameplay
             {
                 case HandsContent.Parcels:
                     // Les plus grands dessous, comme on les empilerait vraiment.
-                    Stack(hardware.Items.Where(item => item.Place == ItemPlace.Carried).Select(item => (item.Product.Category, item.Product.IsServer, item.Product))
+                    Stack(hardware.CarriedParcels.Select(item => (item.Product.Category, item.Product.IsServer, item.Product))
                         .OrderByDescending(entry => CartonView.SizeOf(entry.Category, entry.IsServer).x).ToArray(), CartonState.Closed);
                     break;
                 case HandsContent.EmptyBoxes:
-                    Stack(hardware.EmptyBoxes.Where(box => box.IsCarried).Select(box => (box.Content, box.IsLarge, (ProductDefinition)null)).ToArray(), CartonState.Flat);
+                    Stack(hardware.CarriedBoxes.Select(box => (box.Content, box.IsLarge, (ProductDefinition)null)).ToArray(), CartonState.Flat);
                     break;
                 case HandsContent.Part: ShowPart(hardware.Held.Product); break;
             }

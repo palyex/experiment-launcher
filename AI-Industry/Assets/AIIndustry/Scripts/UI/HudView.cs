@@ -207,7 +207,8 @@ namespace AIIndustry.UI
         /// <summary>Ce que le joueur tient, et ce qu'il peut en faire là où il regarde.</summary>
         private void ShowHands()
         {
-            IReadOnlyPlayerHardware hardware = _profile.Hardware;
+            Work work = _game.Gateway.WorkOf(_game.Gateway.LocalPlayer);
+            IReadOnlyPlayerHardware hardware = work.Hardware;
             HandsContent hands = hardware.Hands;
             bool isShown = hands != HandsContent.Empty && !hardware.IsOnForklift;
             _hands.Show(isShown);
@@ -217,11 +218,11 @@ namespace AIIndustry.UI
                 return;
             }
             PlacementState place = _game.Player.Placement.State;
-            int empty = hardware.EmptyBoxes.Count(box => box.IsCarried);
+            int empty = hardware.CarriedBoxes.Count;
             string content = hands == HandsContent.Part ? hardware.Held.Product.Name
-                : hands == HandsContent.Computer ? HardwareTexts.Name(hardware, hardware.Computers.First(computer => computer.IsCarried))
+                : hands == HandsContent.Computer ? HardwareTexts.Name(hardware, hardware.CarriedMachine)
                 : hands == HandsContent.Device ? _game.Space.TryGetDevice(hardware.CarriedDevice, out DeviceView device) ? device.DisplayName : ""
-                : hands == HandsContent.CableEnd ? $"{HardwareTexts.Name(hardware.EndCord)}, encore {_game.Space.Machines.Find(hardware.EndComputer.Id).LengthLeft:0.0}\u00A0m"
+                : hands == HandsContent.CableEnd ? $"{HardwareTexts.Name(hardware.EndCord)}, encore {_game.SpaceOf(work.Owner).Machines.Find(hardware.EndComputer.Id).LengthLeft:0.0}\u00A0m"
                 : hands == HandsContent.EmptyBoxes ? empty == 1 ? "1 carton plié" : $"{empty} cartons pliés"
                 : hardware.CarriedCount == 1 ? "1 carton" : $"{hardware.CarriedCount} cartons";
             bool isStrip = hands == HandsContent.Part && hardware.Held.Product.Category == ComponentCategory.PowerStrip, findsWall = _game.Player.Placement.FindsWallSocket;

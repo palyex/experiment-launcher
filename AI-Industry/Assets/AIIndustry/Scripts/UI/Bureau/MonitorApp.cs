@@ -11,7 +11,7 @@ namespace AIIndustry.UI
     internal sealed class MonitorApp : DesktopApp
     {
         private const int Points = 80;
-        private static readonly Color Green = new Color32(20, 158, 136, 255), Grid = new Color32(220, 225, 236, 255);
+        private static readonly Color Green = new Color32(20, 158, 136, 255);
 
         private readonly List<float> _activity = new List<float>();
         private LineChart _chart;
@@ -36,7 +36,7 @@ namespace AIIndustry.UI
             VisualElement head = left.Box("atelier__entete");
             head.Text("Activité", "titre-app");
             _load = head.Text("", "moniteur__charge");
-            _chart = new LineChart(Green, Grid).With("moniteur__courbe");
+            _chart = new LineChart(Green).With("moniteur__courbe");
             left.Add(_chart);
             VisualElement figures = left.Box("devis");
             _compute = Figure(figures, "Puissance");

@@ -85,6 +85,9 @@ namespace AIIndustry.Core
             Received?.Invoke(gift);
         }
 
+        /// <summary>Annonce un cadeau remis ailleurs.</summary>
+        internal void Tell(BonusGift gift) => Received?.Invoke(gift);
+
         internal void Reset()
         {
             SecondsToCrate = BoostSeconds = 0;

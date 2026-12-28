@@ -107,11 +107,16 @@ namespace AIIndustry.UI
 
         private void OnHardwareChanged(HardwareChanged change)
         {
-            if (change.Owner != _game.Gateway.LocalPlayer) return;
             string name = change.Item?.Product.Name;
+            if (change.Owner == _game.Gateway.LocalPlayer && change.By != change.Owner && change.Change == HardwareChange.Ordered)
+                Show($"{FriendTexts.NameOf(change.By)} commande {(name != null ? name : "du matériel")} pour vous, avec votre argent.", "shopping-cart", "");
+            if (change.Owner == _game.Gateway.LocalPlayer && change.By != change.Owner && change.Change == HardwareChange.HelperGone)
+                Show($"{FriendTexts.NameOf(change.By)} ne vous aide plus. Ce qui était dans ses mains est posé chez vous.", "package", "");
+            if (change.By != _game.Gateway.LocalPlayer) return;
             switch (change.Change)
             {
-                case HardwareChange.Ordered: Show(name != null ? $"{name}, commande passée. Livraison devant chez vous." : "Commande passée. Livraison devant chez vous.", "truck", ""); break;
+                case HardwareChange.Ordered: Show(change.Owner != change.By ? $"Commande passée. Livraison chez {FriendTexts.NameOf(change.Owner)}." : name != null ? $"{name}, commande passée. Livraison devant chez vous." : "Commande passée. Livraison devant chez vous.", "truck", ""); break;
+                case HardwareChange.EditionDelivered: Show("Votre PC jojolebg35120 est chez vous, monté et branché.", "star", "notification--succes"); break;
                 case HardwareChange.ServerDelivered: Show("Votre baie vous attend sur le quai, au rez-de-chaussée.", "server", "notification--succes"); break;
                 case HardwareChange.Delivered: Show("Un livreur a déposé vos colis sur le parking.", "package", ""); break;
                 case HardwareChange.Returned: Show($"{name} renvoyé et remboursé.", "rotate-ccw", ""); break;

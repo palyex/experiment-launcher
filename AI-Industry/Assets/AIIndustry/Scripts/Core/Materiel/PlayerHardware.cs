@@ -54,7 +54,11 @@ namespace AIIndustry.Core
         /// <summary>Multiprise posée et branchée au mur.</summary>
         StripPlugged,
         /// <summary>Multiprise posée trop loin d'une prise murale libre.</summary>
-        StripUnplugged
+        StripUnplugged,
+        /// <summary>Un PC de série limitée vient d'arriver.</summary>
+        EditionDelivered,
+        /// <summary>Un ami qui aidait est parti : ce qu'il tenait a été rangé.</summary>
+        HelperGone
     }
 
     /// <summary>Ce que le joueur tient : une seule sorte de chose à la fois.</summary>
@@ -96,6 +100,20 @@ namespace AIIndustry.Core
 
         /// <summary>Appareil porté, ou null.</summary>
         string CarriedDevice { get; }
+
+        /// <summary>PC porté, ou null.</summary>
+        IReadOnlyComputer CarriedMachine { get; }
+        IReadOnlyList<IReadOnlyHardwareItem> CarriedParcels { get; }
+        IReadOnlyList<IReadOnlyEmptyBox> CarriedBoxes { get; }
+
+        /// <summary>Le même matériel, vu par un joueur qui aide : ce qui est « tenu » l'est par lui.</summary>
+        IReadOnlyPlayerHardware HandsOf(PlayerId helper);
+
+        /// <summary>Vrai si quelqu'un tient ce câble par le bout. « holder » : cet aidant, ou null pour le propriétaire.</summary>
+        bool IsEndHeld(IReadOnlyComputer computer, ComponentCategory cord, out PlayerId? holder);
+
+        /// <summary>Vrai si quelqu'un porte cet appareil.</summary>
+        bool IsDeviceHeld(string deviceId, out PlayerId? holder);
 
         /// <summary>Où le joueur a posé cet appareil. Faux s'il est encore à sa place d'origine.</summary>
         bool TryGetDevicePlacement(string deviceId, out Placement placement);
@@ -161,7 +179,18 @@ namespace AIIndustry.Core
         private readonly Dictionary<string, Placement> _devicePlacements = new Dictionary<string, Placement>();
         private readonly Func<int> _extraSockets;
         private readonly Func<Money, Money> _localPrice;
-        private Computer _endComputer;
+        /// <summary>Ce qu'une paire de mains tient et qui n'est écrit ni sur une pièce, ni sur un PC.</summary>
+        private sealed class HandState
+        {
+            public Computer EndComputer;
+            public ComponentCategory EndCord;
+            public string Device;
+        }
+
+        private readonly HandState _ownHands = new HandState();
+        private readonly Dictionary<PlayerId, HandState> _helpers = new Dictionary<PlayerId, HandState>();
+        private HandState _hands;
+        private PlayerId? _worker;
         private SpaceLayout _layout;
         private int _nextId = 1;
         private int _nextComputerId = 1;
@@ -173,6 +202,7 @@ namespace AIIndustry.Core
         /// <param name="localPrice">Prix dans la région du joueur.</param>
         public PlayerHardware(Wallet wallet, Func<ProductDefinition, RejectionReason> checkUnlocked, SpaceLayout layout, Func<int> extraSockets, Func<Money, Money> localPrice = null)
         {
+            _hands = _ownHands;
             _localPrice = localPrice ?? (price => price);
             _layout = layout;
             _extraSockets = extraSockets;
@@ -184,7 +214,7 @@ namespace AIIndustry.Core
         public event Action<HardwareChange, IReadOnlyHardwareItem> Changed;
 
         public IReadOnlyList<IReadOnlyHardwareItem> Items => _items;
-        public int CarriedCount => _items.Count(item => item.Place == ItemPlace.Carried);
+        public int CarriedCount => _items.Count(IsInArms);
         public IReadOnlyHardwareItem Held => HeldItem;
         public IReadOnlyList<IReadOnlyEmptyBox> EmptyBoxes => _emptyBoxes;
         public IReadOnlyList<IReadOnlyComputer> Computers => _computers;
@@ -198,11 +228,136 @@ namespace AIIndustry.Core
         private int PlacedCount => _computers.Count(computer => !computer.IsLoaded);
         public int LoadedSpace => _computers.Count(computer => computer.IsLoaded) * VehicleCatalog.BoxesPerComputer + _items.Count(IsLoaded);
         private static bool IsLoaded(HardwareItem item) => item.Place == ItemPlace.LoadedBox || item.Place == ItemPlace.LoadedPart;
-        private Computer CarriedComputer => _computers.Find(computer => computer.IsCarried);
+        private Computer CarriedComputer => _computers.Find(computer => computer.IsCarried && computer.Holder == _worker);
 
         public IReadOnlyComputer EndComputer => _endComputer;
-        public ComponentCategory EndCord { get; private set; }
-        public string CarriedDevice { get; private set; }
+        public ComponentCategory EndCord { get => _hands.EndCord; private set => _hands.EndCord = value; }
+        public string CarriedDevice { get => _hands.Device; private set => _hands.Device = value; }
+        public IReadOnlyComputer CarriedMachine => CarriedComputer;
+        public IReadOnlyList<IReadOnlyHardwareItem> CarriedParcels => _items.Where(IsInArms).ToArray();
+        public IReadOnlyList<IReadOnlyEmptyBox> CarriedBoxes => _emptyBoxes.Where(IsInArms).ToArray();
+        private Computer _endComputer { get => _hands.EndComputer; set => _hands.EndComputer = value; }
+        private bool IsInArms(HardwareItem item) => item.Place == ItemPlace.Carried && item.Holder == _worker;
+        private bool IsInArms(EmptyBox box) => box.IsCarried && box.Holder == _worker;
+        private IEnumerable<(PlayerId? Holder, HandState State)> AllHands => new[] { ((PlayerId?)null, _ownHands) }.Concat(_helpers.Select(entry => ((PlayerId?)entry.Key, entry.Value)));
+
+        // ---------- Plusieurs paires de mains ----------
+
+        /// <summary>Celui qui agit en ce moment, si ce n'est pas le propriétaire.</summary>
+        internal PlayerId? Worker => _worker;
+        internal IReadOnlyList<PlayerId> Helpers => _helpers.Keys.ToArray();
+
+        /// <summary>Exécute une action avec les mains d'un joueur qui aide. Le reste, argent compris, est celui du propriétaire.</summary>
+        internal T As<T>(PlayerId? worker, Func<T> action)
+        {
+            (PlayerId? formerWorker, HandState formerHands) = (_worker, _hands);
+            _worker = worker;
+            _hands = _ownHands;
+            if (worker is PlayerId helper && !_helpers.TryGetValue(helper, out _hands)) _helpers[helper] = _hands = new HandState();
+            try
+            {
+                return action();
+            }
+            finally
+            {
+                (_worker, _hands) = (formerWorker, formerHands);
+            }
+        }
+
+        public IReadOnlyPlayerHardware HandsOf(PlayerId helper) => new HelperHands(this, helper);
+
+        public bool IsEndHeld(IReadOnlyComputer computer, ComponentCategory cord, out PlayerId? holder)
+        {
+            foreach ((PlayerId? who, HandState state) in AllHands)
+                if (state.EndComputer != null && state.EndComputer == computer && state.EndCord == cord)
+                {
+                    holder = who;
+                    return true;
+                }
+            holder = null;
+            return false;
+        }
+
+        public bool IsDeviceHeld(string deviceId, out PlayerId? holder)
+        {
+            foreach ((PlayerId? who, HandState state) in AllHands)
+                if (state.Device == deviceId)
+                {
+                    holder = who;
+                    return true;
+                }
+            holder = null;
+            return false;
+        }
+
+        /// <summary>Vrai si quelqu'un d'autre tient un câble de ce PC : on ne le lui arrache pas.</summary>
+        private bool IsHeldByAnother(Computer computer, ComponentCategory? cord = null) =>
+            AllHands.Any(entry => entry.State != _hands && entry.State.EndComputer == computer && (cord == null || entry.State.EndCord == cord));
+
+        /// <summary>L'aidant s'en va ou n'a plus le droit d'être là : ce qu'il tenait retourne à sa place ou dans l'armoire.</summary>
+        internal void Release(PlayerId helper)
+        {
+            if (!_helpers.ContainsKey(helper)) return;
+            bool wasBusy = As(helper, () => Hands != HandsContent.Empty);
+            foreach (HardwareItem item in _items.Where(item => (item.Place == ItemPlace.Held || item.Place == ItemPlace.Carried) && item.Holder == helper)) item.Place = ItemPlace.Stored;
+            foreach (EmptyBox box in _emptyBoxes.Where(box => box.IsCarried && box.Holder == helper)) box.IsCarried = false;
+            foreach (Computer computer in _computers.Where(computer => computer.IsCarried && computer.Holder == helper))
+            {
+                computer.IsCarried = false;
+                computer.Holder = null;
+            }
+            _helpers.Remove(helper);
+            if (!wasBusy) return;
+            As(helper, () => Done(HardwareChange.HelperGone, null)); // annoncé en son nom, les mains déjà vides
+            _helpers.Remove(helper);
+        }
+
+        /// <summary>Un ami vu par ses mains : tout est celui du propriétaire, sauf ce qui est tenu.</summary>
+        private sealed class HelperHands : IReadOnlyPlayerHardware
+        {
+            private readonly PlayerHardware _of;
+            private readonly PlayerId _helper;
+
+            public HelperHands(PlayerHardware of, PlayerId helper)
+            {
+                _of = of;
+                _helper = helper;
+            }
+
+            // Regarder ne crée pas de mains : celles d'un ami qui n'a rien touché sont vides.
+            private T See<T>(Func<T> look, T nothing) => _of._helpers.ContainsKey(_helper) ? _of.As(_helper, look) : nothing;
+
+            public int CarriedCount => See(() => _of.CarriedCount, 0);
+            public HandsContent Hands => See(() => _of.Hands, HandsContent.Empty);
+            public IReadOnlyHardwareItem Held => See(() => _of.Held, null);
+            public IReadOnlyComputer EndComputer => See(() => _of.EndComputer, null);
+            public ComponentCategory EndCord => See(() => _of.EndCord, default);
+            public string CarriedDevice => See(() => _of.CarriedDevice, null);
+            public IReadOnlyComputer CarriedMachine => See(() => _of.CarriedMachine, null);
+            public IReadOnlyList<IReadOnlyHardwareItem> CarriedParcels => See(() => _of.CarriedParcels, Array.Empty<IReadOnlyHardwareItem>());
+            public IReadOnlyList<IReadOnlyEmptyBox> CarriedBoxes => See(() => _of.CarriedBoxes, Array.Empty<IReadOnlyEmptyBox>());
+            public bool IsOnForklift => false;
+
+            public IReadOnlyList<IReadOnlyHardwareItem> Items => _of.Items;
+            public IReadOnlyList<IReadOnlyEmptyBox> EmptyBoxes => _of.EmptyBoxes;
+            public IReadOnlyList<IReadOnlyComputer> Computers => _of.Computers;
+            public IReadOnlyComputer Current => _of.Current;
+            public IReadOnlyComputer CurrentFor(bool isServer) => _of.CurrentFor(isServer);
+            public int ServersComing => _of.ServersComing;
+            public int MaxComputers => _of.MaxComputers;
+            public bool HasBuiltComputer => _of.HasBuiltComputer;
+            public int LoadedSpace => _of.LoadedSpace;
+            public IReadOnlyComputer FindComputer(int computerId) => _of.FindComputer(computerId);
+            public bool IsFree(SocketDefinition socket) => _of.IsFree(socket);
+            public IEnumerable<SocketDefinition> Sockets => _of.Sockets;
+            public SocketDefinition FindSocket(string socketId) => _of.FindSocket(socketId);
+            public SocketDefinition WallSocketFor(ProductDefinition strip, Placement at) => _of.WallSocketFor(strip, at);
+            public SocketDefinition SocketFor(IReadOnlyComputer computer, ProductDefinition cord, string wanted = null) => _of.SocketFor(computer, cord, wanted);
+            public bool TryGetDevicePlacement(string deviceId, out Placement placement) => _of.TryGetDevicePlacement(deviceId, out placement);
+            public IReadOnlyPlayerHardware HandsOf(PlayerId helper) => _of.HandsOf(helper);
+            public bool IsEndHeld(IReadOnlyComputer computer, ComponentCategory cord, out PlayerId? holder) => _of.IsEndHeld(computer, cord, out holder);
+            public bool IsDeviceHeld(string deviceId, out PlayerId? holder) => _of.IsDeviceHeld(deviceId, out holder);
+        }
         public bool TryGetDevicePlacement(string deviceId, out Placement placement) => _devicePlacements.TryGetValue(deviceId, out placement);
 
         public HandsContent Hands => _endComputer != null ? HandsContent.CableEnd
@@ -210,7 +365,7 @@ namespace AIIndustry.Core
             : CarriedComputer != null ? HandsContent.Computer
             : HeldItem != null ? HandsContent.Part
             : CarriedCount > 0 ? HandsContent.Parcels
-            : _emptyBoxes.Exists(box => box.IsCarried) ? HandsContent.EmptyBoxes : HandsContent.Empty;
+            : _emptyBoxes.Exists(IsInArms) ? HandsContent.EmptyBoxes : HandsContent.Empty;
 
         public bool HasBuiltComputer { get; private set; }
 
@@ -321,7 +476,7 @@ namespace AIIndustry.Core
         {
             if (!_items.Exists(item => item.Place == ItemPlace.Parcel)) return Rejected(RejectionReason.UnknownItem);
             if (Hands != HandsContent.Empty && Hands != HandsContent.Parcels) return Rejected(RejectionReason.HandsFull);
-            foreach (HardwareItem item in _items) if (item.Place == ItemPlace.Parcel) item.Place = ItemPlace.Carried;
+            foreach (HardwareItem item in _items) if (item.Place == ItemPlace.Parcel) Grab(item, ItemPlace.Carried);
             return Done(HardwareChange.PickedUp, null);
         }
 
@@ -344,9 +499,9 @@ namespace AIIndustry.Core
                     _devicePlacements[CarriedDevice] = placement;
                     CarriedDevice = null;
                     return Done(HardwareChange.DevicePlaced, null);
-                case HandsContent.Parcels: return Put(_items.Find(item => item.Place == ItemPlace.Carried), ItemPlace.Boxed, placement);
+                case HandsContent.Parcels: return Put(_items.Find(IsInArms), ItemPlace.Boxed, placement);
                 case HandsContent.EmptyBoxes:
-                    EmptyBox box = _emptyBoxes.Find(candidate => candidate.IsCarried);
+                    EmptyBox box = _emptyBoxes.Find(IsInArms);
                     box.IsCarried = false;
                     box.Placement = placement;
                     return Done(HardwareChange.Placed, null);
@@ -365,7 +520,7 @@ namespace AIIndustry.Core
             if (item == null) return Rejected(RejectionReason.UnknownItem);
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
             _emptyBoxes.Add(new EmptyBox(_nextId++, item.Product.Category, item.Product.IsServer, item.Placement));
-            item.Place = ItemPlace.Held;
+            Grab(item, ItemPlace.Held);
             return Done(HardwareChange.Unpacked, item);
         }
 
@@ -379,7 +534,7 @@ namespace AIIndustry.Core
             {
                 case ItemPlace.Boxed:
                     if (hands != HandsContent.Empty && hands != HandsContent.Parcels) return Rejected(RejectionReason.HandsFull);
-                    item.Place = ItemPlace.Carried;
+                    Grab(item, ItemPlace.Carried);
                     return Done(HardwareChange.PickedUp, item);
                 case ItemPlace.Loose:
                 case ItemPlace.Stored:
@@ -388,7 +543,7 @@ namespace AIIndustry.Core
                     if (hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
                     if (item.StripId != null && UsedOutlets(item.StripId) > 0) return Rejected(RejectionReason.StripInUse);
                     Lift(item);
-                    item.Place = ItemPlace.Held;
+                    Grab(item, ItemPlace.Held);
                     return Done(HardwareChange.Taken, item);
                 default: return Rejected(RejectionReason.UnknownItem);
             }
@@ -409,13 +564,14 @@ namespace AIIndustry.Core
             if (box == null) return Rejected(RejectionReason.UnknownItem);
             if (Hands != HandsContent.Empty && Hands != HandsContent.EmptyBoxes) return Rejected(RejectionReason.HandsFull);
             box.IsCarried = true;
+            box.Holder = _worker;
             return Done(HardwareChange.EmptyBoxTaken, null);
         }
 
         public CommandResult ThrowBoxes()
         {
             if (Hands != HandsContent.EmptyBoxes) return Rejected(RejectionReason.NothingToThrow);
-            _emptyBoxes.RemoveAll(box => box.IsCarried);
+            _emptyBoxes.RemoveAll(IsInArms);
             return Done(HardwareChange.BoxesThrown, null);
         }
 
@@ -454,6 +610,7 @@ namespace AIIndustry.Core
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
             ComponentCategory? taken = cord ?? computer.Build.NextPlug;
             if (taken == null || !ComputerBuild.IsCord(taken.Value) || computer.Build.Installed(taken.Value) == null) return Rejected(RejectionReason.NothingToConnect);
+            if (IsHeldByAnother(computer, taken)) return Rejected(RejectionReason.InOtherHands);
             CutPower(computer);
             computer.Build.Unplug(taken.Value);
             (_endComputer, EndCord) = (computer, taken.Value);
@@ -487,6 +644,7 @@ namespace AIIndustry.Core
         internal CommandResult LiftDevice(string deviceId)
         {
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
+            if (IsDeviceHeld(deviceId, out _)) return Rejected(RejectionReason.InOtherHands);
             CarriedDevice = deviceId;
             return Done(HardwareChange.DeviceLifted, null);
         }
@@ -557,7 +715,9 @@ namespace AIIndustry.Core
         private CommandResult Lift(Computer computer)
         {
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
+            if (IsHeldByAnother(computer)) return Rejected(RejectionReason.InOtherHands);
             computer.IsCarried = true;
+            computer.Holder = _worker;
             return Done(HardwareChange.ComputerLifted, null);
         }
 
@@ -569,7 +729,7 @@ namespace AIIndustry.Core
                 case HandsContent.Computer: return LoadComputer(space);
                 case HandsContent.Part:
                 case HandsContent.Parcels:
-                    HardwareItem[] fitting = _items.Where(item => item.Place == ItemPlace.Held || item.Place == ItemPlace.Carried).Take(Math.Max(0, space - LoadedSpace)).ToArray();
+                    HardwareItem[] fitting = _items.Where(item => item == HeldItem || IsInArms(item)).Take(Math.Max(0, space - LoadedSpace)).ToArray();
                     if (fitting.Length == 0) return Rejected(RejectionReason.VehicleFull);
                     foreach (HardwareItem item in fitting) item.Place = item.Place == ItemPlace.Held ? ItemPlace.LoadedPart : ItemPlace.LoadedBox;
                     return Done(HardwareChange.Loaded, fitting[0]);
@@ -585,7 +745,7 @@ namespace AIIndustry.Core
             if (item == null) return Rejected(RejectionReason.UnknownItem);
             bool isBox = item.Place == ItemPlace.LoadedBox;
             if (Hands != HandsContent.Empty && !(isBox && Hands == HandsContent.Parcels)) return Rejected(RejectionReason.HandsFull);
-            item.Place = isBox ? ItemPlace.Carried : ItemPlace.Held;
+            Grab(item, isBox ? ItemPlace.Carried : ItemPlace.Held);
             return Done(HardwareChange.Unloaded, item);
         }
 
@@ -594,6 +754,7 @@ namespace AIIndustry.Core
         {
             Computer carried = CarriedComputer;
             if (carried.Build.IsServer) return Rejected(RejectionReason.WrongMachineKind);
+            if (carried.Build.IsSealed) return Rejected(RejectionReason.SealedEdition); // il ne passe pas la porte du coffre
             if (LoadedSpace + VehicleCatalog.BoxesPerComputer > space) return Rejected(RejectionReason.VehicleFull);
             CutPower(carried);
             foreach (ComponentCategory cord in Cords)
@@ -610,6 +771,7 @@ namespace AIIndustry.Core
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
             computer.IsLoaded = false;
             computer.IsCarried = true;
+            computer.Holder = _worker;
             return Done(HardwareChange.Unloaded, null);
         }
 
@@ -620,7 +782,7 @@ namespace AIIndustry.Core
         internal void Sell(int computerId)
         {
             Computer sold = _computers.Find(computer => computer.Id == computerId);
-            if (_endComputer == sold) _endComputer = null; // le câble tenu en main revient avec les autres
+            foreach ((_, HandState state) in AllHands) if (state.EndComputer == sold) state.EndComputer = null; // le câble tenu en main revient avec les autres
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
                 if (sold.Build.Installed(category) is HardwareItem item)
                 {
@@ -632,6 +794,21 @@ namespace AIIndustry.Core
         }
 
         /// <summary>Nouveau départ dans une autre région : il ne reste rien.</summary>
+        /// <summary>Vrai s'il reste une prise pour un PC de plus.</summary>
+        internal bool HasRoom => PlacedCount < MaxComputers;
+        internal bool Has(EditionDefinition edition) => _computers.Exists(computer => computer.Build.Installed(ComponentCategory.Case)?.Product.Edition == edition.Id);
+
+        /// <summary>Un PC de série limitée arrive monté, câblé et branché. Il ne reste qu'à l'allumer.</summary>
+        internal CommandResult Deliver(EditionDefinition edition)
+        {
+            Computer computer = AddComputer(_layout.ComputerSpot(_computers.Count(other => !other.Build.IsServer)));
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+                foreach (ProductDefinition part in edition.Parts.Where(part => part.Category == category)) computer.Build.Install(Add(part, ItemPlace.Stored));
+            while (computer.Build.ConnectNextCable().IsAccepted) { }
+            PlugAll(computer);
+            return Done(HardwareChange.EditionDelivered, null);
+        }
+
         internal void Reset(SpaceLayout layout)
         {
             _items.Clear();
@@ -666,10 +843,11 @@ namespace AIIndustry.Core
             if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
             bool isBox = category == ComponentCategory.Case;
             if (isBox && _items.Count(stored => stored.Place == ItemPlace.Stored) >= StorageSlots) return Rejected(RejectionReason.StorageFull);
+            if (IsHeldByAnother(computer, isBox ? (ComponentCategory?)null : category)) return Rejected(RejectionReason.InOtherHands);
             CommandResult result = computer.Build.Remove(category, out HardwareItem item);
             if (!result.IsAccepted) return result;
             if (isBox) _computers.Remove(computer);
-            item.Place = isBox ? ItemPlace.Stored : ItemPlace.Held;
+            Grab(item, isBox ? ItemPlace.Stored : ItemPlace.Held);
             return Done(HardwareChange.Removed, item);
         }
 
@@ -714,6 +892,7 @@ namespace AIIndustry.Core
             _layout = layout;
             _emptyBoxes.Clear();
             _devicePlacements.Clear();
+            _helpers.Clear();
             _endComputer = null;
             CarriedDevice = null;
             foreach (HardwareItem item in _items)
@@ -749,21 +928,21 @@ namespace AIIndustry.Core
             foreach (HardwareItem item in _items)
                 save.items.Add(new ItemSave
                 {
-                    product = item.Product.Id, place = (int)item.Place, slot = item.ParcelSlot, secondsLeft = item.SecondsLeft, at = Save(item.Placement),
+                    product = item.Product.Id, place = (int)(IsWithHelper(item) ? ItemPlace.Stored : item.Place), slot = item.ParcelSlot, secondsLeft = item.SecondsLeft, at = Save(item.Placement),
                     strip = item.StripId != null ? int.Parse(item.StripId.Substring(StripPrefix.Length), System.Globalization.CultureInfo.InvariantCulture) : 0, wall = item.WallSocket,
                     computer = Math.Max(0, _computers.FindIndex(computer => computer.Build.Installed(item.Product.Category) == item))
                 });
             foreach (Computer computer in _computers)
                 save.computers.Add(new ComputerSave
                 {
-                    cables = ComputerBuild.AllCables.Count(computer.Build.IsConnected), running = computer.Build.IsRunning, carried = computer.IsCarried, loaded = computer.IsLoaded, at = Save(computer.Placement),
+                    cables = ComputerBuild.AllCables.Count(computer.Build.IsConnected), running = computer.Build.IsRunning, carried = computer.IsCarried && computer.Holder == null, loaded = computer.IsLoaded, at = Save(computer.Placement),
                     powerSocket = computer.Build.PluggedInto(ComponentCategory.PowerCord), networkSocket = computer.Build.PluggedInto(ComponentCategory.NetworkCable), temperature = computer.Temperature,
                     screen = (int)computer.ScreenFace, screenTint = (int)computer.ScreenTint
                 });
             foreach (KeyValuePair<string, Placement> device in _devicePlacements) save.devices.Add(new DevicePlaceSave { id = device.Key, at = Save(device.Value) });
             save.hasBuilt = HasBuiltComputer;
             save.format = SaveFormat;
-            foreach (EmptyBox box in _emptyBoxes) save.emptyBoxes.Add(new EmptyBoxSave { content = (int)box.Content, large = box.IsLarge, carried = box.IsCarried, at = Save(box.Placement) });
+            foreach (EmptyBox box in _emptyBoxes) save.emptyBoxes.Add(new EmptyBoxSave { content = (int)box.Content, large = box.IsLarge, carried = box.IsCarried && box.Holder == null, at = Save(box.Placement) });
             return save;
         }
 
@@ -866,11 +1045,20 @@ namespace AIIndustry.Core
         private bool TryGetPlaced(int computerId, out Computer computer, out CommandResult refusal)
         {
             computer = Get(computerId);
-            refusal = Rejected(computer == null ? RejectionReason.MissingCase : RejectionReason.HandsFull);
+            refusal = Rejected(computer == null ? RejectionReason.MissingCase : computer.IsCarried && computer.Holder != _worker ? RejectionReason.InOtherHands : RejectionReason.HandsFull);
             return computer != null && !computer.IsCarried && !computer.IsLoaded;
         }
 
-        private HardwareItem HeldItem => _items.Find(item => item.Place == ItemPlace.Held);
+        private HardwareItem HeldItem => _items.Find(item => item.Place == ItemPlace.Held && item.Holder == _worker);
+
+        /// <summary>Tenu par un ami : si la partie s'arrête là, la pièce est dans l'armoire de son propriétaire.</summary>
+        private static bool IsWithHelper(HardwareItem item) => item.Holder != null && (item.Place == ItemPlace.Held || item.Place == ItemPlace.Carried);
+
+        private void Grab(HardwareItem item, ItemPlace place)
+        {
+            item.Place = place;
+            item.Holder = _worker;
+        }
 
         private CommandResult Put(HardwareItem item, ItemPlace place, Placement placement)
         {

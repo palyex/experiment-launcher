@@ -64,6 +64,13 @@ namespace AIIndustry.Gameplay
 
         protected void Bump(float strength) => Bumped?.Invoke(strength);
 
+        /// <summary>Le véhicule touche quelque chose. Vrai si cela cède : il passe au travers.</summary>
+        protected virtual bool Strikes(Collider other, Vector3 point) => false;
+
+        /// <summary>Sens dans lequel le dernier obstacle a repoussé le véhicule, et où.</summary>
+        protected Vector3 HitNormal { get; private set; }
+        protected Vector3 HitPoint { get; private set; }
+
         /// <summary>Écarte des murs, des arbres et des autres véhicules.</summary>
         protected Vector3 PushOut(Vector3 position, Quaternion rotation)
         {
@@ -78,12 +85,26 @@ namespace AIIndustry.Gameplay
                     if (other == box || other is CharacterController || !Physics.ComputePenetration(box, position, rotation, other, other.transform.position, other.transform.rotation, out Vector3 away, out float depth)) continue;
                     away.y = 0f;
                     if (away.sqrMagnitude < 0.1f) continue; // un sol, pas un mur
+                    Vector3 middle = position + rotation * box.center, point = Nearest(other, middle, box, position, rotation);
+                    if (Strikes(other, point)) continue;
+                    HitNormal = away.normalized;
+                    HitPoint = point;
                     position += away.normalized * (depth + 0.002f);
                     moved = true;
                 }
                 if (!moved) break;
             }
             return position;
+        }
+
+        /// <summary>Point du véhicule le plus près de ce qu'il touche.</summary>
+        private static Vector3 Nearest(Collider other, Vector3 middle, BoxCollider box, Vector3 position, Quaternion rotation)
+        {
+            bool isSimple = other is BoxCollider || other is SphereCollider || other is CapsuleCollider || other is MeshCollider mesh && mesh.convex;
+            Vector3 near = isSimple ? other.ClosestPoint(middle) : other.bounds.ClosestPoint(middle);
+            Vector3 local = Quaternion.Inverse(rotation) * (near - position) - box.center, half = box.size / 2f;
+            local = new Vector3(Mathf.Clamp(local.x, -half.x, half.x), Mathf.Clamp(local.y, -half.y * 0.6f, half.y * 0.6f), Mathf.Clamp(local.z, -half.z, half.z));
+            return position + rotation * (box.center + local);
         }
     }
 }

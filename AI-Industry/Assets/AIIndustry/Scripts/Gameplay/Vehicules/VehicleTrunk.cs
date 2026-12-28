@@ -32,6 +32,8 @@ namespace AIIndustry.Gameplay
         private Quaternion[] _closed;
         private Transform _bed;
         private IReadOnlyPlayerHardware _hardware;
+        private IGameGateway _gateway;
+        private Func<bool> _isAllowed;
         private GameObject _preview;
         private Vector3 _previewSize;
         private string _previewOf = "";
@@ -56,7 +58,10 @@ namespace AIIndustry.Gameplay
         /// <summary>Le hayon s'ouvre (vrai) ou se ferme.</summary>
         public event Action<bool> Moved;
 
-        private bool IsLoading => _hardware != null && (_hardware.Hands == HandsContent.Computer || _hardware.Hands == HandsContent.Part || _hardware.Hands == HandsContent.Parcels);
+        /// <summary>Vrai si le joueur de cet ordinateur peut charger et décharger : son véhicule, ou celui d'un ami qui l'y autorise.</summary>
+        public bool IsUsable => _hardware != null && _isAllowed();
+
+        private bool IsLoading => IsUsable && (_hardware.Hands == HandsContent.Computer || _hardware.Hands == HandsContent.Part || _hardware.Hands == HandsContent.Parcels);
 
         // ---------- Ce que le joueur peut faire ----------
 
@@ -76,7 +81,7 @@ namespace AIIndustry.Gameplay
                 return;
             }
             _next = _preview != null ? Find(_previewSize, _aim) : (Vector3?)null;
-            gateway.Send(new LoadVehicleCommand()); // le chargement répond aussitôt, ou un peu plus tard en réseau
+            _gateway.Send(new LoadVehicleCommand()); // le chargement répond aussitôt, ou un peu plus tard en réseau
         }
 
         public override void InteractSecondary(IGameGateway gateway) => SetOpen(false);
@@ -120,8 +125,16 @@ namespace AIIndustry.Gameplay
 
         // ---------- Contenu ----------
 
-        /// <param name="hardware">Matériel du joueur de cet ordinateur, ou null chez un ami : on ne touche à rien.</param>
-        public void Give(IReadOnlyPlayerHardware hardware) => _hardware = hardware;
+        /// <param name="hardware">Matériel du propriétaire, avec les mains du joueur de cet ordinateur.</param>
+        /// <param name="gateway">Passerelle qui agit pour le propriétaire.</param>
+        public void Give(IReadOnlyPlayerHardware hardware, IGameGateway gateway, Func<bool> isAllowed)
+        {
+            _hardware = hardware;
+            _gateway = gateway;
+            _isAllowed = isAllowed;
+        }
+
+        internal void Send(IGameCommand command) => _gateway.Send(command);
 
         /// <summary>Endroit où ce PC est posé, ou null s'il n'est pas là.</summary>
         public Transform SpotOf(int computerId) => _loads.TryGetValue("pc" + computerId, out LoadedView load) ? load.transform : null;
@@ -146,7 +159,7 @@ namespace AIIndustry.Gameplay
                 var load = new GameObject(product.Name).AddComponent<LoadedView>();
                 load.transform.SetParent(_bed, false);
                 Vector3 room = computer != null ? SizeOfCase(product) : isBox ? AddBox(load.transform, product) : AddPart(load.transform, product);
-                load.Initialize(this, _hardware == hardware ? _hardware : null, id, computer != null ? HardwareTexts.Name(hardware, computer) : isBox ? "le carton" : product.Name, computer != null, isBox, room);
+                load.Initialize(this, _hardware, id, computer != null ? HardwareTexts.Name(hardware, computer) : isBox ? "le carton" : product.Name, computer != null, isBox, room);
                 load.Rest = _next ?? Find(room, null);
                 _next = null;
                 _loads.Add(key, load);
@@ -282,8 +295,8 @@ namespace AIIndustry.Gameplay
         /// <summary>Forme transparente de ce que l'on tient, là où elle se posera.</summary>
         private void BuildPreview()
         {
-            IReadOnlyHardwareItem item = _hardware.Hands == HandsContent.Part ? _hardware.Held : _hardware.Items.FirstOrDefault(candidate => candidate.Place == ItemPlace.Carried);
-            IReadOnlyComputer computer = _hardware.Hands == HandsContent.Computer ? _hardware.Computers.First(candidate => candidate.IsCarried) : null;
+            IReadOnlyHardwareItem item = _hardware.Hands == HandsContent.Part ? _hardware.Held : _hardware.CarriedParcels.FirstOrDefault();
+            IReadOnlyComputer computer = _hardware.Hands == HandsContent.Computer ? _hardware.CarriedMachine : null;
             string key = computer != null ? "pc" + computer.Id : "p" + item?.Id;
             if (key == _previewOf && _preview != null) return;
             _previewOf = key;

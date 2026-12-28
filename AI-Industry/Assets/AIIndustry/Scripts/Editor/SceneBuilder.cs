@@ -39,11 +39,16 @@ namespace AIIndustry.Editor
             return group;
         }
 
+        /// <summary>Décor qui cède quand on fonce dedans.</summary>
+        /// <param name="strength">Vitesse à partir de laquelle il cède, en mètres par seconde.</param>
+        /// <param name="cost">Part de sa vitesse que perd le véhicule.</param>
+        protected static void Fragile(GameObject item, float strength, float cost, float mass) => item.AddComponent<Breakable>().Set("strength", strength).Set("cost", cost).Set("mass", mass);
+
         /// <summary>Tout ce qui ne bouge pas est regroupé par Unity pour alléger l'affichage.</summary>
         protected static void Finish(GameObject root)
         {
             foreach (Renderer item in root.GetComponentsInChildren<Renderer>())
-                if (item.GetComponentInParent<Interactable>() == null && item.GetComponentInParent<ElevatorView>() == null)
+                if (item.GetComponentInParent<Interactable>() == null && item.GetComponentInParent<ElevatorView>() == null && item.GetComponentInParent<Breakable>() == null)
                     GameObjectUtility.SetStaticEditorFlags(item.gameObject, StaticEditorFlags.BatchingStatic);
         }
 

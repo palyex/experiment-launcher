@@ -149,6 +149,63 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator Un_ami_autorise_aide_et_monte_dans_la_voiture()
+        {
+            Game.Gateway.Send(new DebugAdjustMoneyCommand(Money.FromEuros(200000)));
+            for (int i = 0; i < 9; i++) Game.Gateway.Send(new DebugLevelUpCommand());
+            Game.Gateway.Send(new BuyVehicleCommand("voiture"));
+            yield return OpenMyGame();
+            GuestClient guest = null;
+            yield return Arrive("Sam", value => guest = value);
+            PlayerId me = Game.Gateway.LocalPlayer, sam = guest.LocalPlayer;
+
+            // Sans autorisation, rien. Léa ouvre l'application Accès et coche.
+            guest.Submit(new ActForCommand(me, new OrderCommand("cordon-2")));
+            for (int i = 0; i < 30; i++)
+            {
+                guest.Poll();
+                yield return null;
+            }
+            Assert.IsEmpty(Profile.Hardware.Items);
+            Assert.IsTrue(Game.Space.TryGetDevice("ordinateur", out DeviceView desk));
+            if (!desk.State.IsRunning) desk.Interact(Game.Gateway);
+            Game.Screens.Open(GameScreen.PersonalDesktop);
+            yield return Frames(3);
+            Click(Root.Q<Button>("icone-acces"));
+            yield return Frames(4);
+            Click(Root.Q<Button>("acces-tout-" + sam.Value));
+            yield return Frames(3);
+            Assert.AreEqual(PlayerAccess.All, Profile.Access.Of(sam));
+            yield return Tap(Keys.escapeKey);
+
+            Money money = Profile.Wallet.Balance;
+            guest.Submit(new ActForCommand(me, new OrderCommand("cordon-2")));
+            yield return Until(() => Profile.Hardware.Items.Count == 1, "commander pour Léa");
+            Assert.Less(Profile.Wallet.Balance.Cents, money.Cents);
+            Time.timeScale = 10f;
+            yield return Until(() => Profile.Hardware.Items[0].Place == ItemPlace.Parcel, "être livré");
+            Time.timeScale = 1f;
+            guest.Submit(new ActForCommand(me, new PickUpParcelsCommand()));
+            FriendView friend = Game.Friends.Friends.Single();
+            yield return Until(() =>
+            {
+                guest.SendPose(new PlayerPose(Player.position.x, Player.position.y, Player.position.z + 1f, 180f, 0f));
+                return friend.Hands.childCount > 0;
+            }, "le voir porter le carton de Léa");
+            Assert.AreEqual(HandsContent.Empty, Profile.Hardware.Hands);
+
+            // Il prend le volant de la voiture de Léa, elle monte à côté.
+            guest.Submit(new BoardVehicleCommand(me, 0));
+            yield return Until(() => Game.Gateway.Rides.SeatOf(sam).HasValue, "prendre le volant");
+            Game.Gateway.Send(new BoardVehicleCommand(me, 1));
+            yield return Frames(5);
+            Assert.IsTrue(Game.Player.Driver.IsPassenger, "Léa est passagère dans sa propre voiture.");
+            Game.Gateway.Send(new LeaveVehicleCommand());
+            yield return Frames(5);
+            Assert.IsFalse(Game.Player.Driver.IsDriving);
+        }
+
+        [UnityTest]
         public IEnumerator On_prend_le_tunnel_sans_quitter_la_partie()
         {
             yield return OpenMyGame();

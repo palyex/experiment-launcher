@@ -53,7 +53,6 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Material powerSleeve;
         [SerializeField] private Material networkSleeve;
 
-        private Transform _carrier;
         private bool _isComplete;
         private bool _isChanging;
         private float _upright;
@@ -95,18 +94,19 @@ namespace AIIndustry.Gameplay
         public Vector3 Ground => place.position;
 
         /// <summary>Encombrement : largeur, hauteur, profondeur.</summary>
-        public Vector3 Size => Slot(ComponentCategory.Case).Model.Bounds.size;
+        public Vector3 Size => Slot(ComponentCategory.Case).Model.Bounds.size * Scale;
+
+        /// <summary>Un PC de série limitée est bien plus grand que les autres. Dans les bras, il reprend une taille normale pour laisser voir le chemin.</summary>
+        private float Scale => _isCarried ? 1f : Computer.Installed(ComponentCategory.Case)?.Product.Scale ?? 1f;
 
         private IReadOnlyComputerBuild Computer => Data.Build;
 
         /// <param name="isNew">Vrai si le joueur vient de poser le boîtier : la suite s'anime dès maintenant.</param>
-        public void Attach(SpaceContext context, IReadOnlyComputer data, Transform carrier, bool isNew)
+        public void Attach(SpaceContext context, IReadOnlyComputer data, bool isNew)
         {
             Data = data;
             _ready = _cordsReady = isNew;
             _wasFinished = !isNew;
-            _carrier = carrier;
-            foreach (PartSlot slot in slots) slot.SetHand(carrier);
             Bind(context);
         }
 
@@ -114,7 +114,7 @@ namespace AIIndustry.Gameplay
         public void SetFanLevel(float level) => fan.Level = level;
 
         /// <summary>Longueur de câble qui reste au joueur, en mètres, s'il tient un câble de ce PC par le bout.</summary>
-        public float LengthLeft => Mathf.Max(0f, Hardware.EndComputer != Data ? 0f : LengthOf(Hardware.EndCord) - Vector3.Distance(HandPose.position, place.position));
+        public float LengthLeft => Mathf.Max(0f, Hardware.EndComputer != Data ? 0f : LengthOf(Hardware.EndCord) - Vector3.Distance(HandPose(Context.Space.HandsOf(Context.Gateway.LocalPlayer)).position, place.position));
 
         private bool IsBuilding => !Computer.IsRunning && Hardware.Hands == HandsContent.Empty;
 
@@ -131,7 +131,8 @@ namespace AIIndustry.Gameplay
             }
         }
 
-        public override bool IsAvailable => Hardware.Hands == HandsContent.Empty || Hardware.Hands == HandsContent.Part;
+        // La fiche d'un PC s'ouvre sur l'écran de son propriétaire : un ami le monte, mais ne le démonte pas.
+        public override bool IsAvailable => Hardware.Hands == HandsContent.Part || Hardware.Hands == HandsContent.Empty && !(Context.IsGuest && ActionText == "Examiner");
 
         public override string ActionText
         {
@@ -145,7 +146,7 @@ namespace AIIndustry.Gameplay
             }
         }
 
-        public override string SecondaryText => Hardware.Hands == HandsContent.Empty && ActionText != "Examiner" ? "Examiner" : null;
+        public override string SecondaryText => !Context.IsGuest && Hardware.Hands == HandsContent.Empty && ActionText != "Examiner" ? "Examiner" : null;
         public override string TertiaryText => Hardware.Hands == HandsContent.Empty ? "Déplacer" : null;
 
         public PartSlot Slot(ComponentCategory category) => Array.Find(slots, slot => slot.Category == category);
@@ -165,6 +166,7 @@ namespace AIIndustry.Gameplay
         /// <summary>Ouvre la fiche. Seul le vieil ordinateur du bureau a un écran : les PC montés calculent, on ne s'en sert pas.</summary>
         public override void InteractSecondary(IGameGateway gateway)
         {
+            if (Context.IsGuest) return;
             Context.Space.Machines.Active = this;
             Context.Screens.Open(GameScreen.ComputerSheet);
         }
@@ -173,6 +175,7 @@ namespace AIIndustry.Gameplay
 
         public override void Refresh()
         {
+            foreach (PartSlot slot in slots) slot.SetHand(Context.Space.ActingHands);
             Place();
             ProductDefinition held = Hardware.Held?.Product;
             _isComplete = Computer.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged);
@@ -340,7 +343,7 @@ namespace AIIndustry.Gameplay
                 return;
             }
             place.gameObject.SetActive(true);
-            Transform carrier = !isServer ? _carrier : Context.Space.Forklift != null ? Context.Space.Forklift.Load : null;
+            Transform carrier = !isServer ? Context.Space.HandsOf(Data.Holder) : Context.Space.Forklift != null ? Context.Space.Forklift.Load : null;
             bool carried = Data.IsCarried && carrier != null;
             if (carried != _isCarried || _isStowed)
             {
@@ -348,6 +351,7 @@ namespace AIIndustry.Gameplay
                 place.SetParent(carried ? carrier : transform, isServer); // une baie glisse jusqu'à sa nouvelle place
                 if (isServer) (_glideFrom, _glide) = (new Pose(place.localPosition, place.localRotation), 0f);
                 _isCarried = carried;
+                if (_shownUpright >= 0f) Stand(_shownUpright);
                 foreach (Collider item in chassis.GetComponentsInChildren<Collider>(true)) item.enabled = !carried;
             }
             if (isServer)
@@ -389,6 +393,8 @@ namespace AIIndustry.Gameplay
                 return;
             }
             Bounds bounds = box.Bounds;
+            bounds = new Bounds(bounds.center * Scale, bounds.size * Scale);
+            chassis.localScale = Vector3.one * Scale;
             float t = upright * upright * (3f - 2f * upright);
             Quaternion rotation = Quaternion.Euler(90f * (1f - t), 0f, 0f);
             var edge = new Vector3(bounds.center.x, bounds.min.y, bounds.max.z);
@@ -401,7 +407,7 @@ namespace AIIndustry.Gameplay
         // ---------- Câbles entre la machine et le mur ----------
 
         /// <summary>Main du joueur, quand il tient le bout d'un câble. L'avant part de la fiche vers le câble.</summary>
-        private Pose HandPose => new Pose(_carrier.TransformPoint(new Vector3(0.14f, 0.1f, -0.1f)), Quaternion.LookRotation(_carrier.TransformDirection(new Vector3(0.1f, -0.5f, -0.6f))));
+        private static Pose HandPose(Transform hand) => new Pose(hand.TransformPoint(new Vector3(0.14f, 0.1f, -0.1f)), Quaternion.LookRotation(hand.TransformDirection(new Vector3(0.1f, -0.5f, -0.6f))));
 
         private float LengthOf(ComponentCategory cord) => (Computer.Installed(cord)?.Product.LengthMm ?? 0) / 1000f;
 
@@ -424,20 +430,22 @@ namespace AIIndustry.Gameplay
             }
             view.Body = Slot(ComponentCategory.Case).Model.GetComponent<BoxCollider>();
             SocketView socket = Computer.PluggedInto(cord) is string id ? Context.Space.Socket(id) : null;
-            bool inHand = socket == null && Hardware.EndComputer == Data && Hardware.EndCord == cord && _carrier != null;
-            Pose end = socket != null ? socket.PlugPose(Rank(cord, socket.SocketId)) : inHand ? HandPose : default;
+            PlayerId? holder = null;
+            Transform hand = socket == null && Hardware.IsEndHeld(Data, cord, out holder) ? Context.Space.HandsOf(holder) : null;
+            bool inHand = hand != null;
+            Pose end = socket != null ? socket.PlugPose(Rank(cord, socket.SocketId)) : inHand ? HandPose(hand) : default;
             Material sleeve = sleeves.FirstOrDefault(entry => entry.productId == item.Product.Id).material;
-            view.Follow(new Pose(outlet.position, Quaternion.LookRotation(isServer ? chassis.forward : -chassis.right)), end, (object)socket ?? (inHand ? _carrier : null), LengthOf(cord),
+            view.Follow(new Pose(outlet.position, Quaternion.LookRotation(isServer ? chassis.forward : -chassis.right)), end, (object)socket ?? (inHand ? hand : null), LengthOf(cord),
                 Context.Space.FloorUnder(place.position), sleeve != null ? sleeve : basic, !_cordsReady);
-            if (Context.Owner == Context.Gateway.LocalPlayer) CheckLength(cord, socket, inHand);
+            if (((inHand ? holder : Data.Holder) ?? Context.Owner) == Context.Gateway.LocalPlayer) CheckLength(cord, socket, hand);
         }
 
         /// <summary>Un câble n'est pas élastique : trop tiré, il sort de la prise ou échappe à la main.</summary>
-        private void CheckLength(ComponentCategory cord, SocketView socket, bool inHand)
+        private void CheckLength(ComponentCategory cord, SocketView socket, Transform hand)
         {
             float length = LengthOf(cord);
             if (_isCarried && socket != null && Vector3.Distance(socket.PlugPoint.position, place.position) > length) Context.Gateway.Send(new PullOutCommand(cord));
-            else if (inHand && Vector3.Distance(HandPose.position, place.position) > length)
+            else if (hand != null && Vector3.Distance(HandPose(hand).position, place.position) > length)
             {
                 Context.Gateway.Send(new DropCableEndCommand());
                 Context.Notifications.Post($"Ce câble de {length:0} m ne va pas plus loin.");

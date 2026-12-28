@@ -62,7 +62,7 @@ namespace AIIndustry.Gameplay
 
         private void OnHardwareChanged(HardwareChanged change)
         {
-            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            if (change.By != _game.Gateway.LocalPlayer) return;
             switch (change.Change)
             {
                 case HardwareChange.Ordered: _player.Play(SoundId.Achat); break;

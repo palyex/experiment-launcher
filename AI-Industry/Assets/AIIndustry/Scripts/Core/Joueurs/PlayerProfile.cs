@@ -22,6 +22,13 @@ namespace AIIndustry.Core
         IReadOnlyPlayerGarage Garage { get; }
         IReadOnlyPlayerPets Pets { get; }
         IReadOnlyPlayerBonus Bonus { get; }
+        IReadOnlyPlayerEditions Editions { get; }
+
+        /// <summary>Vrai s'il a le panneau admin, donné par un code.</summary>
+        bool IsAdmin { get; }
+
+        /// <summary>Ce que les autres joueurs peuvent faire chez lui.</summary>
+        IReadOnlyPlayerAccess Access { get; }
 
         /// <summary>Puissance de calcul de toutes les machines allumées, réduite pour les PC trop chauds.</summary>
         int Compute { get; }
@@ -72,6 +79,7 @@ namespace AIIndustry.Core
             Pets = new PlayerPets(Wallet, Progress);
             Bonus = new PlayerBonus(Wallet, Progress, Avatar, () => Lab.IsTraining, (uint)id.GetHashCode() * 6271u + 88675123u);
             Energy = new PlayerEnergy(Wallet, Space, Hardware, Progress, site.Layout, () => Lab.IsWorking);
+            Editions = new PlayerEditions(Wallet, Hardware);
             Space.DeviceChanged += (_, __) => StopWithoutPower();
         }
 
@@ -95,6 +103,9 @@ namespace AIIndustry.Core
         public PlayerGarage Garage { get; }
         public PlayerPets Pets { get; }
         public PlayerBonus Bonus { get; }
+        public PlayerEditions Editions { get; }
+        public bool IsAdmin { get; internal set; }
+        public PlayerAccess Access { get; } = new PlayerAccess();
 
         public int Compute => ExactCompute > 0 ? System.Math.Max(1, (int)System.Math.Round(ExactCompute)) : 0;
         public int AiMemory => System.Math.Max(IsPersonalComputerRunning ? PersonalAiMemory : 0, Running.Sum(computer => computer.Build.AiMemory));
@@ -115,6 +126,8 @@ namespace AIIndustry.Core
         IReadOnlyPlayerPets IReadOnlyPlayerProfile.Pets => Pets;
         IReadOnlyPlayerGarage IReadOnlyPlayerProfile.Garage => Garage;
         IReadOnlyPlayerBonus IReadOnlyPlayerProfile.Bonus => Bonus;
+        IReadOnlyPlayerEditions IReadOnlyPlayerProfile.Editions => Editions;
+        IReadOnlyPlayerAccess IReadOnlyPlayerProfile.Access => Access;
 
         private double ExactCompute => (IsPersonalComputerRunning ? PersonalCompute : 0) + Running.Sum(computer => computer.Build.Compute * computer.Speed);
         private IEnumerable<Computer> Running => Hardware.All.Where(computer => computer.Build.IsRunning);
@@ -199,7 +212,7 @@ namespace AIIndustry.Core
             return next.Price > Wallet.Balance ? CommandResult.Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
         }
 
-        /// <summary>Renaissance : le joueur garde son argent, ses véhicules, son avatar et ses animaux. Tout le reste repart de zéro.</summary>
+        /// <summary>Renaissance : le joueur garde son argent, ses véhicules, son avatar, ses animaux et ses PC numérotés. Tout le reste repart de zéro.</summary>
         internal CommandResult ChangeRegion()
         {
             CommandResult result = CanChangeRegion();
@@ -221,6 +234,7 @@ namespace AIIndustry.Core
             Energy.Reset(site.Layout);
             Hardware.Reset(site.Layout);
             Showcases.MoveTo(site.Layout);
+            Editions.Redeliver();
             Moved?.Invoke(site.Premises);
             return result;
         }
@@ -248,6 +262,8 @@ namespace AIIndustry.Core
             avatar = Avatar.CreateSave(),
             garage = Garage.CreateSave(),
             bonus = Bonus.CreateSave(),
+            jojo = Editions.JojoNumber,
+            admin = IsAdmin,
             pets = Pets.CreateSave()
         };
 
@@ -268,6 +284,8 @@ namespace AIIndustry.Core
             Avatar.Restore(save.avatar);
             Garage.Restore(save.garage);
             Bonus.Restore(save.bonus);
+            IsAdmin = save.admin;
+            Editions.Restore(save.jojo); // après le matériel : l'exemplaire revient s'il manque
             Pets.Restore(save.pets);
             StopWithoutPower();
         }

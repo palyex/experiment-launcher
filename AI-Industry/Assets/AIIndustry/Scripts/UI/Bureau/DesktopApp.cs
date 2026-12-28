@@ -63,6 +63,9 @@ namespace AIIndustry.UI
         /// <summary>La partie a changé, ou la fenêtre vient d'être rouverte.</summary>
         public virtual void Refresh() { }
 
+        /// <summary>La partie vient d'accepter une commande passée par ce joueur.</summary>
+        public virtual void OnOrdered() { }
+
         /// <summary>Seul le solde a changé. Cela arrive chaque seconde : ne refaire que les montants.</summary>
         public virtual void RefreshMoney() { }
 

@@ -19,7 +19,7 @@ namespace AIIndustry.Gameplay
         private float _angle;
         private int _carried;
 
-        private int CarriedBoxes => Hardware.EmptyBoxes.Count(box => box.IsCarried);
+        private int CarriedBoxes => Hardware.CarriedBoxes.Count;
 
         public override bool IsAvailable => Hardware.Hands == HandsContent.EmptyBoxes || Hardware.Hands == HandsContent.Empty;
         public override string ActionText => _carried > 0 ? "Jeter" : "Regarder";
@@ -34,7 +34,7 @@ namespace AIIndustry.Gameplay
                 Context.Notifications.Post("Bac à cartons. Pliez vos cartons vides et apportez-les ici.");
                 return;
             }
-            IReadOnlyEmptyBox[] contents = Hardware.EmptyBoxes.Where(box => box.IsCarried).ToArray();
+            IReadOnlyEmptyBox[] contents = Hardware.CarriedBoxes.ToArray();
             gateway.Send(new ThrowBoxesCommand());
             if (CarriedBoxes > 0) return; // refusé
             Transform eyes = Camera.main != null ? Camera.main.transform : mouth;

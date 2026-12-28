@@ -158,6 +158,40 @@ namespace AIIndustry.Core
                 writer.Write((int)command.Light);
                 writer.Write((int)command.Back);
             }, reader => new CustomizeShowcaseCommand(Text(reader), Choice<ShowcaseFinish>(reader), Choice<ShowcaseLight>(reader), Choice<ShowcaseBack>(reader)));
+            Add((writer, command) =>
+            {
+                writer.Write(command.Owner.Value);
+                writer.Write((byte)command.Seat);
+            }, reader => new BoardVehicleCommand(new PlayerId(reader.ReadUInt64()), reader.ReadByte()));
+            Add<LeaveVehicleCommand>((_, __) => { }, _ => new LeaveVehicleCommand());
+            Add((writer, command) =>
+            {
+                writer.Write(command.Guest.Value);
+                writer.Write((byte)command.Rights);
+            }, reader => new SetAccessCommand(new PlayerId(reader.ReadUInt64()), (AccessRight)reader.ReadByte()));
+            Add((writer, command) => writer.Write(command.Number), reader => new ReceiveEditionCommand(reader.ReadInt32()));
+            Add<UnlockAdminCommand>((_, __) => { }, _ => new UnlockAdminCommand());
+            Add((writer, command) =>
+            {
+                writer.Write(command.Owner.Value);
+                byte[] action = Write(command.Action);
+                writer.Write((ushort)action.Length);
+                writer.Write(action);
+            }, reader =>
+            {
+                var owner = new PlayerId(reader.ReadUInt64());
+                IGameCommand action = Read(reader.ReadBytes(reader.ReadUInt16()));
+                return ActForCommand.CanAsk(action) ? new ActForCommand(owner, action) : throw new InvalidDataException("Demande impossible pour un ami.");
+            });
+            Add<LetGoCommand>((_, __) => { }, _ => new LetGoCommand());
+            Add((writer, command) =>
+            {
+                writer.Write((int)command.Look.Shape);
+                writer.Write((int)command.Look.Eyes);
+                writer.Write((int)command.Look.Tint);
+                writer.Write((int)command.Look.Aura);
+                writer.Write((int)command.Look.Mood);
+            }, reader => new DressModelCommand(new AiLook(Choice<AiShape>(reader), Choice<AiEyes>(reader), Choice<AiTint>(reader), Choice<AiAura>(reader), Choice<AiMood>(reader))));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>

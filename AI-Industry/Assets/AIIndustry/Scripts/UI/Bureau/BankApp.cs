@@ -9,7 +9,7 @@ namespace AIIndustry.UI
     /// <summary>Banque : solde, revenus et derniers mouvements.</summary>
     internal sealed class BankApp : DesktopApp
     {
-        private static readonly Color Amber = new Color32(236, 150, 26, 255), Grid = new Color32(220, 225, 236, 255);
+        private static readonly Color Amber = new Color32(236, 150, 26, 255);
 
         private Label _balance;
         private Label _income;
@@ -28,7 +28,7 @@ namespace AIIndustry.UI
             left.Text("Solde", "etiquette");
             _balance = left.Text("", "banque__solde").Named("banque-solde");
             _income = left.Text("", "banque__revenu");
-            _chart = new LineChart(Amber, Grid).With("banque__courbe");
+            _chart = new LineChart(Amber).With("banque__courbe");
             left.Add(_chart);
             left.Text("Solde après chacun des derniers mouvements de la session.", "note");
             VisualElement right = body.Box("banque__droite");

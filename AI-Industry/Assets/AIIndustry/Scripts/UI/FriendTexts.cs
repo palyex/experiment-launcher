@@ -39,6 +39,9 @@ namespace AIIndustry.UI
         /// <summary>« EPIC-AB3CD9 » en ligne, cinq lettres sur le réseau de la maison.</summary>
         public static string Code(Multiplayer shared) => shared.Room != null ? "EPIC-" + shared.Code : shared.Code;
 
+        /// <summary>Nom de ce joueur dans la partie.</summary>
+        public static string NameOf(PlayerId id) => Multiplayer.Current != null && Multiplayer.Current.Game.NameOf(id) is string name && name.Length > 0 ? name : "Un ami";
+
         /// <summary>« 1 joueur », « 3 joueurs ».</summary>
         public static string Players(int count) => count > 1 ? $"{count} joueurs" : "1 joueur";
     }

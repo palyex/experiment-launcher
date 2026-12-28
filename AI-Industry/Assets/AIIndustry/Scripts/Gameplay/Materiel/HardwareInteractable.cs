@@ -6,7 +6,10 @@ namespace AIIndustry.Gameplay
     public abstract class HardwareInteractable : Interactable
     {
         protected SpaceContext Context { get; private set; }
-        protected IReadOnlyPlayerHardware Hardware => Context?.Profile.Hardware;
+        protected IReadOnlyPlayerHardware Hardware => Context?.Hardware;
+
+        /// <summary>Vrai si un ami autorisé peut s'en servir.</summary>
+        public virtual bool IsForFriends => true;
 
         public void Bind(SpaceContext context)
         {

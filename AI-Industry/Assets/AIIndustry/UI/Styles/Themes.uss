@@ -1,0 +1,120 @@
+/* Thèmes sombres du PC du jeu. Seules les couleurs changent ; la mise en page est dans Bureau.uss. */
+.theme--sombre {
+    --texte: rgb(236, 240, 250);
+    --texte-moyen: rgb(200, 208, 227);
+    --texte-doux: rgb(164, 174, 200);
+    --texte-pale: rgb(124, 134, 160);
+    --bleu: rgb(92, 134, 255);
+    --bleu-fonce: rgb(120, 156, 255);
+    --corail: rgb(238, 98, 66);
+    --corail-fonce: rgb(255, 156, 130);
+    --vert: rgb(46, 178, 130);
+    --rouge: rgb(250, 104, 94);
+    --ambre-texte: rgb(255, 200, 118);
+    --emeraude: rgb(74, 204, 172);
+    --canard: rgb(92, 208, 222);
+    --bois: rgb(226, 170, 112);
+    --rose: rgb(244, 118, 168);
+    --violet: rgb(140, 126, 250);
+    --eteint: rgb(84, 95, 126);
+    --eteint-survol: rgb(104, 116, 150);
+    --mer: rgb(36, 48, 70);
+    --voile-corail: rgba(255, 122, 92, 0.16);
+    --voile-ambre: rgba(255, 186, 84, 0.16);
+    --voile-bleu: rgba(92, 134, 255, 0.16);
+    --voile-canard: rgba(60, 190, 206, 0.16);
+    --voile-vert: rgba(60, 190, 150, 0.16);
+    --voile-bois: rgba(214, 150, 86, 0.16);
+    --voile-violet: rgba(130, 114, 250, 0.16);
+}
+
+/* Nuit */
+.theme--nuit {
+    --papier: rgb(20, 25, 39);
+    --brume: rgb(29, 36, 55);
+    --survol: rgb(41, 50, 75);
+    --creux: rgb(45, 55, 82);
+    --barre: rgb(22, 27, 42);
+    --barre-devant: rgb(30, 37, 57);
+    --trait: rgb(47, 57, 84);
+    --carte: rgb(42, 51, 77);
+    --encre: rgb(41, 50, 75);
+    --encre-claire: rgb(59, 69, 98);
+}
+
+/* Graphite */
+.theme--graphite {
+    --papier: rgb(23, 24, 26);
+    --brume: rgb(34, 35, 38);
+    --survol: rgb(47, 48, 52);
+    --creux: rgb(53, 54, 59);
+    --barre: rgb(26, 27, 29);
+    --barre-devant: rgb(36, 37, 40);
+    --trait: rgb(53, 54, 59);
+    --carte: rgb(48, 49, 54);
+    --encre: rgb(47, 48, 52);
+    --encre-claire: rgb(67, 68, 75);
+}
+
+/* Rubis */
+.theme--rubis {
+    --papier: rgb(29, 17, 22);
+    --brume: rgb(43, 25, 32);
+    --survol: rgb(60, 35, 44);
+    --creux: rgb(67, 40, 50);
+    --barre: rgb(32, 19, 25);
+    --barre-devant: rgb(45, 26, 34);
+    --trait: rgb(68, 42, 52);
+    --carte: rgb(62, 36, 46);
+    --encre: rgb(60, 35, 44);
+    --encre-claire: rgb(81, 54, 66);
+}
+
+/* Clair : les couleurs de Base.uss, redites pour l'aperçu d'un thème clair dans une fenêtre sombre */
+.theme--clair {
+    --encre: rgb(17, 22, 38);
+    --encre-claire: rgb(31, 38, 60);
+    --papier: rgb(255, 255, 255);
+    --brume: rgb(243, 245, 250);
+    --trait: rgb(222, 227, 238);
+    --texte: rgb(24, 30, 48);
+    --texte-doux: rgb(98, 107, 130);
+    --bleu: rgb(47, 91, 234);
+    --bleu-fonce: rgb(33, 70, 196);
+    --corail: rgb(232, 86, 54);
+    --corail-fonce: rgb(203, 67, 38);
+    --vert: rgb(23, 146, 104);
+    --rouge: rgb(207, 58, 50);
+    --creux: rgb(233, 237, 246);
+    --survol: rgb(229, 234, 246);
+    --barre: rgb(233, 237, 246);
+    --barre-devant: rgb(250, 251, 254);
+    --mer: rgb(206, 218, 232);
+    --carte: rgb(255, 255, 255);
+    --eteint: rgb(190, 199, 218);
+    --eteint-survol: rgb(168, 179, 203);
+    --voile-corail: rgb(255, 235, 228);
+    --voile-ambre: rgb(255, 240, 210);
+    --voile-bleu: rgb(238, 243, 255);
+    --voile-canard: rgb(222, 245, 245);
+    --voile-vert: rgb(228, 242, 236);
+    --voile-bois: rgb(243, 228, 208);
+    --voile-violet: rgb(232, 229, 252);
+    --texte-moyen: rgb(66, 75, 98);
+    --texte-pale: rgb(150, 159, 182);
+    --ambre-texte: rgb(146, 82, 0);
+    --emeraude: rgb(16, 104, 86);
+    --canard: rgb(12, 110, 124);
+    --bois: rgb(150, 92, 40);
+    --rose: rgb(190, 44, 100);
+    --violet: rgb(94, 78, 214);
+}
+
+/* Aperçu d'un thème, dans Personnaliser */
+.apercu-theme { align-items: stretch; justify-content: flex-start; overflow: hidden; background-color: var(--papier); }
+.apercu-theme__barre { height: 13px; background-color: var(--barre); }
+.apercu-theme__page { flex-direction: row; flex-grow: 1; }
+.apercu-theme__menu { width: 30px; background-color: var(--brume); }
+.apercu-theme__lignes { flex-grow: 1; padding: 11px 10px; }
+.apercu-theme__titre { width: 60%; height: 7px; border-radius: 3px; background-color: var(--texte); }
+.apercu-theme__carte { height: 30px; margin-top: 9px; border-radius: 6px; background-color: var(--brume); border-left-width: 4px; border-left-color: var(--bleu); }

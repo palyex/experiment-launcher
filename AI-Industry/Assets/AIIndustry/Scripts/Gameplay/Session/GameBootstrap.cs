@@ -37,6 +37,9 @@ namespace AIIndustry.Gameplay
 
         /// <summary>Tous les locaux du quartier, habités ou non.</summary>
         public IReadOnlyList<PlayerSpaceView> Spaces { get; }
+
+        /// <summary>Base de ce joueur : la sienne, ou celle d'un ami de la rue.</summary>
+        public PlayerSpaceView SpaceOf(PlayerId id) => id == Gateway.LocalPlayer || Homes == null ? Space : Homes.Find(id);
         public LocalPreferences Preferences { get; }
         public NotificationChannel Notifications { get; }
         public ScreenChannel Screens { get; }
@@ -194,8 +197,14 @@ namespace AIIndustry.Gameplay
             PlayerRig player = Instantiate(playerPrefab);
             player.name = "Joueur local";
             if (shared != null) friends.Initialize(shared, gateway, vehicles, here);
-            space.Bind(localPlayer, gateway, notifications, screens, player.HeldItem.CarryPoint);
-            player.InitializeLocal(gateway, preferences, space, soundPlayer, notifications);
+            Transform handsOf(PlayerId id)
+            {
+                if (id == localPlayer) return player.HeldItem.CarryPoint;
+                FriendView friend = shared != null ? friends.Find(id) : null;
+                return friend != null ? friend.Hands : null;
+            }
+            space.Bind(localPlayer, gateway, notifications, screens, player.HeldItem.CarryPoint, handsOf);
+            player.InitializeLocal(gateway, preferences, space, soundPlayer, notifications, id => homes.Find(id));
             if (space.Forklift != null) space.Forklift.Give(player.Driver);
 
             Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null, vehicles, studio, partStudio, region);
@@ -215,8 +224,8 @@ namespace AIIndustry.Gameplay
             else
             {
                 sky.Adopt(space);
-                // Chez les autres, on voit tout ce qui se passe, sans rien pouvoir demander.
-                homes.ShowOthers(sky, (id, home) => home.Bind(id, new SpectatorGateway(gateway), notifications, new ScreenChannel(), friends.Find(id).Hands));
+                // Chez les autres, on voit tout ce qui se passe, et l'on aide ceux qui l'ont permis.
+                homes.ShowOthers(sky, (id, home) => home.Bind(id, new HelperGateway(gateway, id), notifications, new ScreenChannel(), friends.Find(id).Hands, handsOf));
             }
             sky.AdoptShop(region.Shop.Inside);
             region.Shop.Initialize(gateway, profile, screens);
@@ -227,7 +236,7 @@ namespace AIIndustry.Gameplay
             pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);
             towns[(int)here].Initialize(Game, sky);
-            foreach (CustomerView customer in Game.Customers) customer.Initialize(gateway, profile, notifications);
+            foreach (CustomerView customer in Game.Customers) customer.Initialize(gateway, profile, notifications, () => shared != null ? shared.Game.Players : (IEnumerable<PlayerId>)Array.Empty<PlayerId>());
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
             Game.Rescue = gameObject.AddComponent<Rescue>();
@@ -243,9 +252,12 @@ namespace AIIndustry.Gameplay
         /// <summary>Le joueur est entré dans un tunnel. Il garde tout : on enregistre, puis la scène se recharge sur l'autre carte.</summary>
         private void TakeTunnel(TunnelView tunnel)
         {
+            if (_shared != null) Game.Gateway.Send(new LetGoCommand()); // ce que l'on tenait chez un ami y reste
             _autoSave.SaveNow();
             Destination = tunnel.LeadsTo;
-            s_tunnel = (tunnel.LeadsTo, Game.Player.Driver.Vehicle != null);
+            VehicleDriver driver = Game.Player.Driver;
+            if (vehicles.IsBorrowing) Game.Gateway.Send(new LeaveVehicleCommand()); // le véhicule d'un ami reste dans sa région
+            s_tunnel = (tunnel.LeadsTo, driver.Vehicle != null && driver.Vehicle.IsMine && !driver.IsPassenger);
             Go(Travel.Tunnel, Game.Gateway.LocalPlayer, TravelSeconds);
         }
 
@@ -261,7 +273,7 @@ namespace AIIndustry.Gameplay
             if (vehicle != null)
             {
                 vehicle.PlaceAt(tunnel.Exit(true), tunnel.ExitYaw);
-                Game.Player.Driver.Enter(vehicle);
+                if (!Game.Player.Driver.IsDriving) Game.Gateway.Send(new BoardVehicleCommand(Game.Gateway.LocalPlayer, 0));
             }
             Game.Notifications.Post(isBack ? "Vous voilà de retour dans votre région."
                 : Game.Region.Region == Region.Mountain ? "Vous visitez la montagne. Pour rentrer chez vous, reprenez le tunnel."
@@ -361,7 +373,7 @@ namespace AIIndustry.Gameplay
             }
             if (_isMoving) return;
             Transform body = Game.Player.transform;
-            Multiplayer.Current.ReportPose(body.position, body.eulerAngles.y, Mathf.DeltaAngle(0f, Game.Player.ViewCamera.transform.localEulerAngles.x), Game.Region.Region, vehicles.Pose);
+            Multiplayer.Current.ReportPose(body.position, body.eulerAngles.y, Mathf.DeltaAngle(0f, Game.Player.ViewCamera.transform.localEulerAngles.x), Game.Region.Region, vehicles.Pose, vehicles.Borrowed);
         }
 
         private void OnDestroy()

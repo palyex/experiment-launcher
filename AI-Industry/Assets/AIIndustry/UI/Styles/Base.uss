@@ -16,6 +16,30 @@
     --ambre: rgb(255, 186, 84);
     --vert: rgb(23, 146, 104);
     --rouge: rgb(207, 58, 50);
+    /* Couleurs du PC du jeu : chaque thème sombre les remplace (Themes.uss). */
+    --creux: rgb(233, 237, 246);
+    --survol: rgb(229, 234, 246);
+    --barre: rgb(233, 237, 246);
+    --barre-devant: rgb(250, 251, 254);
+    --mer: rgb(206, 218, 232);
+    --carte: rgb(255, 255, 255);
+    --eteint: rgb(190, 199, 218);
+    --eteint-survol: rgb(168, 179, 203);
+    --voile-corail: rgb(255, 235, 228);
+    --voile-ambre: rgb(255, 240, 210);
+    --voile-bleu: rgb(238, 243, 255);
+    --voile-canard: rgb(222, 245, 245);
+    --voile-vert: rgb(228, 242, 236);
+    --voile-bois: rgb(243, 228, 208);
+    --voile-violet: rgb(232, 229, 252);
+    --texte-moyen: rgb(66, 75, 98);
+    --texte-pale: rgb(150, 159, 182);
+    --ambre-texte: rgb(146, 82, 0);
+    --emeraude: rgb(16, 104, 86);
+    --canard: rgb(12, 110, 124);
+    --bois: rgb(150, 92, 40);
+    --rose: rgb(190, 44, 100);
+    --violet: rgb(94, 78, 214);
     --police: url("../Polices/Manrope_500Medium.ttf");
     --police-forte: url("../Polices/Manrope_700Bold.ttf");
     --police-code: url("../Polices/JetBrainsMono_400Regular.ttf");
@@ -38,14 +62,14 @@ Label { margin: 0; padding: 0; }
 .bouton--clair:hover { background-color: rgb(255, 238, 230); }
 .bouton--sombre { background-color: rgb(48, 58, 88); color: var(--clair); }
 .bouton--sombre:hover { background-color: rgb(66, 78, 116); }
-.bouton--discret { background-color: rgb(233, 237, 246); color: var(--texte); }
+.bouton--discret { background-color: var(--creux); color: var(--texte); }
 .bouton--discret:hover { background-color: rgb(219, 225, 239); }
 .bouton__ico { width: 18px; height: 18px; flex-shrink: 0; -unity-background-image-tint-color: white; }
 .bouton--discret .bouton__ico, .bouton--clair .bouton__ico { -unity-background-image-tint-color: rgb(24, 30, 48); }
 .bouton .bouton__texte { margin-left: 9px; }
 
 /* Jauges */
-.jauge { height: 8px; border-radius: 4px; background-color: rgb(228, 232, 242); overflow: hidden; }
+.jauge { height: 8px; border-radius: 4px; background-color: var(--creux); overflow: hidden; }
 .jauge--fine { height: 5px; border-radius: 3px; }
 .jauge__plein { height: 100%; width: 0; border-radius: 4px; background-color: var(--bleu); transition-property: width; transition-duration: 0.25s; }
 .jauge__plein--alerte { background-color: rgb(255, 122, 92); }
@@ -73,5 +97,5 @@ Label { margin: 0; padding: 0; }
 .unity-text-field > .unity-base-text-field__input { margin: 0; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); --unity-cursor-color: rgb(47, 91, 234); --unity-selection-color: rgba(47, 91, 234, 0.3); }
 .fenetre .unity-base-text-field__input { color: var(--texte); }
 .champ { height: 46px; margin-bottom: 4px; }
-.champ > .unity-base-text-field__input { padding: 0 14px; border-width: 1px; border-color: var(--trait); border-radius: 9px; background-color: white; color: var(--texte); font-size: 17px; }
+.champ > .unity-base-text-field__input { padding: 0 14px; border-width: 1px; border-color: var(--trait); border-radius: 9px; background-color: var(--carte); color: var(--texte); font-size: 17px; }
 .champ:focus > .unity-base-text-field__input { border-color: var(--bleu); }

@@ -52,6 +52,7 @@ namespace AIIndustry.Core
                 // Les câbles muraux restent au joueur : le client a les siens.
                 RejectionReason fault = build.FindFaults().FirstOrDefault(item => item != RejectionReason.MissingPowerCord && item != RejectionReason.MissingNetworkCable && item != RejectionReason.CordUnplugged);
                 if (fault != RejectionReason.None) return fault;
+                if (build.IsSealed) return RejectionReason.SealedEdition;
                 return build.IsServer ? RejectionReason.WrongMachineKind : build.Compute < Compute || build.AiMemory < AiMemory ? RejectionReason.OrderTooWeak : RejectionReason.None;
             }
         }
@@ -112,7 +113,7 @@ namespace AIIndustry.Core
         {
             Order order = Get(customerId);
             if (order == null || !order.IsAccepted) return CommandResult.Rejected(RejectionReason.NoContract);
-            IReadOnlyComputer carried = _hardware.Computers.FirstOrDefault(computer => computer.IsCarried);
+            IReadOnlyComputer carried = _hardware.CarriedMachine;
             if (carried == null) return CommandResult.Rejected(RejectionReason.HandsEmpty);
             RejectionReason reason = order.Check(carried.Build);
             if (reason != RejectionReason.None) return CommandResult.Rejected(reason);

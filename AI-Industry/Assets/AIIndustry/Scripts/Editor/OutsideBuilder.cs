@@ -218,16 +218,16 @@ namespace AIIndustry.Editor
             float left = YardLeft(plan), right = YardRight(plan), seed = plan.HalfX * 37f;
             bool home = plan.Style == FacadeStyle.Plaster || plan.Style == FacadeStyle.Brick;
             float wall = plan.Style == FacadeStyle.Plaster ? -1.55f : -2.11f;
-            Model("boite-lettres", garden, new Vector3(left - 0.32f, Ground, PlotFront + 0.35f));
+            MailBox(garden, new Vector3(left - 0.32f, Ground, PlotFront + 0.35f));
             float room = left - 0.7f + 6.6f;
             if (room > 1f)
             {
                 int count = Mathf.Max(1, Mathf.RoundToInt(room / 2f));
                 float length = room / count;
                 for (int i = 0; i < count; i++)
-                    if (home) Model("cloture", garden, new Vector3(-6.6f + (i + 0.5f) * length, Ground, PlotFront + 0.15f), 0f, 1f, length / 2f);
+                    if (home) GardenFence(garden, new Vector3(-6.6f + (i + 0.5f) * length, Ground, PlotFront + 0.15f), length / 2f);
                     else Model("haie", garden, new Vector3(-6.6f + (i + 0.5f) * length, Ground, PlotFront + 0.4f), i % 2 * 180f, 0.7f, length / 1.4f);
-                Collider(garden, new Vector3(room, 2f, 0.12f), new Vector3(left - 0.7f - room / 2f, 1f + Ground, PlotFront + 0.15f));
+                if (!home) Collider(garden, new Vector3(room, 2f, 0.12f), new Vector3(left - 0.7f - room / 2f, 1f + Ground, PlotFront + 0.15f));
             }
             for (float x = -6.1f; x < left - 0.7f; x += 1.15f)
             {
@@ -248,9 +248,10 @@ namespace AIIndustry.Editor
         private void BuildSnowGarden(GameObject garden, BuildingPlan plan)
         {
             float left = YardLeft(plan), right = YardRight(plan), seed = plan.HalfX * 37f;
-            Collider(Model("boite-lettres", garden, new Vector3(left - 0.32f, Ground, PlotFront + 0.35f)).gameObject, new Vector3(0.3f, 1.4f, 0.44f), new Vector3(0f, 0.7f, 0f));
+            MailBox(garden, new Vector3(left - 0.32f, Ground, PlotFront + 0.35f));
             Transform lantern = Model("lanterne", garden, new Vector3(Mathf.Min(right + 0.35f, 6.5f), Ground, PlotFront + 0.5f), seed);
             Collider(lantern.gameObject, new Vector3(0.3f, 3.6f, 0.3f), new Vector3(0f, 1.8f, 0f));
+            Fragile(lantern.gameObject, 5f, 0.3f, 60f);
             _nightLights.Add(PointLight(lantern.gameObject, "Lumiere", new Vector3(0f, 3.4f, 0f), new Color(1f, 0.74f, 0.44f), 5f, 11f, false));
             float room = left - 0.8f + 6.6f;
             if (room > 1f)
@@ -264,7 +265,12 @@ namespace AIIndustry.Editor
                 Transform tree = Model("sapin-neige-3", garden, new Vector3(-5.3f, Ground, -5.4f), seed, 0.72f);
                 Collider(tree.gameObject, new Vector3(0.6f, 3f, 0.6f), new Vector3(0f, 1.5f, 0f));
             }
-            if (left > -3f) Collider(Model("bonhomme", garden, new Vector3(-3.4f, Ground, -4.4f), 24f).gameObject, new Vector3(0.9f, 1.9f, 0.9f), new Vector3(0f, 0.95f, 0f));
+            if (left > -3f)
+            {
+                GameObject snowman = Model("bonhomme", garden, new Vector3(-3.4f, Ground, -4.4f), 24f).gameObject;
+                Collider(snowman, new Vector3(0.9f, 1.9f, 0.9f), new Vector3(0f, 0.95f, 0f));
+                Fragile(snowman, 2.5f, 0.1f, 40f);
+            }
         }
 
         /// <summary>Touffes d'herbe sur une pelouse, visibles de près seulement.</summary>
@@ -605,22 +611,49 @@ namespace AIIndustry.Editor
             Part(arm, "Rouge", Blocks("Barriere_Bras_Rouge_" + name, 0.006f, Stripes(0)), Vector3.zero, red);
             Part(arm, "Blanc", Blocks("Barriere_Bras_Blanc_" + name, 0.006f, Stripes(1)), Vector3.zero, _white);
             Part(arm, "Contrepoids", Blocks("Barriere_Contrepoids_" + name, 0.01f, new Block(new Vector3(0.09f, 0.2f, 0.3f), new Vector3(0f, 0f, lane * 0.24f))), Vector3.zero, dark);
+            Collider(arm, new Vector3(0.06f, 0.12f, 3.1f), new Vector3(0f, 0f, -lane * 1.45f)); // levé, il passe au-dessus des voitures
+            Fragile(arm, 2f, 0.05f, 14f);
             Gates.Add(gate.AddComponent<BoomGate>().Set("arm", arm.transform).Set("side", lane));
         }
 
-        /// <summary>Clôture en bois à deux lisses.</summary>
+        private void GardenFence(GameObject parent, Vector3 position, float width)
+        {
+            GameObject fence = Model("cloture", parent, position, 0f, 1f, width).gameObject;
+            Collider(fence, new Vector3(2f, 1.1f, 0.1f), new Vector3(0f, 0.55f, 0f));
+            Fragile(fence, 2.6f, 0.08f, 16f);
+        }
+
+        private void MailBox(GameObject parent, Vector3 position)
+        {
+            GameObject box = Model("boite-lettres", parent, position).gameObject;
+            Collider(box, new Vector3(0.3f, 1.4f, 0.44f), new Vector3(0f, 0.7f, 0f));
+            Fragile(box, 2.6f, 0.06f, 12f);
+        }
+
+        /// <summary>Clôture en bois à deux lisses. Chaque travée est indépendante : un poteau et deux planches, qui s'envolent séparément.</summary>
         public void Fence(GameObject parent, string name, Material wood, Vector3 from, Vector3 to)
         {
             Vector3 along = to - from;
-            bool isX = Mathf.Abs(along.x) > Mathf.Abs(along.z);
             float length = along.magnitude;
             int count = Mathf.Max(1, Mathf.RoundToInt(length / 2.2f));
-            var parts = new List<Block>();
-            Block Piece(float place, float y, float size, float tall, float thick) => new Block(isX ? new Vector3(size, tall, thick) : new Vector3(thick, tall, size), isX ? new Vector3(place, y, 0f) : new Vector3(0f, y, place));
-            for (int i = 0; i <= count; i++) parts.Add(Piece(i * length / count - length / 2f, 0.55f, 0.1f, 1.1f, 0.1f));
+            float span = Mathf.Round(length / count * 100f) / 100f, stretch = length / count / span; // les travées de même longueur partagent la même forme
+            GameObject fence = Group(parent, name, from, Quaternion.LookRotation(along).eulerAngles.y);
+            Mesh post = Blocks("Cloture_Poteau", 0.008f, new Block(new Vector3(0.1f, 1.1f, 0.1f), new Vector3(0f, 0.55f, 0f)));
+            Mesh rail = Blocks("Cloture_Lisse_" + Mathf.RoundToInt(span * 100f), 0.008f, new Block(new Vector3(0.035f, 0.12f, span - 0.02f), Vector3.zero));
             for (int i = 0; i < count; i++)
-                foreach (float y in new[] { 0.45f, 0.85f }) parts.Add(Piece((i + 0.5f) * length / count - length / 2f, y, length / count - 0.02f, 0.12f, 0.035f));
-            Part(parent, name, Blocks(name, 0.008f, parts.ToArray()), (from + to) / 2f, wood);
+            {
+                GameObject panel = Group(fence, "Travee_" + (i + 1), new Vector3(0f, 0f, i * length / count));
+                Part(panel, "Poteau", post, Vector3.zero, wood);
+                foreach (float y in new[] { 0.45f, 0.85f })
+                {
+                    GameObject board = Part(panel, "Lisse", rail, new Vector3(0f, y, span * stretch / 2f), wood);
+                    board.transform.localScale = new Vector3(1f, 1f, stretch);
+                }
+                Collider(panel, new Vector3(0.1f, 1.1f, length / count), new Vector3(0f, 0.55f, length / count / 2f));
+                Fragile(panel, 2.6f, 0.06f, 14f);
+                HideFarAway(panel.transform, 0.012f);
+            }
+            Part(fence, "Dernier_Poteau", post, new Vector3(0f, 0f, length), wood);
         }
 
         /// <summary>Maison vide, sur un terrain identique à celui du joueur.</summary>
@@ -637,9 +670,9 @@ namespace AIIndustry.Editor
             door.AddComponent<InfoInteractable>().Set("displayName", "Maison libre").Set("actionText", "Regarder")
                 .Set("message", "Cette maison est libre. En ligne, un autre joueur peut s'y installer.");
 
-            Model("boite-lettres", plot, new Vector3(-width * 0.31f - 0.85f, Ground, PlotFront + 0.35f));
-            for (int i = 0; i < 2; i++) Model("cloture", plot, new Vector3(-6.6f + (i + 0.5f) * 1.2f, Ground, PlotFront + 0.15f), 0f, 1f, 0.6f);
-            Model("cloture", plot, new Vector3(-0.6f, Ground, PlotFront + 0.15f), 0f, 1f, 1.1f);
+            MailBox(plot, new Vector3(-width * 0.31f - 0.85f, Ground, PlotFront + 0.35f));
+            for (int i = 0; i < 2; i++) GardenFence(plot, new Vector3(-6.6f + (i + 0.5f) * 1.2f, Ground, PlotFront + 0.15f), 0.6f);
+            GardenFence(plot, new Vector3(-0.6f, Ground, PlotFront + 0.15f), 1.1f);
             for (int i = 0; i < 4; i++) Model(i % 2 == 0 ? "buisson-2" : "fleurs", plot, new Vector3(-1.5f + i * 0.75f, Ground, front - 0.6f), i * 77f, 0.62f);
             Tree(plot, kind == 1 ? 3 : 2, new Vector3(-0.6f, 0f, -5.7f), kind * 50f, 0.75f);
             Lawn(plot, new Rect(-1.9f, PlotFront + 0.4f, gate + 0.2f, 5.2f), kind);
@@ -690,7 +723,9 @@ namespace AIIndustry.Editor
                 Transform bin = Model("corbeille", street, new Vector3(x - 1.5f, Ground, z));
                 Collider(bin.gameObject, new Vector3(0.45f, 0.8f, 0.45f), new Vector3(0f, 0.4f, 0f));
             }
-            Collider(Model("panneau", street, new Vector3(6.9f, Ground, north)).gameObject, new Vector3(0.1f, 2.5f, 0.1f), new Vector3(0f, 1.25f, 0f));
+            GameObject sign = Model("panneau", street, new Vector3(6.9f, Ground, north)).gameObject;
+            Collider(sign, new Vector3(0.1f, 2.5f, 0.1f), new Vector3(0f, 1.25f, 0f));
+            Fragile(sign, 4f, 0.12f, 18f);
             foreach (float x in new[] { -15f, -3f, 4.5f, 17f }) Model("plaque", street, new Vector3(x, RoadTop, RoadCenter + (x > 0f ? 1.4f : -1.3f)), x * 31f);
             foreach (float x in new[] { -11f, 6.6f, 20f })
             {
@@ -731,6 +766,7 @@ namespace AIIndustry.Editor
         {
             Transform lamp = Model("lampadaire", parent, foot, yaw);
             Collider(lamp.gameObject, new Vector3(0.18f, 4f, 0.18f), new Vector3(0f, 2f, 0f));
+            Fragile(lamp.gameObject, 7f, 0.38f, 90f);
             if (!isLit) return;
             Light light = Group(lamp.gameObject, "Lumiere", new Vector3(0f, 4.9f, -1.12f)).AddComponent<Light>();
             light.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);

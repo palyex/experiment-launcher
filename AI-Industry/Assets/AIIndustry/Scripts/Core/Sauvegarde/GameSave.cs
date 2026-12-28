@@ -26,6 +26,9 @@ namespace AIIndustry.Core
         public AvatarSave avatar = new AvatarSave();
         public GarageSave garage = new GarageSave();
         public BonusSave bonus = new BonusSave();
+        /// <summary>Numéro de son PC jojolebg35120, ou 0.</summary>
+        public int jojo;
+        public bool admin;
         public PetsSave pets = new PetsSave();
         public OrdersSave orders = new OrdersSave();
         public MarketSave market = new MarketSave();
@@ -342,6 +345,9 @@ namespace AIIndustry.Core
         public int kind;
         public int version;
         public long earnedCents;
+
+        /// <summary>Forme, regard, couleur, aura, caractère. Vide avant la 0.19.</summary>
+        public int[] look = new int[0];
 
         /// <summary>Parties d'avant la 0.5.0.</summary>
         public int size;

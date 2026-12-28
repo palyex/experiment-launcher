@@ -21,7 +21,7 @@ namespace AIIndustry.Gameplay
         private bool HoldsComputer => Hardware != null && Hardware.Hands == HandsContent.Computer;
         public override string DisplayName => HoldsComputer ? "le PC dans la vitrine" : "la vitrine";
         public override string ActionText => HoldsComputer ? "Exposer" : IsOpen ? "Fermer" : "Ouvrir";
-        public override string SecondaryText => HoldsComputer ? null : "Changer la lumière";
+        public override string SecondaryText => HoldsComputer || Context.IsGuest ? null : "Changer la lumière";
         public override bool IsAvailable => Hardware != null && (HoldsComputer ? showcase.ComputerIn(slot) == null : Hardware.Hands == HandsContent.Empty);
 
         public override void Interact(IGameGateway gateway)

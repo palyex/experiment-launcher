@@ -14,17 +14,24 @@ namespace AIIndustry.UI
     /// </summary>
     internal sealed class LabApp : DesktopApp
     {
-        private enum Page { Create, Prepare, Train, Test, Result, Finished }
+        private enum Page { Create, Prepare, Train, Test, Result, Finished, Dress }
 
         private const int ChartPoints = 60;
         private const float FirstStep = 14f, LastStep = 85f; // hauteur des marches, en %
-        private static readonly Color Blue = new Color32(47, 91, 234, 255), Grid = new Color32(220, 225, 236, 255);
+        private static readonly Color Blue = new Color32(47, 91, 234, 255);
 
         private readonly List<(Button Button, Func<bool> IsSelected)> _choices = new List<(Button, Func<bool>)>();
         private readonly List<VisualElement> _steps = new List<VisualElement>();
         private readonly Dictionary<Page, VisualElement> _pages = new Dictionary<Page, VisualElement>();
         private AiKind _kind;
         private AiData _data;
+
+        // Apparence
+        private readonly List<(AiFace Face, Func<AiLook, AiLook> Try)> _tries = new List<(AiFace, Func<AiLook, AiLook>)>();
+        private AiLook _wanted = new AiLook(AiShape.Round, AiEyes.Tall, AiTint.Blue, AiAura.None, AiMood.Kind); // avant qu'elle existe
+        private VisualElement _dress;
+        private bool _isDressing;
+        private int _said;
 
         // Création
         private VisualElement _create;
@@ -34,7 +41,7 @@ namespace AIIndustry.UI
 
         // Tableau de bord
         private VisualElement _board;
-        private VisualElement _icon;
+        private AiFace _face;
         private Label _modelName;
         private Label _modelDetail;
         private TextField _rename;
@@ -85,10 +92,13 @@ namespace AIIndustry.UI
             _steps.Clear();
             _pages.Clear();
             _prices.Clear();
+            _tries.Clear();
+            _isDressing = false;
             _answered = -1;
             _showsResult = false;
             body.AddToClassList("labo");
             BuildCreate(body);
+            BuildDress(body);
             _board = body.Box("labo__tableau");
             BuildHeader(_board);
             BuildSteps(_board);
@@ -107,23 +117,124 @@ namespace AIIndustry.UI
         private void BuildCreate(VisualElement body)
         {
             _create = _pages[Page.Create] = body.Box("creation");
-            _create.Text("Créez votre IA", "creation__titre");
-            _create.Text("Vous n'en aurez qu'une. Vous l'améliorerez de version en version, avec des PC de plus en plus puissants.", "creation__detail");
-            _create.Text("Son domaine", "etiquette");
-            VisualElement kinds = _create.Box("choix-ligne");
+            BuildPortrait(_create);
+            VisualElement side = _create.Box("creation__cote");
+            ScrollView form = side.Scroll("creation__choix");
+            form.Text("Créez votre IA", "creation__titre");
+            form.Text("Vous n'en aurez qu'une. Vous l'améliorerez de version en version, avec des PC de plus en plus puissants.", "creation__detail");
+            form.Text("Son domaine", "etiquette");
+            VisualElement kinds = form.Box("choix-ligne creation__domaines");
             foreach (AiKind kind in Enum.GetValues(typeof(AiKind)))
                 Choice(kinds, $"domaine-{kind}", AiTexts.Icon(kind), AiTexts.Name(kind), AiTexts.Pitch(kind), () => _kind == kind, () => _kind = kind);
-            _create.Text("Son nom", "etiquette");
-            _name = NameField(_create, "atelier-nom", "Pixel");
+            form.Text("Son nom", "etiquette");
+            _name = NameField(form, "atelier-nom", "Pixel");
             _name.RegisterValueChangedCallback(_ => ShowCreate());
-            _nameProblem = _create.Text("", "atelier__probleme");
-            _createButton = _create.IconButton("sparkles", "Créer mon IA", "bouton bouton--principal bouton--grand labo__bouton", () => Context.Send(new CreateModelCommand(_name.value, _kind))).Named("atelier-creer");
+            _nameProblem = form.Text("", "atelier__probleme");
+            BuildLooks(form, "neuf-");
+            _createButton = side.Box("creation__pied").IconButton("sparkles", "Créer mon IA", "bouton bouton--principal bouton--grand", () =>
+            {
+                Context.Send(new CreateModelCommand(_name.value, _kind));
+                Context.Send(new DressModelCommand(_wanted));
+            }).Named("atelier-creer");
+        }
+
+        /// <summary>Même mise en page que la création, pour une IA qui existe déjà.</summary>
+        private void BuildDress(VisualElement body)
+        {
+            _dress = _pages[Page.Dress] = body.Box("creation");
+            BuildPortrait(_dress);
+            VisualElement side = _dress.Box("creation__cote");
+            ScrollView form = side.Scroll("creation__choix");
+            form.Text("Son apparence", "creation__titre");
+            form.Text("Changez-la quand vous voulez, c'est gratuit. Elle garde ses versions et ses gains.", "creation__detail");
+            BuildLooks(form, "");
+            side.Box("creation__pied").IconButton("check", "Terminé", "bouton bouton--principal bouton--grand", () => SetDressing(false)).Named("atelier-look-fini");
+        }
+
+        /// <summary>Elle, en grand. Elle suit la souris, et parle quand on clique dessus.</summary>
+        private void BuildPortrait(VisualElement parent)
+        {
+            VisualElement stage = parent.Button("", "portrait", null).Named(parent == _create ? "atelier-portrait-neuf" : "atelier-portrait");
+            var face = new AiFace("portrait__visage", true);
+            stage.Add(face);
+            Label words = stage.Text("Cliquez sur elle, elle vous répondra.", "portrait__parole");
+            stage.RegisterCallback<PointerMoveEvent>(evt => face.LookAt(evt.position));
+            stage.RegisterCallback<ClickEvent>(_ => Say(face, words));
+            _tries.Add((face, look => look));
+        }
+
+        private void Say(AiFace face, Label words)
+        {
+            string[] phrases = AiTexts.Phrases(Look.Mood);
+            words.text = phrases[_said++ % phrases.Length];
+            face.Talk(0.6f + words.text.Length * 0.045f);
+        }
+
+        private AiLook Look => Profile.Lab.Model?.Look ?? _wanted;
+
+        /// <param name="place">Préfixe des noms, pour ne pas confondre les deux pages.</param>
+        private void BuildLooks(VisualElement parent, string place)
+        {
+            parent.Text("Sa couleur", "etiquette");
+            VisualElement tints = parent.Box("teintes");
+            foreach (AiTint tint in Enum.GetValues(typeof(AiTint)))
+            {
+                Button button = tints.Button("", "teinte teinte--ia", () => Dress(Look.With(tint))).Named($"look-{place}{tint}");
+                VisualElement color = button.Box("teinte__couleur");
+                color.pickingMode = PickingMode.Ignore;
+                color.style.backgroundColor = (Color)AiFace.ColorOf(tint);
+                _choices.Add((button, () => Look.Tint == tint));
+            }
+            parent.Text("Sa forme", "etiquette");
+            VisualElement shapes = parent.Box("visages");
+            foreach (AiShape shape in Enum.GetValues(typeof(AiShape))) Try(shapes, place + shape, null, () => Look.Shape == shape, look => look.With(shape).With(AiAura.None));
+            parent.Text("Son regard", "etiquette");
+            VisualElement eyes = parent.Box("visages");
+            foreach (AiEyes eye in Enum.GetValues(typeof(AiEyes))) Try(eyes, place + "Regard" + eye, null, () => Look.Eyes == eye, look => look.With(eye).With(AiAura.None));
+            parent.Text("Son aura", "etiquette");
+            VisualElement auras = parent.Box("visages");
+            foreach (AiAura aura in Enum.GetValues(typeof(AiAura))) Try(auras, place + "Aura" + aura, AiTexts.Name(aura), () => Look.Aura == aura, look => look.With(aura));
+            parent.Text("Son caractère", "etiquette");
+            VisualElement moods = parent.Box("caracteres");
+            foreach (AiMood mood in Enum.GetValues(typeof(AiMood)))
+            {
+                Button button = moods.Button(AiTexts.Name(mood), "caractere", () => Dress(Look.With(mood))).Named($"look-{place}{mood}");
+                _choices.Add((button, () => Look.Mood == mood));
+            }
+        }
+
+        /// <summary>Vignette qui montre l'IA telle qu'elle serait avec ce choix.</summary>
+        private void Try(VisualElement parent, string name, string text, Func<bool> isSelected, Func<AiLook, AiLook> change)
+        {
+            // Une vignette de forme ou de regard cache l'aura ; la choisir la garde.
+            Button button = parent.Button("", "visage", () => Dress(change(Look).With(text == null ? Look.Aura : change(Look).Aura))).Named("look-" + name);
+            var face = new AiFace("visage__image", false);
+            button.Add(face);
+            if (text != null) button.Text(text, "visage__nom");
+            _choices.Add((button, isSelected));
+            _tries.Add((face, change));
+        }
+
+        private void Dress(AiLook look)
+        {
+            _wanted = look;
+            if (Profile.Lab.Model != null) Context.Send(new DressModelCommand(look));
+            Refresh();
+        }
+
+        private void SetDressing(bool isDressing)
+        {
+            _isDressing = isDressing;
+            Refresh();
         }
 
         private void BuildHeader(VisualElement parent)
         {
             VisualElement header = parent.Box("labo__entete");
-            _icon = header.Box("labo__pastille").Icon("sparkles", "labo__ico");
+            Button portrait = header.Button("", "labo__portrait", () => SetDressing(true)).Named("atelier-visage");
+            _face = new AiFace("labo__visage", true);
+            portrait.Add(_face);
+            parent.RegisterCallback<PointerMoveEvent>(evt => _face.LookAt(evt.position));
             VisualElement texts = header.Box("labo__identite");
             VisualElement line = texts.Box("labo__nom-ligne");
             _modelName = line.Text("", "labo__nom").Named("atelier-ia");
@@ -135,6 +246,7 @@ namespace AIIndustry.UI
             }, TrickleDown.TrickleDown);
             _rename.RegisterCallback<FocusOutEvent>(_ => EndRename());
             line.IconButton("pencil", null, "labo__crayon", StartRename).Named("atelier-crayon");
+            line.IconButton("palette", "Personnaliser", "bouton bouton--discret labo__personnaliser", () => SetDressing(true)).Named("atelier-look");
             _modelDetail = texts.Text("", "labo__detail");
             VisualElement income = header.Box("labo__gain");
             _income = income.Text("", "labo__gain-valeur").Named("atelier-revenu");
@@ -191,7 +303,7 @@ namespace AIIndustry.UI
             _left = page.Text("", "atelier__reste");
             _gauge = page.Gauge("labo__jauge");
             _chartTitle = page.Text("", "etiquette");
-            _chart = new LineChart(Blue, Grid).With("labo__courbe");
+            _chart = new LineChart(Blue).With("labo__courbe");
             page.Add(_chart);
             _heat = page.Text("", "atelier__avis").Named("atelier-chaleur");
             VisualElement line = page.Box("labo__actions");
@@ -261,7 +373,7 @@ namespace AIIndustry.UI
             get
             {
                 IReadOnlyAiLab lab = Profile.Lab;
-                return lab.Model == null ? Page.Create : lab.IsReadyToTest ? Page.Test : lab.IsTraining ? Page.Train
+                return lab.Model == null ? Page.Create : _isDressing ? Page.Dress : lab.IsReadyToTest ? Page.Test : lab.IsTraining ? Page.Train
                     : _showsResult ? Page.Result : lab.NextVersion == 0 ? Page.Finished : Page.Prepare;
             }
         }
@@ -270,8 +382,9 @@ namespace AIIndustry.UI
         {
             Page current = Current;
             foreach (KeyValuePair<Page, VisualElement> page in _pages) page.Value.Show(page.Key == current);
-            _board.Show(current != Page.Create);
+            _board.Show(current != Page.Create && current != Page.Dress);
             foreach ((Button button, Func<bool> isSelected) in _choices) button.EnableInClassList("choix--actif", isSelected());
+            foreach ((AiFace face, Func<AiLook, AiLook> change) in _tries) face.Look = change(Look);
             if (current == Page.Create)
             {
                 ShowCreate();
@@ -279,8 +392,8 @@ namespace AIIndustry.UI
             }
             IReadOnlyAiModel model = Profile.Lab.Model;
             _modelName.text = model.Name;
-            _icon.ClearClassList();
-            _icon.With("labo__ico ico--" + AiTexts.Icon(model.Kind));
+            _face.Look = model.Look;
+            _face.IsThinking = Profile.Lab.IsTraining;
             _modelDetail.text = model.Version == 0 ? $"{AiTexts.Name(model.Kind)}, pas encore de version" : $"{AiTexts.Name(model.Kind)}, version {model.Version} en service, score {model.Quality}";
             if (current == Page.Test) ShowTest();
             Tick();

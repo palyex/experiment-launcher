@@ -45,28 +45,50 @@ namespace AIIndustry.Gameplay
             _sounds = sounds;
             _calls = -1;
             driver.Honked += OnHonked;
+            driver.LeaveAsked += OnLeaveAsked;
+            gateway.RideChanged += OnRideChanged;
             gateway.LookChanged += OnLookChanged;
             gateway.HardwareChanged += OnHardwareChanged;
             if (shared != null) shared.PlayersChanged += Refresh;
             Refresh();
+            TakeSeat();
         }
 
         /// <summary>Où est le véhicule du joueur, pour l'envoyer aux autres.</summary>
-        public VehiclePose? Pose
+        public VehiclePose? Pose => PoseOf(Mine);
+
+        /// <summary>Où est le véhicule d'un autre, quand c'est ce joueur qui le conduit.</summary>
+        public VehiclePose? Borrowed => IsBorrowing ? PoseOf(_driver.Vehicle) : null;
+
+        /// <summary>Vrai si le joueur conduit le véhicule de quelqu'un d'autre.</summary>
+        public bool IsBorrowing => _driver.Vehicle != null && !_driver.IsPassenger && _driver.Vehicle.Owner != _gateway.LocalPlayer;
+
+        private static VehiclePose? PoseOf(VehicleView vehicle)
         {
-            get
-            {
-                VehicleView vehicle = Mine;
-                if (vehicle == null) return null;
-                Vector3 position = vehicle.transform.position;
-                return new VehiclePose(position.x, position.y, position.z, vehicle.transform.eulerAngles.y, vehicle.Steering, vehicle.IsDriven, vehicle.Trunk.IsOpen);
-            }
+            if (vehicle == null) return null;
+            Vector3 position = vehicle.transform.position;
+            return new VehiclePose(position.x, position.y, position.z, vehicle.transform.eulerAngles.y, vehicle.Steering, vehicle.IsDriven, vehicle.Trunk.IsOpen);
+        }
+
+        private void OnRideChanged(RideChanged change) => TakeSeat();
+        private void OnLeaveAsked() => _gateway.Send(new LeaveVehicleCommand());
+
+        /// <summary>Installe le joueur à la place que la partie lui donne, ou le fait descendre.</summary>
+        private void TakeSeat()
+        {
+            RideSeat? wanted = _gateway.Rides.SeatOf(_gateway.LocalPlayer);
+            VehicleView vehicle = wanted.HasValue ? Find(wanted.Value.Owner) : null;
+            if (_driver.Vehicle != null && (vehicle != _driver.Vehicle || wanted.Value.Seat != _driver.Seat)) _driver.Exit();
+            if (vehicle == null || !vehicle.gameObject.activeSelf || _driver.IsDriving || !_gateway.TryGetProfile(wanted.Value.Owner, out IReadOnlyPlayerProfile owner)) return;
+            if (wanted.Value.IsDriver) vehicle.Release();
+            _driver.Enter(vehicle, wanted.Value.Seat, owner);
         }
 
         private void OnDestroy()
         {
             if (_gateway != null)
             {
+                _gateway.RideChanged -= OnRideChanged;
                 _gateway.LookChanged -= OnLookChanged;
                 _gateway.HardwareChanged -= OnHardwareChanged;
             }
@@ -81,7 +103,7 @@ namespace AIIndustry.Gameplay
         private void OnHardwareChanged(HardwareChanged change)
         {
             VehicleView vehicle = Find(change.Owner);
-            if (vehicle != null && _gateway.TryGetProfile(change.Owner, out IReadOnlyPlayerProfile profile)) ShowCargo(vehicle, profile, change.Change == HardwareChange.Loaded && change.Owner == _gateway.LocalPlayer ? _driver.GetComponent<PlayerRig>().HeldItem.CarryPoint : null);
+            if (vehicle != null && _gateway.TryGetProfile(change.Owner, out IReadOnlyPlayerProfile profile)) ShowCargo(vehicle, profile, change.Change == HardwareChange.Loaded && change.By == _gateway.LocalPlayer ? _driver.GetComponent<PlayerRig>().HeldItem.CarryPoint : null);
         }
 
         private static void ShowCargo(VehicleView vehicle, IReadOnlyPlayerProfile profile, Transform hands) => vehicle.ShowCargo(profile.Hardware, profile.Garage.Out?.Definition.Space ?? 0, hands);
@@ -100,7 +122,7 @@ namespace AIIndustry.Gameplay
             VehicleView vehicle = Find(id);
             if (vehicle != null && vehicle.VehicleId != garage.Out?.Definition.Id)
             {
-                if (isMine) _driver.Exit();
+                if (_driver.Vehicle == vehicle) _driver.Exit();
                 Remove(id);
                 vehicle = null;
             }
@@ -111,8 +133,8 @@ namespace AIIndustry.Gameplay
                 vehicle.name = $"Vehicule {id.Value}";
                 _sky.Follow(vehicle.GetComponentsInChildren<MeshRenderer>(true));
                 vehicle.Initialize(() => _sky.AreLampsLit, _sky.IsCold, _snowDepth, () => (float)_gateway.World.Temperature, _sounds);
-                if (isMine) vehicle.Give(_driver.Enter, _ => _gateway.Send(new StoreVehicleCommand()), profile.Hardware);
-                else vehicle.gameObject.SetActive(false); // jusqu'à ce que l'on sache où il est
+                vehicle.Belong(id, _gateway, profile);
+                if (!isMine) vehicle.gameObject.SetActive(false); // jusqu'à ce que l'on sache où il est
                 _vehicles[id] = vehicle;
                 if (isMine) _calls = -1;
             }
@@ -120,13 +142,15 @@ namespace AIIndustry.Gameplay
             ShowCargo(vehicle, profile, null);
             if (!isMine || _calls == garage.Calls) return;
             _calls = garage.Calls;
-            _driver.Exit();
+            if (_driver.Vehicle == vehicle) _driver.Exit();
+            vehicle.Release();
             vehicle.PlaceAt(_home.ParkingSpot.position, _home.ParkingSpot.eulerAngles.y);
         }
 
         private void Remove(PlayerId id)
         {
             VehicleView vehicle = _vehicles[id];
+            if (_driver.Vehicle == vehicle) _driver.Exit();
             _vehicles.Remove(id);
             vehicle.Trunk.Empty();
             vehicle.gameObject.SetActive(false); // Destroy n'agit qu'à la fin de l'image
@@ -139,12 +163,55 @@ namespace AIIndustry.Gameplay
             foreach (KeyValuePair<PlayerId, VehicleView> entry in _vehicles)
                 if (_spaceOf(entry.Key) is PlayerSpaceView space && space != null) space.Trunk = entry.Value.Trunk;
             if (_shared == null) return;
-            foreach (KeyValuePair<PlayerId, VehicleView> entry in _vehicles)
+            foreach (KeyValuePair<PlayerId, VehicleView> entry in _vehicles) Follow(entry.Key, entry.Value);
+            if (_gateway.Rides.SeatOf(_gateway.LocalPlayer) is RideSeat seat && _driver.Vehicle == null) TakeSeat(); // son véhicule vient d'apparaître
+            _lost = _gateway.Rides.SeatOf(_gateway.LocalPlayer).HasValue && (_driver.Vehicle == null || !_driver.Vehicle.gameObject.activeSelf) ? _lost + Time.deltaTime : 0f;
+            if (_lost > LostSeconds)
             {
-                if (entry.Key == _gateway.LocalPlayer) continue;
-                bool isKnown = _shared.TryGetPose(entry.Key, out PlayerPose pose) && pose.Vehicle.HasValue && pose.Region == _region;
-                entry.Value.gameObject.SetActive(isKnown);
-                if (isKnown) entry.Value.Follow(pose.Vehicle.Value);
+                _lost = 0f;
+                OnLeaveAsked(); // le conducteur est parti dans une autre région sans nous
+            }
+            if (Mine != null && !Mine.IsDriven) FeelCrash(Mine);
+        }
+
+        private const float LostSeconds = 6f;
+        private float _lost;
+
+        /// <summary>Un véhicule suit celui qui le conduit ; garé, c'est l'ordinateur de son propriétaire qui dit où il est.</summary>
+        private void Follow(PlayerId owner, VehicleView vehicle)
+        {
+            PlayerId? driver = _gateway.Rides.At(owner, 0);
+            if (driver == _gateway.LocalPlayer) return; // c'est nous
+            bool isBorrowed = driver.HasValue && driver.Value != owner;
+            if (!isBorrowed && owner == _gateway.LocalPlayer)
+            {
+                vehicle.Release();
+                vehicle.SetDriven(false);
+                vehicle.gameObject.SetActive(true);
+                return;
+            }
+            bool isKnown = _shared.TryGetPose(isBorrowed ? driver.Value : owner, out PlayerPose pose) && pose.Region == _region;
+            VehiclePose? place = isBorrowed ? pose.Borrowed : pose.Vehicle;
+            if (isKnown && place.HasValue)
+            {
+                vehicle.gameObject.SetActive(true);
+                vehicle.Follow(place.Value);
+            }
+            else if (owner != _gateway.LocalPlayer && !isBorrowed) vehicle.gameObject.SetActive(false);
+        }
+
+        /// <summary>Un autre joueur rentre dans notre véhicule garé : c'est nous qui le faisons reculer, et tout le monde le voit.</summary>
+        private void FeelCrash(VehicleView mine)
+        {
+            foreach (VehicleView other in _vehicles.Values)
+            {
+                if (other == mine || !other.gameObject.activeSelf || other.RecentSpeed < 3f) continue;
+                BoxCollider box = mine.Box;
+                if (!Physics.ComputePenetration(box, mine.transform.position, mine.transform.rotation, other.Box, other.transform.position + other.transform.forward * (0.25f * Mathf.Sign(other.Speed)), other.transform.rotation, out _, out _)) continue;
+                Vector3 velocity = other.transform.forward * (Mathf.Sign(other.Speed) * other.RecentSpeed);
+                if (Vector3.Dot(velocity, mine.transform.position - other.transform.position) <= 0f) continue;
+                mine.Shove(velocity * 0.6f, box.ClosestPoint(other.transform.TransformPoint(other.Box.center)));
+                _sounds.PlayAt(SoundId.Choc, mine.transform.position, Mathf.Clamp01(other.RecentSpeed / 12f));
             }
         }
 

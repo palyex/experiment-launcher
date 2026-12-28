@@ -5,6 +5,9 @@ namespace AIIndustry.Gameplay
 {
     public enum ImageQuality { Low = 0, Medium, High, Ultra }
 
+    /// <summary>Couleurs du PC du jeu et de la tablette.</summary>
+    public enum DesktopTheme { Night = 0, Graphite, Ruby, Light }
+
     /// <summary>
     /// Préférences de confort propres à cet ordinateur. Elles ne font pas partie de la progression.
     /// Seuls le pseudo et la clé sont envoyés, à l'hôte que l'on rejoint.
@@ -19,7 +22,7 @@ namespace AIIndustry.Gameplay
             FriendKeyKey = Prefix + "CleAmi", RaysKey = Prefix + "LumiereVolumetrique", EffectsKey = Prefix + "VolumeEffets", AmbienceKey = Prefix + "VolumeAmbiance",
             MachinesKey = Prefix + "VolumePC", FieldKey = Prefix + "ChampDeVision", InsideKey = Prefix + "VueInterieure", InvertKey = Prefix + "SourisInversee", QualityKey = Prefix + "Qualite",
             SyncKey = Prefix + "SynchroVerticale", FrameKey = Prefix + "LimiteImages", ScaleKey = Prefix + "TailleInterface", GoalKey = Prefix + "ObjectifVisible",
-            KeysKey = Prefix + "TouchesVisibles";
+            KeysKey = Prefix + "TouchesVisibles", ThemeKey = Prefix + "ThemePC";
 
         private float _mouseSensitivity, _volume, _fieldOfView;
 
@@ -142,6 +145,17 @@ namespace AIIndustry.Gameplay
         {
             get => Read(KeysKey, true);
             set => Save(KeysKey, value);
+        }
+
+        /// <summary>Thème du PC du jeu : sombre au départ.</summary>
+        public DesktopTheme Theme
+        {
+            get => (DesktopTheme)Mathf.Clamp(PlayerPrefs.GetInt(ThemeKey, 0), 0, (int)DesktopTheme.Light);
+            set
+            {
+                PlayerPrefs.SetInt(ThemeKey, (int)value);
+                Changed?.Invoke();
+            }
         }
 
         /// <summary>Numéro du fond d'écran de l'ordinateur du jeu.</summary>

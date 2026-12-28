@@ -49,9 +49,10 @@ namespace AIIndustry.UI
         /// <summary>PC que l'on regarde s'il est en chantier ; sinon celui qui attend la pièce tenue.</summary>
         private IReadOnlyComputer Current()
         {
+            IReadOnlyPlayerHardware hardware = _game.Gateway.WorkOf(_game.Gateway.LocalPlayer).Hardware;
             if (_game.Player.Interactor.Target is MachineView machine && machine.Data != null && (!IsDone(machine.Data) || machine.IsMoving)) return machine.Data;
-            if (_hardware.Hands == HandsContent.Part) return _hardware.Computers.LastOrDefault(computer => computer.Build.CanInstall(_hardware.Held.Product).IsAccepted);
-            return _hardware.Hands == HandsContent.CableEnd ? _hardware.EndComputer : null;
+            if (hardware.Hands == HandsContent.Part) return hardware.Computers.LastOrDefault(computer => computer.Build.CanInstall(hardware.Held.Product).IsAccepted);
+            return hardware.Hands == HandsContent.CableEnd ? hardware.EndComputer : null;
         }
 
         private static bool IsDone(IReadOnlyComputer computer) => computer.Build.IsRunning || computer.Build.FindFaults().Count == 0;

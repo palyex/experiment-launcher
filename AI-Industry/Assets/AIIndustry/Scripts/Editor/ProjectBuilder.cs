@@ -354,7 +354,7 @@ namespace AIIndustry.Editor
             images.Set("premises", new[] { "Chambre", "Garage", "Entrepot", "CentreDeDonnees", "PetitChalet", "GrandChalet", "Refuge", "Observatoire" }.Select(name => Load($"/Locaux/{name}.").Single()).ToArray());
             images.Set("maps", new[] { "Ville", "Montagne" }.Select(name => Load($"/Cartes/{name}.").Single()).ToArray());
             images.Set("landscapes", new[] { "Ville", "Montagne" }.Select(name => Load($"/Regions/{name}.").Single()).ToArray());
-            foreach (Core.ProductDefinition product in Core.ProductCatalog.All)
+            foreach (Core.ProductDefinition product in Core.ProductCatalog.Everything)
                 if (images.Product(product.Id) == null) throw new FileNotFoundException($"Aucune photo pour « {product.Id} ».");
             return images;
         }

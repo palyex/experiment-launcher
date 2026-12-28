@@ -7,7 +7,7 @@ namespace AIIndustry.Gameplay
     {
         private bool IsStoring => Hardware.Hands == HandsContent.Part;
 
-        public override bool IsAvailable => IsStoring || Hardware.Hands == HandsContent.Empty;
+        public override bool IsAvailable => IsStoring || !Context.IsGuest && Hardware.Hands == HandsContent.Empty; // un ami range, mais ne fouille pas
         public override string ActionText => IsStoring ? "Ranger" : "Ouvrir";
         public override string DisplayName => IsStoring ? HardwareTexts.WithArticle(Hardware.Held.Product.Category) : "l'armoire";
 
