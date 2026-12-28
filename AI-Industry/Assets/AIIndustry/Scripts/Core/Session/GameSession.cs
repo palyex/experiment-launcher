@@ -63,6 +63,7 @@ namespace AIIndustry.Core
             profile.Style.Changed += target => StyleChanged?.Invoke(new StyleChanged(id, target));
             profile.Avatar.Changed += () => LookChanged?.Invoke(new LookChanged(id, LookPart.Avatar));
             profile.Garage.Changed += () => LookChanged?.Invoke(new LookChanged(id, LookPart.Vehicle));
+            profile.Pets.Changed += () => LookChanged?.Invoke(new LookChanged(id, LookPart.Pet));
             profile.Bonus.Received += gift => BonusReceived?.Invoke(new BonusReceived(id, gift));
             profile.Energy.Changed += change => EnergyChanged?.Invoke(new EnergyChanged(id, change));
             return profile;

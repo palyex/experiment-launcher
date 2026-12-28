@@ -16,8 +16,8 @@ namespace AIIndustry.UI
     {
         private static readonly (AvatarSlot Slot, string Title, string Icon)[] Racks =
         {
-            (AvatarSlot.Skin, "Couleur", "palette"), (AvatarSlot.Top, "Hauts", "shirt"), (AvatarSlot.Bottom, "Bas", "footprints"),
-            (AvatarSlot.Hat, "Chapeaux", "crown"), (AvatarSlot.Glasses, "Lunettes", "glasses"), (AvatarSlot.Back, "Dos", "backpack")
+            (AvatarSlot.Skin, "Couleur", "palette"), (AvatarSlot.Hair, "Cheveux", "scissors"), (AvatarSlot.Face, "Visage", "smile"), (AvatarSlot.Top, "Hauts", "shirt"), (AvatarSlot.Bottom, "Bas", "pantalon"),
+            (AvatarSlot.Shoes, "Pieds", "footprints"), (AvatarSlot.Hat, "Chapeaux", "crown"), (AvatarSlot.Glasses, "Lunettes", "glasses"), (AvatarSlot.Back, "Dos", "backpack")
         };
 
         private readonly LocalGame _game;
@@ -126,10 +126,11 @@ namespace AIIndustry.UI
                 tab.EnableInClassList("essayage__rayon--actif", slot == _rack);
             }
             _items.Clear();
-            if (_rack == AvatarSlot.Top && Shown(AvatarSlot.Top).Id != "haut-gilet" && Shown(AvatarSlot.Top) != AvatarCatalog.Default(AvatarSlot.Top))
+            bool isHairy = _rack == AvatarSlot.Hair || _rack == AvatarSlot.Face && (Shown(AvatarSlot.Face).Id == "visage-barbe" || Shown(AvatarSlot.Face).Id == "visage-moustache");
+            if (isHairy || _rack == AvatarSlot.Top && !Shown(AvatarSlot.Top).HasOwnColour && Shown(AvatarSlot.Top) != AvatarCatalog.Default(AvatarSlot.Top))
             {
                 VisualElement colours = _items.Box("essayage__couleurs");
-                foreach (AvatarItem item in AvatarCatalog.All.Where(item => item.Slot == AvatarSlot.TopColor)) ShowColour(colours, item, "essayage__teinte");
+                foreach (AvatarItem item in AvatarCatalog.All.Where(item => item.Slot == (isHairy ? AvatarSlot.HairColor : AvatarSlot.TopColor))) ShowColour(colours, item, "essayage__teinte");
             }
             foreach (AvatarItem item in AvatarCatalog.All.Where(item => item.Slot == _rack))
                 if (_rack == AvatarSlot.Skin) ShowColour(_items, item, "essayage__peau");
@@ -164,7 +165,8 @@ namespace AIIndustry.UI
             else
             {
                 photo.style.backgroundImage = image;
-                if (item.Slot == AvatarSlot.Top && item.Id != "haut-gilet") photo.style.unityBackgroundImageTintColor = Colour(Shown(AvatarSlot.TopColor));
+                if (item.Slot == AvatarSlot.Hair || item.Id == "visage-barbe" || item.Id == "visage-moustache") photo.style.unityBackgroundImageTintColor = Colour(Shown(AvatarSlot.HairColor));
+                if (item.Slot == AvatarSlot.Top && !item.HasOwnColour) photo.style.unityBackgroundImageTintColor = Colour(Shown(AvatarSlot.TopColor));
             }
             card.Text(item.Name, "habit__nom");
             card.Text(State(item), "habit__etat");

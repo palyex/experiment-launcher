@@ -112,7 +112,9 @@ def texture_circuit(nom, fond, piste, graine):
 
 
 def ecrire_materiaux():
-    json.dump({"materiaux": [{"nom": n, "image": IMAGES.get(n, ("", 0))[0], "pas": IMAGES.get(n, ("", 0))[1], "r": c[0], "v": c[1], "b": c[2], "metal": me, "lisse": round(1 - ru, 3), "emission": em} for n, (c, me, ru, em) in MATERIAUX.items()]}, open(SORTIE / "materiaux.json", "w"), indent=1)
+    """Écrit la palette. Les matériaux propres à d'autres scripts, déjà dans le fichier, y restent."""
+    chemin = SORTIE / "materiaux.json"; autres = [x for x in json.load(open(chemin))["materiaux"] if x["nom"] not in MATERIAUX] if chemin.exists() else []
+    json.dump({"materiaux": [{"nom": n, "image": IMAGES.get(n, ("", 0))[0], "pas": IMAGES.get(n, ("", 0))[1], "r": c[0], "v": c[1], "b": c[2], "metal": me, "lisse": round(1 - ru, 3), "emission": em} for n, (c, me, ru, em) in MATERIAUX.items()] + autres}, open(SORTIE / "materiaux.json", "w"), indent=1)
 
 
 def texture_brosse():
@@ -1021,7 +1023,7 @@ def fusion(formes, nom, origine=(0, 0, 0)):
 
 def fabriquer(nom):
     bpy.ops.wm.read_factory_settings(use_empty=True); m = Modele(); f, a = COMPOSANTS[nom]; f(m, **a)
-    objets = [fusion(m.formes, "Corps")]
+    objets = [fusion(m.formes, "Corps")] if m.formes else []
     for i, (c, axe, formes) in enumerate(m.rotors): objets.append(fusion(formes, f"Rotor_{axe}_{i + 1}", c))
     if m.panneau: objets.append(fusion(m.panneau, "Panneau"))
     return m, objets

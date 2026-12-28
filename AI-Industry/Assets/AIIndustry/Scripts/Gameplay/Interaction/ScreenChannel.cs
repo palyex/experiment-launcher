@@ -13,7 +13,8 @@ namespace AIIndustry.Gameplay
         /// <summary>Fiche du PC monté : pièces, état, réglages.</summary>
         ComputerSheet,
         /// <summary>Essayage du magasin de vêtements.</summary>
-        Wardrobe
+        Wardrobe,
+        PetShop
     }
 
     /// <summary>Permet à un objet du décor de demander l'ouverture d'un écran, sans connaître l'interface.</summary>

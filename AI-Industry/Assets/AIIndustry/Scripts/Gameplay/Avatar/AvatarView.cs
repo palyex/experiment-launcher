@@ -45,7 +45,12 @@ namespace AIIndustry.Gameplay
             Wear(current(AvatarSlot.Top), transform, leftArm, rightArm, library.Top, library.Find(current(AvatarSlot.TopColor).Id)?.material);
             AvatarItem bottom = current(AvatarSlot.Bottom);
             Wear(bottom, transform, leftLeg, rightLeg, library.Bottom, library.Find(bottom.Id)?.material);
-            Wear(current(AvatarSlot.Hat), skull);
+            AvatarItem hat = current(AvatarSlot.Hat);
+            Material dye = library.Find(current(AvatarSlot.HairColor).Id).material;
+            Wear(hat, skull);
+            Wear(current(AvatarSlot.Hair), skull, null, null, library.Hair, dye, hat.CoversHair);
+            Wear(current(AvatarSlot.Face), skull, null, null, library.Hair, dye);
+            Wear(current(AvatarSlot.Shoes), transform, leftLeg, rightLeg);
             Wear(current(AvatarSlot.Glasses), skull);
             Wear(current(AvatarSlot.Back), transform);
         }
@@ -62,7 +67,7 @@ namespace AIIndustry.Gameplay
             rightLeg.localRotation = Quaternion.Euler(-64f, 22f, 0f);
         }
 
-        private void Wear(AvatarItem item, Transform holder, Transform left = null, Transform right = null, Material original = null, Material chosen = null)
+        private void Wear(AvatarItem item, Transform holder, Transform left = null, Transform right = null, Material original = null, Material chosen = null, bool isUnderHat = false)
         {
             ProductModel source = library.Find(item.Id)?.model;
             if (source == null) return;
@@ -81,6 +86,9 @@ namespace AIIndustry.Gameplay
                 sleeve.localPosition = Vector3.zero;
                 _clothes.Add(sleeve.gameObject);
             }
+            if (isUnderHat)
+                foreach (Transform top in ChildrenOf(model.transform)) // le dessus de la coiffure est une pièce à part
+                    if (top.name.StartsWith("Rotor_")) top.gameObject.SetActive(false);
             _clothes.Add(model.gameObject);
             Destroy(model); // simple tissu : rien à animer
         }

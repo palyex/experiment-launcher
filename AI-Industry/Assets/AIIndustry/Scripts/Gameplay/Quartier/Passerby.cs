@@ -49,9 +49,9 @@ namespace AIIndustry.Gameplay
             _pace = Mathf.Lerp(1.05f, 1.55f, (float)_random.NextDouble());
             foreach (AvatarSlot slot in System.Enum.GetValues(typeof(AvatarSlot)))
             {
-                AvatarItem[] items = AvatarCatalog.All.Where(item => item.Slot == slot && item.RequiredLevel < 9).ToArray();
+                AvatarItem[] items = AvatarCatalog.All.Where(item => item.Slot == slot && item.RequiredLevel < 9 && item.Id != "pieds-palmes").ToArray();
                 bool isBare = (slot == AvatarSlot.Hat || slot == AvatarSlot.Glasses || slot == AvatarSlot.Back) && _random.Next(100) < 55;
-                bool isDressed = slot == AvatarSlot.Top || slot == AvatarSlot.Bottom;
+                bool isDressed = slot == AvatarSlot.Top || slot == AvatarSlot.Bottom || slot == AvatarSlot.Shoes || slot == AvatarSlot.Hair;
                 _clothes[slot] = isBare ? items[0] : items[_random.Next(isDressed ? 1 : 0, items.Length)];
             }
             avatar.Dress(slot => _clothes[slot]);

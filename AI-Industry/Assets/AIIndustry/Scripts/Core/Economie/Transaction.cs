@@ -28,7 +28,9 @@ namespace AIIndustry.Core
         Vehicle = 13,
         Clothes = 14,
         /// <summary>Caisse du jour ou code.</summary>
-        Bonus = 15
+        Bonus = 15,
+        /// <summary>Adoption d'un animal.</summary>
+        Pet = 16
     }
 
     /// <summary>Un mouvement d'argent, avec le solde qui en résulte.</summary>

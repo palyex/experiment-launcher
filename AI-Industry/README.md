@@ -2,10 +2,11 @@
 
 Simulateur 3D de construction informatique et de développement d'IA. Unity 6.3 LTS (`6000.3.10f1`), C#, URP.
 
-**État : version 0.11.0. Rue en ligne ouverte à tous, véhicules, circulation et passants, magasin de vêtements, bonus, ciels HDRI, montagnes et lumière volumétrique. Prochaines étapes : une animalerie, plus de choix pour l'avatar et des composants encore plus détaillés.**
+**État : version 0.12.0. Animalerie « Patte Douce » avec 28 animaux qui vous suivent, et garde-robe élargie à neuf rayons. Prochaines étapes : entrepôt et centre de données à étage avec des serveurs à monter, puis la montagne enneigée.**
 
 ![Un PC haut de gamme en marche](Docs/captures/titan.jpg)
 
+- [Guide de la version 0.12.0](Docs/PHASE-12.md) : animalerie et garde-robe
 - [Guide de la version 0.11.0](Docs/PHASE-11.md) : jouer en ligne, véhicules, magasin, bonus, paysage et lumière
 - [Guide de la version 0.10.0](Docs/PHASE-10.md) : menu d'accueil, montage, bureau du PC, personnages
 - [Guide de la version 0.9.0](Docs/PHASE-9.md) : jouer avec des amis, les clients, la personnalisation

@@ -83,7 +83,7 @@ namespace AIIndustry.Core
     }
 
     /// <summary>Ce qui a changé dans l'apparence d'un joueur ou dans ce qu'il conduit.</summary>
-    public enum LookPart { Avatar, Vehicle }
+    public enum LookPart { Avatar, Vehicle, Pet }
 
     public readonly struct LookChanged
     {

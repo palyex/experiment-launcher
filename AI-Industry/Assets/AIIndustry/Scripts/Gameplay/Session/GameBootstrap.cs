@@ -13,11 +13,12 @@ namespace AIIndustry.Gameplay
     {
         public LocalGame(IGameGateway gateway, PlayerRig player, PlayerSpaceView space, IReadOnlyList<PlayerSpaceView> spaces,
             LocalPreferences preferences, NotificationChannel notifications, ScreenChannel screens, SoundPlayer sounds,
-            FriendsView friends, HomesView homes, VehiclesView vehicles, VehicleStudio studio, ClothesShop shop)
+            FriendsView friends, HomesView homes, VehiclesView vehicles, VehicleStudio studio, ClothesShop shop, PetShop pets)
         {
             Vehicles = vehicles;
             Studio = studio;
             Shop = shop;
+            Pets = pets;
             Friends = friends;
             Homes = homes;
             Gateway = gateway;
@@ -52,6 +53,9 @@ namespace AIIndustry.Gameplay
         public VehiclesView Vehicles { get; }
         public VehicleStudio Studio { get; }
         public ClothesShop Shop { get; }
+
+        /// <summary>L'animalerie.</summary>
+        public PetShop Pets { get; }
     }
 
     /// <summary>Pourquoi le décor change.</summary>
@@ -79,6 +83,9 @@ namespace AIIndustry.Gameplay
         [SerializeField] private VehiclesView vehicles;
         [SerializeField] private VehicleStudio studio;
         [SerializeField] private ClothesShop shop;
+        [SerializeField] private PetShop petShop;
+        [Tooltip("Animaux qui suivent les joueurs.")]
+        [SerializeField] private PetsView pets;
         [Tooltip("Voitures et passants du quartier.")]
         [SerializeField] private TownLife town;
         [SerializeField] private TitleCamera titleCamera;
@@ -170,7 +177,7 @@ namespace AIIndustry.Gameplay
             space.Bind(localPlayer, gateway, notifications, screens, player.HeldItem.CarryPoint);
             player.InitializeLocal(gateway, preferences, space, soundPlayer, notifications);
 
-            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null, vehicles, studio, shop);
+            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null, vehicles, studio, shop, petShop);
             Entry = new OnlineEntry(this);
             if (shared == null && StartsAtTitle)
             {
@@ -191,7 +198,10 @@ namespace AIIndustry.Gameplay
             }
             sky.AdoptShop(shop.Inside);
             shop.Initialize(gateway, profile, screens);
+            sky.AdoptShop(petShop.Inside);
+            petShop.Initialize(player.transform, screens);
             vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer);
+            pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);
             town.Initialize(Game, sky);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);

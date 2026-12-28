@@ -82,11 +82,15 @@ namespace AIIndustry.Editor
             TownLife town = new TownBuilder(art, products).Build(avatar, outside.Gates);
             VehicleStudio studio = garage.BuildStudio(vehicleLibrary);
             ClothesShop shop = avatars.BuildShop(avatar);
+            var animals = new PetBuilder(art, products);
+            PetLibrary petLibrary = animals.BuildLibrary(LoadOrCreate<PetLibrary>("Settings/Jeu/Animaux.asset"));
+            PetShop petShop = animals.BuildShop(petLibrary);
+            PetsView pets = new GameObject("Animaux").AddComponent<PetsView>().Set("library", petLibrary);
             GameSounds sounds = BuildSounds(LoadOrCreate<SoundLibrary>("Settings/Jeu/Sons.asset"), out OutdoorAmbience ambience);
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("shop", shop).Set("town", town).Set("titleCamera", BuildTitleCamera());
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("shop", shop).Set("petShop", petShop).Set("pets", pets).Set("town", town).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();

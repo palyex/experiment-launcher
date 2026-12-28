@@ -22,11 +22,13 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Material skin;
         [SerializeField] private Material top;
         [SerializeField] private Material bottom;
+        [SerializeField] private Material hair;
         [SerializeField] private Entry[] entries = Array.Empty<Entry>();
 
         public Material Skin => skin;
         public Material Top => top;
         public Material Bottom => bottom;
+        public Material Hair => hair;
 
         public Entry Find(string id) => Array.Find(entries, entry => entry.id == id);
 

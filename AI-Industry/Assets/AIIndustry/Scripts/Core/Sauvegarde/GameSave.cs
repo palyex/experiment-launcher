@@ -26,6 +26,15 @@ namespace AIIndustry.Core
         public AvatarSave avatar = new AvatarSave();
         public GarageSave garage = new GarageSave();
         public BonusSave bonus = new BonusSave();
+        public PetsSave pets = new PetsSave();
+    }
+
+    [Serializable]
+    public sealed class PetsSave
+    {
+        public List<string> owned = new List<string>();
+        /// <summary>Animal qui suit le joueur, ou vide.</summary>
+        public string current = "";
     }
 
     [Serializable]

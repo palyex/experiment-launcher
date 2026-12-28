@@ -16,6 +16,7 @@ namespace AIIndustry.Core
         IReadOnlyPlayerStyle Style { get; }
         IReadOnlyPlayerAvatar Avatar { get; }
         IReadOnlyPlayerGarage Garage { get; }
+        IReadOnlyPlayerPets Pets { get; }
         IReadOnlyPlayerBonus Bonus { get; }
 
         /// <summary>Puissance de calcul de toutes les machines allumées, réduite pour les PC trop chauds.</summary>
@@ -57,6 +58,7 @@ namespace AIIndustry.Core
             Style = new PlayerStyle(Wallet, Progress);
             Avatar = new PlayerAvatar(Wallet, Progress);
             Garage = new PlayerGarage(Wallet, Progress);
+            Pets = new PlayerPets(Wallet, Progress);
             Bonus = new PlayerBonus(Wallet, Progress, Avatar, () => Lab.IsTraining, (uint)id.GetHashCode() * 6271u + 88675123u);
             Energy = new PlayerEnergy(Wallet, Space, Hardware, Progress, site.Layout, () => Lab.IsWorking);
             Space.DeviceChanged += (_, __) => StopWithoutPower();
@@ -76,6 +78,7 @@ namespace AIIndustry.Core
         public PlayerStyle Style { get; }
         public PlayerAvatar Avatar { get; }
         public PlayerGarage Garage { get; }
+        public PlayerPets Pets { get; }
         public PlayerBonus Bonus { get; }
 
         public int Compute => ExactCompute > 0 ? System.Math.Max(1, (int)System.Math.Round(ExactCompute)) : 0;
@@ -90,6 +93,7 @@ namespace AIIndustry.Core
         IReadOnlyPlayerClients IReadOnlyPlayerProfile.Clients => Clients;
         IReadOnlyPlayerStyle IReadOnlyPlayerProfile.Style => Style;
         IReadOnlyPlayerAvatar IReadOnlyPlayerProfile.Avatar => Avatar;
+        IReadOnlyPlayerPets IReadOnlyPlayerProfile.Pets => Pets;
         IReadOnlyPlayerGarage IReadOnlyPlayerProfile.Garage => Garage;
         IReadOnlyPlayerBonus IReadOnlyPlayerProfile.Bonus => Bonus;
 
@@ -175,7 +179,8 @@ namespace AIIndustry.Core
             style = Style.CreateSave(),
             avatar = Avatar.CreateSave(),
             garage = Garage.CreateSave(),
-            bonus = Bonus.CreateSave()
+            bonus = Bonus.CreateSave(),
+            pets = Pets.CreateSave()
         };
 
         internal void Restore(PlayerSave save)
@@ -191,6 +196,7 @@ namespace AIIndustry.Core
             Avatar.Restore(save.avatar);
             Garage.Restore(save.garage);
             Bonus.Restore(save.bonus);
+            Pets.Restore(save.pets);
             StopWithoutPower();
         }
     }

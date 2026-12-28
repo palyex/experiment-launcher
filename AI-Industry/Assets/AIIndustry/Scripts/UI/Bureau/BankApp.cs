@@ -70,6 +70,7 @@ namespace AIIndustry.UI
                 case TransactionReason.Vehicle: return "Véhicules";
                 case TransactionReason.Bonus: return "Bonus";
                 case TransactionReason.Clothes: return "Vêtements";
+                case TransactionReason.Pet: return "Animalerie";
                 case TransactionReason.Style: return "Décoration";
                 case TransactionReason.Gift: return "Cadeau entre amis";
                 case TransactionReason.Premises: return "Achat d'un local";

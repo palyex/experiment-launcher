@@ -75,6 +75,7 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Menu d'accueil, montage animé, une seule partie en solo et à plusieurs | **0.10.0, fait** | Tous |
 | Parties en ligne ouvertes à tous (Epic), bases face à face | **0.11.0, fait** ; liaison entre deux PC à essayer | Parties à plusieurs |
 | Véhicules, avatar, magasin, bonus | **0.11.0, fait** | Argent, niveau |
+| Animaux, garde-robe élargie | **0.12.0, fait** | Argent, avatar |
 | Paysage, ciels HDRI, lumière volumétrique, circulation et passants | **0.11.0, fait** | Aucune |
 
 ## 4. Feuille de route
@@ -90,7 +91,9 @@ Les phases du début ont été remplacées par des versions jouables, publiées 
 | **0.9** | Personnaliser son PC, son local et sa façade ; clients et contrats ; bureau amélioré ; jouer à quatre | Publiée |
 | **0.10** | Menu d'accueil, montage plus vivant | Publiée |
 | **0.11** | Jeu en ligne par Epic, rue commune, véhicules, magasin de vêtements, bonus, circulation, ciels HDRI, montagnes, lumière volumétrique | Publiée |
-| **0.12** | Animalerie, avatar, composants encore plus détaillés, déménagement à la montagne (il y neige : les PC se refroidissent seuls), routeur et multiprises | À venir |
+| **0.12** | Animalerie de 28 animaux, garde-robe de neuf rayons | Publiée |
+| **0.13** | Entrepôt et centre de données à étage, plus longs à débloquer ; serveurs montés pièce par pièce, chariot élévateur | À venir |
+| **Ensuite** | Déménagement à la montagne (il y neige : les PC se refroidissent seuls), composants encore plus détaillés, routeur et multiprises | À venir |
 
 Le transport Epic est un `ITransport` comme les autres : le reste du multijoueur n'en sait rien.
 

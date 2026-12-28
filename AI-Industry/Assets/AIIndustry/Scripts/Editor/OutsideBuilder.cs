@@ -465,15 +465,24 @@ namespace AIIndustry.Editor
                 Transform bench = Model("banc", parent, new Vector3(side * 4.6f, Ground, LotFront + 0.9f), 0f);
                 Collider(bench.gameObject, new Vector3(1.7f, 0.9f, 0.6f), new Vector3(0f, 0.45f, 0f));
             }
+            // L'animalerie, à l'ouest
+            float pets = PetBuilder.ShopFront.x;
+            Surface(Box(parent, "Parvis_Animalerie", new Vector3(half * 2f + 0.6f, 0.1f, depth), new Vector3(pets, Ground - 0.045f, LotFront + depth / 2f), _pavers, 0f, true), SoundId.PasDur);
+            foreach (float side in new[] { 1f, -1f })
+            {
+                foreach (float x in new[] { 3.6f, 5.6f }) Model("fleurs", parent, new Vector3(pets + side * x, Ground, front - 0.7f), x * 70f, 0.8f);
+                Transform rest = Model("banc", parent, new Vector3(pets + side * 4.4f, Ground, LotFront + 0.9f), 0f);
+                Collider(rest.gameObject, new Vector3(1.7f, 0.9f, 0.6f), new Vector3(0f, 0.45f, 0f));
+            }
             Part(parent, "Places", Blocks("Magasin_Places", 0f, lines.ToArray()), Vector3.zero, _paint);
 
             int index = 0;
-            foreach (float x in new[] { -45f, -31f, 31f, 45f })
+            foreach (float x in new[] { -46f, 31f, 45f })
             {
                 House(parent, "Avenue_" + ++index, 1 + index * 2 % 6, new Vector3(x, Ground, 56f), 0f);
                 Model("haie", parent, new Vector3(x - 3f, Ground, LotFront + 0.8f), 0f, 0.9f, 2f);
             }
-            float[] trees = { -52f, -38f, -23.5f, 23.5f, 38f, 52f };
+            float[] trees = { -53f, -57.5f, -21.6f, 23.5f, 38f, 52f };
             for (int i = 0; i < trees.Length; i++) Tree(parent, i % 4 + 1, new Vector3(trees[i], 0f, 50.5f + i % 2 * 5f), i * 61f, 0.9f + i % 3 * 0.1f);
             for (int i = 0; i < 9; i++) Tree(parent, i % 4 + 1, new Vector3(-50f + i * 12.5f, 0f, 68f + i % 2 * 2.5f), i * 83f, 1f + i % 3 * 0.1f);
             // Jardins entre les deux rues

@@ -116,6 +116,7 @@ namespace AIIndustry.UI
             Vector3 here = _game.Player.transform.position;
             if (_game.Space.Contains(here)) return _game.Space.DisplayName;
             if (_game.Shop.Inside.Contains(here + Vector3.up)) return "Fil Rouge";
+            if (_game.Pets.Inside.Contains(here + Vector3.up)) return "Patte Douce";
             return _game.Homes != null && Multiplayer.Current != null && _game.Homes.TryFindAt(here, out PlayerId owner) ? $"Chez {Multiplayer.Current.Game.NameOf(owner)}" : "Dehors";
         }
 

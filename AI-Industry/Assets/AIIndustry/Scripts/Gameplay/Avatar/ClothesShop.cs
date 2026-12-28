@@ -15,7 +15,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private AvatarView mannequin;
         [SerializeField] private Transform podium;
         [SerializeField] private Camera view;
-        [Tooltip("Places de la caméra : en pied, puis visage, puis dos.")]
+        [Tooltip("Places de la caméra : en pied, visage, chaussures.")]
         [SerializeField] private Transform[] places = Array.Empty<Transform>();
         [Tooltip("Ce que montrent les miroirs.")]
         [SerializeField] private ReflectionProbe reflections;
@@ -54,10 +54,10 @@ namespace AIIndustry.Gameplay
         public RenderTexture Show(AvatarSlot slot)
         {
             if (_image == null) view.targetTexture = _image = new RenderTexture(Width, Height, 24, RenderTextureFormat.Default) { name = "Apercu_Tenue", antiAliasing = 4 };
-            Transform place = places[slot == AvatarSlot.Hat || slot == AvatarSlot.Glasses ? 1 : 0];
+            Transform place = places[slot == AvatarSlot.Shoes ? 2 : slot == AvatarSlot.Hat || slot == AvatarSlot.Glasses || slot == AvatarSlot.Hair || slot == AvatarSlot.Face ? 1 : 0];
             if (!view.enabled) view.transform.SetPositionAndRotation(place.position, place.rotation);
             _place = place;
-            _turn = slot == AvatarSlot.Back ? 150f : 18f;
+            _turn = slot == AvatarSlot.Back ? 150f : slot == AvatarSlot.Shoes ? 34f : 18f;
             view.enabled = true;
             return _image;
         }

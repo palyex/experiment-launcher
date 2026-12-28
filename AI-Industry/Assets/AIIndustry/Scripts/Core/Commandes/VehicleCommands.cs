@@ -60,4 +60,13 @@ namespace AIIndustry.Core
         public string ItemId { get; }
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Avatar.Wear(ItemId);
     }
+
+    /// <summary>Appeler un de ses animaux, en l'adoptant au besoin. Texte vide : aucun ne suit plus le joueur.</summary>
+    public sealed class CallPetCommand : IGameCommand
+    {
+        public CallPetCommand(string petId) => PetId = petId ?? "";
+        public string PetId { get; }
+
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Pets.Call(PetId);
+    }
 }
