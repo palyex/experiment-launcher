@@ -150,7 +150,7 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.LiftDevice(DeviceId);
     }
 
-    /// <summary>Démonter une pièce : elle passe dans la main.</summary>
+    /// <summary>Démonter une pièce : elle passe dans la main. Un boîtier vide, lui, part au dépôt.</summary>
     public sealed class RemoveComponentCommand : IGameCommand
     {
         public RemoveComponentCommand(int computerId, ComponentCategory category)

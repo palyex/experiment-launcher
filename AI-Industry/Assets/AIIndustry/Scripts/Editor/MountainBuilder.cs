@@ -97,7 +97,7 @@ namespace AIIndustry.Editor
                 new RegionView.Place { name = "Tunnel, vers la ville", position = new Vector3(MountainTerrain.Tunnel.x, Valley, MountainTerrain.Tunnel.y), icon = "signpost" }
             };
             Rect near = MountainTerrain.Near;
-            region.Define(Rect.MinMaxRect(near.xMin, near.yMin + 10f, near.xMax, near.yMax - 10f), places.ToArray());
+            region.Set("lowest", Valley - 0.8f).Define(Rect.MinMaxRect(near.xMin, near.yMin + 10f, near.xMax, near.yMax - 10f), places.ToArray());
         }
 
         private Transform Model(string id, GameObject parent, Vector3 position, float yaw = 0f, float scale = 1f, float width = 1f) => _outside.Model(id, parent, position, yaw, scale, width);
@@ -208,9 +208,11 @@ namespace AIIndustry.Editor
             Surface(Box(ground, "Rue", new Vector3(east - west, 0.1f, HalfStreet * 2f), new Vector3((west + east) / 2f, RoadTop - 0.05f, RoadCenter), _road, 0f, true), SoundId.PasDur);
             foreach (float side in new[] { 1f, -1f })
             {
-                const float walk = 1.8f, from = -57f, to = 46f;
+                const float walk = 1.8f, from = -57f, to = 49.6f;
                 float z = RoadCenter + side * (HalfStreet + walk / 2f);
                 Surface(Box(ground, side > 0f ? "Trottoir_Nord" : "Trottoir_Sud", new Vector3(to - from, 0.14f, walk), new Vector3((from + to) / 2f, Ground - 0.07f, z), _packed, 0.02f, true), SoundId.PasNeige);
+                // Le terrain ne remonte qu'à deux mètres du trottoir : la neige tassée comble le creux.
+                Surface(Box(ground, "Accotement", new Vector3(to - from, 0.36f, 2.6f), new Vector3((from + to) / 2f, Ground - 0.186f, RoadCenter + side * (HalfStreet + walk + 1.3f)), _packed, 0f, true), SoundId.PasNeige);
                 for (int i = 0; i < 7; i++) Lantern(parent, new Vector3(-46f + i * 14f + (side > 0f ? 0f : 7f), Ground, RoadCenter + side * (HalfStreet + 0.35f)), i % 2 == 0);
             }
 
@@ -255,8 +257,8 @@ namespace AIIndustry.Editor
             GameObject entrance = Group(house, "Porte", new Vector3(door, 0f, -depth / 2f - 0.05f));
             Collider(entrance, new Vector3(1f, 2.1f, 0.16f), new Vector3(0f, 1.1f, 0f));
             entrance.AddComponent<InfoInteractable>().Set("displayName", "Chalet libre").Set("actionText", "Regarder").Set("message", "Ce chalet est libre. En ligne, un autre joueur peut s'y installer.");
-            Model("boite-lettres", plot, new Vector3(-2.6f, Ground, street + 0.35f));
-            Model("congere-1", plot, new Vector3(-4.8f, Ground, street + 0.5f), 0f, 0.62f, 1.4f);
+            Solid("boite-lettres", plot, new Vector3(-2.6f, Ground, street + 0.35f), 0f, new Vector3(0.3f, 1.4f, 0.44f));
+            foreach (float x in new[] { -5.72f, -3.3f, 5.72f }) LowWall(plot, new Vector3(x, Ground, street + 1f), 0f);
             Solid("sapin-neige-3", plot, new Vector3(-5.4f, Ground, -5.4f), kind * 50f, new Vector3(0.6f, 3f, 0.6f), 0.7f);
         }
 
@@ -269,6 +271,15 @@ namespace AIIndustry.Editor
             Collider(house, new Vector3(width, 6f, depth), new Vector3(0f, 3f, 0f));
             return house;
         }
+
+        /// <summary>Muret de pierres sèches coiffé de neige, le long de X.</summary>
+        private void LowWall(GameObject parent, Vector3 foot, float yaw, float scale = 1f)
+        {
+            Transform wall = Solid("muret-" + (++_lowWalls % 2 + 1), parent, foot, yaw, new Vector3(2.44f, 0.84f, 0.5f), scale);
+            OutsideBuilder.HideFarAway(wall, 0.008f);
+        }
+
+        private int _lowWalls;
 
         private void Lantern(GameObject parent, Vector3 foot, bool isLit)
         {
@@ -331,6 +342,8 @@ namespace AIIndustry.Editor
                 {
                     Vector3 point = place + side * edge.x + Vector3.up * edge.y;
                     if (rough > 0f && edge.y > 0.1f) point.y += (MountainTerrain.Noise(point.x, point.z, 5f, 3) - 0.5f) * rough * 4f * Mathf.InverseLerp(0f, 0.5f, edge.y);
+                    // La neige repoussée s'amincit aux deux bouts de la route, jusque sous le sol.
+                    if (rough > 0f) point.y = Mathf.Lerp(place.y - 0.35f, point.y, Mathf.SmoothStep(0f, 1f, Mathf.Min(at, path.Count - 1 - at) / 3f));
                     points.Add(point);
                     uvs.Add(new Vector2(edge.x, distance));
                 }
@@ -360,7 +373,8 @@ namespace AIIndustry.Editor
             // Croisements : la seconde rue passe un cheveu plus haut, pour ne pas scintiller.
             for (int i = 0; i < _land.Streets.Count; i++)
             {
-                Vector3[] path = _land.Streets[i].Select(point => point + Vector3.up * (i * 0.004f)).ToArray();
+                Vector3[] path = _land.Streets[i].Select(point => point + Vector3.up * (0.045f + i * 0.004f)).ToArray();
+                BuildVerges(streets, i, _land.Streets[i]);
                 GameObject lane = Ribbon(streets, "Rue_" + (i + 1), path, 0, path.Length - 1, new[] { new Vector2(-half - 0.4f, -0.02f), new Vector2(-half, 0.012f), new Vector2(half, 0.012f), new Vector2(half + 0.4f, -0.02f) }, _road, 0f);
                 lane.AddComponent<MeshCollider>().sharedMesh = lane.GetComponent<MeshFilter>().sharedMesh;
                 Surface(lane, SoundId.PasDur);
@@ -373,10 +387,10 @@ namespace AIIndustry.Editor
             {
                 GameObject house = Chalet(houses, customer != null ? "Client_" + customer : $"Chalet_{x:0}_{z:0}", kind, new Vector3(x, Valley, z), yaw);
                 if (customer != null) BuildCustomer(house, kind, customer);
-                // Congères de part et d'autre de l'entrée
+                // Murets de part et d'autre de l'entrée
                 float front = new[] { 8f, 8.6f, 7.4f, 9.2f, 7.6f }[kind - 1] / 2f + 1.5f;
                 foreach (float side in new[] { 1f, -1f })
-                    if (kind != 2 || side < 0f) Model("congere-" + (kind % 2 + 1), house, new Vector3(side * 3.4f, -0.05f, -front), side * 8f, 0.62f, 1.05f);
+                    if (kind != 2 || side < 0f) LowWall(house, new Vector3(side * 3.4f, 0f, -front), 0f);
             }
 
             foreach ((float x, float z) in new[] { (-21f, 134f), (-31f, 145f), (-51f, 155f), (-70f, 145f), (-88f, 155f), (-21f, 172f), (-31f, 190f), (-2f, 201f), (28f, 191f), (48f, 201f), (68f, 191f), (86f, 201f), (-78f, 249f), (-56f, 239f), (-31f, 237f), (0f, 249f), (24f, 239f), (48f, 249f), (78f, 239f) })
@@ -387,12 +401,40 @@ namespace AIIndustry.Editor
             foreach (float side in new[] { 1f, -1f })
             {
                 Lantern(parent, new Vector3(-105f, Valley, MountainTerrain.Tunnel.y + side * 5.6f), true);
-                Model("congere-2", parent, new Vector3(MountainTerrain.Tunnel.x + 3f, Valley - 0.05f, MountainTerrain.Tunnel.y + side * 8.6f), side * 28f, 1.1f, 1.2f);
+                LowWall(parent, new Vector3(MountainTerrain.Tunnel.x + 3f, Valley, MountainTerrain.Tunnel.y + side * 8.2f), side * 28f, 1.15f);
             }
             Solid("panneau-ville", parent, new Vector3(-83.4f, Valley, 155.6f), -90f, new Vector3(2.7f, 2f, 0.3f));
             Solid("panneau-village", parent, new Vector3(-20.4f, Valley, 127f), 0f, new Vector3(2.7f, 2f, 0.3f));
             Solid("bonhomme", parent, new Vector3(-14f, Valley, 151.5f), 30f, new Vector3(0.9f, 1.9f, 0.9f));
             Solid("bonhomme", parent, new Vector3(30f, Valley, 236.5f), 160f, new Vector3(0.9f, 1.9f, 0.9f), 1.15f);
+        }
+
+        /// <summary>Accotements de neige tassée : ils comblent le creux entre la chaussée et le terrain. Le pont n'en a pas.</summary>
+        private void BuildVerges(GameObject parent, int street, Vector3[] path)
+        {
+            const float half = MountainTerrain.HalfRoad, river = MountainTerrain.HalfRiver + 1.9f;
+            float y = 0.026f + street * 0.002f;
+            var flat = new[] { new Vector2(-half - 3.4f, -0.4f), new Vector2(-half - 2.9f, y), new Vector2(half + 2.9f, y), new Vector2(half + 3.4f, -0.4f) };
+            bool crosses = path[0].z < MountainTerrain.RiverZ && path[path.Length - 1].z > MountainTerrain.RiverZ;
+            var parts = new List<(Vector3 From, Vector3 To)>();
+            if (crosses)
+            {
+                Vector3 On(float z) => new Vector3(path[0].x, Valley, z);
+                parts.Add((path[0] + Vector3.forward * 0.6f, On(MountainTerrain.RiverZ - river))); // la montée s'arrête là : rien ne doit dépasser sur elle
+                parts.Add((On(MountainTerrain.RiverZ + river), path[path.Length - 1]));
+            }
+            else
+            {
+                Vector3 end = path[path.Length - 1];
+                end.x = Mathf.Max(end.x, MountainTerrain.Tunnel.x + 0.4f); // pas de neige dans le tunnel
+                parts.Add((path[0], end));
+            }
+            for (int i = 0; i < parts.Count; i++)
+            {
+                GameObject verge = Ribbon(parent, $"Accotement_{street + 1}_{i + 1}", new[] { parts[i].From, parts[i].To }, 0, 1, flat, _packed, 0f);
+                verge.AddComponent<MeshCollider>().sharedMesh = verge.GetComponent<MeshFilter>().sharedMesh;
+                Surface(verge, SoundId.PasNeige);
+            }
         }
 
         private const float FountainX = 5f, FountainZ = 164f;
@@ -517,7 +559,7 @@ namespace AIIndustry.Editor
                 if (MountainTerrain.FromPlateau(road[i].x, road[i].z) < 0.5f && i < 20) continue;
                 foreach (float side in new[] { 1f, -1f })
                 {
-                    float away = side * (MountainTerrain.HalfRoad + 1.15f);
+                    float away = side * (MountainTerrain.HalfRoad + 0.35f); // au pied de la neige repoussée : on bute dessus, on ne passe plus au travers
                     Vector3 start = road[i] + Right(road, i) * away;
                     Wall(limits, start, road[i + 2] + Right(road, i + 2) * away, 5f);
                     if (!isJoined) Wall(limits, ends.OrderBy(end => (end - start).sqrMagnitude).First(), start, 5f); // ferme l'angle entre le plateau et la route
@@ -540,9 +582,9 @@ namespace AIIndustry.Editor
             }
             Wall(limits, new Vector3(back, y, street - TunnelView.HalfWidth), new Vector3(back, y, street + TunnelView.HalfWidth), 6f);
             Wall(limits, new Vector3(area.xMax, y, area.yMin), new Vector3(area.xMax, y, area.yMax), 6f);
-            // Au bout des rues, des congères : on comprend que la route n'est pas déneigée plus loin.
+            // Au bout des rues, une barrière : on comprend que la route est fermée.
             foreach ((float x, float z) in new[] { (area.xMax, 196f), (area.xMin, 244f), (area.xMax, 244f) })
-                for (int k = -1; k <= 1; k++) Model("congere-2", limits, new Vector3(x - Mathf.Sign(x) * 1.2f, y - 0.05f, z + k * 3f), 90f, 1.1f, 0.8f);
+                for (int k = -1; k <= 1; k++) Solid("barrage", limits, new Vector3(x - Mathf.Sign(x) * 1.2f, y + 0.04f, z + k * 3f), Mathf.Sign(x) * 90f, new Vector3(2.9f, 1.4f, 0.4f));
         }
 
         /// <summary>Mur invisible entre deux points.</summary>

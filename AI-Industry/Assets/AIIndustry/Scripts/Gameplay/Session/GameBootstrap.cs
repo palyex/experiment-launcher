@@ -57,6 +57,9 @@ namespace AIIndustry.Gameplay
 
         /// <summary>Portes des habitants à qui livrer des PC. Aucune en ville.</summary>
         public IReadOnlyList<CustomerView> Customers { get; internal set; } = Array.Empty<CustomerView>();
+
+        /// <summary>Ramène le joueur coincé.</summary>
+        public Rescue Rescue { get; internal set; }
         public ClothesShop Shop => Region.Shop;
 
         /// <summary>L'animalerie.</summary>
@@ -223,6 +226,8 @@ namespace AIIndustry.Gameplay
             foreach (CustomerView customer in Game.Customers) customer.Initialize(gateway, profile, notifications);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
+            Game.Rescue = gameObject.AddComponent<Rescue>();
+            Game.Rescue.Initialize(Game);
             Ready?.Invoke(Game);
             if (arrival.HasValue) Arrive(arrival.Value.Drives, here == home);
             if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Count == 0 ? $"Bienvenue {(here == Region.Mountain ? "à la montagne" : "chez vous")}. Tout est à reconstruire : commandez votre premier PC dans la boutique."

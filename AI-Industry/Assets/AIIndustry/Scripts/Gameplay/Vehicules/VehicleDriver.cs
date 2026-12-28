@@ -106,7 +106,7 @@ namespace AIIndustry.Gameplay
             foreach (Vector3 side in new[] { new Vector3(-half.x, 0f, 0.3f), new Vector3(half.x, 0f, 0.3f), new Vector3(0f, 0f, -half.z), new Vector3(0f, 0f, half.z) })
             {
                 Vector3 place = vehicle.transform.TransformPoint(side) + Vector3.up * 0.12f;
-                if (!Physics.CheckCapsule(place + Vector3.up * 0.35f, place + Vector3.up * 1.5f, 0.26f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return place;
+                if (!Physics.CheckCapsule(place + Vector3.up * 0.35f, place + Vector3.up * 1.5f, 0.26f, Physics.DefaultRaycastLayers | Physics.IgnoreRaycastLayer, QueryTriggerInteraction.Ignore)) return place;
             }
             return vehicle.transform.position + Vector3.up * (vehicle.Box.center.y + half.y);
         }

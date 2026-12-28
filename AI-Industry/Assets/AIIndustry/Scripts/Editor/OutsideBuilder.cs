@@ -13,16 +13,16 @@ namespace AIIndustry.Editor
     /// les terrains : trois au nord, trois au sud, qui se font face. Maisons, arbres, voitures et mobilier
     /// viennent de Blender (Outils/blender/exterieur.py).
     /// </summary>
-    internal sealed class OutsideBuilder : SceneBuilder
+    internal sealed partial class OutsideBuilder : SceneBuilder
     {
         private const float Ground = -0.06f, PlotWidth = 14f, PlotFront = -8.6f, RoadNear = -10.4f, RoadFar = -16.4f, RoadCenter = -13.4f;
 
         /// <summary>Boucle du quartier : deux rues de traverse mènent à l'avenue des magasins. « Bend » est leur milieu, en x.</summary>
         private const float Bend = 53f, HalfRoad = 3f, Walk = 1.8f, Avenue = 41f, LotFront = Avenue + HalfRoad + Walk;
-        private const float LimitX = Bend + HalfRoad + Walk + 0.5f, LimitNorth = 65f, LimitSouth = -36.4f;
+        private const float LimitX = Bend + HalfRoad + Walk + 0.5f, LimitNorth = 60f, LimitSouth = -88f;
 
         /// <summary>Partie plate du quartier. Autour commencent les collines (LandscapeBuilder).</summary>
-        private const float TownX = 84f, TownNorth = 74f, TownSouth = -60f;
+        private const float TownX = 84f, TownNorth = 142f, TownSouth = -102f;
 
         /// <summary>La chaussée est plus basse que les trottoirs.</summary>
         private const float RoadTop = Ground - 0.11f;
@@ -240,20 +240,20 @@ string roof = RoofOf(plan.Style);
             Lawn(garden, new Rect(right + 0.1f, PlotFront + 0.4f, 6.6f - right, 6f), seed);
         }
 
-        /// <summary>Devant d'un local de montagne : sapins, congères, lanterne et bois, rien qui pousse.</summary>
+        /// <summary>Devant d'un local de montagne : sapins, muret, lanterne et bois, rien qui pousse.</summary>
         private void BuildSnowGarden(GameObject garden, BuildingPlan plan)
         {
             float left = YardLeft(plan), right = YardRight(plan), seed = plan.HalfX * 37f;
-            Model("boite-lettres", garden, new Vector3(left - 0.32f, Ground, PlotFront + 0.35f));
+            Collider(Model("boite-lettres", garden, new Vector3(left - 0.32f, Ground, PlotFront + 0.35f)).gameObject, new Vector3(0.3f, 1.4f, 0.44f), new Vector3(0f, 0.7f, 0f));
             Transform lantern = Model("lanterne", garden, new Vector3(Mathf.Min(right + 0.35f, 6.5f), Ground, PlotFront + 0.5f), seed);
             Collider(lantern.gameObject, new Vector3(0.3f, 3.6f, 0.3f), new Vector3(0f, 1.8f, 0f));
             _nightLights.Add(PointLight(lantern.gameObject, "Lumiere", new Vector3(0f, 3.4f, 0f), new Color(1f, 0.74f, 0.44f), 5f, 11f, false));
             float room = left - 0.8f + 6.6f;
             if (room > 1f)
             {
-                int count = Mathf.Max(1, Mathf.RoundToInt(room / 4f));
-                for (int i = 0; i < count; i++) Model("congere-" + (i % 2 + 1), garden, new Vector3(-6.6f + (i + 0.5f) * room / count, Ground, PlotFront + 0.5f), i % 2 * 180f, 0.62f, room / count / 4f / 0.62f);
-                Collider(garden, new Vector3(room, 2f, 0.3f), new Vector3(left - 0.8f - room / 2f, 1f + Ground, PlotFront + 0.4f));
+                int count = Mathf.Max(1, Mathf.RoundToInt(room / 2.4f));
+                for (int i = 0; i < count; i++) Model("muret-" + (i % 2 + 1), garden, new Vector3(-6.6f + (i + 0.5f) * room / count, Ground, PlotFront + 0.5f), 0f, 1f, room / count / 2.4f);
+                Collider(garden, new Vector3(room, 0.86f, 0.5f), new Vector3(left - 0.8f - room / 2f, 0.43f + Ground, PlotFront + 0.5f));
             }
             if (left > -4.4f)
             {
@@ -428,6 +428,10 @@ string roof = RoofOf(plan.Style);
             BuildSurroundings(Group(root, "Voisinage"));
 
             BuildShops(Group(root, "Avenue"));
+            BuildCity(Group(root, "Centre_Ville"));
+            BuildPark(Group(root, "Parc"));
+            BuildSouth(Group(root, "Quartier_Sud"));
+            BuildCityLights(Group(root, "Eclairage_Ville"));
             BuildLimits(Group(root, "Limites"));
             new LandscapeBuilder(_art, Rect.MinMaxRect(-TownX, TownSouth, TownX, TownNorth), Ground, RoadCenter, (id, parent, at, yaw, scale) => Model(id, parent, at, yaw, scale)).Build(Group(root, "Paysage"));
 
@@ -441,27 +445,33 @@ string roof = RoofOf(plan.Style);
             const float south = 2f * RoadCenter - PlotFront;
             void Grass(string name, float x0, float x1, float z0, float z1) =>
                 Surface(Box(ground, "Herbe_" + name, new Vector3(x1 - x0, 0.1f, z1 - z0), new Vector3((x0 + x1) / 2f, Ground - 0.06f, (z0 + z1) / 2f), _grass, 0f, true), SoundId.PasHerbe);
-            Grass("Sud", -TownX, TownX, TownSouth, south);
+            Grass("Sud", -inner, inner, SouthStreet + HalfRoad + Walk, south);
+            Grass("Sud_Est", outer, TownX, TownSouth, south);
+            Grass("Sud_Ouest", -TownX, -outer, TownSouth, south);
+            Grass("Sud_Bas", -outer, outer, TownSouth, SouthStreet - HalfRoad - Walk);
             Grass("Milieu", -inner, inner, PlotFront, Avenue - HalfRoad - Walk);
-            Grass("Nord", -outer, outer, LotFront, north);
+            Grass("Nord", -inner, inner, LotFront, ParkNorth);
+            Grass("Nord_Haut", -outer, outer, Boulevard + HalfRoad + Walk, north);
             Grass("Est", outer, TownX, PlotFront, north);
             Grass("Ouest", -TownX, -outer, PlotFront, north);
 
             Road(ground, "Rue", -length / 2f, length / 2f, RoadFar, RoadNear);
             Road(ground, "Avenue", -Bend - HalfRoad, Bend + HalfRoad, Avenue - HalfRoad, Avenue + HalfRoad);
-            Pavement(ground, "Rue_Sud", -length / 2f, length / 2f, RoadFar - Walk, RoadFar, 0, 1);
+            Pavement(ground, "Rue_Sud", -Bend + HalfRoad, Bend - HalfRoad, RoadFar - Walk, RoadFar, 0, 1);
             Pavement(ground, "Rue_Nord", -Bend + HalfRoad, Bend - HalfRoad, RoadNear, RoadNear + Walk, 0, -1);
             Pavement(ground, "Avenue_Sud", -Bend + HalfRoad, Bend - HalfRoad, Avenue - HalfRoad - Walk, Avenue - HalfRoad, 0, 1);
-            Pavement(ground, "Avenue_Nord", -Bend - HalfRoad, Bend + HalfRoad, Avenue + HalfRoad, LotFront, 0, -1);
+            Pavement(ground, "Avenue_Nord", -Bend + HalfRoad, Bend - HalfRoad, Avenue + HalfRoad, LotFront, 0, -1);
             foreach (int side in new[] { 1, -1 })
             {
                 string end = side > 0 ? "Est" : "Ouest";
                 float X(float x) => side * x;
                 Road(ground, "Traverse_" + end, side * Bend - HalfRoad, side * Bend + HalfRoad, RoadNear, Avenue - HalfRoad);
                 Pavement(ground, "Traverse_Dedans_" + end, Mathf.Min(X(inner), X(inner + Walk)), Mathf.Max(X(inner), X(inner + Walk)), PlotFront, Avenue - HalfRoad - Walk, side, 0);
-                Pavement(ground, "Traverse_Dehors_" + end, Mathf.Min(X(outer - Walk), X(outer)), Mathf.Max(X(outer - Walk), X(outer)), PlotFront, LotFront, -side, 0);
+                Pavement(ground, "Rue_Sud_" + end, side > 0 ? Bend + HalfRoad : -length / 2f, side > 0 ? length / 2f : -Bend - HalfRoad, RoadFar - Walk, RoadFar, 0, 1);
                 Pavement(ground, "Rue_Nord_" + end, side > 0 ? Bend + HalfRoad : -length / 2f, side > 0 ? length / 2f : -Bend - HalfRoad, RoadNear, RoadNear + Walk, 0, -1);
             }
+
+            BuildCityGround(ground);
 
             var paint = new List<Block>();
             for (float x = -length / 2f + 2f; x < length / 2f; x += 4.5f)
@@ -533,9 +543,8 @@ string roof = RoofOf(plan.Style);
                 House(parent, "Avenue_" + ++index, 1 + index * 2 % 6, new Vector3(x, Ground, 56f), 0f);
                 Model("haie", parent, new Vector3(x - 3f, Ground, LotFront + 0.8f), 0f, 0.9f, 2f);
             }
-            float[] trees = { -53f, -57.5f, -21.6f, 23.5f, 38f, 52f };
+            float[] trees = { -39f, -43f, -21.6f, 17.9f, 38f, 46.6f };
             for (int i = 0; i < trees.Length; i++) Tree(parent, i % 4 + 1, new Vector3(trees[i], 0f, 50.5f + i % 2 * 5f), i * 61f, 0.9f + i % 3 * 0.1f);
-            for (int i = 0; i < 9; i++) Tree(parent, i % 4 + 1, new Vector3(-50f + i * 12.5f, 0f, 68f + i % 2 * 2.5f), i * 83f, 1f + i % 3 * 0.1f);
             // Jardins entre les deux rues
             for (int i = 0; i < 12; i++) Tree(parent, (i * 3 + 1) % 4 + 1, new Vector3(-44f + i * 8f, 0f, 13.5f + i * 7 % 3 * 1.6f), i * 47f, 0.85f + i % 4 * 0.08f);
         }
@@ -564,12 +573,15 @@ string roof = RoofOf(plan.Style);
                 string end = side > 0f ? "Est" : "Ouest";
                 Fence(limits, "Cloture_" + end, wood, new Vector3(side * LimitX, Ground, RoadNear + Walk + 0.6f), new Vector3(side * LimitX, Ground, LimitNorth));
                 Fence(limits, "Cloture_Bas_" + end, wood, new Vector3(side * LimitX, Ground, LimitSouth), new Vector3(side * LimitX, Ground, RoadFar - Walk - 0.6f));
-                Fence(limits, "Cloture_Sud_" + end, wood, new Vector3(side * 23f, Ground, LimitSouth), new Vector3(side * LimitX, Ground, LimitSouth));
+                // Au nord, les immeubles ferment la ville ; un mur invisible bouche les passages entre eux.
+                Collider(limits, new Vector3(1f, 8f, CityFront - LimitNorth), new Vector3(side * (Outer + 3.2f), 4f, (LimitNorth + CityFront) / 2f));
+                Collider(limits, new Vector3(Outer - 11f, 8f, 1f), new Vector3(side * (14.2f + Outer + 2.8f) / 2f, 4f, CityFront + 0.6f));
+                Collider(limits, new Vector3(1f, 8f, SquareEnd - CityFront), new Vector3(side * 14.7f, 4f, (SquareEnd + CityFront) / 2f));
                 // Les barrières se lèvent devant ce qui arrive.
                 foreach (float lane in new[] { 1f, -1f }) BuildGate(limits, side, lane);
             }
-            Fence(limits, "Cloture_Nord", wood, new Vector3(-LimitX, Ground, LimitNorth), new Vector3(LimitX, Ground, LimitNorth));
-            Collider(limits, new Vector3(LimitX * 2f, 8f, 1f), new Vector3(0f, 4f, LimitNorth + 0.5f));
+            Fence(limits, "Cloture_Sud", wood, new Vector3(-LimitX, Ground, LimitSouth), new Vector3(LimitX, Ground, LimitSouth));
+            Collider(limits, new Vector3(30f, 8f, 1f), new Vector3(0f, 4f, SquareEnd + 0.6f));
             Collider(limits, new Vector3(LimitX * 2f, 8f, 1f), new Vector3(0f, 4f, LimitSouth - 0.5f));
         }
 
@@ -667,7 +679,7 @@ string roof = RoofOf(plan.Style);
         private void BuildStreet(GameObject street)
         {
             float north = RoadNear + 1.35f, south = RoadFar - 1.35f;
-            foreach ((float x, float z, float yaw) in new[] { (-4.4f, north, 180f), (11.6f, south, 0f) })
+            foreach ((float x, float z, float yaw) in new[] { (-4.4f, north, 180f), (14.6f, south, 0f) })
             {
                 Transform bench = Model("banc", street, new Vector3(x, Ground, z), yaw);
                 Collider(bench.gameObject, new Vector3(1.7f, 0.9f, 0.6f), new Vector3(0f, 0.45f, 0f));
@@ -685,7 +697,7 @@ string roof = RoofOf(plan.Style);
             const float gap = 28f, wire = 7.05f;
             for (int i = -3; i <= 3; i++)
             {
-                float x = i * gap + 7f;
+                float x = i * gap + 11f; // jamais dans une rue de traverse
                 Transform pole = Model("poteau", street, new Vector3(x, Ground, RoadFar - 1.95f));
                 Collider(pole.gameObject, new Vector3(0.3f, 4f, 0.3f), new Vector3(0f, 2f, 0f));
                 if (i == 3) break;

@@ -69,8 +69,15 @@ namespace AIIndustry.Gameplay
             _lean = Vector2.Lerp(_lean, Aim(), 1f - Mathf.Exp(-6f * Time.deltaTime));
             Place();
             if (_open || _progress > 0f) return;
-            _player.enabled = true;
-            gameObject.SetActive(false);
+            gameObject.SetActive(false); // rend la vue au joueur
+        }
+
+        /// <summary>Le PC disparaît pendant qu'on le regarde : la vue revient tout de suite au joueur.</summary>
+        private void OnDisable()
+        {
+            _open = false;
+            _progress = 0f;
+            if (_player != null) _player.enabled = true;
         }
 
         /// <summary>Angles vers la pièce suivie, dans le repère de la vue : une partie seulement, pour garder tout le PC à l'écran.</summary>

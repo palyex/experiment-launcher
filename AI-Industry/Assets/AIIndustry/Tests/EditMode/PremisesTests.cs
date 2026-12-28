@@ -115,6 +115,8 @@ namespace AIIndustry.Tests
             Ok(new RemoveComponentCommand(first, ComponentCategory.PowerSupply));
             Ok(new StoreHeldCommand());
             Ok(new RemoveComponentCommand(first, ComponentCategory.Case));
+            Assert.AreEqual(HandsContent.Empty, _alice.Hardware.Hands, "Le boîtier vide part au dépôt, pas dans les mains.");
+            Assert.AreEqual(1, _alice.Hardware.Items.Count(item => item.Product.Category == ComponentCategory.Case && item.Place == ItemPlace.Stored));
             Assert.AreEqual(second, _alice.Hardware.Computers.Single().Id);
             Assert.AreEqual(RejectionReason.MissingCase, Do(new ConnectCableCommand(first)));
         }

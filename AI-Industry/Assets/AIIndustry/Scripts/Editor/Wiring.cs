@@ -21,6 +21,7 @@ namespace AIIndustry.Editor
                 case int number: property.intValue = number; break;
                 case Enum choice: property.intValue = Convert.ToInt32(choice); break;
                 case string text: property.stringValue = text; break;
+                case UnityEngine.Vector2 pair: property.vector2Value = pair; break;
                 case UnityEngine.Vector3 vector: property.vector3Value = vector; break;
                 case Object[] items:
                     property.arraySize = items.Length;

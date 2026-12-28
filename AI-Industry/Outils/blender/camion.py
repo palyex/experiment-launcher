@@ -25,7 +25,34 @@ def haut(cx, cz, v):
 def pavillon(s, cx, cz): x, y, z = haut(cx, cz, 1); return x * s, 2.26 + .045 * (1 - abs(x * s / .8) ** 2.4) * (1 - s ** 4), 1.5 + (z - 1.5) * s
 
 
-def camion(m):
+def _caisse(m, P, immat):
+    """Caisse fermée, portes battantes et groupe froid."""
+    # ---- Caisse ----
+    l, y0, y1, z0, z1 = 1.04, .72, 2.78, -2.6, .9; m.boite("AutoBlanche", (0, (y0 + y1) / 2, (z0 + z1) / 2), (l * 2, y1 - y0, z1 - z0), .012, 3); m.boite("NoirMetal", (0, y0 - .045, (z0 + z1) / 2), (1.9, .07, z1 - z0 - .06), .006)
+    for s in (-1, 1):
+        for y in (y0 + .045, y1 - .03): m.boite("Alu", (s * (l + .004), y, (z0 + z1) / 2), (.03, .1, z1 - z0 + .02), .006); [m.cyl("Acier", (s * (l + .021), y, z0 + .1 + i * .3), .006, .004, "x", 8) for i in range(12)]
+        for z in (z0 + .02, z1 - .02): m.boite("Alu", (s * (l + .002), (y0 + y1) / 2, z), (.036, y1 - y0, .07), .012, 3)
+        for i in range(11): m.boite("AutoBlanche", (s * (l + .003), (y0 + y1) / 2, z0 + .3 + i * .29), (.012, y1 - y0 - .24, .05), .004)
+        m.boite("Laque", (s * (l + .007), 1.06, (z0 + z1) / 2), (.008, .3, z1 - z0 - .18), .002); m.boite(P, (s * (l + .007), 1.27, (z0 + z1) / 2), (.008, .05, z1 - z0 - .18), .002)
+        for z in (-2.3, -1.0, .3): m.boite("Clignotant", (s * (l + .012), y0 + .1, z), (.014, .03, .09), .006, 3)
+        for y in (y0 + .1, y1 - .1): m.boite("FeuRouge" if y < 2 else "Clignotant", (s * (l - .1), y, z0 - .012), (.09, .05, .02), .008, 3)
+    # Portes arrière : cadres, charnières, barres de fermeture
+    for s in (-1, 1):
+        m.boite("AutoBlanche", (s * .505, (y0 + y1) / 2 + .02, z0 - .018), (.96, 1.86, .03), .008, 3); m.tuyau("Acier", [(s * .3, y0 + .1, z0 - .055), (s * .3, 1.7, z0 - .055), (s * .3, y1 - .06, z0 - .055)], .014)
+        for y in (y0 + .16, 1.2, 2.2, y1 - .14): m.boite("Alu", (s * .3, y, z0 - .042), (.07, .06, .03), .008, 3)
+        for y in (.95, 1.5, 2.05, 2.6): m.boite("Alu", (s * .93, y, z0 - .04), (.19, .055, .014), .005, 3); m.cyl("Acier", (s * 1.03, y, z0 - .03), .016, .09, "y", 16)
+        m.boite("Acier", (s * .3 - s * .1, 1.32, z0 - .075), (.24, .035, .018), .006, 3); m.boite("Corail", (s * .13, 1.32, z0 - .078), (.09, .042, .026), .01, 3)
+        m.boite("Noir", (s * .8, .55, -2.6), (.34, .16, .05), .02, 3); m.boite("FeuRouge", (s * .86, .55, -2.63), (.13, .11, .02), .01, 3); m.boite("Clignotant", (s * .75, .58, -2.63), (.07, .05, .02), .008, 3); m.boite("LedBlanche", (s * .75, .52, -2.63), (.07, .04, .02), .008, 3); m.boite("BandeReflet", (s * .505, .86, z0 - .035), (.9, .04, .002), 0)
+    m.boite("NoirMetal", (0, .44, -2.58), (1.9, .09, .09), .012, 3); m.boite("NoirMetal", (0, .58, -2.56), (1.2, .16, .03), .006); immat(-2.59, .585, -1); m.boite("Puce", (0, 1.76, z0 - .03), (.012, 1.86, .014), 0)
+    for s in (-1, 1):
+        k = len(m.formes); m.texte("Laque", "CIRCUIT BLEU", (0, 0, 0), .3, "-z", .002)
+        for o in m.formes[k:]: o.data.transform(Matrix.Translation(V((s * (l + .012), 1.95, -.85))) @ Matrix.Rotation(math.pi / 2 * (1 if s > 0 else -1), 4, "Z"))
+    # Groupe froid et déflecteur au-dessus de la cabine
+    surface(m, P, lambda u, v: ((u * 2 - 1) * (.72 + .18 * v), 2.31 + .4 * math.sin(v * math.pi / 2) ** 1.4, 1.95 - .85 * v - .1 * abs(u * 2 - 1) ** 3 * (1 - v)), 22, 12, .02)
+
+
+def camion(m, P=P, caisse=True):
+    """Sans « caisse », il reste la cabine, le châssis et les roues : la déneigeuse part de là."""
     lerp = lambda p, q: (lambda u: (p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u))
     # ---- Cabine, bas ----
     A = Coque(bas, pont, .24, 180); bm = A.maillage([i / 180 for i in range(180)], [0, .03, .07, .13] + [.2 + .06 * i for i in range(8)] + [.66, .7, .74, .8, .87, .94, 1], 6); pose = Pose(bm); corps = m._objet(bm, P, []); trous = []
@@ -82,29 +109,9 @@ def camion(m):
     m.boite("Noir", (.72, .53, .3), (.34, .26, .5), .02, 3); [m.boite("Puce", (.895, .53, .1 + i * .08), (.004, .16, .02), .003) for i in range(6)]; m.tuyau("Acier", [(.3, .45, 1.2), (.36, .42, 0), (.3, .42, -1.0), (.62, .38, -2.3), (.62, .37, -2.6)], .032)
     for z in (AV, AR):
         for s in (-1, 1): roue(m, (s * .885, RAYON, z), RAYON, .27, s, "tole", rayon=.64)
-    # ---- Caisse ----
-    l, y0, y1, z0, z1 = 1.04, .72, 2.78, -2.6, .9; m.boite("AutoBlanche", (0, (y0 + y1) / 2, (z0 + z1) / 2), (l * 2, y1 - y0, z1 - z0), .012, 3); m.boite("NoirMetal", (0, y0 - .045, (z0 + z1) / 2), (1.9, .07, z1 - z0 - .06), .006)
-    for s in (-1, 1):
-        for y in (y0 + .045, y1 - .03): m.boite("Alu", (s * (l + .004), y, (z0 + z1) / 2), (.03, .1, z1 - z0 + .02), .006); [m.cyl("Acier", (s * (l + .021), y, z0 + .1 + i * .3), .006, .004, "x", 8) for i in range(12)]
-        for z in (z0 + .02, z1 - .02): m.boite("Alu", (s * (l + .002), (y0 + y1) / 2, z), (.036, y1 - y0, .07), .012, 3)
-        for i in range(11): m.boite("AutoBlanche", (s * (l + .003), (y0 + y1) / 2, z0 + .3 + i * .29), (.012, y1 - y0 - .24, .05), .004)
-        m.boite("Laque", (s * (l + .007), 1.06, (z0 + z1) / 2), (.008, .3, z1 - z0 - .18), .002); m.boite(P, (s * (l + .007), 1.27, (z0 + z1) / 2), (.008, .05, z1 - z0 - .18), .002)
-        for z in (-2.3, -1.0, .3): m.boite("Clignotant", (s * (l + .012), y0 + .1, z), (.014, .03, .09), .006, 3)
-        for y in (y0 + .1, y1 - .1): m.boite("FeuRouge" if y < 2 else "Clignotant", (s * (l - .1), y, z0 - .012), (.09, .05, .02), .008, 3)
-    # Portes arrière : cadres, charnières, barres de fermeture
-    for s in (-1, 1):
-        m.boite("AutoBlanche", (s * .505, (y0 + y1) / 2 + .02, z0 - .018), (.96, 1.86, .03), .008, 3); m.tuyau("Acier", [(s * .3, y0 + .1, z0 - .055), (s * .3, 1.7, z0 - .055), (s * .3, y1 - .06, z0 - .055)], .014)
-        for y in (y0 + .16, 1.2, 2.2, y1 - .14): m.boite("Alu", (s * .3, y, z0 - .042), (.07, .06, .03), .008, 3)
-        for y in (.95, 1.5, 2.05, 2.6): m.boite("Alu", (s * .93, y, z0 - .04), (.19, .055, .014), .005, 3); m.cyl("Acier", (s * 1.03, y, z0 - .03), .016, .09, "y", 16)
-        m.boite("Acier", (s * .3 - s * .1, 1.32, z0 - .075), (.24, .035, .018), .006, 3); m.boite("Corail", (s * .13, 1.32, z0 - .078), (.09, .042, .026), .01, 3)
-        m.boite("Noir", (s * .8, .55, -2.6), (.34, .16, .05), .02, 3); m.boite("FeuRouge", (s * .86, .55, -2.63), (.13, .11, .02), .01, 3); m.boite("Clignotant", (s * .75, .58, -2.63), (.07, .05, .02), .008, 3); m.boite("LedBlanche", (s * .75, .52, -2.63), (.07, .04, .02), .008, 3); m.boite("BandeReflet", (s * .505, .86, z0 - .035), (.9, .04, .002), 0)
-    m.boite("NoirMetal", (0, .44, -2.58), (1.9, .09, .09), .012, 3); m.boite("NoirMetal", (0, .58, -2.56), (1.2, .16, .03), .006); immat(-2.59, .585, -1); m.boite("Puce", (0, 1.76, z0 - .03), (.012, 1.86, .014), 0)
-    for s in (-1, 1):
-        k = len(m.formes); m.texte("Laque", "CIRCUIT BLEU", (0, 0, 0), .3, "-z", .002)
-        for o in m.formes[k:]: o.data.transform(Matrix.Translation(V((s * (l + .012), 1.95, -.85))) @ Matrix.Rotation(math.pi / 2 * (1 if s > 0 else -1), 4, "Z"))
-    # Groupe froid et déflecteur au-dessus de la cabine
-    surface(m, P, lambda u, v: ((u * 2 - 1) * (.72 + .18 * v), 2.31 + .4 * math.sin(v * math.pi / 2) ** 1.4, 1.95 - .85 * v - .1 * abs(u * 2 - 1) ** 3 * (1 - v)), 22, 12, .02)
-    for s in (-1, 1): m.cyl("NeonVehicule", (s * .82, .36, .1), .016, 1.7, "z", 12)
+    if caisse: _caisse(m, P, immat)
+    if caisse:
+        for s in (-1, 1): m.cyl("NeonVehicule", (s * .82, .36, .1), .016, 1.7, "z", 12)
     # ---- Intérieur ----
     m.boite("Puce", (0, 1.42, 1.72), (1.8, .02, 1.5), .005); galet(m, "Noir", (0, 1.44, 2.22), (1.76, .26, .36), .4); [(galet(m, "CuirSiege", (x, 1.6, 1.22), (.5, .56, .15), .45), galet(m, "CuirSiege", (x, 1.95, 1.17), (.27, .16, .1), .55)) for x in (-.45, .45)]
     k = len(m.formes); m.anneau("Noir", (0, 0, 0), .19, .216, .026, "z", 48); m.cyl("Noir", (0, 0, 0), .06, .03, "z", 32, biseau=.008); [m.boite("Alu", (d * .12, 0, 0), (.15, .026, .012), .004) for d in (-1, 1)]

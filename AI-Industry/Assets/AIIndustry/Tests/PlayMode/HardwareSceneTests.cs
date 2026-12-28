@@ -235,6 +235,38 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator Le_boitier_ne_sort_jamais_de_lui_meme()
+        {
+            Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.ToArray());
+            yield return ReopenGame();
+            BuildFromStorage();
+            yield return Frames(200);
+            Game.Space.Machines.Active = Machine;
+            Game.Screens.Open(GameScreen.ComputerSheet);
+            Assert.IsNotNull(Root.Q("retirer-Memory"));
+            Assert.IsNull(Root.Q("retirer-Case"), "Le boîtier est le PC : on ne l'enlève pas de lui-même.");
+            Assert.AreEqual(DisplayStyle.None, Root.Q("fiche-ranger").resolvedStyle.display, "On ne range pas un PC monté.");
+            Click(Root.Q<Button>("fiche-fermer"));
+            yield return Until(() => Game.Player.ViewCamera.enabled, "La vue revient au joueur.");
+
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder.Reverse().Where(category => category != ComponentCategory.Case && Computer.Installed(category) != null).ToArray())
+            {
+                Send(new RemoveComponentCommand(Pc.Id, category));
+                Send(new StoreHeldCommand());
+            }
+            Game.Screens.Open(GameScreen.ComputerSheet);
+            yield return Frames(30);
+            Assert.IsNull(Root.Q("retirer-Case"));
+            Assert.IsFalse(Game.Player.ViewCamera.enabled);
+            Click(Root.Q<Button>("fiche-ranger"));
+            yield return Frames(5);
+            Assert.AreEqual(0, Profile.Hardware.Computers.Count, "Vide, il est rangé au dépôt.");
+            Assert.AreEqual(HandsContent.Empty, Profile.Hardware.Hands);
+            Assert.IsTrue(Game.Player.ViewCamera.enabled, "Le PC n'est plus là : le joueur retrouve sa vue.");
+            Assert.IsFalse(Has("fiche-pc", "fiche-pc--visible"));
+        }
+
+        [UnityTest]
         public IEnumerator La_fiche_arrete_demonte_et_deplace_le_PC()
         {
             Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.Append("cordon-5").Append("reseau-5").ToArray());

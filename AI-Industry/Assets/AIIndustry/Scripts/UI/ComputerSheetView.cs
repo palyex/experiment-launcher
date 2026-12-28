@@ -28,6 +28,7 @@ namespace AIIndustry.UI
         private readonly Label _memory;
         private readonly Button _power;
         private readonly Button _move;
+        private readonly Button _store;
         private MachineView _machine;
 
         public ComputerSheetView(VisualElement root, LocalGame game, IReadOnlyPlayerProfile profile, Action close)
@@ -57,6 +58,7 @@ namespace AIIndustry.UI
             VisualElement actions = sheet.Box("fiche__actions");
             _power = actions.IconButton("power", " ", "bouton", () => _gateway.Send(new ToggleComputerCommand(_machine.Data.Id))).Named("fiche-demarrer");
             _move = actions.IconButton("move", "Déplacer", "bouton bouton--sombre", () => _gateway.Send(new LiftComputerCommand(_machine.Data.Id))).Named("fiche-deplacer");
+            _store = actions.IconButton("package", "Ranger", "bouton bouton--sombre", () => _gateway.Send(new RemoveComponentCommand(_machine.Data.Id, ComponentCategory.Case))).Named("fiche-ranger");
 
             _gateway.HardwareChanged += OnHardwareChanged;
         }
@@ -120,6 +122,8 @@ namespace AIIndustry.UI
             _power.EnableInClassList("bouton--principal", !computer.IsRunning);
             _power.EnableInClassList("bouton--sombre", computer.IsRunning);
             _power.SetEnabled(computer.IsRunning || faults.Count == 0);
+            // Le boîtier ne se démonte pas de lui-même : vide, il se range au dépôt.
+            _store.Show(ComputerBuild.BuildOrder.All(category => category == ComponentCategory.Case || computer.Installed(category) == null));
         }
 
         private void ShowPart(IReadOnlyComputerBuild computer, ComponentCategory category)
@@ -132,7 +136,7 @@ namespace AIIndustry.UI
             texts.Text(HardwareTexts.Name(category, computer.IsServer), "ligne__genre");
             bool unplugged = part != null && ComputerBuild.IsCord(category) && computer.PluggedInto(category) == null;
             texts.Text(part == null ? HardwareQueries.IsOptional(category) ? "Facultatif" : "À monter" : unplugged ? part.Product.Name + ", débranché" : part.Product.Name, "ligne__nom");
-            if (part != null && !computer.IsRunning)
+            if (part != null && !computer.IsRunning && category != ComponentCategory.Case)
                 row.IconButton("x", null, "ligne__retirer", () => _gateway.Send(new RemoveComponentCommand(_machine.Data.Id, category))).Named($"retirer-{category}");
         }
 

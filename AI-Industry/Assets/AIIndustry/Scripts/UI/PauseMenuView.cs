@@ -51,6 +51,11 @@ namespace AIIndustry.UI
             _pages[Page.Settings] = (Entry("settings", "Réglages", "pause-parametres", () => Show(Page.Settings)), null);
             _pages[Page.Keys] = (Entry("keyboard", "Commandes", "pause-commandes", () => Show(Page.Keys)), null);
             _onlyInGame.Add(Entry("users", "Jouer en ligne", "pause-amis", openFriends));
+            _onlyInGame.Add(Entry("map-pin", "Je suis coincé", "pause-secours", () =>
+            {
+                resume();
+                game.Rescue.GoHome();
+            }));
             VisualElement leave = _menu.Box("pause__sortie");
             _onlyInGame.Add(leave);
             leave.IconButton("house", "Menu principal", "pause__petit", returnToTitle).Named("pause-menu");

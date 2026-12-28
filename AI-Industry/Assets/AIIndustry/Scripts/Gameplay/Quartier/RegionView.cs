@@ -31,6 +31,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private TunnelView[] tunnels = Array.Empty<TunnelView>();
         [Tooltip("Ce que montre l'application Carte, en x et z.")]
         [SerializeField] private Rect map;
+        [Tooltip("Plus bas, on est tombé à l'eau : le joueur est ramené sur la route.")]
+        [SerializeField] private float lowest = -1.5f;
         [SerializeField] private Place[] places = Array.Empty<Place>();
 
         public Region Region => region;
@@ -39,6 +41,7 @@ namespace AIIndustry.Gameplay
         public PetShop PetShop => petShop;
         public TunnelView[] Tunnels => tunnels;
         public Rect Map => map;
+        public float Lowest => lowest;
         public Place[] Places => places;
 
         /// <summary>Appelé par l'éditeur.</summary>

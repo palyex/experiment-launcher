@@ -130,7 +130,7 @@ namespace AIIndustry.Tests
             yield return Frames(2);
             yield return Climb();
             // Droit sur la façade, à pleine vitesse.
-            foreach ((Vector3 from, float yaw, string what) in new[] { (new Vector3(-1f, -0.06f, -8.5f), 0f, "sa maison"), (new Vector3(-13.5f, -0.06f, 30f), 180f, "une maison de derrière"), (new Vector3(47f, -0.06f, 5f), 90f, "la clôture de l'est"), (new Vector3(20f, -0.06f, 58f), 0f, "la clôture du nord") })
+            foreach ((Vector3 from, float yaw, string what) in new[] { (new Vector3(-1f, -0.06f, -8.5f), 0f, "sa maison"), (new Vector3(-13.5f, -0.06f, 30f), 180f, "une maison de derrière"), (new Vector3(47f, -0.06f, 5f), 90f, "la clôture de l'est"), (new Vector3(20f, -0.06f, 103f), 0f, "les immeubles du boulevard") })
             {
                 Mine.PlaceAt(from, yaw);
                 Press(Keys.wKey);

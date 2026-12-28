@@ -1,4 +1,4 @@
-"""Le décor de la montagne, fabriqué avec Blender : toits de chalets, village, sapins sous la neige, congères et glissières.
+"""Le décor de la montagne, fabriqué avec Blender : toits de chalets, village, sapins sous la neige, murets et glissières.
 
     python alpages.py textures                       -> Plante_SapinNeige.png, Plante_ForetNeige.png (à partir des images d'été)
     python alpages.py modeles [identifiant...]       -> Assets/AIIndustry/Art/Composants/rue-*.fbx et materiaux.json
@@ -16,7 +16,7 @@ from mobilier import surface
 
 F = dict
 C.MATERIAUX.update({"BoisChalet": ((172, 140, 108), 0, .8, 0), "BoisVieux": ((112, 94, 78), 0, .85, 0), "BoisMiel": ((214, 180, 136), 0, .8, 0), "PierreGrise": ((236, 232, 226), 0, .92, 0), "PlanteSapinNeige": ((236, 240, 246), 0, .7, 0),
-                    "VoletSapin": ((44, 84, 64), 0, .55, 0), "VoletCarmin": ((150, 38, 40), 0, .55, 0), "VitreDome": ((60, 92, 118), .2, .08, 0), "BandeJaune": ((236, 120, 30), 0, .6, 0), "CoqueDome": ((226, 230, 236), .5, .35, 0), "Cuivre": ((176, 108, 74), .8, .4, 0)})
+                    "VoletSapin": ((44, 84, 64), 0, .55, 0), "VoletCarmin": ((150, 38, 40), 0, .55, 0), "VitreDome": ((60, 92, 118), .2, .08, 0), "BandeJaune": ((236, 120, 30), 0, .6, 0), "CoqueDome": ((226, 230, 236), .5, .35, 0)})
 C.IMAGES.update({"BoisChalet": ("Ext_Planches.jpg", .8), "BoisVieux": ("Ext_Planches.jpg", .8), "BoisMiel": ("Ext_Planches.jpg", .8), "PierreGrise": ("Ext_Rocher.jpg", 1.4), "PlanteSapinNeige": ("Plante_SapinNeige.png", 0)})
 
 
@@ -177,7 +177,7 @@ def chalet(m, l=8.4, p=8.0, etages=2, bois="BoisChalet", volets="VoletSapin", gr
     porte(m, (xp, .12, -z1)); applique(m, (xp + .78, 2.0, -z1))
     if garage: [m.boite("BoisMiel", (l * .22, .16 + i * .32, -z1 + .1), (2.6, .31, .05)) for i in range(7)]
     mur(m, "PierreGrise", (0, 0, z1), l, bas, [(x, .95, 1.1, 1.25) for x in (-l * .25, l * .25)], sens=1); [fenetre(m, (x, .95 + .625, z1), 1.1, 1.25, sens=1, soir=g.random() < .5, bois="BoisMiel") for x in (-l * .25, l * .25)]
-    for s in (-1, 1): mur(m, "PierreGrise", (s * x1, 0, 0), p - .4, bas, [(.8, .95, 1.0, 1.2)], "x", s); fenetre(m, (s * x1, 1.55, .8), 1.0, 1.2, "x", s, soir=g.random() < .5, bois="BoisMiel"); bourrelet(m, -z1, z1, .02, s * (x1 + .2), .34, graine + s, "z")
+    for s in (-1, 1): mur(m, "PierreGrise", (s * x1, 0, 0), p - .4, bas, [(.8, .95, 1.0, 1.2)], "x", s); fenetre(m, (s * x1, 1.55, .8), 1.0, 1.2, "x", s, soir=g.random() < .5, bois="BoisMiel")
     for e in range(1, etages):
         y = bas + 2.6 * (e - 1); hh = h - y if e == etages - 1 else 2.6; wins = [(x, .25 if abs(x) < .1 else .85, 1.0, 2.0 if abs(x) < .1 else 1.25) for x in (-l * .3, 0, l * .3)]; q = .06
         mur(m, bois, (0, y, -z1 - q), l + 2 * q, hh, wins); [fenetre(m, (x, y + b + k / 2, -z1 - q), w, k, volets=volets if abs(x) > .1 else None, soir=g.random() < .6, bois="BoisMiel", appui=False) for x, b, w, k in wins]
@@ -186,7 +186,7 @@ def chalet(m, l=8.4, p=8.0, etages=2, bois="BoisChalet", volets="VoletSapin", gr
         balcon(m, -l * .46, l * .46, y + .1, -z1 - q, 1.0, graine=graine + e)
     haut = toit_neige(m, -x1 - .06, x1 + .06, -z1 - .06, z1 + .06, h, pente, .95, 1.35, "BoisVieux", bois, .3, graine * 1.7)
     t = math.tan(math.radians(pente)); k = min(1.0, (haut - h) * .45); m.boite("VitreSoir", (0, h + k * .8, -z1 - .08), (1.0, k, .03)); [m.boite("BoisMiel", (0, h + k * .8, -z1 - .1), d) for d in ((1.05, .06, .04), (.06, k, .04))]
-    fumee_cheminee(m, x1 * .5, z1 * .4, h, haut + .55); bourrelet(m, -x1 * .9, xp - .8, .02, -z1 - .22, .3, graine); bourrelet(m, -x1, x1, .02, z1 + .2, .36, graine + 4)
+    fumee_cheminee(m, x1 * .5, z1 * .4, h, haut + .55)
 
 
 def eglise(m):
@@ -260,11 +260,41 @@ def guirlande(m, l=10.0, fleche=.9):
 
 # ---------- Bord de route ----------
 
-def congere(m, l=4.0, h=.75, p=1.5, graine=1.0):
-    """Neige repoussée par la chenillette, le long de X. Les deux bouts se raccordent."""
+def moellon(m, x, y, z, w, h, p, g):
+    """Une pierre taillée à la main : bloc arrondi, un peu de travers."""
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True); s = g.uniform(0, 90)
+    for v in bm.verts:
+        q = v.co.copy(); rond = 1 - .16 * (q.x * q.x + q.y * q.y + q.z * q.z - .25) / .5; k = 1 + .13 * noise.noise(q * 2.3 + Vector((s, s * .7, 0)))
+        v.co = Vector((q.x * w * rond * k, q.y * p * rond * k, q.z * h * rond * k))
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(V(x, y, z)) @ Matrix.Rotation(g.uniform(-.05, .05), 4, "Z") @ Matrix.Rotation(g.uniform(-.05, .05), 4, "Y"), verts=bm.verts); m._objet(bm, "PierreGrise")
+
+
+def muret(m, l=2.4, h=.72, p=.46, graine=5):
+    """Muret de pierres sèches coiffé de neige, le long de X, fermé aux deux bouts."""
+    g = random.Random(graine); y = -.12; rangs = 4; hr = (h + .12) / rangs
+    m.boite("PierreGrise", (0, (h - .16) / 2, 0), (l - .22, h - .06, p - .2), .02)
+    for r in range(rangs):
+        for s in (-1, 1):
+            x = -l / 2
+            while x < l / 2 - .01:
+                w = g.uniform(.24, .46); w = l / 2 - x if l / 2 - x - w < .2 else w; moellon(m, x + w / 2, y + hr / 2, s * p * .27, w * 1.06, hr * 1.1, p * .5, g); x += w
+        y += hr
     def f(u, v):
-        x = (u - .5) * l; a = math.sin(math.pi * v) ** 1.3; k = .72 + .28 * math.sin(u * 2 * math.pi + graine) * math.sin(u * math.pi) + .3 * bosse(x * 1.0 + graine * 9, v * 3) * math.sin(u * math.pi); return x, -.08 + h * a * k + .05 * bosse(x * 4 + graine, v * 9) * math.sin(u * math.pi) * a, (v - .5) * p
-    surface(m, "Neige", f, 26, 12, 0, False, (0, 1, 0))
+        a = 2 * math.pi * u; k = 1 + .05 * math.sin(a * 5 + graine); dx, dz = math.cos(a), math.sin(a); e = max(abs(dx), abs(dz)) ** .75; r = 1 - v
+        x, z = dx / e * (l / 2 + .02) * r * k, dz / e * (p / 2 + .03) * r * k; bord = min(1, (1 - r) * 5) ** .5
+        return x, h - .05 + bord * (.17 + .05 * bosse(x * 2 + graine, z * 2)), z
+    surface(m, "Neige", f, 72, 14, 0, True, (0, 1, 0))
+
+
+def barrage(m, l=2.9):
+    """Barrière de route fermée : lisses rayées, pieds lestés et feux orange."""
+    for s in (-1, 1):
+        x = s * (l / 2 - .28); m.boite("NoirMetal", (x, .62, 0), (.06, 1.24, .06), .006); m.boite("Puce", (x, .07, 0), (.24, .14, .74), .03, 3); m.cyl("NoirMetal", (x, 1.27, 0), .05, .05, "y", 20); m.cyl("LedAmbre", (x, 1.36, 0), .075, .15, "y", 24, r2=.06, biseau=.012)
+        surface(m, "Neige", lambda u, v, x=x: (x + (.15 * math.cos(u * 2 * math.pi)) * (1 - v), .13 + .07 * min(1, v * 3) ** .5, .4 * math.sin(u * 2 * math.pi) * (1 - v)), 18, 6, 0, True, (0, 1, 0))
+    for y in (.5, 1.0):
+        n = 9
+        for i in range(n): m.boite("Corail" if i % 2 == 0 else "Blanc", (-l / 2 + (i + .5) * l / n, y, -.045), (l / n + .001, .22, .03), 0)
+        m.boite("NoirMetal", (0, y, -.026), (l + .02, .24, .012), .004); bourrelet(m, -l / 2, l / 2, y + .11, -.04, .05, y)
 
 
 def glissiere(m, l=4.0):
@@ -312,6 +342,19 @@ def panneau_village(m, texte="VALCIME"):
     m.boite("BoisMiel", (0, 1.55, 0), (2.7, .62, .09), .03); m.texte("Puce", texte, (0, 1.55, -.05), .4, "-z", .012); bourrelet(m, -1.35, 1.35, 1.86, 0, .1, 4.0)
 
 
+
+def panneau_tunnel(m, texte, neige=False):
+    """Panneau routier bleu, avant un tunnel : le nom de la région, et le passage dessiné."""
+    for s in (-1, 1): m.cyl("Alu", (s * 1.05, 1.16, .06), .045, 2.4, "y", 20); m.cyl("Fonte", (s * 1.05, .04, .06), .11, .08, "y", 24, biseau=.01)
+    m.boite("Etiquette", (0, 1.95, 0), (2.7, 1.0, .05), .024, 3); m.boite("Bleu", (0, 1.95, -.012), (2.6, .9, .05), .02, 3)
+    m.texte("Etiquette", texte, (.36, 1.95, -.04), .27, "-z", .004)
+    n = 72; r, x, y = .25, -.93, 1.83   # la voûte et sa route
+    for i in range(n):
+        a = math.pi * (i + .5) / n; m.boite("Etiquette", (x + math.cos(a) * r, y + math.sin(a) * r * 1.15, -.04), (.05, .05, .012), .001)
+    for s in (-1, 1): m.boite("Etiquette", (x + s * r, y - .09, -.04), (.05, .2, .012), .004); m.boite("Etiquette", (x + s * .05, y - .08, -.04), (.028, .17, .012), .003)
+    if neige: bourrelet(m, -1.35, 1.35, 2.44, 0, .09, 2.0)
+
+
 def telescope(m):
     """Longue-vue du belvédère."""
     m.cyl("Fonte", (0, .05, 0), .2, .1, "y", 32, biseau=.02); m.cyl("Fonte", (0, .6, 0), .05, 1.1, "y", 24); m.boite("Fonte", (0, 1.2, 0), (.12, .14, .12), .02, 3); tige_ronde(m, "Alu", (0, 1.24, .34), (0, 1.36, -.42), .085); tige_ronde(m, "Puce", (0, 1.232, .4), (0, 1.24, .34), .06); tige_ronde(m, "Puce", (0, 1.36, -.42), (0, 1.375, -.52), .1)
@@ -322,7 +365,7 @@ OBJETS = {
     "rue-chalet-1": (chalet, F()), "rue-chalet-2": (chalet, F(l=9.4, p=8.6, bois="BoisVieux", volets="VoletCarmin", graine=5, garage=True)), "rue-chalet-3": (chalet, F(l=7.6, p=7.4, bois="BoisMiel", volets="VoletSapin", graine=9, pente=34)), "rue-chalet-4": (chalet, F(l=10.4, p=9.2, etages=3, volets="VoletCarmin", graine=12, pente=26)), "rue-chalet-5": (chalet, F(l=8.0, p=7.6, bois="BoisVieux", volets="VoletSapin", graine=17, pente=32)),
     "rue-eglise": (eglise, F()), "rue-fontaine": (fontaine, F()), "rue-commerce": (commerce, F()),
     "rue-echoppe-1": (echoppe, F()), "rue-echoppe-2": (echoppe, F(toile="VoletSapin", etal="pots", graine=4)), "rue-echoppe-3": (echoppe, F(toile="VoletCarmin", etal="boules", graine=7)), "rue-guirlande": (guirlande, F()),
-    "rue-congere-1": (congere, F()), "rue-congere-2": (congere, F(h=1.0, p=1.8, graine=4.0)), "rue-glissiere": (glissiere, F()), "rue-jalon": (jalon, F()), "rue-lanterne": (lanterne, F()), "rue-bonhomme": (bonhomme, F()), "rue-pont": (pont, F()), "rue-panneau-village": (panneau_village, F()), "rue-longue-vue": (telescope, F()),
+    "rue-muret-1": (muret, F()), "rue-muret-2": (muret, F(graine=11)), "rue-barrage": (barrage, F()), "rue-glissiere": (glissiere, F()), "rue-jalon": (jalon, F()), "rue-lanterne": (lanterne, F()), "rue-bonhomme": (bonhomme, F()), "rue-pont": (pont, F()), "rue-panneau-village": (panneau_village, F()), "rue-longue-vue": (telescope, F()), "rue-panneau-ville": (panneau_tunnel, F(texte="LA VILLE", neige=True)), "rue-panneau-montagne": (panneau_tunnel, F(texte="LA MONTAGNE")),
     "rue-rocher-neige-1": (rocher_neige, F()), "rue-rocher-neige-2": (rocher_neige, F(t=4.2, graine=6)),
 }
 

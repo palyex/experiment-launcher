@@ -9,8 +9,8 @@ namespace AIIndustry.Editor
     /// <summary>Voitures des habitants et passants : ce que TownLife fait bouger.</summary>
     internal sealed class TownBuilder : SceneBuilder
     {
-        private const int People = 11;
-        private static readonly string[] s_paints = { "AutoBleue", "AutoRouge", "AutoBlanche", "AutoGrise", "AutoOrange", "AutoJaune", "AutoBleue" };
+        private const int People = 20;
+        private static readonly string[] s_paints = { "AutoBleue", "AutoRouge", "AutoBlanche", "AutoGrise", "AutoOrange", "AutoJaune", "AutoBleue", "AutoBlanche", "AutoGrise", "AutoRouge", "AutoBleue", "AutoOrange" };
 
         private readonly ProductBuilder _products;
 

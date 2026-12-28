@@ -124,13 +124,16 @@ namespace AIIndustry.Editor
         private static GameObject Import(string path)
         {
             if (!(AssetImporter.GetAtPath(path) is ModelImporter importer)) throw new FileNotFoundException(path);
-            if (!importer.preserveHierarchy)
+            // Les pièces sont très détaillées : de loin, Unity en dessine une version allégée. Le décor de rue est regroupé, il a ses propres distances.
+            bool lods = !path.Contains("/rue-") && !path.Contains("/magasin-");
+            if (!importer.preserveHierarchy || importer.generateMeshLods != lods)
             {
                 importer.preserveHierarchy = true; // sinon un modèle d'une seule pièce perd son étage « Corps »
                 importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
                 importer.animationType = ModelImporterAnimationType.None;
                 importer.importTangents = path.Contains("/rue-") || path.Contains("/magasin-") ? ModelImporterTangents.CalculateMikk : ModelImporterTangents.None; // le relief des murs en a besoin
                 importer.meshCompression = ModelImporterMeshCompression.Low;
+                importer.generateMeshLods = lods;
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<GameObject>(path);

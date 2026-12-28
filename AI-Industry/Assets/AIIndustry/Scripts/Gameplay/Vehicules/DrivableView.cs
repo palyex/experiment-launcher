@@ -8,6 +8,9 @@ namespace AIIndustry.Gameplay
     [RequireComponent(typeof(BoxCollider))]
     public abstract class DrivableView : Interactable
     {
+        /// <summary>Ce qui arrête un véhicule : tout, y compris les murs invisibles, rangés dans « Ignore Raycast ».</summary>
+        protected const int Solid = Physics.DefaultRaycastLayers | Physics.IgnoreRaycastLayer;
+
         private static readonly Collider[] s_touching = new Collider[24];
 
         [Tooltip("Là où se tient le conducteur : le point entre ses pieds quand il est debout.")]
@@ -58,12 +61,12 @@ namespace AIIndustry.Gameplay
             BoxCollider box = Box;
             for (int turn = 0; turn < 3; turn++)
             {
-                int count = Physics.OverlapBoxNonAlloc(position + rotation * box.center, box.size / 2f, s_touching, rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                int count = Physics.OverlapBoxNonAlloc(position + rotation * box.center, box.size / 2f, s_touching, rotation, Solid, QueryTriggerInteraction.Ignore);
                 bool moved = false;
                 for (int i = 0; i < count; i++)
                 {
                     Collider other = s_touching[i];
-                    if (other == box || !Physics.ComputePenetration(box, position, rotation, other, other.transform.position, other.transform.rotation, out Vector3 away, out float depth)) continue;
+                    if (other == box || other is CharacterController || !Physics.ComputePenetration(box, position, rotation, other, other.transform.position, other.transform.rotation, out Vector3 away, out float depth)) continue;
                     away.y = 0f;
                     if (away.sqrMagnitude < 0.1f) continue; // un sol, pas un mur
                     position += away.normalized * (depth + 0.002f);

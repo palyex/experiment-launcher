@@ -184,6 +184,9 @@ namespace AIIndustry.Tests
             Assert.AreEqual(RejectionReason.None, order.Check(computer!.Build), "Le kit de départ convient à la première commande.");
             Send(new LiftComputerCommand(computer.Id));
             Assert.IsTrue(computer.IsCarried);
+            yield return null;
+            Transform hands = Game.Player.GetComponentInChildren<HeldItemView>(true).CarryPoint;
+            Assert.IsNotEmpty(hands.GetComponentsInChildren<ProductModel>(true), "Le PC est dans les mains.");
 
             Money before = Profile.Wallet.Balance, reward = order.Reward;
             Vector3 front = door.transform.position;
@@ -192,6 +195,9 @@ namespace AIIndustry.Tests
             yield return Tap(Keys.eKey);
             Assert.AreEqual(1, Profile.Orders.Delivered);
             Assert.AreEqual(0, Profile.Hardware.Computers.Count);
+            yield return null;
+            Assert.AreEqual(HandsContent.Empty, Profile.Hardware.Hands);
+            Assert.IsEmpty(hands.GetComponentsInChildren<ProductModel>(true), "Le client garde le PC : il ne reste rien dans les mains.");
             Assert.AreEqual(before + reward, Profile.Wallet.Balance);
             Assert.IsFalse(door.IsWaiting);
         }

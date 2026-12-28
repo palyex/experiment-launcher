@@ -586,15 +586,17 @@ namespace AIIndustry.Core
             return false;
         }
 
-        /// <summary>Démonte une pièce, qui passe dans la main. Sans son boîtier, le PC n'existe plus.</summary>
+        /// <summary>Démonte une pièce, qui passe dans la main. Le boîtier est le PC : on ne le sort pas de lui-même, on le range au dépôt quand il est vide.</summary>
         public CommandResult RemoveComponent(int computerId, ComponentCategory category)
         {
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
             if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
+            bool isBox = category == ComponentCategory.Case;
+            if (isBox && _items.Count(stored => stored.Place == ItemPlace.Stored) >= StorageSlots) return Rejected(RejectionReason.StorageFull);
             CommandResult result = computer.Build.Remove(category, out HardwareItem item);
             if (!result.IsAccepted) return result;
-            if (category == ComponentCategory.Case) _computers.Remove(computer);
-            item.Place = IsRack(item.Product) ? ItemPlace.Stored : ItemPlace.Held; // une baie vide repart au dépôt
+            if (isBox) _computers.Remove(computer);
+            item.Place = isBox ? ItemPlace.Stored : ItemPlace.Held;
             return Done(HardwareChange.Removed, item);
         }
 

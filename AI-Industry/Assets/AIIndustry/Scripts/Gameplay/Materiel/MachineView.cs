@@ -287,6 +287,12 @@ namespace AIIndustry.Gameplay
             Celebrate();
         }
 
+        /// <summary>Livré ou vendu pendant qu'on le porte, le PC est accroché aux mains et non à cette vue : il doit partir avec elle.</summary>
+        private void OnDestroy()
+        {
+            if (place != null) Destroy(place.gameObject);
+        }
+
         /// <summary>Suit la partie : posé dans le local, ou dans les bras du joueur.</summary>
         private void Place()
         {
