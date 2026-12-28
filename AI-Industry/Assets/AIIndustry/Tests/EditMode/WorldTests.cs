@@ -121,5 +121,17 @@ namespace AIIndustry.Tests
             session.Execute(Alice, new DebugSkipHoursCommand(12));
             Assert.Greater(afternoon, session.World.Temperature + 5);
         }
+
+        [TestCase(-1e300)]
+        [TestCase(double.NaN)]
+        [TestCase(double.PositiveInfinity)]
+        [Timeout(5000)]
+        public void Une_meteo_abimee_ne_fige_pas_la_partie(double hoursLeft)
+        {
+            var session = new GameSession(false);
+            session.RestoreWorld(new PlayerSave { world = new WorldSave { day = 2, hour = 10, weatherHoursLeft = hoursLeft, random = 5 } });
+            session.Advance(3600);
+            Assert.Greater(session.World.Day, 2);
+        }
     }
 }

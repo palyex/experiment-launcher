@@ -45,7 +45,10 @@ namespace AIIndustry.Gameplay
         /// <summary>Note de progression, de plus en plus haute.</summary>
         Carillon,
         /// <summary>Le PC est complet.</summary>
-        Termine
+        Termine,
+        Klaxon,
+        /// <summary>Un véhicule heurte un mur.</summary>
+        Choc
     }
 
     /// <summary>Associe chaque son à un ou plusieurs enregistrements ; plusieurs évitent l'effet de répétition.</summary>

@@ -67,7 +67,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.04
-  far clip plane: 260
+  far clip plane: 280
   field of view: 68
   orthographic: 0
   orthographic size: 5
@@ -156,8 +156,9 @@ GameObject:
   - component: {fileID: 2519563115947515423}
   - component: {fileID: 3818695295216654406}
   - component: {fileID: 3694279823472359328}
-  - component: {fileID: 470496907543899592}
   - component: {fileID: 8530172568925688612}
+  - component: {fileID: 3372785877500797914}
+  - component: {fileID: 470496907543899592}
   m_Layer: 2
   m_Name: Joueur
   m_TagString: Untagged
@@ -329,6 +330,41 @@ MonoBehaviour:
   surfaces:
     serializedVersion: 2
     m_Bits: 4294967291
+--- !u!114 &8530172568925688612
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7393433832022380444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5bf046dea87a4187ac57a196337e6b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AIIndustry.Gameplay::AIIndustry.Gameplay.Footsteps
+  stride: 1.05
+--- !u!114 &3372785877500797914
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7393433832022380444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90ce63fd7139b0c419dd9a59439b2750, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AIIndustry.Gameplay::AIIndustry.Gameplay.VehicleDriver
+  config: {fileID: 11400000, guid: d0d29ecbb3544de58918410976c4d3e5, type: 2}
+  head: {fileID: 1849586738684677894}
+  onFoot:
+  - {fileID: 8383943971900272452}
+  - {fileID: 7999737449884040575}
+  - {fileID: 524734317202292551}
+  - {fileID: 3694279823472359328}
+  - {fileID: 3818695295216654406}
+  - {fileID: 8530172568925688612}
+  avatarPrefab: {fileID: 5812412698241045386, guid: 70587aa1c27a29132b1a0a0b7fe82775, type: 3}
 --- !u!114 &470496907543899592
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -349,21 +385,9 @@ MonoBehaviour:
   placement: {fileID: 3694279823472359328}
   zoom: {fileID: 3818695295216654406}
   footsteps: {fileID: 8530172568925688612}
+  driver: {fileID: 3372785877500797914}
   viewCamera: {fileID: 7999980931009421647}
   audioListener: {fileID: 2573615815800082557}
---- !u!114 &8530172568925688612
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7393433832022380444}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b5bf046dea87a4187ac57a196337e6b3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: AIIndustry.Gameplay::AIIndustry.Gameplay.Footsteps
-  stride: 1.05
 --- !u!1 &8862489970511545795
 GameObject:
   m_ObjectHideFlags: 0

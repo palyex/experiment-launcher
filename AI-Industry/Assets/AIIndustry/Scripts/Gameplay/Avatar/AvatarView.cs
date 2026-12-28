@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using AIIndustry.Core;
+using UnityEngine;
+
+namespace AIIndustry.Gameplay
+{
+    /// <summary>Le bonhomme d'un joueur : sa couleur, ses vêtements et ses articulations. Sert aux amis, au conducteur et au magasin.</summary>
+    public sealed class AvatarView : MonoBehaviour
+    {
+        [SerializeField] private AvatarLibrary library;
+        [SerializeField] private Transform skull;
+        [SerializeField] private Transform leftArm;
+        [SerializeField] private Transform rightArm;
+        [SerializeField] private Transform leftLeg;
+        [SerializeField] private Transform rightLeg;
+
+        private readonly List<GameObject> _clothes = new List<GameObject>();
+        private Renderer[] _bodyParts;
+
+        public Transform Skull => skull;
+        public Transform LeftArm => leftArm;
+        public Transform RightArm => rightArm;
+        public Transform LeftLeg => leftLeg;
+        public Transform RightLeg => rightLeg;
+
+        /// <summary>Nombre de pièces de vêtement portées, pour les tests automatiques.</summary>
+        public int ClothesCount => _clothes.Count;
+
+        public void Dress(IReadOnlyPlayerAvatar avatar) => Dress(avatar.Current);
+
+        /// <param name="current">Ce qui est porté à chaque endroit.</param>
+        public void Dress(Func<AvatarSlot, AvatarItem> current)
+        {
+            _bodyParts ??= GetComponentsInChildren<Renderer>(true);
+            foreach (GameObject item in _clothes)
+            {
+                item.SetActive(false); // Destroy n'agit qu'à la fin de l'image
+                Destroy(item);
+            }
+            _clothes.Clear();
+            Material skin = library.Find(current(AvatarSlot.Skin).Id).material;
+            foreach (Renderer item in _bodyParts) Replace(item, _skinNow != null ? _skinNow : library.Skin, skin);
+            _skinNow = skin;
+            Wear(current(AvatarSlot.Top), transform, leftArm, rightArm, library.Top, library.Find(current(AvatarSlot.TopColor).Id)?.material);
+            AvatarItem bottom = current(AvatarSlot.Bottom);
+            Wear(bottom, transform, leftLeg, rightLeg, library.Bottom, library.Find(bottom.Id)?.material);
+            Wear(current(AvatarSlot.Hat), skull);
+            Wear(current(AvatarSlot.Glasses), skull);
+            Wear(current(AvatarSlot.Back), transform);
+        }
+
+        private Material _skinNow;
+
+        /// <summary>Assis, les mains sur le guidon.</summary>
+        public void Sit()
+        {
+            skull.localRotation = Quaternion.identity;
+            leftArm.localRotation = Quaternion.Euler(-62f, 8f, 0f);
+            rightArm.localRotation = Quaternion.Euler(-62f, -8f, 0f);
+            leftLeg.localRotation = Quaternion.Euler(-64f, -22f, 0f);
+            rightLeg.localRotation = Quaternion.Euler(-64f, 22f, 0f);
+        }
+
+        private void Wear(AvatarItem item, Transform holder, Transform left = null, Transform right = null, Material original = null, Material chosen = null)
+        {
+            ProductModel source = library.Find(item.Id)?.model;
+            if (source == null) return;
+            ProductModel model = Instantiate(source, holder);
+            foreach (Renderer part in model.GetComponentsInChildren<Renderer>())
+            {
+                part.gameObject.layer = gameObject.layer;
+                if (chosen != null) Replace(part, original, chosen);
+            }
+            // Manches et jambes suivent les membres : leur origine est l'épaule ou la hanche.
+            foreach (Transform sleeve in new List<Transform>(ChildrenOf(model.transform)))
+            {
+                if (left == null || !sleeve.name.StartsWith("Rotor_")) continue;
+                bool isLeft = Mathf.Sign(sleeve.localPosition.x) == Mathf.Sign(left.localPosition.x);
+                sleeve.SetParent(isLeft ? left : right, false);
+                sleeve.localPosition = Vector3.zero;
+                _clothes.Add(sleeve.gameObject);
+            }
+            _clothes.Add(model.gameObject);
+            Destroy(model); // simple tissu : rien à animer
+        }
+
+        private static IEnumerable<Transform> ChildrenOf(Transform parent)
+        {
+            foreach (Transform child in parent) yield return child;
+        }
+
+        private static void Replace(Renderer target, Material from, Material to)
+        {
+            Material[] materials = target.sharedMaterials;
+            for (int i = 0; i < materials.Length; i++)
+                if (materials[i] == from) materials[i] = to;
+            target.sharedMaterials = materials;
+        }
+    }
+}

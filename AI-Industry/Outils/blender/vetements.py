@@ -228,6 +228,13 @@ if __name__ == "__main__":
     if sys.argv[1] == "modeles":
         for n in sys.argv[2:] or [*OBJETS, *MOBILIER]: C.exporter(n)
         C.ecrire_materiaux()
+    elif sys.argv[1] == "vignettes":   # une image par article du magasin, nommée comme dans AvatarCatalog
+        C.PHOTOS = C.Path(__file__).resolve().parents[2] / "Assets/AIIndustry/UI/Images/Vetements"
+        for n in OBJETS:
+            C.VUES[OBJETS[n][0]] = (0.55, 1.0, 0.22) if "dos" not in n else (0.55, -1.0, 0.22)
+            if n != "bas": C.photo(n); continue
+            for nom, teinte in {"jean": (58, 84, 130), "noir": (36, 37, 42), "beige": (196, 172, 132), "rouge": (176, 40, 42)}.items():
+                C.MATERIAUX["TissuBas"] = (teinte, 0.0, 0.88, 0); C.COMPOSANTS["bas-" + nom] = OBJETS[n]; C.photo("bas-" + nom)
     else:
         C.PHOTOS = C.Path(sys.argv[2])
         for n in sys.argv[3:]:   # « a+b » : plusieurs vêtements ensemble

@@ -17,6 +17,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private PlacementController placement;
         [SerializeField] private FocusZoom zoom;
         [SerializeField] private Footsteps footsteps;
+        [SerializeField] private VehicleDriver driver;
         [SerializeField] private Camera viewCamera;
         [SerializeField] private AudioListener audioListener;
 
@@ -24,9 +25,10 @@ namespace AIIndustry.Gameplay
         public PlayerInteractor Interactor => interactor;
         public PlacementController Placement => placement;
         public HeldItemView HeldItem => heldItem;
+        public VehicleDriver Driver => driver;
         public Camera ViewCamera => viewCamera;
 
-        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, PlayerSpaceView space, SoundPlayer sounds)
+        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, PlayerSpaceView space, SoundPlayer sounds, NotificationChannel notifications)
         {
             motor.Initialize(input);
             look.Initialize(input, preferences);
@@ -35,6 +37,7 @@ namespace AIIndustry.Gameplay
             placement.Initialize(input, gateway, space, interactor);
             motor.Teleport(space.SpawnPoint.position, space.SpawnPoint.eulerAngles.y);
             footsteps.Initialize(sounds);
+            if (gateway.TryGetProfile(gateway.LocalPlayer, out IReadOnlyPlayerProfile profile)) driver.Initialize(input, preferences, notifications, sounds, profile);
             SetLocalComponents(true);
             input.SetGameplayEnabled(true);
         }
@@ -49,6 +52,7 @@ namespace AIIndustry.Gameplay
             interactor.enabled = active;
             placement.enabled = active;
             zoom.enabled = active;
+            driver.enabled = active;
             viewCamera.enabled = active;
             audioListener.enabled = active;
         }

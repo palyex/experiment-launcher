@@ -80,7 +80,12 @@ namespace AIIndustry.Core
         NoContract,
 
         // Véhicules
-        UnknownVehicle
+        UnknownVehicle,
+
+        // Bonus
+        CrateNotReady,
+        UnknownCode,
+        CodeAlreadyUsed
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

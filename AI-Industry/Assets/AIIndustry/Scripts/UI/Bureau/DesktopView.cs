@@ -34,7 +34,7 @@ namespace AIIndustry.UI
         private readonly (string Title, DesktopApp[] Apps)[] _groups =
         {
             ("Construire", new DesktopApp[] { new ShopApp(), new LabApp(), new ClientsApp() }),
-            ("Gérer", new DesktopApp[] { new PropertyApp(), new EnergyApp(), new BankApp(), new StyleApp() }),
+            ("Gérer", new DesktopApp[] { new PropertyApp(), new EnergyApp(), new BankApp(), new StyleApp(), new GarageApp(), new BonusApp() }),
             ("Ordinateur", new DesktopApp[] { new MonitorApp(), new TerminalApp(), new GuideApp(), new SettingsApp() })
         };
         private readonly List<DesktopApp> _apps = new List<DesktopApp>();

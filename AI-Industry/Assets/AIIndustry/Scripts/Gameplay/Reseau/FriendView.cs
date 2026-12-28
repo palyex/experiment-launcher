@@ -17,21 +17,14 @@ namespace AIIndustry.Gameplay
         [Tooltip("Là où sont ses yeux. Porte aussi ce qu'il tient.")]
         [SerializeField] private Transform head;
         [SerializeField] private Transform body;
-        [SerializeField] private Transform skull;
-        [SerializeField] private Transform leftArm;
-        [SerializeField] private Transform rightArm;
-        [SerializeField] private Transform leftLeg;
-        [SerializeField] private Transform rightLeg;
-        [Tooltip("Tissu du pull, remplacé par la couleur du joueur.")]
-        [SerializeField] private Material sweater;
-        [Tooltip("Une couleur par place dans la partie.")]
-        [SerializeField] private Material[] sweaters = System.Array.Empty<Material>();
+        [SerializeField] private AvatarView avatar;
 
         private IGameGateway _gateway;
         private Vector3 _target;
         private float _targetYaw, _targetPitch, _pitch, _walk, _swing, _carry;
         private bool _hasPose;
         private float _bodyHeight;
+        private VehicleView _vehicle;
 
         public PlayerId Id { get; private set; }
 
@@ -41,7 +34,11 @@ namespace AIIndustry.Gameplay
         public Transform Hands => heldItem.CarryPoint;
 
         /// <summary>Point au-dessus de la tête, où s'affiche le nom.</summary>
-        public Vector3 NamePoint => transform.position + Vector3.up * 1.76f;
+        public Vector3 NamePoint => _vehicle != null ? _vehicle.transform.position + Vector3.up * Mathf.Max(2f, _vehicle.Box.center.y + _vehicle.Box.size.y / 2f + 0.25f) : transform.position + Vector3.up * 1.76f;
+
+        /// <summary>Véhicule qu'il conduit, ou null.</summary>
+        public VehicleView Vehicle => _vehicle;
+        public AvatarView Avatar => avatar;
         public bool IsVisible { get; private set; } = true;
 
         public void Initialize(PlayerId id, IGameGateway gateway)
@@ -50,13 +47,7 @@ namespace AIIndustry.Gameplay
             _gateway = gateway;
             _bodyHeight = body.localPosition.y;
             heldItem.Initialize(id, gateway);
-            foreach (Renderer item in GetComponentsInChildren<Renderer>(true))
-            {
-                Material[] materials = item.sharedMaterials;
-                for (int i = 0; i < materials.Length; i++)
-                    if (materials[i] == sweater) materials[i] = sweaters[Rank % sweaters.Length];
-                item.sharedMaterials = materials;
-            }
+            Dress();
             SetVisible(false);
         }
 
@@ -66,6 +57,21 @@ namespace AIIndustry.Gameplay
             IsVisible = visible;
             if (!visible) _hasPose = false;
             look.SetActive(visible);
+        }
+
+        /// <summary>Remet les vêtements qu'il a choisis.</summary>
+        public void Dress()
+        {
+            if (_gateway.TryGetProfile(Id, out IReadOnlyPlayerProfile profile)) avatar.Dress(profile.Avatar);
+        }
+
+        /// <summary>Au volant, il suit son véhicule. Dans une cabine fermée, on ne le voit pas.</summary>
+        public void Ride(VehicleView vehicle)
+        {
+            if (vehicle == _vehicle) return;
+            _vehicle = vehicle;
+            look.SetActive(IsVisible && (vehicle == null || vehicle.IsOpen));
+            body.localPosition = new Vector3(0f, _bodyHeight, 0f);
         }
 
         public void MoveTo(PlayerPose pose)
@@ -78,15 +84,23 @@ namespace AIIndustry.Gameplay
             _hasPose = true;
         }
 
+        private void LateUpdate()
+        {
+            if (_vehicle == null) return;
+            transform.SetPositionAndRotation(_vehicle.Seat.position, _vehicle.Seat.rotation);
+            avatar.Sit();
+        }
+
         private void Update()
         {
+            if (_vehicle != null) return;
             if (!_hasPose || Time.deltaTime <= 0f) return;
             float blend = 1f - Mathf.Exp(-Smoothing * Time.deltaTime);
             Vector3 before = transform.position;
             transform.SetPositionAndRotation(Vector3.Lerp(before, _target, blend), Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _targetYaw, 0f), blend));
             _pitch = Mathf.Lerp(_pitch, _targetPitch, blend);
             head.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
-            skull.localRotation = Quaternion.Euler(_pitch * 0.7f, 0f, 0f);
+            avatar.Skull.localRotation = Quaternion.Euler(_pitch * 0.7f, 0f, 0f);
 
             Vector3 moved = transform.position - before;
             moved.y = 0f;
@@ -97,11 +111,11 @@ namespace AIIndustry.Gameplay
             _carry = Mathf.MoveTowards(_carry, isCarrying ? 1f : 0f, Time.deltaTime * 4f);
 
             float stride = Mathf.Sin(_walk) * _swing, breath = Mathf.Sin(Time.time * 1.7f);
-            leftLeg.localRotation = Quaternion.Euler(-stride, 0f, 0f);
-            rightLeg.localRotation = Quaternion.Euler(stride, 0f, 0f);
+            avatar.LeftLeg.localRotation = Quaternion.Euler(-stride, 0f, 0f);
+            avatar.RightLeg.localRotation = Quaternion.Euler(stride, 0f, 0f);
             // Bras le long du corps, ou tendus devant lui quand il porte quelque chose.
-            leftArm.localRotation = Quaternion.Slerp(Quaternion.Euler(stride * 0.8f, 0f, -4f - breath), Quaternion.Euler(-68f + _pitch * 0.5f, 12f, 0f), _carry);
-            rightArm.localRotation = Quaternion.Slerp(Quaternion.Euler(-stride * 0.8f, 0f, 4f + breath), Quaternion.Euler(-68f + _pitch * 0.5f, -12f, 0f), _carry);
+            avatar.LeftArm.localRotation = Quaternion.Slerp(Quaternion.Euler(stride * 0.8f, 0f, -4f - breath), Quaternion.Euler(-68f + _pitch * 0.5f, 12f, 0f), _carry);
+            avatar.RightArm.localRotation = Quaternion.Slerp(Quaternion.Euler(-stride * 0.8f, 0f, 4f + breath), Quaternion.Euler(-68f + _pitch * 0.5f, -12f, 0f), _carry);
             body.localPosition = new Vector3(0f, _bodyHeight + Mathf.Abs(Mathf.Cos(_walk)) * _swing * 0.0006f, 0f);
         }
     }

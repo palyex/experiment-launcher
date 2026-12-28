@@ -47,7 +47,9 @@ namespace AIIndustry.Editor
             var products = new ProductBuilder(art);
             ProductModelLibrary models = products.Build(LoadOrCreate<ProductModelLibrary>("Settings/Jeu/ModelesProduits.asset"));
             var hardware = new HardwareBuilder(art, products, models);
-            var outside = new OutsideBuilder(art, hardware, products);
+            var avatars = new AvatarBuilder(art, products);
+            AvatarView avatar = avatars.BuildAvatar(avatars.BuildLibrary(LoadOrCreate<AvatarLibrary>("Settings/Jeu/Vetements.asset")));
+            var outside = new OutsideBuilder(art, hardware, products, avatar);
 
             PlayerSpaceView[] spaces =
             {
@@ -63,26 +65,31 @@ namespace AIIndustry.Editor
                 space.SetOccupied(space.Premises == Core.Premises.Bedroom);
                 prefabs.Add(PrefabUtility.SaveAsPrefabAssetAndConnect(space.gameObject, $"{Root}/Prefabs/{space.name}.prefab", InteractionMode.AutomatedAction).GetComponent<PlayerSpaceView>());
             }
-            PlayerRig player = BuildPlayerPrefab(art, playerConfig, models, hardware);
+            var garage = new VehicleBuilder(art, products);
+            VehicleLibrary vehicleLibrary = garage.Build(LoadOrCreate<VehicleLibrary>("Settings/Jeu/Vehicules.asset"));
+            PlayerRig player = BuildPlayerPrefab(art, playerConfig, models, hardware, avatar);
 
-            FriendsView friends = new GameObject("Amis").AddComponent<FriendsView>().Set("prefab", BuildFriendPrefab(art, models, hardware, products));
+            FriendsView friends = new GameObject("Amis").AddComponent<FriendsView>().Set("prefab", BuildFriendPrefab(models, hardware, avatar));
 
             var volume = new GameObject("Rendu_Image").AddComponent<Volume>();
             volume.sharedProfile = BuildVolumeProfile();
 
             SkyView sky = outside.BuildNeighbourhood();
             HomesView homes = new GameObject("Bases").AddComponent<HomesView>().Set("prefabs", prefabs.ToArray()).Set("freeHouses", outside.FreeHouses.Cast<Object>().ToArray());
+            VehiclesView vehicles = new GameObject("Vehicules").AddComponent<VehiclesView>().Set("library", vehicleLibrary);
+            VehicleStudio studio = garage.BuildStudio(vehicleLibrary);
+            ClothesShop shop = avatars.BuildShop(avatar);
             GameSounds sounds = BuildSounds(LoadOrCreate<SoundLibrary>("Settings/Jeu/Sons.asset"), out OutdoorAmbience ambience);
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("titleCamera", BuildTitleCamera());
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("shop", shop).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
             document.panelSettings = BuildPanelSettings();
             document.visualTreeAsset = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Root + "/UI/Interface.uxml");
-            interfaceObject.AddComponent<GameUI>().Set("bootstrap", bootstrap).Set("art", BuildInterfaceArt().Set("styles", styles));
+            interfaceObject.AddComponent<GameUI>().Set("bootstrap", bootstrap).Set("art", BuildInterfaceArt().Set("styles", styles).Set("vehicles", vehicleLibrary).Set("clothes", LoadOrCreate<AvatarLibrary>("Settings/Jeu/Vetements.asset")));
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -128,7 +135,7 @@ namespace AIIndustry.Editor
             Lightmapping.lightingSettings = null;
         }
 
-        private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config, ProductModelLibrary models, HardwareBuilder hardware)
+        private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config, ProductModelLibrary models, HardwareBuilder hardware, AvatarView avatar)
         {
             var root = new GameObject("Joueur") { layer = LayerMask.NameToLayer("Ignore Raycast") };
             var controller = root.AddComponent<CharacterController>();
@@ -144,7 +151,7 @@ namespace AIIndustry.Editor
             head.transform.localPosition = new Vector3(0f, 1.64f, 0f);
             var camera = head.AddComponent<Camera>();
             camera.nearClipPlane = 0.04f;
-            camera.farClipPlane = 260f;
+            camera.farClipPlane = 280f;
             camera.fieldOfView = 68f;
             var listener = head.AddComponent<AudioListener>();
             UniversalAdditionalCameraData cameraData = camera.GetUniversalAdditionalCameraData();
@@ -165,16 +172,18 @@ namespace AIIndustry.Editor
             FocusZoom zoom = root.AddComponent<FocusZoom>().Set("viewCamera", camera).Set("interactor", interactor).Set("hands", hands.transform);
             PlacementController placement = root.AddComponent<PlacementController>().Set("config", config).Set("viewPoint", head.transform).Set("models", models).Set("carton", hardware.Carton)
                 .Set("free", art.Transparent("Pose_Libre", new Color(0.36f, 0.94f, 0.62f, 0.34f), 0f, false)).Set("blocked", art.Transparent("Pose_Bloquee", new Color(1f, 0.36f, 0.28f, 0.34f), 0f, false));
+            Footsteps footsteps = root.AddComponent<Footsteps>();
+            VehicleDriver driver = root.AddComponent<VehicleDriver>().Set("config", config).Set("head", head.transform).Set("avatarPrefab", avatar).Set("onFoot", new Object[] { motor, look, interactor, placement, zoom, footsteps });
             root.AddComponent<PlayerRig>().Set("input", input).Set("motor", motor).Set("look", look)
-                .Set("interactor", interactor).Set("heldItem", heldItem).Set("placement", placement).Set("zoom", zoom).Set("footsteps", root.AddComponent<Footsteps>()).Set("viewCamera", camera).Set("audioListener", listener);
+                .Set("interactor", interactor).Set("heldItem", heldItem).Set("placement", placement).Set("zoom", zoom).Set("footsteps", footsteps).Set("driver", driver).Set("viewCamera", camera).Set("audioListener", listener);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/Joueur.prefab");
             Object.DestroyImmediate(root);
             return prefab.GetComponent<PlayerRig>();
         }
 
-        /// <summary>Personnage des amis : le modèle de Blender, ses articulations, et des mains comme celles du joueur.</summary>
-        private static FriendView BuildFriendPrefab(ArtLibrary art, ProductModelLibrary models, HardwareBuilder hardware, ProductBuilder products)
+        /// <summary>Personnage des amis : un bonhomme habillé, et des mains comme celles du joueur.</summary>
+        private static FriendView BuildFriendPrefab(ProductModelLibrary models, HardwareBuilder hardware, AvatarView avatarPrefab)
         {
             Transform Child(Transform parent, string name, Vector3 position)
             {
@@ -186,16 +195,9 @@ namespace AIIndustry.Editor
             var root = new GameObject("Ami");
             Transform look = Child(root.transform, "Apparence", Vector3.zero);
             Transform head = Child(look, "Tete", new Vector3(0f, 1.64f, 0f)), hands = Child(head, "Mains", new Vector3(0f, -0.3f, 0.6f));
-            GameObject body = products.Place("ami", look.gameObject).gameObject;
-            PrefabUtility.UnpackPrefabInstance(body, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            Object.DestroyImmediate(body.GetComponent<ProductModel>());
-            Transform Limb(int index) => body.transform.Find("Rotor_x_" + index);
-
+            var avatar = (AvatarView)PrefabUtility.InstantiatePrefab(avatarPrefab, look);
             HeldItemView heldItem = root.AddComponent<HeldItemView>().Set("models", models).Set("carton", hardware.Carton).Set("carryPoint", hands);
-            var colors = new[] { new Color32(84, 148, 255, 255), new Color32(255, 132, 78, 255), new Color32(64, 206, 148, 255), new Color32(180, 124, 255, 255), new Color32(255, 110, 176, 255), new Color32(236, 190, 60, 255) };
-            root.AddComponent<FriendView>().Set("heldItem", heldItem).Set("look", look.gameObject).Set("head", head).Set("body", body.transform)
-                .Set("skull", Limb(1)).Set("leftArm", Limb(2)).Set("rightArm", Limb(3)).Set("leftLeg", Limb(4)).Set("rightLeg", Limb(5))
-                .Set("sweater", products.Material("PullAmi")).Set("sweaters", colors.Select((color, i) => (Object)art.Lit("Pull_Ami_" + (i + 1), color, 0.32f)).ToArray());
+            root.AddComponent<FriendView>().Set("heldItem", heldItem).Set("look", look.gameObject).Set("head", head).Set("body", avatar.transform).Set("avatar", avatar);
             foreach (Transform item in root.GetComponentsInChildren<Transform>()) item.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/Ami.prefab");
             Object.DestroyImmediate(root);
@@ -208,7 +210,7 @@ namespace AIIndustry.Editor
             var volumes = new Dictionary<SoundId, float>
             {
                 [SoundId.PasBois] = 0.35f, [SoundId.PasDur] = 0.35f, [SoundId.PasHerbe] = 0.3f, [SoundId.Bouton] = 0.35f, [SoundId.Refus] = 0.45f,
-                [SoundId.Achat] = 0.5f, [SoundId.Livraison] = 0.5f, [SoundId.Interrupteur] = 0.7f, [SoundId.Carillon] = 0.3f, [SoundId.Termine] = 0.6f, [SoundId.Visser] = 0.6f, [SoundId.Processeur] = 0.9f, [SoundId.CarteGraphique] = 1f, [SoundId.Alimentation] = 1f
+                [SoundId.Achat] = 0.5f, [SoundId.Livraison] = 0.5f, [SoundId.Interrupteur] = 0.7f, [SoundId.Carillon] = 0.3f, [SoundId.Termine] = 0.6f, [SoundId.Visser] = 0.6f, [SoundId.Processeur] = 0.9f, [SoundId.CarteGraphique] = 1f, [SoundId.Alimentation] = 1f, [SoundId.Klaxon] = 0.6f
             };
             string[] files = AssetDatabase.FindAssets("t:AudioClip", new[] { Root + "/Audio" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path).ToArray();
             library.Define(((SoundId[])Enum.GetValues(typeof(SoundId))).Select(id => new SoundLibrary.Entry
@@ -283,7 +285,7 @@ namespace AIIndustry.Editor
             {
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 if (importer.npotScale == TextureImporterNPOTScale.None) continue;
-                bool isPhoto = path.Contains("/Produits/") || path.Contains("/Locaux/") || path.Contains("/Fonds/");
+                bool isPhoto = path.Contains("/Produits/") || path.Contains("/Vetements/") || path.Contains("/Locaux/") || path.Contains("/Fonds/");
                 importer.npotScale = TextureImporterNPOTScale.None;
                 importer.alphaIsTransparency = true;
                 importer.wrapMode = TextureWrapMode.Clamp;
@@ -295,6 +297,7 @@ namespace AIIndustry.Editor
             Object[] Load(string folder) => paths.Where(path => path.Contains(folder)).Select(path => (Object)AssetDatabase.LoadAssetAtPath<Texture2D>(path)).ToArray();
             InterfaceArt images = LoadOrCreate<InterfaceArt>("Settings/Jeu/ImagesInterface.asset").Set("products", Load("/Produits/"))
                 .Set("wallpapers", new[] { "Crepuscule", "Lagon", "Craie", "Circuit", "Dunes", "Aurore" }.Select(name => Load($"/Fonds/{name}.").Single()).ToArray());
+            images.Set("clothing", Load("/Vetements/"));
             images.Set("premises", new[] { "Chambre", "Garage", "Entrepot", "CentreDeDonnees" }.Select(name => Load($"/Locaux/{name}.").Single()).ToArray());
             foreach (Core.ProductDefinition product in Core.ProductCatalog.All)
                 if (images.Product(product.Id) == null) throw new FileNotFoundException($"Aucune photo pour « {product.Id} ».");

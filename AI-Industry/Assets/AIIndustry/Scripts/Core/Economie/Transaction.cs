@@ -26,7 +26,9 @@ namespace AIIndustry.Core
         Gift = 12,
         /// <summary>Véhicules, leurs améliorations et leurs peintures.</summary>
         Vehicle = 13,
-        Clothes = 14
+        Clothes = 14,
+        /// <summary>Caisse du jour ou code.</summary>
+        Bonus = 15
     }
 
     /// <summary>Un mouvement d'argent, avec le solde qui en résulte.</summary>

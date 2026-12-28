@@ -69,6 +69,7 @@ namespace AIIndustry.Gameplay
         private ReflectionProbe _probe;
         private readonly List<(Light Light, float Power)> _lights = new List<(Light, float)>();
         private readonly List<PlayerSpaceView> _buildings = new List<PlayerSpaceView>();
+        private readonly List<Bounds> _shops = new List<Bounds>();
         private Look _look;
         private float _wetness, _lamps = -1f, _flash, _nextFlash, _thunderIn = -1f, _thunderDelay = 1f;
         private float _reflectedDay = -1f, _reflectedCover, _reflectionDelay;
@@ -119,6 +120,16 @@ namespace AIIndustry.Gameplay
             Shelter();
         }
 
+        /// <summary>Magasin ouvert à tous : on y est à l'abri.</summary>
+        public void AdoptShop(Bounds inside)
+        {
+            _shops.Add(inside);
+            Shelter();
+        }
+
+        /// <summary>Objet apparu en cours de partie : ses phares et ses vitres suivent le ciel.</summary>
+        public void Follow(MeshRenderer[] renderers) => UseCopies(renderers);
+
         /// <summary>À appeler avant de détruire un bâtiment.</summary>
         public void Forget(PlayerSpaceView building)
         {
@@ -132,6 +143,11 @@ namespace AIIndustry.Gameplay
             var min = new Vector4[MaxShelters];
             var max = new Vector4[MaxShelters];
             int count = 0;
+            foreach (Bounds shop in _shops)
+            {
+                min[count] = shop.min;
+                max[count++] = shop.max;
+            }
             foreach (PlayerSpaceView building in _buildings)
                 foreach (Bounds roof in building.Roofs)
                 {
@@ -143,7 +159,7 @@ namespace AIIndustry.Gameplay
             Shader.SetGlobalVectorArray(ShelterMax, max);
         }
 
-        private bool IsOutside => _game.IsAtTitle || !_buildings.Exists(building => building.Contains(_game.Player.transform.position));
+        private bool IsOutside => _game.IsAtTitle || !_buildings.Exists(building => building.Contains(_game.Player.transform.position)) && !_shops.Exists(shop => shop.Contains(_game.Player.transform.position + Vector3.up * 0.5f));
 
         private void Update()
         {

@@ -68,7 +68,7 @@ namespace AIIndustry.Tests
         public IEnumerator Impossible_de_quitter_le_quartier()
         {
             Press(Keys.leftShiftKey);
-            var starts = new[] { new Vector3(-19f, 0.1f, -13.4f), new Vector3(19f, 0.1f, -13.4f), new Vector3(4f, 0.1f, 5f), new Vector3(3f, 0.1f, -33f) };
+            var starts = new[] { new Vector3(-54f, 0.1f, -13.4f), new Vector3(54f, 0.1f, -13.4f), new Vector3(30f, 0.1f, 61f), new Vector3(3f, 0.1f, -33f) };
             var directions = new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
             for (int i = 0; i < starts.Length; i++)
             {
@@ -82,7 +82,7 @@ namespace AIIndustry.Tests
                 }
                 Release(Keys.wKey);
                 Vector3 p = Player.position;
-                Assert.IsTrue(Mathf.Abs(p.x) < 23f && p.z < 9.2f && p.z > -36.2f && p.y > -0.3f && p.y < 1.5f, $"Sorti du quartier : {p}");
+                Assert.IsTrue(Mathf.Abs(p.x) < 58.6f && p.z < 65.2f && p.z > -36.6f && p.y > -0.3f && p.y < 1.5f, $"Sorti du quartier : {p}");
             }
         }
 

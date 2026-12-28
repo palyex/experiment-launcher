@@ -12,12 +12,15 @@ namespace AIIndustry.Gameplay
 
         private readonly List<FriendView> _friends = new List<FriendView>();
         private Multiplayer _shared;
+        private VehiclesView _vehicles;
         private IGameGateway _gateway;
 
         public IReadOnlyList<FriendView> Friends => _friends;
 
-        public void Initialize(Multiplayer shared, IGameGateway gateway)
+        public void Initialize(Multiplayer shared, IGameGateway gateway, VehiclesView vehicles)
         {
+            _vehicles = vehicles;
+            gateway.LookChanged += OnLookChanged;
             _shared = shared;
             _gateway = gateway;
             shared.PlayersChanged += Refresh;
@@ -29,6 +32,12 @@ namespace AIIndustry.Gameplay
         private void OnDestroy()
         {
             if (_shared != null) _shared.PlayersChanged -= Refresh;
+            if (_gateway != null) _gateway.LookChanged -= OnLookChanged;
+        }
+
+        private void OnLookChanged(LookChanged change)
+        {
+            if (change.Part == LookPart.Avatar && Find(change.Owner) is FriendView friend) friend.Dress();
         }
 
         private void Refresh()
@@ -56,6 +65,7 @@ namespace AIIndustry.Gameplay
                 bool isHere = _shared.TryGetPose(friend.Id, out PlayerPose pose);
                 if (isHere) friend.MoveTo(pose);
                 friend.SetVisible(isHere);
+                friend.Ride(isHere && pose.Vehicle is VehiclePose vehicle && vehicle.IsDriven ? _vehicles.Find(friend.Id) : null);
             }
         }
     }

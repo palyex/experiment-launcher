@@ -495,3 +495,73 @@
 .perso__note { flex-grow: 1; flex-shrink: 1; margin-right: 22px; font-size: 15px; color: var(--texte-doux); white-space: normal; }
 .perso__prix { margin-right: 20px; font-size: 26px; -unity-font: var(--police-forte); letter-spacing: -0.5px; }
 .perso__choix > .fond { height: 118px; margin-right: 12px; }
+
+/* Véhicules : un studio sombre, le modèle au centre */
+.garage__studio { height: 566px; flex-shrink: 0; background-color: rgb(16, 20, 32); background-size: cover; background-position: center; }
+.garage__modeles { position: absolute; left: 28px; top: 24px; flex-direction: row; }
+.garage__modele { flex-direction: row; align-items: center; height: 46px; margin-right: 10px; padding: 0 18px; border-radius: 23px; background-color: rgba(12, 15, 26, 0.72); color: rgb(214, 221, 240); }
+.garage__modele:hover { background-color: rgba(40, 47, 74, 0.94); }
+.garage__modele--actif, .garage__modele--actif:hover { background-color: white; color: var(--texte); }
+.garage__nom-modele { font-size: 16px; -unity-font: var(--police-forte); }
+.garage__etat { margin-left: 10px; font-size: 14px; opacity: 0.72; }
+.garage__fiche { position: absolute; left: 32px; bottom: 26px; width: 300px; }
+.garage__titre { font-size: 46px; letter-spacing: -1.6px; -unity-font: var(--police-forte); }
+.garage__accroche { margin: 2px 0 12px 0; font-size: 16px; white-space: normal; color: rgb(202, 210, 232); }
+.garage__mesure { flex-direction: row; justify-content: space-between; margin: 9px 0 6px 0; }
+.garage__mesure-nom { font-size: 15px; color: rgb(202, 210, 232); }
+.garage__mesure-valeur { font-size: 15px; -unity-font: var(--police-forte); }
+.garage__jauge { background-color: rgba(255, 255, 255, 0.18); }
+.garage__jauge > .jauge__plein { background-color: rgb(255, 122, 107); }
+.garage__panneau { flex-grow: 1; flex-shrink: 1; padding: 16px 32px 0 32px; }
+.garage__onglets { flex-direction: row; }
+.garage__onglet { flex-direction: row; align-items: center; height: 42px; margin-right: 6px; padding: 0 16px; border-radius: 11px; font-size: 15px; color: rgb(180, 190, 216); }
+.garage__onglet > .bouton__ico { margin-right: 9px; opacity: 0.75; }
+.garage__onglet:hover { background-color: rgb(30, 37, 58); }
+.garage__onglet--actif, .garage__onglet--actif:hover { background-color: rgb(44, 53, 82); color: white; -unity-font: var(--police-forte); }
+.garage__choix { flex-grow: 1; flex-direction: row; align-items: center; }
+.pastille { flex-grow: 1; flex-basis: 0; max-width: 128px; margin-right: 6px; padding: 10px 0 9px 0; align-items: center; border-radius: 16px; border-width: 2px; border-color: rgba(0, 0, 0, 0); color: white; }
+.pastille:hover { background-color: rgb(30, 37, 58); }
+.pastille--choisie, .pastille--choisie:hover { border-color: rgb(255, 122, 107); background-color: rgb(38, 33, 50); }
+.pastille__couleur { width: 46px; height: 46px; border-radius: 23px; align-items: center; justify-content: center; border-width: 2px; border-color: rgba(255, 255, 255, 0.28); }
+.pastille__rien { width: 20px; height: 20px; -unity-background-image-tint-color: rgb(180, 190, 216); }
+.pastille__nom { margin-top: 8px; font-size: 14px; -unity-font: var(--police-forte); }
+.pastille__etat { margin-top: 1px; font-size: 13px; color: rgb(170, 180, 206); }
+.amelioration { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; height: 118px; margin-right: 16px; padding: 0 22px; border-radius: 18px; background-color: rgb(28, 34, 54); }
+.amelioration__ico { width: 34px; height: 34px; margin-right: 20px; -unity-background-image-tint-color: rgb(255, 150, 132); }
+.amelioration__textes { flex-grow: 1; flex-shrink: 1; }
+.amelioration__nom { font-size: 18px; -unity-font: var(--police-forte); }
+.amelioration__detail { margin-top: 1px; font-size: 14px; white-space: normal; color: rgb(180, 190, 216); }
+.amelioration__crans { flex-direction: row; margin-top: 10px; }
+.amelioration__cran { width: 46px; height: 7px; margin-right: 6px; border-radius: 4px; background-color: rgb(56, 65, 96); }
+.amelioration__cran--pose { background-color: rgb(255, 122, 107); }
+.amelioration__fin { font-size: 15px; color: rgb(180, 190, 216); }
+.garage__acheter { background-color: rgb(236, 74, 82); color: white; }
+.garage__acheter:hover { background-color: rgb(250, 98, 102); }
+.garage__pied { flex-direction: row; align-items: center; height: 84px; flex-shrink: 0; padding: 0 32px; background-color: rgb(24, 29, 46); }
+.garage__note { flex-grow: 1; flex-shrink: 1; margin-right: 22px; font-size: 15px; white-space: normal; color: rgb(190, 199, 222); }
+.garage__prix { margin-right: 20px; font-size: 26px; letter-spacing: -0.5px; -unity-font: var(--police-forte); }
+.garage__second { margin-right: 14px; }
+
+/* Bonus : la caisse occupe la moitié gauche, codes et turbo à droite */
+.bonus { flex-direction: row; }
+.bonus__scene { width: 54%; padding: 30px 40px; align-items: center; justify-content: center; background-color: rgb(24, 30, 48); color: var(--clair); }
+.bonus__caisse { width: 420px; height: 328px; margin-bottom: 14px; background-image: url("../Images/Bonus/Caisse.png"); background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0.55; transition-property: scale, opacity; transition-duration: 0.35s; transition-timing-function: ease-out-back; scale: 0.92; }
+.bonus__caisse--prete { opacity: 1; scale: 1; }
+.bonus__caisse--ouverte { opacity: 1; scale: 1.08; background-image: url("../Images/Bonus/CaisseOuverte.png"); }
+.bonus__titre { font-size: 28px; letter-spacing: -0.6px; -unity-font: var(--police-forte); -unity-text-align: upper-center; white-space: normal; }
+.bonus__detail { max-width: 400px; margin: 6px 0 20px 0; font-size: 16px; color: rgb(190, 200, 226); -unity-text-align: upper-center; white-space: normal; }
+.bonus__jauge { width: 320px; height: 10px; border-radius: 5px; background-color: rgb(48, 58, 88); }
+.bonus__jauge > .jauge__plein { border-radius: 5px; background-color: rgb(255, 186, 84); }
+.bonus__ouvrir { background-color: rgb(255, 186, 84); color: rgb(38, 24, 10); }
+.bonus__ouvrir:hover { background-color: rgb(255, 203, 122); }
+.bonus__cote { flex-grow: 1; flex-basis: 0; padding: 34px 34px 28px 34px; }
+.bonus__turbo { margin-top: 10px; padding: 16px 18px; border-radius: 14px; font-size: 16px; color: var(--texte-doux); background-color: var(--brume); white-space: normal; }
+.bonus__turbo--actif { color: rgb(120, 58, 8); background-color: rgb(255, 238, 212); }
+.bonus__codes { margin-top: 38px; }
+.bonus__saisie { flex-direction: row; margin-top: 12px; }
+.bonus__saisie > .champ { flex-grow: 1; flex-basis: 0; margin-left: 0; }
+.bonus__valider { height: 46px; margin-left: 8px; }
+.bonus__utilises { flex-direction: row; flex-wrap: wrap; margin-top: 16px; }
+.bonus__puce { flex-direction: row; align-items: center; height: 32px; padding: 0 12px; margin: 0 8px 8px 0; border-radius: 16px; background-color: rgb(222, 244, 232); }
+.bonus__puce-ico { width: 15px; height: 15px; margin-right: 7px; -unity-background-image-tint-color: rgb(24, 128, 84); }
+.bonus__puce-texte { font-size: 14px; -unity-font: var(--police-forte); color: rgb(20, 96, 64); }

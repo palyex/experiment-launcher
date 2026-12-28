@@ -68,6 +68,7 @@ namespace AIIndustry.UI
                 case TransactionReason.Equipment: return "Ventilateurs et climatiseurs";
                 case TransactionReason.Contract: return "Contrat livré";
                 case TransactionReason.Vehicle: return "Véhicules";
+                case TransactionReason.Bonus: return "Bonus";
                 case TransactionReason.Clothes: return "Vêtements";
                 case TransactionReason.Style: return "Décoration";
                 case TransactionReason.Gift: return "Cadeau entre amis";

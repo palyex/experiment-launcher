@@ -97,6 +97,19 @@ namespace AIIndustry.Core
         public LookPart Part { get; }
     }
 
+    /// <summary>Un joueur a ouvert une caisse ou utilisé un code.</summary>
+    public readonly struct BonusReceived
+    {
+        public BonusReceived(PlayerId owner, BonusGift gift)
+        {
+            Owner = owner;
+            Gift = gift;
+        }
+
+        public PlayerId Owner { get; }
+        public BonusGift Gift { get; }
+    }
+
     public readonly struct StyleChanged
     {
         public StyleChanged(PlayerId owner, StyleTarget target)

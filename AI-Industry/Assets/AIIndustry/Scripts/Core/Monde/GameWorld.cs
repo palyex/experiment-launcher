@@ -135,7 +135,8 @@ namespace AIIndustry.Core
             Day = save.day;
             Hour = save.hour >= 0 && save.hour < 24 ? save.hour : FirstHour;
             Weather = Enum.IsDefined(typeof(Weather), save.weather) ? (Weather)save.weather : Weather.Clear;
-            _hoursLeft = save.weatherHoursLeft;
+            // Une valeur abîmée, très négative, ferait changer le temps sans fin.
+            _hoursLeft = save.weatherHoursLeft >= 0 && save.weatherHoursLeft <= 24 ? save.weatherHoursLeft : FirstWeatherHours;
             _random = save.random == 0 ? 1u : unchecked((uint)save.random);
         }
     }

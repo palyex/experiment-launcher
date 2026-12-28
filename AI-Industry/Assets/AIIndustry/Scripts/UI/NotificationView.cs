@@ -30,6 +30,7 @@ namespace AIIndustry.UI
             game.Gateway.ProgressChanged += OnProgressChanged;
             game.Gateway.ClientsChanged += OnClientsChanged;
             game.Gateway.MoneyChanged += OnMoneyChanged;
+            game.Gateway.BonusReceived += OnBonusReceived;
             _shared = Multiplayer.Current;
             if (_shared == null) return;
             foreach (PlayerId id in _shared.Game.Players) _present[id] = _shared.Game.NameOf(id);
@@ -47,6 +48,7 @@ namespace AIIndustry.UI
             _game.Gateway.ProgressChanged -= OnProgressChanged;
             _game.Gateway.ClientsChanged -= OnClientsChanged;
             _game.Gateway.MoneyChanged -= OnMoneyChanged;
+            _game.Gateway.BonusReceived -= OnBonusReceived;
             if (_shared == null) return;
             _shared.PlayersChanged -= OnPlayersChanged;
             _shared.ChatReceived -= OnChatReceived;
@@ -140,6 +142,11 @@ namespace AIIndustry.UI
                 case ClientChange.Late: Show($"Trop tard : {name} est parti sans payer.", "hourglass", "notification--refus"); break;
                 case ClientChange.Abandoned: Show("Contrat abandonné. Vos clients vous font un peu moins confiance.", "x", ""); break;
             }
+        }
+
+        private void OnBonusReceived(BonusReceived received)
+        {
+            if (received.Owner == _game.Gateway.LocalPlayer) Show($"{BonusTexts.Name(received.Gift)}. {BonusTexts.Detail(received.Gift)}", "gift", "notification--succes");
         }
 
         private void OnProgressChanged(ProgressChanged change)

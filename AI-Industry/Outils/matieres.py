@@ -18,6 +18,7 @@ MATIERES = {
     "Gazon": ("grass_ground", (92, 112, 52), 1.0, 1.25), "Terre": ("forest_ground_04", None, 0.9, 1.0), "Brique": ("red_brick_03", None, 1.0, 1.0), "BriqueClaire": ("large_red_bricks", (176, 118, 90), 0.75, 0.9),
     "Tuile": ("clay_roof_tiles_03", (158, 88, 62), 0.85, 1.0), "Ardoise": ("grey_roof_tiles_02", (92, 98, 106), 0.8, 1.0), "Enduit": ("white_plaster_02", (232, 230, 226), 0.35, 0.75),
     "Bardage": ("corrugated_iron_02", (214, 218, 222), 0.4, 0.8), "Ecorce": ("bark_brown_02", (112, 98, 80), 0.55, 1.0), "Planches": ("weathered_planks", (150, 122, 92), 0.8, 1.1), "Graviers": ("tarred_gravel", (96, 96, 98), 0.6, 1.1),
+    "Rocher": ("cliff_side", (132, 126, 118), 0.55, 1.15),
 }
 
 
@@ -45,7 +46,7 @@ def _feuille(d, x, y, angle, long, large, teinte, g):
 
 def _finir(img, nom, taille):
     """Réduit l'image et étend la couleur sous les bords transparents, pour ne pas avoir de liseré."""
-    img = img.resize((taille, taille), Image.LANCZOS); a = img.getchannel("A"); fond = img.convert("RGB"); masque = a.point(lambda v: 255 if v > 200 else 0)
+    img = img.resize(taille if isinstance(taille, tuple) else (taille, taille), Image.LANCZOS); a = img.getchannel("A"); fond = img.convert("RGB"); masque = a.point(lambda v: 255 if v > 200 else 0)
     base = Image.composite(fond, Image.new("RGB", img.size), masque); poids = masque
     for r in (2, 6, 18, 60):
         f = np.asarray(base.filter(ImageFilter.GaussianBlur(r)), np.float32); w = np.asarray(poids.filter(ImageFilter.GaussianBlur(r)), np.float32)[..., None] / 255
@@ -70,6 +71,24 @@ def rameau(nom, teintes, tiges, long, large, graine, n=2048):
     _finir(img, nom, 1024)
 
 
+def aiguilles(nom, graine, n=2048):
+    """Branche de sapin : tige centrale, rameaux en éventail, aiguilles serrées, plus claires au bout."""
+    g = random.Random(graine); img = Image.new("RGBA", (n, n), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    def brin(x0, y0, a, l, ep):
+        x1, y1 = x0 + math.cos(a) * l, y0 + math.sin(a) * l; d.line((x0, y0, x1, y1), fill=(74, 58, 42, 255), width=ep)
+        for i in range(int(l / 7)):
+            u = i / (l / 7); x, y = x0 + (x1 - x0) * u, y0 + (y1 - y0) * u
+            for s in (-1, 1):
+                b = a + s * g.uniform(0.45, 1.0); q = g.uniform(50, 78) * (1 - u * 0.35); k = g.uniform(0.75, 1.15) * (0.8 + 0.4 * u); t = g.choice([(44, 78, 48), (54, 90, 52), (38, 68, 46), (66, 100, 58)])
+                d.line((x, y, x + math.cos(b) * q, y + math.sin(b) * q), fill=(*[int(c * k) for c in t], 255), width=8)
+        if u > 0: return x1, y1
+    haut = -math.pi / 2; brin(n / 2, n * 0.995, haut, n * 0.93, 26)
+    for i in range(11):
+        u = i / 11; y = n * (0.93 - 0.76 * u); l = n * 0.44 * (1 - u) ** 0.75 + 90
+        for s in (-1, 1): brin(n / 2, y, haut + s * g.uniform(0.85, 1.05), l * g.uniform(0.88, 1.02), 14)
+    _finir(img, nom, 1024)
+
+
 def herbe(nom, teintes, brins, graine, fleurs=(), n=2048):
     g = random.Random(graine); img = Image.new("RGBA", (n, n), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
     for b in range(brins):
@@ -86,6 +105,7 @@ def herbe(nom, teintes, brins, graine, fleurs=(), n=2048):
 
 
 def feuillages():
+    aiguilles("Sapin", 4)
     rameau("Rameau", [(86, 124, 48), (104, 140, 58), (70, 106, 44), (122, 146, 64)], 3, 150, 82, 3)
     rameau("Haie", [(58, 92, 42), (72, 108, 48), (48, 80, 38), (92, 122, 54)], 7, 128, 78, 8)
     herbe("Herbe", [(96, 128, 52), (112, 140, 60), (82, 112, 46), (138, 146, 76)], 90, 5)

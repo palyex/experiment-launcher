@@ -113,6 +113,8 @@ namespace AIIndustry.Core
                 writer.Write(command.OptionId);
             }, reader => new CustomizeVehicleCommand(Text(reader), Text(reader)));
             Add((writer, command) => writer.Write(command.ItemId), reader => new WearCommand(Text(reader)));
+            Add<OpenCrateCommand>((_, __) => { }, _ => new OpenCrateCommand());
+            Add((writer, command) => writer.Write(command.Code), reader => new UseCodeCommand(Text(reader)));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>

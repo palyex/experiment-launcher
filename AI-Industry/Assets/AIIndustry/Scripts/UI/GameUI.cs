@@ -12,7 +12,7 @@ namespace AIIndustry.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class GameUI : MonoBehaviour
     {
-        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet, Friends, Moving, Title }
+        private enum Menu { None, Pause, Debug, Desktop, Storage, ComputerSheet, Friends, Moving, Title, Wardrobe }
 
         [SerializeField] private GameBootstrap bootstrap;
         [SerializeField] private InterfaceArt art;
@@ -25,6 +25,8 @@ namespace AIIndustry.UI
         private DesktopView _desktop;
         private StorageScreenView _storage;
         private ComputerSheetView _sheet;
+        private WardrobeView _wardrobe;
+        private DrivingView _driving;
         private MovingView _moving;
         private FriendsPanelView _friends;
         private FriendNamesView _names;
@@ -43,6 +45,8 @@ namespace AIIndustry.UI
             _desktop.Dispose();
             _storage.Dispose();
             _sheet.Dispose();
+            _wardrobe.Dispose();
+            _driving.Dispose();
             _moving.Dispose();
             _friends.Dispose();
         }
@@ -61,6 +65,8 @@ namespace AIIndustry.UI
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
             _storage = new StorageScreenView(root, game, profile, art, CloseMenu);
             _sheet = new ComputerSheetView(root, game, profile, CloseMenu);
+            _wardrobe = new WardrobeView(root, game, profile, art, CloseMenu);
+            _driving = new DrivingView(root, game);
             _moving = new MovingView(root, bootstrap, art, () => Open(Menu.Moving));
             _friends = new FriendsPanelView(root, bootstrap, CloseMenu);
             _names = new FriendNamesView(root, game);
@@ -106,6 +112,7 @@ namespace AIIndustry.UI
                     Open(Menu.Desktop);
                     break;
                 case GameScreen.ComputerSheet: Open(Menu.ComputerSheet); break;
+                case GameScreen.Wardrobe: Open(Menu.Wardrobe); break;
                 case GameScreen.Storage: Open(Menu.Storage); break;
             }
         }
@@ -126,9 +133,10 @@ namespace AIIndustry.UI
             _desktop.SetOpen(menu == Menu.Desktop);
             _storage.SetOpen(menu == Menu.Storage);
             _sheet.SetOpen(menu == Menu.ComputerSheet);
+            _wardrobe.SetOpen(menu == Menu.Wardrobe);
             _friends.SetOpen(menu == Menu.Friends);
             _title.SetOpen(_game.IsAtTitle && menu != Menu.Moving);
-            _hud.SetVisible(!_game.IsAtTitle && menu != Menu.Desktop && menu != Menu.ComputerSheet && menu != Menu.Moving);
+            _hud.SetVisible(!_game.IsAtTitle && menu != Menu.Desktop && menu != Menu.ComputerSheet && menu != Menu.Moving && menu != Menu.Wardrobe);
             _game.Player.Input.SetGameplayEnabled(menu == Menu.None);
         }
     }

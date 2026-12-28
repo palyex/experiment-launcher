@@ -43,6 +43,8 @@ Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqu
 | CPU fan startup and shutdown | Fewes | https://freesound.org/people/Fewes/sounds/170658/ |
 | Clip In.wav | slappy13 | https://freesound.org/people/slappy13/sounds/151778/ |
 | briefcase locks.wav | xyzr_kx | https://freesound.org/people/xyzr_kx/sounds/156649/ |
+| Car Honking | MicktheMicGuy | https://freesound.org/people/MicktheMicGuy/sounds/434878/ |
+| Collision | qubodup | https://freesound.org/people/qubodup/sounds/332058/ |
 
 Les sons du montage (`Barrette`, `Processeur`, `CarteMere`, `CarteGraphique`, `Ventirad`, `Alimentation`, `Boitier`, `Fiche`, `Panneau`, `Visser`, `Demarrage`) superposent plusieurs de ces enregistrements à un coup grave fabriqué. `Carillon` et `Termine` sont des créations originales. Tous sortent de `Outils/monter_sons.py`.
 

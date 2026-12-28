@@ -15,6 +15,8 @@ namespace AIIndustry.Gameplay
         [Tooltip("Nom affiché à l'écran.")]
         [SerializeField] private string displayName = "Chambre";
         [SerializeField] private Transform spawnPoint;
+        [Tooltip("Place de stationnement devant le local, où arrive le véhicule.")]
+        [SerializeField] private Transform parkingSpot;
         [Tooltip("Dimensions intérieures, centrées sur cet objet au sol.")]
         [SerializeField] private Vector3 interiorSize = new Vector3(4.4f, 2.5f, 3.8f);
 
@@ -39,6 +41,7 @@ namespace AIIndustry.Gameplay
 
         public string DisplayName => displayName;
         public Transform SpawnPoint => spawnPoint;
+        public Transform ParkingSpot => parkingSpot;
         public Premises Premises => premises;
         public Light[] NightLights => nightLights;
 
@@ -135,6 +138,8 @@ namespace AIIndustry.Gameplay
             var context = new SpaceContext(owner, profile, gateway, notifications, screens, this);
             foreach (HardwareInteractable item in _hardware) item.Bind(context);
             foreach (EnergyView item in GetComponentsInChildren<EnergyView>(true)) item.Bind(context);
+            StatueView statue = GetComponentInChildren<StatueView>(true);
+            if (statue != null) statue.Bind(context);
             Style = GetComponent<StyleView>();
             Style.Bind(context);
             Preview = GetComponentInChildren<StylePreview>(true);

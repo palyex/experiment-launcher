@@ -16,9 +16,17 @@ namespace AIIndustry.UI
         [Tooltip("Une vue de chaque local, dans l'ordre où l'on déménage.")]
         [SerializeField] private Texture2D[] premises = Array.Empty<Texture2D>();
 
+        [Tooltip("Le nom de chaque image est l'identifiant du vêtement.")]
+        [SerializeField] private Texture2D[] clothing = Array.Empty<Texture2D>();
+
         [SerializeField] private StyleLibrary styles;
+        [SerializeField] private VehicleLibrary vehicles;
+        [SerializeField] private AvatarLibrary clothes;
 
         public StyleLibrary Styles => styles;
+        public VehicleLibrary Vehicles => vehicles;
+        public AvatarLibrary Clothes => clothes;
+        public Texture2D Clothing(string id) => Array.Find(clothing, image => image.name == id);
         public int WallpaperCount => wallpapers.Length;
 
         public Texture2D Product(string id) => Array.Find(products, image => image.name == id);

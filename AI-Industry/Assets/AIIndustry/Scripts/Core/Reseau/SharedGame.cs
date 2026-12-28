@@ -132,6 +132,7 @@ namespace AIIndustry.Core
                 Mix(player.Progress.Experience);
                 Mix(player.Hardware.Items.Count);
                 Mix(player.Clients.Delivered);
+                Mix(BitConverter.DoubleToInt64Bits(player.Bonus.SecondsToCrate));
                 Mix(BitConverter.DoubleToInt64Bits(player.Energy.RoomTemperature));
                 Mix(BitConverter.DoubleToInt64Bits(player.Lab.TrainingProgress));
             }

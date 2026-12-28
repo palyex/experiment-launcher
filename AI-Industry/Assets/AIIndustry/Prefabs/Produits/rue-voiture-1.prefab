@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &166565591748535355
+--- !u!1 &1191855364984139840
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,31 +8,60 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 7494015620130078195}
+  - component: {fileID: 1609159194142424503}
+  - component: {fileID: 3148282097888465701}
   m_Layer: 0
-  m_Name: Corps
+  m_Name: rue-voiture-1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &7494015620130078195
+--- !u!4 &1609159194142424503
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 166565591748535355}
+  m_GameObject: {fileID: 1191855364984139840}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 5988533449502498692}
-  m_Father: {fileID: 6773783504987860234}
+  - {fileID: 8684473974679704351}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2248212099657312159
+--- !u!114 &3148282097888465701
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1191855364984139840}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c9719ceb2c34d67fad3c3c503a177d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AIIndustry.Gameplay::AIIndustry.Gameplay.ProductModel
+  productId: rue-voiture-1
+  points: []
+  rotors: []
+  panel: {fileID: 0}
+  lightMaterials:
+  - {fileID: 2100000, guid: 1ec87becdd5d7e35b96844bdd3fb66d6, type: 2}
+  - {fileID: 2100000, guid: db76d577b185d3492a3cb6be8c811231, type: 2}
+  - {fileID: 2100000, guid: 0634dcfec9d76de3586b75e834b02e6d, type: 2}
+  - {fileID: 2100000, guid: 114ec69588cdb893ea4ba7a23705606a, type: 2}
+  - {fileID: 2100000, guid: 69f53c47ecd017edcb757a1d0d4f814d, type: 2}
+  - {fileID: 2100000, guid: 60991797995f2e92982edb921a4ef67d, type: 2}
+  - {fileID: 2100000, guid: 00f39721a80dc9e07946c8e27a6da868, type: 2}
+  - {fileID: 2100000, guid: 84152ab7eddf359d58fcf215e59c1f8c, type: 2}
+  - {fileID: 2100000, guid: d2530012dc2c692b08ae2c21c3dfd3fe, type: 2}
+  boundsCenter: {x: 0, y: 0.7525, z: -0.0055487156}
+  boundsSize: {x: 2.1681185, y: 1.5050079, z: 4.1319995}
+--- !u!1 &1484629078606739882
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -40,9 +69,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 5988533449502498692}
-  - component: {fileID: 1339127296218670908}
-  - component: {fileID: 6911880056478634508}
+  - component: {fileID: 2764930835981934157}
+  - component: {fileID: 8382744970451453354}
+  - component: {fileID: 5835896589378838819}
   m_Layer: 0
   m_Name: Maillage
   m_TagString: Untagged
@@ -50,36 +79,36 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &5988533449502498692
+--- !u!4 &2764930835981934157
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2248212099657312159}
+  m_GameObject: {fileID: 1484629078606739882}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 7494015620130078195}
+  m_Father: {fileID: 8684473974679704351}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &1339127296218670908
+--- !u!33 &8382744970451453354
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2248212099657312159}
+  m_GameObject: {fileID: 1484629078606739882}
   m_Mesh: {fileID: -8524781615669338677, guid: 858cb6a69cfdd66e6b452a9695ded491, type: 3}
---- !u!23 &6911880056478634508
+--- !u!23 &5835896589378838819
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2248212099657312159}
+  m_GameObject: {fileID: 1484629078606739882}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -99,15 +128,27 @@ MeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 18e0877906902c878a4a979a147627ec, type: 2}
-  - {fileID: 2100000, guid: 989c6723832f6ad57be7fab6d0e1c9b6, type: 2}
   - {fileID: 2100000, guid: 1a9da5caa7e8c04359de21315625132c, type: 2}
-  - {fileID: 2100000, guid: c52595159f3f70249a43827dc912a079, type: 2}
-  - {fileID: 2100000, guid: 3f469dd6700013bcd946f989bf444b74, type: 2}
-  - {fileID: 2100000, guid: 57c9dc1323454770e9213d4d23428f4c, type: 2}
-  - {fileID: 2100000, guid: a6be0143fc1ee4a0ca9239be5f7da6e6, type: 2}
-  - {fileID: 2100000, guid: 65f7d6d5b698e6d1e930d09f75870245, type: 2}
-  - {fileID: 2100000, guid: 8af4790419134279fadd4394d48354e9, type: 2}
+  - {fileID: 2100000, guid: 989c6723832f6ad57be7fab6d0e1c9b6, type: 2}
+  - {fileID: 2100000, guid: 736b3af615a43ddd2af40262f170bbf6, type: 2}
+  - {fileID: 2100000, guid: a765aa1796fb572818c4b9f45fdc28e0, type: 2}
   - {fileID: 2100000, guid: 5800a2843bc6dcb4f8547279b351f608, type: 2}
+  - {fileID: 2100000, guid: 163caeeedc8052247b6905453fc9e036, type: 2}
+  - {fileID: 2100000, guid: 3f469dd6700013bcd946f989bf444b74, type: 2}
+  - {fileID: 2100000, guid: 1ec55d167a46cf3198a510cf23fe6f3f, type: 2}
+  - {fileID: 2100000, guid: 8fe68a553093a10369962aa62e5e6cf9, type: 2}
+  - {fileID: 2100000, guid: c60f5cfc36e2c8f2d960479c77963907, type: 2}
+  - {fileID: 2100000, guid: 977db5964f2e1649980ac843aeb816c2, type: 2}
+  - {fileID: 2100000, guid: 35d0d4ceddf703eff846c98e30ab4fce, type: 2}
+  - {fileID: 2100000, guid: 808fac3bd5bfaa500a8367977e123d59, type: 2}
+  - {fileID: 2100000, guid: 31059b6ddf81e5aeb8b893a7921e7f73, type: 2}
+  - {fileID: 2100000, guid: b452a8015eff5aa13a7c3b5aceffdcc1, type: 2}
+  - {fileID: 2100000, guid: 99105fed651701417b6de5e2ffc3dd24, type: 2}
+  - {fileID: 2100000, guid: 20baa1e5a38506d9e886c405ed3a42bd, type: 2}
+  - {fileID: 2100000, guid: a6be0143fc1ee4a0ca9239be5f7da6e6, type: 2}
+  - {fileID: 2100000, guid: 84152ab7eddf359d58fcf215e59c1f8c, type: 2}
+  - {fileID: 2100000, guid: 65f7d6d5b698e6d1e930d09f75870245, type: 2}
+  - {fileID: 2100000, guid: ee57dd60c2f10e3bb8418d6b31faefd8, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -131,7 +172,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &6424805529854228431
+--- !u!1 &8085843960596447113
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -139,55 +180,27 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 6773783504987860234}
-  - component: {fileID: 7132769788263899275}
+  - component: {fileID: 8684473974679704351}
   m_Layer: 0
-  m_Name: rue-voiture-1
+  m_Name: Corps
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &6773783504987860234
+--- !u!4 &8684473974679704351
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6424805529854228431}
+  m_GameObject: {fileID: 8085843960596447113}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7494015620130078195}
-  m_Father: {fileID: 0}
+  - {fileID: 2764930835981934157}
+  m_Father: {fileID: 1609159194142424503}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7132769788263899275
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6424805529854228431}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6c9719ceb2c34d67fad3c3c503a177d5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: AIIndustry.Gameplay::AIIndustry.Gameplay.ProductModel
-  productId: rue-voiture-1
-  points: []
-  rotors: []
-  panel: {fileID: 0}
-  lightMaterials:
-  - {fileID: 2100000, guid: 1ec87becdd5d7e35b96844bdd3fb66d6, type: 2}
-  - {fileID: 2100000, guid: db76d577b185d3492a3cb6be8c811231, type: 2}
-  - {fileID: 2100000, guid: 0634dcfec9d76de3586b75e834b02e6d, type: 2}
-  - {fileID: 2100000, guid: 114ec69588cdb893ea4ba7a23705606a, type: 2}
-  - {fileID: 2100000, guid: 69f53c47ecd017edcb757a1d0d4f814d, type: 2}
-  - {fileID: 2100000, guid: 60991797995f2e92982edb921a4ef67d, type: 2}
-  - {fileID: 2100000, guid: 00f39721a80dc9e07946c8e27a6da868, type: 2}
-  - {fileID: 2100000, guid: 84152ab7eddf359d58fcf215e59c1f8c, type: 2}
-  boundsCenter: {x: 0, y: 0.74319, z: -0.005899906}
-  boundsSize: {x: 2.0600078, y: 1.4876277, z: 4.088208}

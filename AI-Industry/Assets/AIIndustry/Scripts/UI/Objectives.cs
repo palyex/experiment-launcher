@@ -50,6 +50,8 @@ namespace AIIndustry.UI
                 new Objective("Livrez votre premier contrat", "Des clients vous attendent dans l'application Clients. Gardez vos PC allumés jusqu'à la livraison.", profile.Clients.Delivered > 0),
                 new Objective("Atteignez la version 4", "Chaque version dure plus longtemps et demande plus de mémoire. Il faudra une carte graphique.", version >= 4),
                 new Objective("Montez un PC de 30 TOPS", "Plus votre PC est puissant, plus vous gagnez par minute.", hardware.Computers.Any(item => item.Build.IsRunning && item.Build.Compute >= 30)),
+                new Objective("Offrez-vous un véhicule", "L'application Véhicules les vend dès le niveau 3. Il vous attendra sur sa place, devant chez vous.", profile.Garage.Vehicles.Count > 0),
+                new Objective("Changez de tenue", "Suivez la rue jusqu'à l'avenue, derrière les maisons : le magasin Fil Rouge habille votre personnage.", IsDressed(profile.Avatar)),
                 new Objective("Rafraîchissez la pièce", "Un PC puissant chauffe et ralentit. L'application Énergie vend un ventilateur et un climatiseur.", profile.Energy.Owns(Equipment.Fan) || profile.Energy.Owns(Equipment.AirConditioner)),
                 new Objective("Faites tourner deux PC", "Ils travaillent ensemble pour votre IA. Une prise par PC : l'électricien peut en ajouter.", hardware.Computers.Count(item => item.Build.IsRunning) >= 2 || profile.Progress.Premises > Premises.Bedroom),
                 new Objective("Atteignez la version 8", "Regardez dans la boutique ce que votre niveau a débloqué.", version >= 8),
@@ -58,5 +60,7 @@ namespace AIIndustry.UI
                 new Objective("Ouvrez votre centre de données", "Le plus grand local du quartier.", profile.Progress.Premises > Premises.Warehouse)
             };
         }
+
+        private static bool IsDressed(IReadOnlyPlayerAvatar avatar) => ((AvatarSlot[])System.Enum.GetValues(typeof(AvatarSlot))).Any(slot => avatar.Current(slot) != AvatarCatalog.Default(slot));
     }
 }

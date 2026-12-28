@@ -54,6 +54,12 @@ namespace AIIndustry.Core
             return CommandResult.Accepted;
         }
 
+        /// <summary>Vêtement reçu en cadeau.</summary>
+        internal void Offer(string id)
+        {
+            if (AvatarCatalog.Find(id) is AvatarItem item) _owned.Add(item);
+        }
+
         internal AvatarSave CreateSave() => new AvatarSave { owned = _owned.Select(item => item.Id).ToList(), current = _current.Values.Select(item => item.Id).ToList() };
 
         internal void Restore(AvatarSave save)

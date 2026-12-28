@@ -1,0 +1,30 @@
+"""Arbres vus de loin : chaque arbre du quartier photographié de profil, quatre par image.
+
+    python forets.py    -> Assets/AIIndustry/Art/Textures/Plante_Foret.png
+"""
+import sys, tempfile
+from pathlib import Path
+import bpy
+from mathutils import Vector
+import composants as C, exterieur  # noqa: F401  (déclare les arbres)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ARBRES = (("rue-sapin-2", 12.0), ("rue-sapin-1", 9.4), ("rue-arbre-4", 8.8), ("rue-arbre-2", 8.4))   # modèle, hauteur couverte par l'image
+
+
+def vue(nom, haut, sortie):
+    _, objets = C.fabriquer(nom); s = C.rendu(512, 1024, 8); s.render.film_transparent = True
+    w = bpy.data.worlds.new("m"); s.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.5
+    cam = bpy.data.cameras.new("c"); cam.type = "ORTHO"; cam.ortho_scale = haut; co = bpy.data.objects.new("c", cam); bpy.context.collection.objects.link(co); s.camera = co
+    co.location = (0, -40, haut / 2); co.rotation_euler = Vector((0, 1, 0)).to_track_quat("-Z", "Y").to_euler(); s.view_settings.view_transform = "Standard"
+    s.render.image_settings.file_format = "PNG"; s.render.image_settings.color_mode = "RGBA"; s.render.filepath = str(sortie); bpy.ops.render.render(write_still=True)
+
+
+if __name__ == "__main__":
+    from PIL import Image
+    import matieres
+    with tempfile.TemporaryDirectory() as d:
+        planche = Image.new("RGBA", (2048, 1024))
+        for i, (nom, haut) in enumerate(ARBRES): f = Path(d) / f"{i}.png"; vue(nom, haut, f); planche.paste(Image.open(f), (i * 512, 0))
+    a = planche.getchannel("A").point(lambda v: 255 if v > 90 else 0); planche.putalpha(a)
+    matieres._finir(planche, "Foret", (2048, 1024))

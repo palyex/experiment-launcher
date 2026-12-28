@@ -46,15 +46,16 @@ MATERIAUX = {
     "PullAmi": ((44, 88, 200), 0.0, 0.5, 0), "Oeil": ((24, 20, 20), 0.0, 0.7, 0),
     # Véhicules et vêtements des joueurs : ces matériaux prennent dans Unity la couleur choisie.
     "PeintureVehicule": ((38, 90, 190), 0.3, 0.18, 0), "JanteVehicule": ((186, 192, 199), 1.0, 0.3, 0), "NeonVehicule": ((90, 160, 255), 0.0, 0.4, 5), "TissuHaut": ((236, 236, 232), 0.0, 0.85, 0), "TissuBas": ((58, 82, 126), 0.0, 0.88, 0),
+    "VerreAuto": ((14, 20, 26), 0.0, 0.04, 0), "VerrePhare": ((214, 226, 236), 0.0, 0.03, 0), "VerreRouge": ((190, 12, 16), 0.0, 0.05, 0), "Chrome": ((222, 226, 230), 1.0, 0.08, 0), "Carbone": ((26, 28, 32), 0.3, 0.3, 0), "Alcantara": ((38, 40, 46), 0.0, 0.92, 0), "CuirSiege": ((70, 60, 54), 0.0, 0.5, 0), "Clignotant": ((255, 138, 24), 0.0, 0.2, 0),
     "GiletFluo": ((214, 236, 40), 0.0, 0.7, 0), "BandeReflet": ((206, 210, 214), 0.4, 0.3, 0), "CasqueJaune": ((248, 196, 40), 0.0, 0.3, 0), "Velours": ((150, 30, 46), 0.0, 0.8, 0), "Miroir": ((226, 232, 238), 1.0, 0.02, 0),
-    "HaieFond": ((30, 44, 22), 0.0, 1.0, 0), "PlanteRameau": ((206, 216, 200), 0.0, 0.7, 0), "PlanteClaire": ((226, 212, 172), 0.0, 0.7, 0), "PlanteHaie": ((206, 216, 200), 0.0, 0.7, 0), "PlanteHerbe": ((206, 216, 200), 0.0, 0.8, 0), "PlanteFleurs": ((255, 255, 255), 0.0, 0.8, 0),
+    "HaieFond": ((30, 44, 22), 0.0, 1.0, 0), "PlanteRameau": ((206, 216, 200), 0.0, 0.7, 0), "PlanteClaire": ((226, 212, 172), 0.0, 0.7, 0), "PlanteHaie": ((206, 216, 200), 0.0, 0.7, 0), "PlanteHerbe": ((206, 216, 200), 0.0, 0.8, 0), "PlanteFleurs": ((255, 255, 255), 0.0, 0.8, 0), "PlanteSapin": ((206, 216, 200), 0.0, 0.7, 0), "Rocher": ((255, 255, 255), 0.0, 0.9, 0),
 }
 
 # matériau : (image, répétitions par mètre). Les plantes utilisent l'image entière, découpée par sa transparence.
 IMAGES = {
     **{n: ("Ext_Enduit.jpg", 0.4) for n in ("EnduitCreme", "EnduitSable", "EnduitBlanc", "EnduitBleu", "EnduitRose")}, "Brique": ("Ext_Brique.jpg", 1.05), "BriqueClaire": ("Ext_BriqueClaire.jpg", 0.9), "Tuile": ("Ext_Tuile.jpg", 0.42), "Ardoise": ("Ext_Ardoise.jpg", 0.42),
     "Soubassement": ("Ext_Beton.jpg", 0.4), "BardageGris": ("Ext_Bardage.jpg", 0.5), "BardageSombre": ("Ext_Bardage.jpg", 0.5), "Graviers": ("Ext_Graviers.jpg", 0.5), "Ecorce": ("Ext_Ecorce.jpg", 0.9), "Planches": ("Ext_Planches.jpg", 0.8), "PlanchesBlanches": ("Ext_Planches.jpg", 0.8),
-    "PlanteRameau": ("Plante_Rameau.png", 0), "PlanteClaire": ("Plante_Rameau.png", 0), "PlanteHaie": ("Plante_Haie.png", 0), "PlanteHerbe": ("Plante_Herbe.png", 0), "PlanteFleurs": ("Plante_Fleurs.png", 0),
+    "PlanteRameau": ("Plante_Rameau.png", 0), "PlanteClaire": ("Plante_Rameau.png", 0), "PlanteHaie": ("Plante_Haie.png", 0), "PlanteHerbe": ("Plante_Herbe.png", 0), "PlanteFleurs": ("Plante_Fleurs.png", 0), "PlanteSapin": ("Plante_Sapin.png", 0), "Rocher": ("Ext_Rocher.jpg", 2.5),
 }
 
 
@@ -78,6 +79,7 @@ def materiau(nom):
         l.new(t.outputs[0], x.inputs[6]); l.new(x.outputs[2], p.inputs["Base Color"])
         if pas: e = n.new("ShaderNodeMapping"); u = n.new("ShaderNodeTexCoord"); e.inputs["Scale"].default_value = (pas / 10,) * 3; l.new(u.outputs["UV"], e.inputs["Vector"]); l.new(e.outputs[0], t.inputs["Vector"])
         else: l.new(t.outputs[1], p.inputs["Alpha"])
+    if nom.startswith("Verre") and nom != "Verre": p.inputs["Alpha"].default_value = {"VerreAuto": 0.62, "VerrePhare": 0.14, "VerreRouge": 0.6}.get(nom, 0.3)
     if nom == "Verre": p.inputs["Transmission Weight"].default_value = 1.0; p.inputs["Alpha"].default_value = 0.22
     return m
 
@@ -171,7 +173,7 @@ class Modele:
         cu = bpy.data.curves.new("texte", "FONT"); cu.body = texte; cu.size = taille; cu.extrude = relief; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.resolution_u = 2
         cu.font = bpy.data.fonts.get("Manrope_700Bold") or bpy.data.fonts.load(str(POLICE))
         ob = self._convertir(cu, mat)
-        r = {"-z": Matrix.Rotation(math.pi / 2, 4, "X"), "-y": Matrix.Rotation(math.pi, 4, "X"), "y": Matrix.Identity(4),
+        r = {"-z": Matrix.Rotation(math.pi / 2, 4, "X"), "z": Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"), "-y": Matrix.Rotation(math.pi, 4, "X"), "y": Matrix.Identity(4),
              "x": Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")}[face]
         ob.data.transform(Matrix.Translation((c[0], c[2], c[1])) @ r); return ob
 

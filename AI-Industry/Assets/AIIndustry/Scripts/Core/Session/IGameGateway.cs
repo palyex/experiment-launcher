@@ -19,6 +19,7 @@ namespace AIIndustry.Core
         event Action<ClientsChanged> ClientsChanged;
         event Action<StyleChanged> StyleChanged;
         event Action<LookChanged> LookChanged;
+        event Action<BonusReceived> BonusReceived;
         event Action<Weather> WeatherChanged;
         event Action<RejectionReason> CommandRejected;
 

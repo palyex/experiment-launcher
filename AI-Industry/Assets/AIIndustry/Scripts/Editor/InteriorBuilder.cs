@@ -64,7 +64,7 @@ namespace AIIndustry.Editor
             GameObject spawn = Group(corner, "Point_Depart", new Vector3(-0.75f, 0.02f, -1.2f), 58f);
             Finish(root);
 
-            PlayerSpaceView space = root.AddComponent<PlayerSpaceView>().Set("premises", Premises).Set("displayName", _plan.Name).Set("spawnPoint", spawn.transform)
+            PlayerSpaceView space = root.AddComponent<PlayerSpaceView>().Set("premises", Premises).Set("displayName", _plan.Name).Set("spawnPoint", spawn.transform).Set("parkingSpot", OutsideBuilder.BuildParking(root, _plan))
                 .Set("interiorSize", new Vector3(HalfX * 2f, Height, HalfZ * 2f)).Set("computerSpots", _computerSpots.ToArray()).Set("occupied", occupied).Set("vacant", vacant);
             _outside.Entrust(space);
             return space;

@@ -25,6 +25,17 @@ namespace AIIndustry.Core
         public StyleSave style = new StyleSave();
         public AvatarSave avatar = new AvatarSave();
         public GarageSave garage = new GarageSave();
+        public BonusSave bonus = new BonusSave();
+    }
+
+    [Serializable]
+    public sealed class BonusSave
+    {
+        public double crateSeconds;
+        public double boostSeconds;
+        public bool statue;
+        public List<string> codes = new List<string>();
+        public long random;
     }
 
     [Serializable]

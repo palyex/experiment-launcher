@@ -42,6 +42,9 @@ namespace AIIndustry.Editor
                     : Array.IndexOf(NightNames, entry.nom) >= 0 ? art.NightGlow(name, color, entry.lisse)
                     : entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
                     : entry.nom == "Verre" ? art.Transparent(name, new Color32(120, 140, 156, 46), 0.94f, true)
+                    : entry.nom == "VerreAuto" ? art.Transparent(name, new Color32(20, 28, 36, 150), 0.96f, true)
+                    : entry.nom == "VerrePhare" ? art.Transparent(name, new Color32(206, 220, 232, 34), 0.95f, true)
+                    : entry.nom == "VerreRouge" ? art.Transparent(name, new Color32(170, 12, 14, 150), 0.95f, true)
                     // Dans les modèles, une texture se répète tous les 10 cm : on l'étire à sa vraie taille.
                     : entry.nom.StartsWith("Toile") || entry.nom == "Tissu" ? art.Lit(name, color, 0.05f, texture: "Tissu", normalMap: "Tissu_Normales", normalScale: 0.6f, tiling: 0.4f)
                     : entry.nom == "Chene" || entry.nom.StartsWith("Bois") ? art.Lit(name, Color.Lerp(color, Color.white, 0.35f), entry.lisse, texture: "Bois", tiling: 0.16f)
@@ -69,6 +72,9 @@ namespace AIIndustry.Editor
             var model = (GameObject)PrefabUtility.InstantiatePrefab(Build(id, false).gameObject, parent.transform);
             return model.GetComponent<ProductModel>();
         }
+
+        /// <summary>Prefab d'un modèle qui n'est pas en vente à la boutique : vêtement, véhicule.</summary>
+        public ProductModel Prefab(string id) => Build(id, false);
 
         private ProductModel Build(string id, bool isCase)
         {
@@ -122,7 +128,7 @@ namespace AIIndustry.Editor
                 importer.preserveHierarchy = true; // sinon un modèle d'une seule pièce perd son étage « Corps »
                 importer.importAnimation = importer.importCameras = importer.importLights = importer.importBlendShapes = false;
                 importer.animationType = ModelImporterAnimationType.None;
-                importer.importTangents = path.Contains("/rue-") ? ModelImporterTangents.CalculateMikk : ModelImporterTangents.None; // le relief des murs en a besoin
+                importer.importTangents = path.Contains("/rue-") || path.Contains("/magasin-") ? ModelImporterTangents.CalculateMikk : ModelImporterTangents.None; // le relief des murs en a besoin
                 importer.meshCompression = ModelImporterMeshCompression.Low;
                 importer.SaveAndReimport();
             }

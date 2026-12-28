@@ -264,3 +264,57 @@
 .montage__case--saute { scale: 1.32 1.32; background-color: rgb(110, 224, 164); }
 .montage__gain { margin-top: 12px; padding: 5px 18px 6px 18px; border-radius: 13px; font-size: 24px; -unity-font: var(--police-forte); color: rgb(38, 24, 4); background-color: var(--ambre); opacity: 0; scale: 0.7 0.7; transition-property: opacity, scale; transition-duration: 0.24s; transition-timing-function: ease-out-back; }
 .montage__gain--visible { opacity: 1; scale: 1 1; }
+
+/* Conduite : le viseur et les invites laissent la place au compteur */
+.conduite { position: absolute; bottom: 34px; align-self: center; align-items: center; display: none; }
+.hud--conduite .conduite { display: flex; }
+.hud--conduite .viseur, .hud--conduite .invite, .hud--conduite .raccourcis { display: none; }
+.conduite__compteur { flex-direction: row; align-items: flex-end; margin-bottom: 8px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+.conduite__vitesse { min-width: 132px; font-size: 76px; letter-spacing: -3px; -unity-font: var(--police-forte); -unity-text-align: lower-right; }
+.conduite__unite { margin: 0 0 17px 10px; font-size: 20px; -unity-font: var(--police-forte); }
+.conduite__touches { flex-direction: row; align-items: center; height: 50px; padding: 0 20px; border-radius: 15px; background-color: rgba(17, 22, 38, 0.92); }
+.conduite__touches > .touche { height: 28px; font-size: 14px; }
+.conduite__action { margin: 0 22px 0 9px; font-size: 15px; color: var(--clair-doux); }
+
+/* Essayage au magasin Fil Rouge : le miroir à gauche, les portants à droite */
+.essayage__feuille { flex-direction: row; width: 1480px; height: 900px; border-radius: 22px; overflow: hidden; background-color: white; color: var(--texte); }
+.essayage__miroir { width: 620px; flex-shrink: 0; background-color: rgb(120, 38, 32); background-size: cover; background-position: center; }
+.essayage__indication { position: absolute; left: 24px; bottom: 22px; padding: 6px 14px 7px 14px; border-radius: 15px; font-size: 14px; color: white; background-color: rgba(20, 14, 16, 0.62); -unity-font: var(--police-forte); }
+.essayage__cote { flex-grow: 1; flex-shrink: 1; }
+.essayage__entete { flex-direction: row; align-items: center; padding: 28px 26px 18px 36px; }
+.essayage__titre { flex-grow: 1; font-size: 38px; letter-spacing: -1.2px; color: rgb(172, 34, 38); -unity-font: var(--police-forte); }
+.essayage__argent { margin-right: 18px; font-size: 21px; -unity-font: var(--police-forte); }
+.essayage__fermer { width: 46px; height: 46px; border-radius: 12px; align-items: center; justify-content: center; }
+.essayage__fermer:hover { background-color: var(--brume); }
+.essayage__fermer > .bouton__ico { -unity-background-image-tint-color: rgb(24, 30, 48); }
+.essayage__rayons { flex-direction: row; margin: 0 36px; border-bottom-width: 2px; border-bottom-color: var(--trait); }
+.essayage__rayon { flex-direction: row; align-items: center; height: 48px; margin-right: 26px; margin-bottom: -2px; font-size: 16px; color: var(--texte-doux); border-bottom-width: 3px; border-bottom-color: rgba(0, 0, 0, 0); }
+.essayage__rayon > .bouton__ico { width: 20px; height: 20px; margin-right: 8px; -unity-background-image-tint-color: rgb(112, 122, 148); }
+.essayage__rayon:hover { color: var(--texte); }
+.essayage__rayon--actif, .essayage__rayon--actif:hover { color: rgb(172, 34, 38); border-bottom-color: rgb(196, 40, 44); -unity-font: var(--police-forte); }
+.essayage__rayon--actif > .bouton__ico { -unity-background-image-tint-color: rgb(196, 40, 44); }
+.essayage__liste { flex-grow: 1; flex-shrink: 1; margin: 0 12px 0 36px; }
+.essayage__grille { flex-direction: row; flex-wrap: wrap; padding: 22px 0 14px 0; }
+.habit { width: 246px; height: 248px; margin: 0 14px 14px 0; padding: 12px 16px 0 16px; border-radius: 18px; border-width: 3px; border-color: rgba(0, 0, 0, 0); background-color: var(--brume); align-items: stretch; -unity-text-align: upper-left; transition-property: background-color; transition-duration: 0.12s; }
+.habit:hover { background-color: rgb(233, 236, 245); }
+.habit--choisi, .habit--choisi:hover { border-color: rgb(196, 40, 44); background-color: rgb(253, 240, 239); }
+.habit__photo { height: 154px; align-items: center; justify-content: center; }
+.habit__rien { width: 40px; height: 40px; -unity-background-image-tint-color: rgb(160, 168, 190); }
+.habit__nom { margin-top: 10px; font-size: 17px; -unity-font: var(--police-forte); }
+.habit__etat, .teinte__etat { margin-top: 2px; font-size: 15px; color: var(--texte-doux); }
+.essayage__couleurs { flex-direction: row; width: 100%; margin-bottom: 18px; }
+.teinte { align-items: center; border-radius: 16px; border-width: 3px; border-color: rgba(0, 0, 0, 0); }
+.teinte:hover { background-color: var(--brume); }
+.teinte--choisie, .teinte--choisie:hover { border-color: rgb(196, 40, 44); background-color: rgb(253, 240, 239); }
+.teinte__couleur { border-width: 1px; border-color: rgba(20, 28, 54, 0.16); }
+.teinte__nom { margin-top: 8px; font-size: 15px; -unity-font: var(--police-forte); }
+.essayage__teinte { flex-grow: 1; flex-basis: 0; max-width: 92px; margin-right: 6px; padding: 10px 0 9px 0; }
+.essayage__teinte > .teinte__couleur { width: 44px; height: 44px; border-radius: 22px; }
+.essayage__peau { width: 144px; margin: 0 13px 14px 0; padding: 18px 0 14px 0; }
+.essayage__peau > .teinte__couleur { width: 88px; height: 88px; border-radius: 44px; }
+.essayage__pied { flex-direction: row; align-items: center; height: 96px; flex-shrink: 0; padding: 0 36px; border-top-width: 1px; border-top-color: var(--trait); }
+.essayage__note { flex-grow: 1; flex-shrink: 1; margin-right: 22px; font-size: 16px; color: var(--texte-doux); white-space: normal; }
+.essayage__second { margin-right: 22px; }
+.essayage__prix { margin-right: 20px; font-size: 28px; letter-spacing: -0.6px; -unity-font: var(--police-forte); }
+.essayage__acheter { background-color: rgb(196, 40, 44); color: white; }
+.essayage__acheter:hover { background-color: rgb(218, 58, 60); }

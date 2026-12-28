@@ -66,6 +66,53 @@ def arbre(m, hauteur=6.5, tronc=1.9, largeur=2.4, graine=1, feuille="PlanteRamea
     cartes(m, feuille, liste)
 
 
+def sapin(m, hauteur=9.0, largeur=2.1, graine=1, couronnes=21):
+    """Conifère : tronc droit, couronnes de branches qui retombent, plus courtes vers la cime."""
+    g = random.Random(graine); liste = []; tige(m, "Ecorce", [Vector((g.uniform(-0.05, 0.05), g.uniform(-0.05, 0.05), hauteur * i / 6 - 0.2)) for i in range(7)], 0.02 * hauteur + 0.03, 0.015, 9)
+    for c in range(couronnes):
+        u = c / (couronnes - 1); z = hauteur * (0.13 + 0.82 * u ** 0.92); r = largeur * (1 - u) ** 0.8 * g.uniform(0.88, 1.1) + 0.5; n = max(4, round(9 * (1 - u) + 3))
+        for k in range(n):
+            a = k * 2 * math.pi / n + c * 1.3 + g.uniform(-0.2, 0.2); d = Vector((math.cos(a), math.sin(a), 0)); pente = -0.42 + 0.75 * u + g.uniform(-0.1, 0.1); haut = (d + Vector((0, 0, pente))).normalized() * r
+            cote = Vector((-d.y, d.x, g.uniform(-0.25, 0.25))).normalized() * r * 0.86; pied = Vector((0, 0, z + g.uniform(-0.1, 0.1)))
+            liste.append((pied, haut, cote, d * 0.9 + Vector((0, 0, 0.7)), 0.5 + 0.5 * u, 0.25 + 0.5 * u))
+            if r > 0.7: q = haut.cross(cote).normalized() * r * 0.5; liste.append((pied + haut * 0.12, haut * 0.86, q, d + Vector((0, 0, 0.4)), 0.42 + 0.5 * u, 0.3))
+    for k in range(3): a = k * 2.1; liste.append((Vector((0, 0, hauteur * 0.9)), Vector((0, 0, hauteur * 0.12)), Vector((math.cos(a), math.sin(a), 0)) * hauteur * 0.07, Vector((0, 0, 1)), 1, 0.8))
+    cartes(m, "PlanteSapin", liste)
+
+
+def rocher(m, t=1.6, graine=1):
+    """Bloc de pierre fendu, à demi enterré."""
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1); g = random.Random(graine); plans = [(hasard(g), g.uniform(0.55, 0.85)) for _ in range(11)]; o = Vector((graine * 7.3, 0, 0))
+    for v in bm.verts:
+        p = v.co.normalized()
+        for n, d in plans:
+            e = p.dot(n) - d
+            if e > 0: p -= n * e * 0.92
+        p *= 1 + 0.12 * noise.fractal(p * 2.2 + o, 0.8, 2.1, 4); v.co = Vector((p.x * t * 0.62, p.y * t * 0.5, p.z * t * 0.46 + t * 0.12))
+    m._objet(bm, "Rocher")
+
+
+def tunnel(m, l=9.6, h=3.3, prof=5.0, mur_l=20.0, mur_h=8.6):
+    """Entrée de tunnel, ouverture vers -Z : voûte de pierre, murs en aile, intérieur éclairé. La route passe en x = 0."""
+    n = 28; arc = [(-l / 2, 0.0)] + [(-l / 2 * math.cos(math.pi * i / n), h - 0.4 + (l / 2 * 0.72) * math.sin(math.pi * i / n)) for i in range(n + 1)] + [(l / 2, 0.0)]
+    bm = bmesh.new()   # façade : bande entre l'arc et le bord du mur
+    def bord(x, y): a = math.atan2(y - 1, x); k = min(mur_l / 2 / max(1e-6, abs(math.cos(a))), (mur_h - 1) / max(1e-6, math.sin(a)) if math.sin(a) > 0.01 else 1e9); return (math.cos(a) * k, max(0.0, 1 + math.sin(a) * k))
+    dehors = [(-mur_l / 2, 0.0)] + [bord(x, y) for x, y in arc[1:-1]] + [(mur_l / 2, 0.0)]
+    for (a, b), (c, d) in zip(zip(arc, dehors), zip(arc[1:], dehors[1:])):
+        bm.faces.new([bm.verts.new(V(x, y, 0)) for x, y in (a, c, d, b)])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); m._objet(bm, "Soubassement", lisse=False)
+    surface(m, "BardageSombre", lambda u, v: (lambda i: (*arc[i], prof * v))(round(u * (len(arc) - 1))), len(arc) - 1, 6)
+    for (x0, y0), (x1, y1) in zip(arc, arc[1:]):   # claveaux
+        a = math.atan2(y1 - y0, x1 - x0); lg = math.hypot(x1 - x0, y1 - y0); k = max(1, round(lg / 0.6))
+        for i in range(k):
+            t = (i + 0.5) / k; c = V(x0 + (x1 - x0) * t - math.sin(a) * 0.24, y0 + (y1 - y0) * t + math.cos(a) * 0.24, -0.06); b = bmesh.new(); bmesh.ops.create_cube(b, size=1, matrix=Matrix.Translation(c) @ Matrix.Rotation(-a, 4, "Y") @ Matrix.Diagonal((lg / k * 0.985, 0.36, 0.5, 1))); bmesh.ops.bevel(b, geom=b.edges[:], offset=0.025, segments=1, affect="EDGES"); m._objet(b, "Rocher", lisse=False)
+    m.boite("Rocher", (0, mur_h + 0.15, 0), (mur_l + 0.5, 0.36, 0.8), 0.04)
+    for s in (-1, 1):
+        m.boite("Rocher", (s * (mur_l / 2 - 0.4), mur_h / 2, -0.1), (0.9, mur_h, 0.7), 0.05); dalle(m, "Soubassement", (s * mur_l / 2, mur_h, 0), (s * mur_l / 2, 0, 0), (s * (mur_l / 2 + 5), 0, -5.5), (s * (mur_l / 2 + 5), 2.2, -5.5), 0.5)
+        for i in range(3): m.boite("LampeSodium" if "LampeSodium" in C.MATERIAUX else "Lanterne", (s * (l / 2 - 0.35), h - 0.35, 0.8 + i * 1.7), (0.16, 0.14, 0.9), 0.03)
+    m.boite("Puce", (0, 2.9, prof), (l + 0.4, 7.4, 0.1), 0); m.boite("Bleu", (0, 7.35, -0.1), (3.6, 0.7, 0.08), 0.03); m.texte("Etiquette", "TUNNEL", (0, 7.35, -0.145), 0.42)
+
+
 def buisson(m, l=1.1, h=0.9, graine=1, feuille="PlanteHaie", rameaux=110, fleurs=0):
     g = random.Random(graine); liste = []
     for i in range(rameaux):
@@ -297,28 +344,6 @@ def carrosserie(m, mat, L, l, y0, dessus, largeur, essieux, r, n=72, k=20):
     ob.data.set_sharp_from_angle(angle=math.radians(32)); return ob
 
 
-def habitacle(m, mat, profil, base, haut, l0, l1, montants):
-    """Vitrage continu, pavillon peint et montants. profil : z du bas et du haut, avant puis arrière."""
-    (za, zb), (zc, zd) = profil   # avant bas, avant haut / arrière haut, arrière bas
-    def f(u, v):
-        s = u * 2 - 1; return None
-    coins = lambda y: (lambda k: ((za + (zb - za) * k, zd + (zc - zd) * k), l0 + (l1 - l0) * k))((y - base) / (haut - base))
-    def nappe(mat2, ya, yb, gonfle, ferme=True, n=48, h=8):
-        def g(u, v):
-            y = ya + (yb - ya) * v; (z1, z2), w = coins(y); a = u * 2 * math.pi; c, s = math.cos(a), math.sin(a); q = 0.26
-            return (w / 2 + gonfle) * math.copysign(abs(c) ** q, c), y, (z1 + z2) / 2 + ((z2 - z1) / 2 + gonfle) * math.copysign(abs(s) ** q, s)
-        return surface(m, mat2, g, n, h, 0, True)
-    nappe("Vitre", base - 0.04, haut, 0)
-    def pavillon(u, v):
-        (z1, z2), w = coins(haut); a = u * 2 * math.pi; c, s = math.cos(a), math.sin(a); r = 1 - v; q = 0.26; bosse = 0.045 * (1 - r ** 3); x, z = math.copysign(abs(c) ** q, c) * r, math.copysign(abs(s) ** q, s) * r
-        return x * (w / 2 + 0.012), haut - 0.045 * (r ** 8) + bosse + 0.012, (z1 + z2) / 2 + z * ((z2 - z1) / 2 + 0.012)
-    surface(m, mat, pavillon, 48, 8, 0.012, True)
-    for s in (-1, 1):
-        for a, b, e in montants:   # (z au pied, z en haut, largeur)
-            w0, w1 = l0 / 2 + 0.006, l1 / 2 + 0.006; dalle(m, mat, (s * w0, base - 0.03, a - e / 2), (s * w0, base - 0.03, a + e / 2), (s * w1, haut - 0.02, b + e / 2), (s * w1, haut - 0.02, b - e / 2), 0.02)
-        m.tuyau("Alu", [(s * (l0 / 2 + 0.012), base - 0.02, za + 0.12), (s * (l0 / 2 + 0.014), base - 0.012, (za + zd) / 2), (s * (l0 / 2 + 0.012), base - 0.02, zd - 0.1)], 0.007)
-
-
 def bouts(m, L, l, yp, yf, plaque, calandre=0.8, feu=(0.13, 0.26), recul=0.1, phare="Phare"):
     """Phares, calandre, feux, pare-chocs et plaques."""
     for s in (-1, 1):
@@ -331,16 +356,9 @@ def bouts(m, L, l, yp, yf, plaque, calandre=0.8, feu=(0.13, 0.26), recul=0.1, ph
         else: o = m.texte("Puce", plaque, (0.015, y, -z - 0.009), 0.085); o.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
 
 
-def voiture(m, peinture="AutoBleue", graine=1, sport=False, roues=True):
-    """Citadine à hayon, avant vers -Z. Sans roues, vehicules.py pose les siennes, qui tournent."""
-    L, l = 4.05, 1.76; carrosserie(m, peinture, L, l, 0.24, ((0, 0.56), (0.05, 0.70), (0.28, 0.90), (0.5, 0.93), (0.9, 0.95), (0.97, 0.86), (1, 0.66)), ((0, 0.72), (0.07, 0.93), (0.25, 1), (0.8, 1), (0.95, 0.94), (1, 0.82)), (-1.27, 1.27), 0.31)
-    habitacle(m, peinture, ((-1.02, -0.2), (1.3, 1.8)), 0.91, 1.43, 1.6, 1.24, ((-0.86, -0.16, 0.06), (0.32, 0.36, 0.09), (1.36, 1.1, 0.2))); bouts(m, L, l, 0.68, 0.78, "GK-%d%d%d-VY" % (graine, 4, 7))
-    for s in (-1, 1):
-        for z in (-0.72, 0.36): m.boite("Puce", (s * (l / 2 - 0.004), 0.62, z), (0.012, 0.56, 0.006), 0)
-        for z in (0.14, 1.0): m.boite(peinture, (s * (l / 2 + 0.012), 0.8, z), (0.022, 0.028, 0.15), 0.009, 3)
-        m.boite("Noir", (s * (l / 2 - 0.01), 0.3, 0), (0.05, 0.09, 1.9), 0.02, 3); m.boite(peinture, (s * (l / 2 + 0.07), 0.98, -0.66), (0.16, 0.11, 0.1), 0.035, 4); m.tuyau("Noir", [(s * (l / 2 - 0.08), 0.93, -0.64), (s * (l / 2 + 0.03), 0.95, -0.65)], 0.018)
-        for z in (-1.27, 1.27) if roues else (): roue(m, (s * (l / 2 - 0.1), 0.31, z), 0.31, 0.2, s, False)
-    m.tuyau("Noir", [(-0.55, 0.955, -0.96), (-0.1, 0.99, -0.86), (0.1, 0.985, -0.9)], 0.008); m.tuyau("Noir", [(0.05, 0.955, -0.96), (0.4, 0.99, -0.84), (0.6, 0.985, -0.88)], 0.008)
+def garee(m, peinture):
+    from citadine import garee as g   # le dessin de la citadine des joueurs, allégé
+    g(m, peinture)
 
 
 def fourgon(m, peinture="AutoBlanche", bande="AutoOrange", nom="LIVRAISON", graine=1):
@@ -415,10 +433,11 @@ def poteau(m):
 
 OBJETS = {
     "rue-arbre-1": (arbre, F(graine=2)), "rue-arbre-2": (arbre, F(hauteur=7.8, tronc=2.3, largeur=2.7, graine=5, rameaux=520)), "rue-arbre-3": (arbre, F(hauteur=5.2, tronc=1.6, largeur=1.9, graine=9, feuille="PlanteClaire", rameaux=330)), "rue-arbre-4": (arbre, F(hauteur=8.2, tronc=1.5, largeur=1.35, graine=12, elance=2.4, rameaux=420)),
+    "rue-sapin-1": (sapin, F()), "rue-sapin-2": (sapin, F(hauteur=11.5, largeur=2.4, graine=5, couronnes=25)), "rue-sapin-3": (sapin, F(hauteur=6.4, largeur=1.7, graine=9, couronnes=16)), "rue-rocher-1": (rocher, F()), "rue-rocher-2": (rocher, F(t=2.6, graine=4)), "rue-tunnel": (tunnel, F()),
     "rue-buisson-1": (buisson, F()), "rue-buisson-2": (buisson, F(l=0.8, h=0.65, graine=4, feuille="PlanteClaire", rameaux=70)), "rue-haie": (haie, F()), "rue-haie-haute": (haie, F(h=1.75, p=0.8, graine=4, rameaux=560)), "rue-herbe": (touffes, F()), "rue-herbe-haute": (touffes, F(cote=1.2, n=26, h=0.34, graine=5)), "rue-fleurs": (touffes, F(cote=1.4, n=34, h=0.36, graine=3, feuille="PlanteFleurs")),
     "rue-maison-1": (maison, F(etages=2, garage=True)), "rue-maison-2": (maison, F(l=9.4, murs="BriqueClaire", couverture="Ardoise", volets=None, graine=4, pente=42)), "rue-maison-3": (maison, F(l=7.6, p=7.6, etages=2, murs="EnduitSable", volets="VoletVert", graine=7)), "rue-maison-4": (maison, F(l=8.2, etages=2, murs="Brique", couverture="Ardoise", volets="Huisserie", graine=11, pente=36)), "rue-maison-5": (maison, F(l=9.0, murs="EnduitBlanc", volets="VoletRouge", graine=15, garage=True)), "rue-maison-6": (maison, F(l=8.0, etages=2, murs="EnduitRose", volets="VoletVert", graine=21)),
     "rue-chez-soi": (chez_soi, F()), "rue-toit-garage": (toit_garage, F()), "rue-toit-entrepot": (toit_entrepot, F()), "rue-toit-centre": (toit_centre, F()),
-    "rue-voiture-1": (voiture, F()), "rue-voiture-2": (voiture, F(peinture="AutoRouge", graine=5)), "rue-voiture-3": (voiture, F(peinture="AutoGrise", graine=8)), "rue-fourgon": (fourgon, F()), "rue-fourgon-electricien": (fourgon, F(peinture="AutoBleue", bande="AutoJaune", nom="VOLT & FILS", graine=3)),
+    "rue-voiture-1": (garee, F(peinture="AutoBleue")), "rue-voiture-2": (garee, F(peinture="AutoRouge")), "rue-voiture-3": (garee, F(peinture="AutoGrise")), "rue-fourgon": (fourgon, F()), "rue-fourgon-electricien": (fourgon, F(peinture="AutoBleue", bande="AutoJaune", nom="VOLT & FILS", graine=3)),
     "rue-lampadaire": (lampadaire, F()), "rue-banc": (banc, F()), "rue-corbeille": (corbeille, F()), "rue-boite-lettres": (boite_lettres, F()), "rue-cloture": (cloture, F()), "rue-plaque": (plaque_egout, F()), "rue-avaloir": (avaloir, F()), "rue-panneau": (panneau, F()), "rue-poteau": (poteau, F()),
 }
 C.COMPOSANTS.update(OBJETS)

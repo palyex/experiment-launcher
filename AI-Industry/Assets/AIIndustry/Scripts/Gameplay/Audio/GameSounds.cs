@@ -23,6 +23,7 @@ namespace AIIndustry.Gameplay
             game.Gateway.PremisesChanged += OnPremisesChanged;
             game.Gateway.ClientsChanged += OnClientsChanged;
             game.Gateway.StyleChanged += OnStyleChanged;
+            game.Gateway.BonusReceived += OnBonusReceived;
             game.Space.Machines.SoundEmitted += OnMachineSound;
             game.Screens.Requested += OnScreenRequested;
         }
@@ -39,6 +40,7 @@ namespace AIIndustry.Gameplay
             _game.Gateway.PremisesChanged -= OnPremisesChanged;
             _game.Gateway.ClientsChanged -= OnClientsChanged;
             _game.Gateway.StyleChanged -= OnStyleChanged;
+            _game.Gateway.BonusReceived -= OnBonusReceived;
             if (_game.Space.Machines != null) _game.Space.Machines.SoundEmitted -= OnMachineSound;
             _game.Screens.Requested -= OnScreenRequested;
         }
@@ -111,6 +113,11 @@ namespace AIIndustry.Gameplay
         private void OnStyleChanged(StyleChanged change)
         {
             if (change.Owner == _game.Gateway.LocalPlayer) _player.Play(SoundId.Ranger);
+        }
+
+        private void OnBonusReceived(BonusReceived received)
+        {
+            if (received.Owner == _game.Gateway.LocalPlayer) _player.Play(SoundId.Reussite);
         }
 
         private void OnPremisesChanged(PremisesChanged change)

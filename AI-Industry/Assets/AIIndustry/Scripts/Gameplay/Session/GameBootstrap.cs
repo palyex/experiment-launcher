@@ -13,8 +13,11 @@ namespace AIIndustry.Gameplay
     {
         public LocalGame(IGameGateway gateway, PlayerRig player, PlayerSpaceView space, IReadOnlyList<PlayerSpaceView> spaces,
             LocalPreferences preferences, NotificationChannel notifications, ScreenChannel screens, SoundPlayer sounds,
-            FriendsView friends, HomesView homes)
+            FriendsView friends, HomesView homes, VehiclesView vehicles, VehicleStudio studio, ClothesShop shop)
         {
+            Vehicles = vehicles;
+            Studio = studio;
+            Shop = shop;
             Friends = friends;
             Homes = homes;
             Gateway = gateway;
@@ -46,6 +49,9 @@ namespace AIIndustry.Gameplay
 
         /// <summary>Bases des joueurs dans la rue, ou null en solo.</summary>
         public HomesView Homes { get; }
+        public VehiclesView Vehicles { get; }
+        public VehicleStudio Studio { get; }
+        public ClothesShop Shop { get; }
     }
 
     /// <summary>Pourquoi le décor change.</summary>
@@ -70,6 +76,9 @@ namespace AIIndustry.Gameplay
         [SerializeField] private SkyView sky;
         [SerializeField] private FriendsView friends;
         [SerializeField] private HomesView homes;
+        [SerializeField] private VehiclesView vehicles;
+        [SerializeField] private VehicleStudio studio;
+        [SerializeField] private ClothesShop shop;
         [SerializeField] private TitleCamera titleCamera;
 
         private GameSession _session;
@@ -155,11 +164,11 @@ namespace AIIndustry.Gameplay
             SoundPlayer soundPlayer = sounds.GetComponent<SoundPlayer>();
             PlayerRig player = Instantiate(playerPrefab);
             player.name = "Joueur local";
-            if (shared != null) friends.Initialize(shared, gateway);
+            if (shared != null) friends.Initialize(shared, gateway, vehicles);
             space.Bind(localPlayer, gateway, notifications, screens, player.HeldItem.CarryPoint);
-            player.InitializeLocal(gateway, preferences, space, soundPlayer);
+            player.InitializeLocal(gateway, preferences, space, soundPlayer, notifications);
 
-            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null);
+            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null, vehicles, studio, shop);
             Entry = new OnlineEntry(this);
             if (shared == null && StartsAtTitle)
             {
@@ -178,6 +187,9 @@ namespace AIIndustry.Gameplay
                 // Chez les autres, on voit tout ce qui se passe, sans rien pouvoir demander.
                 homes.ShowOthers(sky, (id, home) => home.Bind(id, new SpectatorGateway(gateway), notifications, new ScreenChannel(), friends.Find(id).Hands));
             }
+            sky.AdoptShop(shop.Inside);
+            shop.Initialize(gateway, profile, screens);
+            vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer);
             ambience.Initialize(Game, sky);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
@@ -279,7 +291,7 @@ namespace AIIndustry.Gameplay
             }
             if (_isMoving) return;
             Transform body = Game.Player.transform;
-            Multiplayer.Current.ReportPose(body.position, body.eulerAngles.y, Mathf.DeltaAngle(0f, Game.Player.ViewCamera.transform.localEulerAngles.x));
+            Multiplayer.Current.ReportPose(body.position, body.eulerAngles.y, Mathf.DeltaAngle(0f, Game.Player.ViewCamera.transform.localEulerAngles.x), vehicles.Pose);
         }
 
         private void OnDestroy()
