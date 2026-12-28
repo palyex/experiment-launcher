@@ -87,11 +87,7 @@ namespace AIIndustry.UI
                 if (_open != Menu.Title && _game.Player.Input.PausePressed) CloseMenu();
                 return;
             }
-            if (_open == Menu.None && _game.Player.Input.TabletPressed)
-            {
-                if (_game.IsVisiting) _game.Notifications.Post("Votre tablette est restée chez vous.");
-                else _game.Screens.Open(GameScreen.Tablet);
-            }
+            if (_open == Menu.None && _game.Player.Input.TabletPressed) _game.Screens.Open(GameScreen.Tablet);
             else if (_open == Menu.None && _game.Player.Input.FriendsPressed) Open(Menu.Friends);
             else if (_game.Player.Input.PausePressed) Open(_open == Menu.None ? Menu.Pause : Menu.None);
             else if (_game.Player.Input.DebugPressed && _game.Gateway.AllowDebugCommands && (_open == Menu.None || _open == Menu.Debug))

@@ -24,6 +24,13 @@ namespace AIIndustry.Gameplay
         [SerializeField] private GameObject occupied;
         [Tooltip("Bâtiment fermé, vu de la rue, quand personne n'y habite.")]
         [SerializeField] private GameObject vacant;
+        [Tooltip("Lumières de dehors, allumées par le ciel quand la nuit tombe.")]
+        [SerializeField] private Light[] nightLights = System.Array.Empty<Light>();
+        [Tooltip("Emprise des toits, dans le repère de cet objet : il n'y pleut pas.")]
+        [SerializeField] private Bounds[] roofs = System.Array.Empty<Bounds>();
+
+        /// <summary>Distance entre le milieu d'un terrain et le mur de façade.</summary>
+        public const float FrontWall = -1.9f;
 
         private readonly Dictionary<string, DeviceView> _devices = new Dictionary<string, DeviceView>();
         private IGameGateway _gateway;
@@ -33,6 +40,20 @@ namespace AIIndustry.Gameplay
         public string DisplayName => displayName;
         public Transform SpawnPoint => spawnPoint;
         public Premises Premises => premises;
+        public Light[] NightLights => nightLights;
+
+        /// <summary>Emprise des toits dans la scène.</summary>
+        public IEnumerable<Bounds> Roofs => roofs.Select(roof => new Bounds(transform.TransformPoint(roof.center), roof.size)); // tournés de 0 ou 180 degrés
+
+        /// <summary>Appelé par l'éditeur quand il construit le bâtiment.</summary>
+        public void DefineRoofs(Bounds[] bounds) => roofs = bounds;
+
+        /// <summary>Pose le bâtiment sur un terrain de la rue. Toutes les façades s'alignent à la même distance de la route.</summary>
+        public void PlaceOn(Vector3 plot, float yaw)
+        {
+            Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
+            transform.SetPositionAndRotation(plot + turn * new Vector3(0f, 0f, interiorSize.z / 2f + FrontWall), turn);
+        }
 
         /// <summary>Surface au sol, en mètres carrés.</summary>
         public int Area => Mathf.RoundToInt(interiorSize.x * interiorSize.z);

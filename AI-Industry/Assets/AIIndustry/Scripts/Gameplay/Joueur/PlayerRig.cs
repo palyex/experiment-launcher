@@ -26,11 +26,11 @@ namespace AIIndustry.Gameplay
         public HeldItemView HeldItem => heldItem;
         public Camera ViewCamera => viewCamera;
 
-        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, PlayerSpaceView space, SoundPlayer sounds, bool isVisitor)
+        public void InitializeLocal(IGameGateway gateway, LocalPreferences preferences, PlayerSpaceView space, SoundPlayer sounds)
         {
             motor.Initialize(input);
             look.Initialize(input, preferences);
-            interactor.Initialize(input, gateway, isVisitor);
+            interactor.Initialize(input, gateway, space);
             heldItem.Initialize(gateway.LocalPlayer, gateway);
             placement.Initialize(input, gateway, space, interactor);
             motor.Teleport(space.SpawnPoint.position, space.SpawnPoint.eulerAngles.y);

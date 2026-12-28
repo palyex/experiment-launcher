@@ -241,7 +241,7 @@ namespace AIIndustry.Tests
             Assert.AreEqual(FarewellReason.OtherVersion, Refusal(new GuestClient(_network.Connect(), "2", Code, AliceKey, "Alice", null, NewGame)));
             for (int i = 0; i < SharedGame.MaxPlayers - 1; i++) Assert.IsNotNull(Join("cle-secrete-numero-" + i, "Ami", "abcde").Game);
             Assert.AreEqual(FarewellReason.Full, Refusal(new GuestClient(_network.Connect(), Version, Code, AliceKey, "Alice", null, NewGame)));
-            CollectionAssert.AreEqual(new[] { "Hôte", "Ami", "Ami 2", "Ami 3" }, _host.Game.Players.Select(_host.Game.NameOf));
+            CollectionAssert.AreEqual(new[] { "Hôte", "Ami", "Ami 2", "Ami 3", "Ami 4", "Ami 5" }, _host.Game.Players.Select(_host.Game.NameOf));
         }
 
         [Test]
@@ -346,7 +346,7 @@ namespace AIIndustry.Tests
             PlayerPose seen = default;
             bob.PoseReceived += (from, pose) => { if (from == alice.LocalPlayer) seen = pose; };
             alice.SendChat("  <b>salut</b>\n ");
-            alice.SendPose(new PlayerPose(HostServer.HostId, 1f, 2f, 3f, 90f, 5f));
+            alice.SendPose(new PlayerPose(1f, 2f, 3f, 90f, 5f));
             Exchange(alice, bob);
             CollectionAssert.AreEqual(new[] { "Alice:bsalut/b", "Alice:bsalut/b" }, heard);
             Assert.AreEqual(3f, seen.Z);

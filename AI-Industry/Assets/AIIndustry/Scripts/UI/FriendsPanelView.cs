@@ -9,8 +9,8 @@ using UnityEngine.UIElements;
 namespace AIIndustry.UI
 {
     /// <summary>
-    /// Panneau « Jouer avec des amis ». En solo, il ouvre sa partie ou entre dans celle d'un ami ; à plusieurs, il montre
-    /// les joueurs, les visites, les cadeaux et le tchat.
+    /// Panneau « Jouer en ligne ». En solo, il trouve une partie, entre avec un code ou en ouvre une ; à plusieurs, il montre
+    /// les joueurs, les cadeaux et le tchat.
     /// </summary>
     internal sealed class FriendsPanelView
     {
@@ -34,7 +34,10 @@ namespace AIIndustry.UI
 
         // En solo
         private TextField _name, _address, _code;
-        private Button _open, _join;
+        private Button _open, _join, _play, _enter, _private, _refresh, _onlineTab, _homeTab;
+        private VisualElement _online, _home;
+        private ScrollView _public;
+        private TextField _onlineCode;
         private Label _problem;
         private VisualElement _found;
         private LanDiscovery _discovery;
@@ -56,7 +59,7 @@ namespace AIIndustry.UI
             _panel.Clear();
             VisualElement sheet = _panel.Box("feuille feuille--amis");
             VisualElement header = sheet.Box("feuille__entete");
-            header.Text(_shared == null ? "Jouer avec des amis" : _shared.IsHost ? "Votre partie" : $"Partie de {_shared.Game.NameOf(HostServer.HostId)}", "feuille__titre");
+            header.Text(_shared == null ? "Jouer en ligne" : "Votre rue", "feuille__titre");
             _count = header.Text("", "feuille__info");
             header.IconButton("x", "", "feuille__fermer", close).Named("amis-fermer");
             VisualElement body = sheet.Box("amis__corps");
@@ -84,7 +87,11 @@ namespace AIIndustry.UI
             {
                 _discovery?.Dispose();
                 _discovery = open ? LanDiscovery.Listen() : null;
-                if (open) ShowFoundGames();
+                if (open)
+                {
+                    ShowFoundGames();
+                    FindPublic();
+                }
                 else PlayerPrefs.Save();
                 return;
             }
@@ -105,21 +112,143 @@ namespace AIIndustry.UI
 
         private void BuildAlone(VisualElement body)
         {
-            VisualElement me = body.Box("amis__moi");
+            VisualElement top = body.Box("amis__tete");
+            VisualElement me = top.Box("amis__moi");
             me.Text("Votre nom dans la partie", "amis__libelle");
             _name = Field(me, "amis-nom", 20, _game.Preferences.PlayerName);
             _name.RegisterValueChangedCallback(change => _game.Preferences.PlayerName = change.newValue.Trim());
+            VisualElement tabs = top.Box("onglets");
+            _onlineTab = tabs.Button("Par internet", "onglet", () => ShowTab(true)).Named("amis-onglet-internet");
+            _homeTab = tabs.Button("Même réseau", "onglet", () => ShowTab(false)).Named("amis-onglet-reseau");
 
-            VisualElement columns = body.Box("amis__colonnes");
+            _online = body.Box("amis__colonnes");
+            BuildOnline(_online);
+            _home = body.Box("amis__colonnes");
+            BuildHome(_home);
+            _problem = body.Text("", "amis__probleme");
+            _problem.name = "amis-probleme";
+            ShowFoundGames();
+            ShowTab(true);
+        }
+
+        private void ShowTab(bool online)
+        {
+            _online.Show(online);
+            _home.Show(!online);
+            _onlineTab.EnableInClassList("onglet--actif", online);
+            _homeTab.EnableInClassList("onglet--actif", !online);
+            _problem.text = "";
+        }
+
+        private void BuildOnline(VisualElement columns)
+        {
+            VisualElement now = columns.Box("amis__carte");
+            now.Text("Rejoindre une rue", "amis__titre");
+            now.Text($"Jusqu'à {SharedGame.MaxPlayers} joueurs, chacun avec sa base, face à face. Vous gardez votre argent, votre local et votre IA : c'est la même partie qu'en solo.", "amis__texte");
+            _play = now.IconButton("play", "Jouer maintenant", "bouton bouton--principal bouton--grand", PlayNow).Named("en-ligne-jouer");
+            now.Text("On vous trouve une partie avec de la place. S'il n'y en a pas, la vôtre s'ouvre et les autres vous rejoignent.", "amis__note");
+            now.Box("amis__vide");
+            now.Text("Code d'un ami", "amis__libelle");
+            VisualElement line = now.Box("amis__champs");
+            _onlineCode = Field(line, "en-ligne-code", 14, "");
+            _onlineCode.AddToClassList("champ--code");
+            _onlineCode.AddToClassList("amis__champ--large");
+            _onlineCode.RegisterValueChangedCallback(change => _onlineCode.SetValueWithoutNotify(change.newValue.ToUpperInvariant()));
+            _onlineCode.RegisterCallback<KeyDownEvent>(evt => OnEnter(evt, EnterCode), TrickleDown.TrickleDown);
+            _enter = line.IconButton("house", "Entrer", "bouton bouton--sombre", EnterCode).Named("en-ligne-entrer");
+            _private = now.IconButton("lock", "Ouvrir une partie privée, sur code", "bouton bouton--sombre bouton--grand amis__privee", OpenPrivate).Named("en-ligne-privee");
+
+            VisualElement list = columns.Box("amis__carte amis__carte--suite");
+            VisualElement title = list.Box("amis__titre-ligne");
+            title.Text("Parties ouvertes à tous", "amis__titre amis__titre--large");
+            _refresh = title.IconButton("rotate-ccw", "", "bouton bouton--sombre bouton--carre", FindPublic).Named("en-ligne-actualiser");
+            _public = list.Scroll("amis__publiques").Named("en-ligne-parties");
+        }
+
+        private void FindPublic()
+        {
+            if (_bootstrap.Entry.IsBusy || !_refresh.enabledSelf) return;
+            _refresh.SetEnabled(false);
+            ShowPublic("Recherche des parties…", null);
+            _bootstrap.Entry.Find(games =>
+            {
+                if (_bootstrap == null) return; // la scène a changé
+                _refresh.SetEnabled(!_bootstrap.Entry.IsBusy);
+                if (games == null) ShowPublic(FriendTexts.For(Online.Service == null ? OnlineProblem.NotInThisVersion : OnlineProblem.NoService), null);
+                else ShowPublic(games.Count == 0 ? "Aucune partie ouverte pour l'instant. Cliquez sur « Jouer maintenant » pour ouvrir la première." : null, games);
+            });
+        }
+
+        private void ShowPublic(string message, IReadOnlyList<OnlineGame> games)
+        {
+            _public.Clear();
+            if (message != null) _public.Text(message, "amis__texte");
+            foreach (OnlineGame game in games ?? Array.Empty<OnlineGame>())
+            {
+                Button row = _public.Button("", "partie", () => Enter(game));
+                row.SetEnabled(game.HasRoom);
+                row.Icon("users", "partie__ico");
+                row.Text($"Rue de {game.Name}", "partie__nom");
+                row.Text(game.HasRoom ? $"{game.Players} sur {game.MaxPlayers}" : "Complète", "partie__places");
+            }
+        }
+
+        private void PlayNow()
+        {
+            if (!HasName() || _bootstrap.Entry.IsBusy) return;
+            Wait("On vous cherche une partie…");
+            _bootstrap.Entry.PlayNow(Failed);
+        }
+
+        private void Enter(OnlineGame game)
+        {
+            if (!HasName() || _bootstrap.Entry.IsBusy) return;
+            Wait($"Connexion à la rue de {game.Name}…");
+            _bootstrap.Entry.Enter(game, Failed);
+        }
+
+        private void EnterCode()
+        {
+            if (!HasName() || _bootstrap.Entry.IsBusy) return;
+            if (_onlineCode.value.Count(char.IsLetterOrDigit) < 6)
+            {
+                _problem.text = "Entrez le code donné par votre ami, par exemple EPIC-AB3CD9.";
+                return;
+            }
+            Wait("Recherche de la partie de votre ami…");
+            _bootstrap.Entry.EnterCode(_onlineCode.value, Failed);
+        }
+
+        private void OpenPrivate()
+        {
+            if (!HasName() || _bootstrap.Entry.IsBusy) return;
+            Wait("Ouverture de votre partie…");
+            _bootstrap.Entry.Open(false, Failed);
+        }
+
+        private void Wait(string text)
+        {
+            SetWaiting(true);
+            _problem.text = text;
+        }
+
+        private void Failed(OnlineProblem problem)
+        {
+            SetWaiting(false);
+            _problem.text = FriendTexts.For(problem);
+        }
+
+        private void BuildHome(VisualElement columns)
+        {
             VisualElement host = columns.Box("amis__carte");
-            host.Text("Inviter chez vous", "amis__titre");
-            host.Text("Votre partie continue où vous en êtes. Vos amis entrent avec un code de cinq lettres, et chacun reçoit sa propre rue, avec son argent et son local.", "amis__texte");
-            host.Text("Vous pourrez vous rendre visite, vous écrire et vous offrir de l'argent. Chacun garde sa progression, la même qu'en solo.", "amis__texte");
+            host.Text("Ouvrir sur votre réseau", "amis__titre");
+            host.Text("Pour jouer entre ordinateurs de la même maison, sans passer par internet. Vos amis entrent avec un code de cinq lettres.", "amis__texte");
+            host.Text("La partie s'arrête quand vous la quittez. Chacun garde sa progression.", "amis__texte");
             host.Box("amis__vide");
             _open = host.IconButton("users", "Ouvrir ma partie", "bouton bouton--principal bouton--grand", Open).Named("amis-ouvrir");
 
             VisualElement guest = columns.Box("amis__carte amis__carte--suite");
-            guest.Text("Rejoindre un ami", "amis__titre");
+            guest.Text("Rejoindre un ordinateur voisin", "amis__titre");
             _found = guest.Box("amis__trouvees").Named("amis-trouvees");
             VisualElement fields = guest.Box("amis__champs");
             VisualElement address = fields.Box("amis__champ amis__champ--large");
@@ -133,10 +262,6 @@ namespace AIIndustry.UI
             _code.RegisterCallback<KeyDownEvent>(evt => OnEnter(evt, Join), TrickleDown.TrickleDown);
             guest.Box("amis__vide");
             _join = guest.IconButton("house", "Rejoindre", "bouton bouton--principal bouton--grand", Join).Named("amis-rejoindre");
-
-            _problem = body.Text("", "amis__probleme");
-            _problem.name = "amis-probleme";
-            ShowFoundGames();
         }
 
         private void ShowFoundGames()
@@ -145,7 +270,7 @@ namespace AIIndustry.UI
             IReadOnlyList<FoundGame> games = _discovery != null ? _discovery.Games : Array.Empty<FoundGame>();
             if (games.Count == 0)
             {
-                _found.Text("Les parties ouvertes sur votre réseau apparaissent ici. Pour un ami plus loin, entrez l'adresse qu'il vous donne.", "amis__texte");
+                _found.Text("Les parties ouvertes sur votre réseau apparaissent ici.", "amis__texte");
                 return;
             }
             foreach (FoundGame game in games)
@@ -199,28 +324,30 @@ namespace AIIndustry.UI
 
         private void SetWaiting(bool waiting)
         {
-            _open.SetEnabled(!waiting);
-            _join.SetEnabled(!waiting);
+            foreach (VisualElement item in new VisualElement[] { _open, _join, _play, _enter, _private, _refresh, _public, _name }) item.SetEnabled(!waiting);
         }
 
         // ---------- À plusieurs ----------
 
         private void BuildTogether(VisualElement body)
         {
-            if (_shared.IsHost)
+            if (_shared.Room != null || _shared.IsHost)
             {
                 VisualElement share = body.Box("partage");
                 VisualElement code = share.Box("partage__bloc");
                 code.Text("Code", "amis__libelle");
-                code.Text(_shared.Code, "partage__code").Named("amis-code-partie");
-                VisualElement address = share.Box("partage__bloc");
-                address.Text("Adresse", "amis__libelle");
-                address.Text(_shared.Address, "partage__adresse");
-                share.Text("Sur le même réseau, vos amis voient votre partie et n'ont besoin que du code.", "partage__aide");
+                code.Text(FriendTexts.Code(_shared), "partage__code").Named("amis-code-partie");
+                if (_shared.Address.Length > 0)
+                {
+                    VisualElement address = share.Box("partage__bloc");
+                    address.Text("Adresse", "amis__libelle");
+                    address.Text(_shared.Address, "partage__adresse");
+                }
+                share.Text(_shared.Room != null ? "Donnez ce code à vos amis : ils entrent directement dans votre rue." : "Sur le même réseau, vos amis voient votre partie et n'ont besoin que du code.", "partage__aide");
                 Button copy = null;
                 copy = share.IconButton("copy", "Copier", "bouton bouton--sombre", () =>
                 {
-                    GUIUtility.systemCopyBuffer = $"Rejoins ma partie AI Industry. Adresse : {_shared.Address}  Code : {_shared.Code}";
+                    GUIUtility.systemCopyBuffer = _shared.Room != null ? $"Rejoins ma rue dans AI Industry, code {FriendTexts.Code(_shared)}" : $"Rejoins ma partie AI Industry. Adresse : {_shared.Address}  Code : {_shared.Code}";
                     copy.Q<Label>().text = "Copié";
                 });
             }
@@ -235,7 +362,7 @@ namespace AIIndustry.UI
             VisualElement foot = body.Box("amis__bas");
             _problem = foot.Text("", "amis__probleme");
             _problem.name = "amis-probleme";
-            foot.IconButton("log-out", _shared.IsHost ? "Fermer la partie" : "Quitter la partie", "bouton bouton--sombre", _bootstrap.LeaveFriends).Named("amis-quitter");
+            foot.IconButton("log-out", _shared.IsHost && _shared.Room == null ? "Fermer la partie" : "Quitter la partie", "bouton bouton--sombre", _bootstrap.LeaveFriends).Named("amis-quitter");
 
             foreach (string line in _shared.Chat) AddMessage(line);
             if (_shared.Chat.Count == 0) _chat.Text("Personne n'a encore écrit.", "tchat__vide");
@@ -256,7 +383,7 @@ namespace AIIndustry.UI
         private void AddPlayer(PlayerId id)
         {
             string name = _shared.Game.NameOf(id);
-            bool isMe = id == _shared.LocalPlayer, isHere = id == _shared.Street;
+            bool isMe = id == _shared.LocalPlayer;
             var row = new Row { Id = id };
             VisualElement card = _players.Box("joueur").Named("joueur-" + id.Value);
             VisualElement line = card.Box("joueur__ligne");
@@ -266,11 +393,8 @@ namespace AIIndustry.UI
             row.Detail = texts.Text("", "joueur__detail");
             row.Income = line.Text("", "joueur__gain");
             VisualElement actions = card.Box("joueur__actions");
-            if (isMe && !isHere) actions.IconButton("house", "Rentrer chez vous", "bouton bouton--principal", () => _shared.Visit(id)).Named("amis-rentrer");
             if (!isMe)
             {
-                if (isHere) actions.Text($"Vous êtes chez {name}.", "joueur__ici");
-                else actions.IconButton("house", "Rendre visite", "bouton bouton--principal", () => Visit(id)).Named("visiter-" + id.Value);
                 row.Offer = actions.IconButton("gift", "Offrir", "bouton bouton--sombre", () => row.Gifts.Show(row.Gifts.style.display == DisplayStyle.None)).Named("offrir-" + id.Value);
                 if (_shared.IsHost) actions.IconButton("user-x", "Exclure", "bouton bouton--sombre", () => _shared.Kick(id)).Named("exclure-" + id.Value);
                 row.Gifts = card.Box("joueur__cadeaux");
@@ -297,16 +421,6 @@ namespace AIIndustry.UI
                 row.Income.EnableInClassList("joueur__gain--actif", income.IsPositive);
                 for (int i = 0; i < row.Amounts.Count; i++) row.Amounts[i].SetEnabled(mine != null && mine.Wallet.Balance >= Money.FromEuros(GiftEuros[i]));
             }
-        }
-
-        private void Visit(PlayerId id)
-        {
-            if (_game.Gateway.TryGetProfile(_shared.LocalPlayer, out IReadOnlyPlayerProfile mine) && mine.Hardware.Hands != HandsContent.Empty)
-            {
-                _problem.text = "Posez d'abord ce que vous tenez.";
-                return;
-            }
-            _shared.Visit(id);
         }
 
         private void Give(Row row, Money amount)

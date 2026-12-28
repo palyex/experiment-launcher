@@ -44,6 +44,9 @@ MATERIAUX = {
     "AutoBlanche": ((232, 234, 236), 0.0, 0.14, 0), "AutoBleue": ((38, 74, 128), 0.35, 0.16, 0), "AutoRouge": ((156, 32, 30), 0.25, 0.16, 0), "AutoGrise": ((126, 134, 142), 0.7, 0.22, 0), "AutoOrange": ((232, 148, 56), 0.0, 0.2, 0), "AutoJaune": ((250, 214, 74), 0.0, 0.2, 0), "Pneu": ((20, 21, 23), 0.0, 0.9, 0), "PhareFourgon": ((250, 246, 236), 0.0, 0.1, 0), "Phare": ((250, 246, 236), 0.0, 0.1, 0), "FeuRouge": ((150, 20, 20), 0.0, 0.12, 0),
     # Personnage des amis. « PullAmi » prend dans Unity la couleur du joueur.
     "PullAmi": ((44, 88, 200), 0.0, 0.5, 0), "Oeil": ((24, 20, 20), 0.0, 0.7, 0),
+    # Véhicules et vêtements des joueurs : ces matériaux prennent dans Unity la couleur choisie.
+    "PeintureVehicule": ((38, 90, 190), 0.3, 0.18, 0), "JanteVehicule": ((186, 192, 199), 1.0, 0.3, 0), "NeonVehicule": ((90, 160, 255), 0.0, 0.4, 5), "TissuHaut": ((236, 236, 232), 0.0, 0.85, 0), "TissuBas": ((58, 82, 126), 0.0, 0.88, 0),
+    "GiletFluo": ((214, 236, 40), 0.0, 0.7, 0), "BandeReflet": ((206, 210, 214), 0.4, 0.3, 0), "CasqueJaune": ((248, 196, 40), 0.0, 0.3, 0), "Velours": ((150, 30, 46), 0.0, 0.8, 0), "Miroir": ((226, 232, 238), 1.0, 0.02, 0),
     "HaieFond": ((30, 44, 22), 0.0, 1.0, 0), "PlanteRameau": ((206, 216, 200), 0.0, 0.7, 0), "PlanteClaire": ((226, 212, 172), 0.0, 0.7, 0), "PlanteHaie": ((206, 216, 200), 0.0, 0.7, 0), "PlanteHerbe": ((206, 216, 200), 0.0, 0.8, 0), "PlanteFleurs": ((255, 255, 255), 0.0, 0.8, 0),
 }
 

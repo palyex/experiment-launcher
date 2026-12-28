@@ -262,15 +262,15 @@ def interp(cles, x):
     return cles[-1][1]
 
 
-def roue(m, centre, r=0.32, l=0.21, dehors=1, rotor=True):
+def roue(m, centre, r=0.32, l=0.21, dehors=1, rotor=True, jante="Alu"):
     """Pneu et jante à cinq branches. Tourne autour de X."""
     n = len(m.formes); x = dehors * l * 0.36
     prof = [(r * 0.62, -l * 0.46), (r * 0.9, -l / 2), (r * 0.985, -l * 0.42), (r, -l * 0.28), (r, l * 0.28), (r * 0.985, l * 0.42), (r * 0.9, l / 2), (r * 0.62, l * 0.46)]
     surface(m, "Pneu", lambda u, v: (lambda k: (k[1], k[0] * math.cos(u * 6.28318), k[0] * math.sin(u * 6.28318)))(prof[round(v * 7)]), 44, 7, 0, True)
     for d in (-0.06, 0, 0.06): m.anneau("Puce", (d, 0, 0), r * 0.99, r * 1.002, 0.008, "x", 44)
-    m.anneau("Alu", (x, 0, 0), r * 0.56, r * 0.66, 0.05, "x", 44); m.cyl("Puce", (x - dehors * 0.05, 0, 0), r * 0.62, 0.02, "x", 36); m.cyl("Alu", (x + dehors * 0.004, 0, 0), r * 0.16, 0.05, "x", 24, biseau=0.008)
+    m.anneau(jante, (x, 0, 0), r * 0.56, r * 0.66, 0.05, "x", 44); m.cyl("Puce", (x - dehors * 0.05, 0, 0), r * 0.62, 0.02, "x", 36); m.cyl(jante, (x + dehors * 0.004, 0, 0), r * 0.16, 0.05, "x", 24, biseau=0.008)
     for i in range(5):
-        for d in (-0.16, 0.16): a = i * 2 * math.pi / 5 + d; b = i * 2 * math.pi / 5 + d * 0.45; m.tuyau("Alu", [(x, math.cos(b) * r * 0.14, math.sin(b) * r * 0.14), (x + dehors * 0.006, math.cos(a) * r * 0.36, math.sin(a) * r * 0.36), (x, math.cos(a) * r * 0.6, math.sin(a) * r * 0.6)], 0.014)
+        for d in (-0.16, 0.16): a = i * 2 * math.pi / 5 + d; b = i * 2 * math.pi / 5 + d * 0.45; m.tuyau(jante, [(x, math.cos(b) * r * 0.14, math.sin(b) * r * 0.14), (x + dehors * 0.006, math.cos(a) * r * 0.36, math.sin(a) * r * 0.36), (x, math.cos(a) * r * 0.6, math.sin(a) * r * 0.6)], 0.014)
     formes = m.formes[n:]; del m.formes[n:]
     if rotor: m.rotors.append((centre, "x", formes))
     else: [(o.data.transform(Matrix.Translation(V(*centre))), m.formes.append(o)) for o in formes]
@@ -331,15 +331,15 @@ def bouts(m, L, l, yp, yf, plaque, calandre=0.8, feu=(0.13, 0.26), recul=0.1, ph
         else: o = m.texte("Puce", plaque, (0.015, y, -z - 0.009), 0.085); o.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
 
 
-def voiture(m, peinture="AutoBleue", graine=1, sport=False):
-    """Citadine à hayon, avant vers -Z."""
+def voiture(m, peinture="AutoBleue", graine=1, sport=False, roues=True):
+    """Citadine à hayon, avant vers -Z. Sans roues, vehicules.py pose les siennes, qui tournent."""
     L, l = 4.05, 1.76; carrosserie(m, peinture, L, l, 0.24, ((0, 0.56), (0.05, 0.70), (0.28, 0.90), (0.5, 0.93), (0.9, 0.95), (0.97, 0.86), (1, 0.66)), ((0, 0.72), (0.07, 0.93), (0.25, 1), (0.8, 1), (0.95, 0.94), (1, 0.82)), (-1.27, 1.27), 0.31)
     habitacle(m, peinture, ((-1.02, -0.2), (1.3, 1.8)), 0.91, 1.43, 1.6, 1.24, ((-0.86, -0.16, 0.06), (0.32, 0.36, 0.09), (1.36, 1.1, 0.2))); bouts(m, L, l, 0.68, 0.78, "GK-%d%d%d-VY" % (graine, 4, 7))
     for s in (-1, 1):
         for z in (-0.72, 0.36): m.boite("Puce", (s * (l / 2 - 0.004), 0.62, z), (0.012, 0.56, 0.006), 0)
         for z in (0.14, 1.0): m.boite(peinture, (s * (l / 2 + 0.012), 0.8, z), (0.022, 0.028, 0.15), 0.009, 3)
         m.boite("Noir", (s * (l / 2 - 0.01), 0.3, 0), (0.05, 0.09, 1.9), 0.02, 3); m.boite(peinture, (s * (l / 2 + 0.07), 0.98, -0.66), (0.16, 0.11, 0.1), 0.035, 4); m.tuyau("Noir", [(s * (l / 2 - 0.08), 0.93, -0.64), (s * (l / 2 + 0.03), 0.95, -0.65)], 0.018)
-        for z in (-1.27, 1.27): roue(m, (s * (l / 2 - 0.1), 0.31, z), 0.31, 0.2, s, False)
+        for z in (-1.27, 1.27) if roues else (): roue(m, (s * (l / 2 - 0.1), 0.31, z), 0.31, 0.2, s, False)
     m.tuyau("Noir", [(-0.55, 0.955, -0.96), (-0.1, 0.99, -0.86), (0.1, 0.985, -0.9)], 0.008); m.tuyau("Noir", [(0.05, 0.955, -0.96), (0.4, 0.99, -0.84), (0.6, 0.985, -0.88)], 0.008)
 
 

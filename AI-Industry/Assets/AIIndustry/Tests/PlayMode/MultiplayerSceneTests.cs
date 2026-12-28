@@ -105,13 +105,18 @@ namespace AIIndustry.Tests
             yield return Frames(3);
             CollectionAssert.Contains(Notifications, "Sam arrive dans la partie.");
             FriendView friend = Game.Friends.Friends.Single();
-            Assert.IsFalse(friend.IsVisible, "Il est dans sa propre rue.");
+            Assert.IsFalse(friend.IsVisible, "On ne sait pas encore où il est.");
+            PlayerSpaceView his = Game.Homes.Find(guest.LocalPlayer);
+            Assert.AreEqual(180f, Quaternion.Angle(Game.Space.transform.rotation, his.transform.rotation), 0.1f, "Sa base est en face.");
+            Assert.AreEqual(Game.Space.transform.position.x, his.transform.position.x, 0.01f);
+            Assert.AreEqual(1, Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Count(item => item.name == "Base 1"));
+            Assert.IsFalse(Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Any(item => item.name == "Maison_Libre_2"), "La maison libre a laissé la place.");
 
             // Il entre chez Léa : on voit son personnage, à sa place, puis marcher.
             Vector3 here = Player.position + new Vector3(0f, 0f, 0.8f);
             yield return Until(() =>
             {
-                guest.SendPose(new PlayerPose(HostServer.HostId, here.x, here.y, here.z, 180f, 0f));
+                guest.SendPose(new PlayerPose(here.x, here.y, here.z, 180f, 0f));
                 return friend.IsVisible;
             }, "le voir arriver");
             yield return Frames(20);
@@ -119,13 +124,13 @@ namespace AIIndustry.Tests
 
             // Il achète : son argent baisse chez lui comme chez Léa, qui ne paie rien.
             guest.Submit(new OrderCommand("cordon-2"));
-            yield return Until(() => Game.Gateway.TryGetProfile(guest.LocalPlayer, out IReadOnlyPlayerProfile his) && his.Hardware.Items.Count == 1, "recevoir sa commande");
+            yield return Until(() => Game.Gateway.TryGetProfile(guest.LocalPlayer, out IReadOnlyPlayerProfile profile) && profile.Hardware.Items.Count == 1, "recevoir sa commande");
             Assert.AreEqual(money, Profile.Wallet.Balance);
-            yield return Until(() => guest.Game.Session.TryGetPlayer(guest.LocalPlayer, out PlayerProfile his) && his.Hardware.Items.Count == 1, "la voir chez lui");
+            yield return Until(() => guest.Game.Session.TryGetPlayer(guest.LocalPlayer, out PlayerProfile profile) && profile.Hardware.Items.Count == 1, "la voir chez lui");
 
             // Il ramasse son colis : on le voit porter un carton.
             Time.timeScale = 10f;
-            yield return Until(() => Game.Gateway.TryGetProfile(guest.LocalPlayer, out IReadOnlyPlayerProfile his) && his.Hardware.Items[0].Place == ItemPlace.Parcel, "être livré");
+            yield return Until(() => Game.Gateway.TryGetProfile(guest.LocalPlayer, out IReadOnlyPlayerProfile profile) && profile.Hardware.Items[0].Place == ItemPlace.Parcel, "être livré");
             Time.timeScale = 1f;
             guest.Submit(new PickUpParcelsCommand());
             yield return Until(() => friend.Hands.childCount > 0, "le voir porter son carton");
@@ -139,10 +144,12 @@ namespace AIIndustry.Tests
             yield return Frames(3);
             Assert.IsEmpty(Game.Friends.Friends);
             CollectionAssert.Contains(Notifications, "Sam a quitté la partie.");
+            Assert.IsNull(Game.Homes.Find(guest.LocalPlayer));
+            Assert.IsTrue(Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Any(item => item.name == "Maison_Libre_2"));
         }
 
         [UnityTest]
-        public IEnumerator On_rend_visite_puis_on_rentre_et_on_ferme_la_partie()
+        public IEnumerator On_traverse_la_rue_chez_un_voisin_puis_on_ferme_la_partie()
         {
             yield return OpenMyGame();
             Money money = Profile.Wallet.Balance;
@@ -151,34 +158,26 @@ namespace AIIndustry.Tests
             FarewellReason? farewell = null;
             guest.Ended += reason => farewell = reason;
 
-            LocalGame before = Game;
-            yield return Tap(Keys.jKey);
-            Click(Root.Q<Button>("visiter-1"));
-            yield return Frames(3);
-            Assert.AreEqual("Chez Sam", Root.Q("demenagement").Query<Label>().First().text);
-            yield return WaitForScene(before, "aller chez Sam");
-            Assert.IsTrue(Game.IsVisiting);
-            yield return new WaitForSecondsRealtime(0.3f);
+            // Il suffit de marcher : sa base est en face, et on peut ouvrir sa porte.
+            PlayerSpaceView his = Game.Homes.Find(guest.LocalPlayer);
+            Vector3 At(float x, float y, float z) => his.transform.TransformPoint(x, y, z);
+            Assert.IsTrue(his.TryGetDevice("porte", out DeviceView door));
+            Assert.IsTrue(his.TryGetDevice("plafonnier", out DeviceView lamp));
+            yield return StandAndLookAt(At(-0.9f, 0.02f, -0.75f), At(-0.9f, 1.4f, -1.9f));
+            yield return new WaitForSecondsRealtime(0.4f);
             Assert.AreEqual("Chez Sam", Text("lieu"));
-            Assert.AreEqual("En visite chez Sam", Text("objectif-titre"));
-
-            // Chez les autres, on ne touche à rien.
-            DeviceView lamp = Device("porte");
-            bool wasOn = lamp.State.IsOn;
-            yield return StandAndLookAt(new Vector3(-0.9f, 0.02f, -0.75f), new Vector3(-0.9f, 1.4f, -1.9f));
+            bool wasOpen = door.State.IsOn;
             yield return Tap(Keys.eKey);
+            Assert.AreEqual(!wasOpen, door.State.IsOn, "On ouvre la porte d'un voisin.");
+            yield return Until(() => guest.Game.Session.TryGetPlayer(guest.LocalPlayer, out PlayerProfile profile) && profile.Space.TryGetDevice("porte", out DeviceState state) && state.IsOn == !wasOpen, "la voir s'ouvrir chez lui");
+
+            // Le reste ne se touche pas.
+            bool wasOn = lamp.State.IsOn;
+            Game.Gateway.Send(new ToggleDeviceCommand(guest.LocalPlayer, "plafonnier"));
+            yield return Frames(5);
             Assert.AreEqual(wasOn, lamp.State.IsOn);
-            yield return Tap(Keys.bKey);
-            Assert.AreNotEqual(DisplayStyle.Flex, Root.Q("bureau").resolvedStyle.display);
-            CollectionAssert.Contains(Notifications, "Votre tablette est restée chez vous.");
 
-            before = Game;
-            yield return Tap(Keys.jKey);
-            Click(Root.Q<Button>("amis-rentrer"));
-            yield return WaitForScene(before, "rentrer");
-            Assert.IsFalse(Game.IsVisiting);
-            Assert.AreEqual(money, Profile.Wallet.Balance);
-
+            LocalGame before;
             before = Game;
             yield return Tap(Keys.jKey);
             Click(Root.Q<Button>("amis-quitter"));
@@ -236,7 +235,7 @@ namespace AIIndustry.Tests
             Assert.IsNull(Multiplayer.Current);
             Assert.AreEqual(earned, Profile.Wallet.Balance, "Ce qu'on a fait chez son ami nous suit en solo.");
             Assert.AreEqual(2, Profile.Hardware.Items.Count);
-            CollectionAssert.Contains(Notifications, "Votre ami vous a retiré de sa partie.");
+            CollectionAssert.Contains(Notifications, "Vous avez été exclu de cette partie. Vous gardez tout ce que vous avez gagné.");
         }
 
         [UnityTest]

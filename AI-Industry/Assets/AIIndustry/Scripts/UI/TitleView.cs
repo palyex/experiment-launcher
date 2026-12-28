@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace AIIndustry.UI
 {
     /// <summary>
-    /// Menu d'accueil, devant la maison du joueur. La même partie se continue seul, sans connexion, ou avec des amis.
+    /// Menu d'accueil, devant la maison du joueur. La même partie se continue seul, sans connexion, ou en ligne.
     /// </summary>
     internal sealed class TitleView
     {
@@ -34,7 +34,7 @@ namespace AIIndustry.UI
             bool isNew = !bootstrap.HasSave;
             string where = $"Niveau {profile.Progress.Level}, {bootstrap.Game.Space.DisplayName.ToLowerInvariant()}, {profile.Wallet.Balance}";
             Entry("play", isNew ? "Commencer" : "Continuer en solo", isNew ? "Une chambre, un vieil ordinateur et 500\u00A0€" : where, "accueil-solo", "accueil__choix--principal", () => Leave(play), out _);
-            _together = Entry("users", "Jouer à plusieurs", "", "accueil-amis", "", openFriends, out _togetherDetail);
+            _together = Entry("users", "Jouer en ligne", "", "accueil-amis", "", openFriends, out _togetherDetail);
             VisualElement others = _menu.Box("accueil__autres");
             others.IconButton("settings", "Réglages", "accueil__petit", openSettings).Named("accueil-reglages");
             others.IconButton("log-out", "Quitter", "accueil__petit", GameExit.Quit).Named("accueil-quitter");
@@ -70,7 +70,7 @@ namespace AIIndustry.UI
             if (!_bootstrap.IsAtTitle) return;
             bool isOnline = Application.internetReachability != NetworkReachability.NotReachable;
             _together.SetEnabled(isOnline);
-            _togetherDetail.text = isOnline ? "Avec la même partie, jusqu'à 4 joueurs" : "Connectez-vous à internet pour jouer à plusieurs";
+            _togetherDetail.text = isOnline ? $"La même partie, dans une rue de {SharedGame.MaxPlayers} joueurs" : "Connectez-vous à internet pour jouer en ligne";
         }
 
         /// <summary>Fondu au noir, puis on ouvre les yeux dans la pièce.</summary>

@@ -70,6 +70,7 @@ namespace AIIndustry.UI
                 case RejectionReason.ContractInProgress: return "Terminez d'abord votre contrat en cours.";
                 case RejectionReason.NoContract: return "Vous n'avez aucun contrat en cours.";
                 case RejectionReason.UnknownPlayer: return "Ce joueur n'est plus dans la partie.";
+                case RejectionReason.UnknownVehicle: return "Vous n'avez pas ce véhicule.";
                 case RejectionReason.AlreadyOwned: return "Vous l'avez déjà.";
                 default: return "Action impossible.";
             }

@@ -23,7 +23,7 @@ namespace AIIndustry.Editor
         private readonly HardwareBuilder _hardware;
         private readonly ProductBuilder _products;
         private readonly List<Object> _nightLights = new List<Object>();
-        private readonly List<Bounds> _shelters = new List<Bounds>();
+        private readonly List<Bounds> _roofs = new List<Bounds>();
 
         public OutsideBuilder(ArtLibrary art, HardwareBuilder hardware, ProductBuilder products) : base(art)
         {
@@ -83,6 +83,15 @@ namespace AIIndustry.Editor
             BuildVan<ElectricianVan>(Group(services, "Camionnette_Electricien"), "Camionnette de l'électricien", "fourgon-electricien", 6.6f + plan.Shift);
         }
 
+        /// <summary>Confie au local ses lampes de dehors et ses toits : ils le suivent quand il change de terrain.</summary>
+        public void Entrust(PlayerSpaceView space)
+        {
+            foreach (Object item in _nightLights) ((Light)item).enabled = false;
+            space.Set("nightLights", _nightLights.ToArray()).DefineRoofs(_roofs.ToArray());
+            _nightLights.Clear();
+            _roofs.Clear();
+        }
+
         private Material FacadeOf(BuildingPlan plan)
         {
             switch (plan.Style)
@@ -136,11 +145,10 @@ namespace AIIndustry.Editor
         private static float YardLeft(BuildingPlan plan) => Mathf.Min(plan.Shift - 2f, plan.Gate is Opening gate ? gate.Left - 0.4f : 10f, plan.FrontWindows.Length > 0 ? -2f : 10f);
         private static float YardRight(BuildingPlan plan) => Mathf.Min(6.55f, plan.Shift + 5.2f);
 
-        /// <summary>Retient l'emprise d'un bâtiment : il n'y pleut pas.</summary>
+        /// <summary>Retient l'emprise d'un toit, dans le repère du local : il n'y pleut pas.</summary>
         private void Shelter(BuildingPlan plan, Vector3 min, Vector3 max)
         {
-            var bounds = new Bounds(plan.Plot + Quaternion.Euler(0f, plan.Yaw, 0f) * ((min + max) / 2f), max - min); // les bâtiments sont tournés de 0 ou 180 degrés
-            _shelters.Add(bounds);
+            _roofs.Add(new Bounds((min + max) / 2f - new Vector3(0f, 0f, BuildingPlan.FrontWall + plan.HalfZ), max - min));
         }
 
         /// <summary>Devant de la maison : clôture, boîte aux lettres, massifs, arbre et herbe.</summary>
@@ -170,6 +178,7 @@ namespace AIIndustry.Editor
                 Tree(garden, plan.Style == FacadeStyle.Plaster ? 1 : 3, new Vector3(-5f, 0f, -5.6f), seed, 0.8f);
                 Model("fleurs", garden, new Vector3(-5f, Ground, -5.6f), seed, 0.75f);
             }
+            if (plan.Style == FacadeStyle.Plaster) Lawn(garden, new Rect(-6.6f, 2.6f, 13f, 5.8f), 5f); // derrière la maison
             Lawn(garden, new Rect(-6.6f, PlotFront + 0.4f, left + 6.4f, wall - PlotFront - 1.2f), seed);
             Lawn(garden, new Rect(right + 0.1f, PlotFront + 0.4f, 6.6f - right, 6f), seed);
         }
@@ -309,6 +318,8 @@ namespace AIIndustry.Editor
 
         // ---------- Quartier ----------
 
+        public List<GameObject> FreeHouses { get; } = new List<GameObject>();
+
         /// <summary>Construit le quartier et renvoie ce qui fait vivre son ciel.</summary>
         public SkyView BuildNeighbourhood()
         {
@@ -316,9 +327,15 @@ namespace AIIndustry.Editor
             GameObject ground = Group(root, "Sols");
             BuildGround(ground);
 
-            // Terrains du sud qui restent libres : les emplacements des futurs joueurs
-            BuildFreeHouse(Group(root, "Maison_Libre_1", new Vector3(-PlotWidth, 0f, 2f * RoadCenter), 180f), 1, 8.6f, 2);
-            BuildFreeHouse(Group(root, "Maison_Libre_2", new Vector3(PlotWidth, 0f, 2f * RoadCenter), 180f), 5, 9f, 1);
+            // Une maison vide par terrain : HomesView montre celles où personne n'habite.
+            for (int plot = 0; plot < Core.SharedGame.MaxPlayers; plot++)
+            {
+                GameObject house = Group(root, "Maison_Libre_" + (plot + 1), HomesView.PlotPosition(plot), HomesView.PlotYaw(plot));
+                if (plot % 3 == 0) BuildFreeHouse(house, 1, 8.6f, 2);
+                else BuildFreeHouse(house, 5, 9f, 1);
+                house.SetActive(plot == 3 || plot == 5);
+                FreeHouses.Add(house);
+            }
 
             BuildGreenery(Group(root, "Vegetation"));
             BuildStreet(Group(root, "Rue"));
@@ -371,7 +388,7 @@ namespace AIIndustry.Editor
             GameObject door = Group(plot, "Porte_Garage", new Vector3(gate, Ground, front - 0.02f));
             Collider(door, new Vector3(2.7f, 2.3f, 0.08f), new Vector3(0f, 1.15f, 0f));
             door.AddComponent<InfoInteractable>().Set("displayName", "Maison libre").Set("actionText", "Regarder")
-                .Set("message", "Cette maison est libre. Un autre joueur pourra s'y installer quand le multijoueur arrivera.");
+                .Set("message", "Cette maison est libre. En ligne, un autre joueur peut s'y installer.");
 
             Model("boite-lettres", plot, new Vector3(-width * 0.31f - 0.85f, Ground, PlotFront + 0.35f));
             for (int i = 0; i < 2; i++) Model("cloture", plot, new Vector3(-6.6f + (i + 0.5f) * 1.2f, Ground, PlotFront + 0.15f), 0f, 1f, 0.6f);
@@ -395,13 +412,12 @@ namespace AIIndustry.Editor
                     Hedge(parent, $"Haie_{end}_{i + 1}", "haie", 8, new Vector3(x, 0f, Z(PlotFront + 0.6f)), new Vector3(x, 0f, Z(8.7f)), 1.15f);
                 }
                 Hedge(parent, $"Haie_Fond_{end}", "haie-haute", 22, new Vector3(-23f, 0f, Z(9f)), new Vector3(23f, 0f, Z(9f)), 1.75f);
-                Lawn(Group(parent, "Pelouse_" + end), new Rect(-6.6f, side > 0f ? 2.6f : Z(8.4f) - 0.2f, 13f, side > 0f ? 5.8f : 0.6f), 5f);
             }
 
             var spots = new[]
             {
-                (2, new Vector3(5.4f, 0f, 5.8f)), (1, new Vector3(-4.6f, 0f, 6.2f)), (4, new Vector3(19.4f, 0f, 6.8f)), (3, new Vector3(9.6f, 0f, 7f)), (4, new Vector3(-20.3f, 0f, -5.4f)), (2, new Vector3(20.4f, 0f, -4f)),
-                (1, new Vector3(-19.6f, 0f, -33f)), (2, new Vector3(19.8f, 0f, -33.4f)), (3, new Vector3(-9f, 0f, -33.6f)), (4, new Vector3(9.4f, 0f, -33.8f)),
+                (2, new Vector3(5.4f, 0f, 11f)), (1, new Vector3(-8.6f, 0f, 11.2f)), (4, new Vector3(19.4f, 0f, 11.8f)), (3, new Vector3(9f, 0f, 11.4f)), (4, new Vector3(-20.3f, 0f, -5.4f)), (2, new Vector3(20.4f, 0f, -4f)),
+                (1, new Vector3(-19.6f, 0f, -38f)), (2, new Vector3(19.8f, 0f, -38.4f)), (3, new Vector3(-9f, 0f, -38.6f)), (4, new Vector3(7.4f, 0f, -38.8f)),
                 (2, new Vector3(-12f, 0f, 12.5f)), (1, new Vector3(12.6f, 0f, 13.5f)), (2, new Vector3(1.6f, 0f, 14f)), (4, new Vector3(-5.4f, 0f, 12.4f)), (1, new Vector3(-3f, 0f, -40.5f)), (2, new Vector3(13f, 0f, -41f)), (4, new Vector3(-15f, 0f, -40f))
             };
             for (int i = 0; i < spots.Length; i++) Tree(parent, spots[i].Item1, spots[i].Item2, i * 67f, 0.85f + i * 5 % 4 * 0.09f);
@@ -436,7 +452,7 @@ namespace AIIndustry.Editor
             }
 
             // Une voiture regarde vers -Z dans son modèle ; elle se gare le long du trottoir sud.
-            foreach ((int kind, float x) in new[] { (1, -5.5f), (2, 17.2f), (3, -20f), (1, 34f), (3, 52f), (2, -38f), (1, -61f) })
+            foreach ((int kind, float x) in new[] { (1, 34f), (3, 52f), (2, -38f), (1, -61f) })
             {
                 Transform car = Model("voiture-" + kind, street, new Vector3(x, RoadTop, RoadFar + 1.15f), -90f);
                 if (Mathf.Abs(x) < Limit) Collider(car.gameObject, new Vector3(1.8f, 1.45f, 4.05f), new Vector3(0f, 0.75f, 0f));
@@ -557,7 +573,7 @@ namespace AIIndustry.Editor
 
             var sky = holder.AddComponent<SkyView>().Set("sun", sun).Set("skyReflections", probe).Set("skyMaterial", _art.Sky()).Set("rain", renderers.ToArray()).Set("nightLights", _nightLights.ToArray())
                 .Set("wetMaterials", new Object[] { _asphalt, _concrete, _pavers, _paint });
-            return sky.Define(night, _shelters.ToArray());
+            return sky.Define(night);
         }
 
         /// <summary>Quatre sommets confondus par goutte : le shader les écarte et les déplace.</summary>

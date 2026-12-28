@@ -46,7 +46,7 @@ namespace AIIndustry.Gameplay
         private void OnDeviceChanged(DeviceChanged change)
         {
             // Une lampe privée de courant s'éteint sans qu'on touche à son interrupteur : pas de clic.
-            if (change.Owner == _game.Street && _game.Space.TryGetDevice(change.DeviceId, out DeviceView device) && device.WasSwitched)
+            if (change.Owner == _game.Gateway.LocalPlayer && _game.Space.TryGetDevice(change.DeviceId, out DeviceView device) && device.WasSwitched)
                 _player.PlayAt(change.State.IsOn ? device.OnSound : device.OffSound, device.transform.position);
         }
 

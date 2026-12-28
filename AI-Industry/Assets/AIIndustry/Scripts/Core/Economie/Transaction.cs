@@ -23,7 +23,10 @@ namespace AIIndustry.Core
         /// <summary>Peintures, sols et lumières.</summary>
         Style = 11,
         /// <summary>Argent donné entre amis.</summary>
-        Gift = 12
+        Gift = 12,
+        /// <summary>Véhicules, leurs améliorations et leurs peintures.</summary>
+        Vehicle = 13,
+        Clothes = 14
     }
 
     /// <summary>Un mouvement d'argent, avec le solde qui en résulte.</summary>

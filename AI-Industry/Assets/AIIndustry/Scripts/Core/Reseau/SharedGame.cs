@@ -10,7 +10,7 @@ namespace AIIndustry.Core
     /// </summary>
     public sealed class SharedGame
     {
-        public const int MaxPlayers = 4, TicksPerSecond = 20;
+        public const int MaxPlayers = 6, TicksPerSecond = 20;
         private const long MaxMoneyCents = 1000000000000000; // au-delà, une addition pourrait déborder
         private const double TickSeconds = 1.0 / TicksPerSecond;
 
@@ -21,6 +21,7 @@ namespace AIIndustry.Core
         private readonly Func<string, PlayerSave> _readSave;
         private readonly List<PlayerId> _players = new List<PlayerId>();
         private readonly Dictionary<PlayerId, string> _names = new Dictionary<PlayerId, string>();
+        private readonly Dictionary<PlayerId, int> _plots = new Dictionary<PlayerId, int>();
 
         /// <param name="seed">Graine de la météo, choisie par l'hôte.</param>
         /// <param name="readSave">Relit une progression enregistrée.</param>
@@ -45,6 +46,9 @@ namespace AIIndustry.Core
 
         public string NameOf(PlayerId id) => _names.TryGetValue(id, out string name) ? name : "";
         public bool Has(PlayerId id) => _names.ContainsKey(id);
+
+        /// <summary>Terrain du joueur dans la rue, de 0 à MaxPlayers - 1. Le même sur tous les ordinateurs, tant qu'il est là.</summary>
+        public int PlotOf(PlayerId id) => _plots.TryGetValue(id, out int plot) ? plot : 0;
 
         public static byte[] TicksEntry(int count) => Entry(EntryKind.Ticks, writer => writer.Write(count));
         public static byte[] LeaveEntry(PlayerId id) => Entry(EntryKind.Leave, writer => writer.Write(id.Value));
@@ -143,6 +147,9 @@ namespace AIIndustry.Core
             Session.AddPlayer(id, _startingMoney, _sites, progress);
             _players.Add(id);
             _names[id] = name;
+            int plot = 0;
+            while (_plots.ContainsValue(plot)) plot++;
+            _plots[id] = plot;
             PlayersChanged?.Invoke();
         }
 
@@ -151,6 +158,7 @@ namespace AIIndustry.Core
             Session.RemovePlayer(id);
             _players.Remove(id);
             _names.Remove(id);
+            _plots.Remove(id);
             PlayersChanged?.Invoke();
         }
 

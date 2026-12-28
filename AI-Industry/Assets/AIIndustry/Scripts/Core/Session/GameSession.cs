@@ -28,6 +28,7 @@ namespace AIIndustry.Core
         public event Action<PremisesChanged> PremisesChanged;
         public event Action<ClientsChanged> ClientsChanged;
         public event Action<StyleChanged> StyleChanged;
+        public event Action<LookChanged> LookChanged;
         public event Action<Weather> WeatherChanged;
 
         public GameWorld World { get; }
@@ -59,6 +60,8 @@ namespace AIIndustry.Core
             profile.Moved += premises => PremisesChanged?.Invoke(new PremisesChanged(id, premises));
             profile.Clients.Changed += (change, client, reward) => ClientsChanged?.Invoke(new ClientsChanged(id, change, client, reward));
             profile.Style.Changed += target => StyleChanged?.Invoke(new StyleChanged(id, target));
+            profile.Avatar.Changed += () => LookChanged?.Invoke(new LookChanged(id, LookPart.Avatar));
+            profile.Garage.Changed += () => LookChanged?.Invoke(new LookChanged(id, LookPart.Vehicle));
             profile.Energy.Changed += change => EnergyChanged?.Invoke(new EnergyChanged(id, change));
             return profile;
         }

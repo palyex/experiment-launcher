@@ -18,6 +18,7 @@ namespace AIIndustry.Core
         event Action<PremisesChanged> PremisesChanged;
         event Action<ClientsChanged> ClientsChanged;
         event Action<StyleChanged> StyleChanged;
+        event Action<LookChanged> LookChanged;
         event Action<Weather> WeatherChanged;
         event Action<RejectionReason> CommandRejected;
 

@@ -20,6 +20,7 @@ namespace AIIndustry.Core
             _session.PremisesChanged += OnPremises;
             _session.ClientsChanged += OnClients;
             _session.StyleChanged += OnStyle;
+            _session.LookChanged += OnLook;
             _session.WeatherChanged += OnWeather;
         }
 
@@ -32,6 +33,7 @@ namespace AIIndustry.Core
         public event Action<PremisesChanged> PremisesChanged;
         public event Action<ClientsChanged> ClientsChanged;
         public event Action<StyleChanged> StyleChanged;
+        public event Action<LookChanged> LookChanged;
         public event Action<Weather> WeatherChanged;
         public event Action<RejectionReason> CommandRejected;
 
@@ -63,6 +65,7 @@ namespace AIIndustry.Core
             _session.PremisesChanged -= OnPremises;
             _session.ClientsChanged -= OnClients;
             _session.StyleChanged -= OnStyle;
+            _session.LookChanged -= OnLook;
             _session.WeatherChanged -= OnWeather;
         }
 
@@ -75,6 +78,7 @@ namespace AIIndustry.Core
         private void OnPremises(PremisesChanged change) => PremisesChanged?.Invoke(change);
         private void OnClients(ClientsChanged change) => ClientsChanged?.Invoke(change);
         private void OnStyle(StyleChanged change) => StyleChanged?.Invoke(change);
+        private void OnLook(LookChanged change) => LookChanged?.Invoke(change);
         private void OnWeather(Weather weather) => WeatherChanged?.Invoke(weather);
     }
 }

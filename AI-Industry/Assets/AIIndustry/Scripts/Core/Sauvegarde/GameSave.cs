@@ -23,6 +23,33 @@ namespace AIIndustry.Core
         public WorldSave world = new WorldSave();
         public ClientsSave clients = new ClientsSave();
         public StyleSave style = new StyleSave();
+        public AvatarSave avatar = new AvatarSave();
+        public GarageSave garage = new GarageSave();
+    }
+
+    [Serializable]
+    public sealed class AvatarSave
+    {
+        public List<string> owned = new List<string>();
+        public List<string> current = new List<string>();
+    }
+
+    [Serializable]
+    public sealed class GarageSave
+    {
+        public List<VehicleSave> vehicles = new List<VehicleSave>();
+        /// <summary>Véhicule sorti, ou vide.</summary>
+        public string current = "";
+    }
+
+    [Serializable]
+    public sealed class VehicleSave
+    {
+        public string id;
+        public int engine;
+        public int tyres;
+        public List<string> owned = new List<string>();
+        public List<string> current = new List<string>();
     }
 
     /// <summary>Clients et contrat en cours. « random » vaut 0 dans les parties d'avant la version 0.9.0.</summary>

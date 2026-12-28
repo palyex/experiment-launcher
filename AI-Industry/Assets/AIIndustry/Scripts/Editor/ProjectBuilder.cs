@@ -56,11 +56,12 @@ namespace AIIndustry.Editor
             };
             StyleLibrary styles = LoadOrCreate<StyleLibrary>("Settings/Jeu/Styles.asset");
             var styleBuilder = new StyleBuilder(art, styles);
+            var prefabs = new List<Object>();
             foreach (PlayerSpaceView space in spaces)
             {
                 styleBuilder.Equip(space);
                 space.SetOccupied(space.Premises == Core.Premises.Bedroom);
-                PrefabUtility.SaveAsPrefabAssetAndConnect(space.gameObject, $"{Root}/Prefabs/{space.name}.prefab", InteractionMode.AutomatedAction);
+                prefabs.Add(PrefabUtility.SaveAsPrefabAssetAndConnect(space.gameObject, $"{Root}/Prefabs/{space.name}.prefab", InteractionMode.AutomatedAction).GetComponent<PlayerSpaceView>());
             }
             PlayerRig player = BuildPlayerPrefab(art, playerConfig, models, hardware);
 
@@ -70,11 +71,12 @@ namespace AIIndustry.Editor
             volume.sharedProfile = BuildVolumeProfile();
 
             SkyView sky = outside.BuildNeighbourhood();
+            HomesView homes = new GameObject("Bases").AddComponent<HomesView>().Set("prefabs", prefabs.ToArray()).Set("freeHouses", outside.FreeHouses.Cast<Object>().ToArray());
             GameSounds sounds = BuildSounds(LoadOrCreate<SoundLibrary>("Settings/Jeu/Sons.asset"), out OutdoorAmbience ambience);
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("titleCamera", BuildTitleCamera());
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
@@ -106,6 +108,8 @@ namespace AIIndustry.Editor
                 options = BuildOptions.CleanBuildCache,
                 extraScriptingDefines = new[] { "OUTILS_DE_TEST" } // panneau F1, à retirer pour la version finale
             });
+            // Identifiants du jeu en ligne, absents du dépôt (Outils/installer_epic.sh).
+            if (target == BuildTarget.StandaloneWindows64 && File.Exists("epic.cfg")) File.Copy("epic.cfg", Path.Combine(Path.GetDirectoryName(path)!, "epic.cfg"), true);
             Debug.Log($"[BUILD] {target} : {report.summary.result}, {report.summary.totalErrors} erreur(s)");
             if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);
         }
@@ -188,7 +192,7 @@ namespace AIIndustry.Editor
             Transform Limb(int index) => body.transform.Find("Rotor_x_" + index);
 
             HeldItemView heldItem = root.AddComponent<HeldItemView>().Set("models", models).Set("carton", hardware.Carton).Set("carryPoint", hands);
-            var colors = new[] { new Color32(84, 148, 255, 255), new Color32(255, 132, 78, 255), new Color32(64, 206, 148, 255), new Color32(180, 124, 255, 255) };
+            var colors = new[] { new Color32(84, 148, 255, 255), new Color32(255, 132, 78, 255), new Color32(64, 206, 148, 255), new Color32(180, 124, 255, 255), new Color32(255, 110, 176, 255), new Color32(236, 190, 60, 255) };
             root.AddComponent<FriendView>().Set("heldItem", heldItem).Set("look", look.gameObject).Set("head", head).Set("body", body.transform)
                 .Set("skull", Limb(1)).Set("leftArm", Limb(2)).Set("rightArm", Limb(3)).Set("leftLeg", Limb(4)).Set("rightLeg", Limb(5))
                 .Set("sweater", products.Material("PullAmi")).Set("sweaters", colors.Select((color, i) => (Object)art.Lit("Pull_Ami_" + (i + 1), color, 0.32f)).ToArray());

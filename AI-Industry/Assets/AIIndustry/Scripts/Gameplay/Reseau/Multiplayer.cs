@@ -7,8 +7,8 @@ using UnityEngine;
 namespace AIIndustry.Gameplay
 {
     /// <summary>
-    /// Partie à plusieurs en cours, chez l'hôte ou chez un invité. Elle survit aux changements de scène :
-    /// déménager ou rendre visite recharge le décor, pas la partie.
+    /// Partie à plusieurs en cours, sur l'ordinateur qui la fait tourner comme sur les autres. Elle survit aux changements de scène :
+    /// déménager recharge le décor, pas la partie.
     /// </summary>
     public sealed class Multiplayer : MonoBehaviour
     {
@@ -19,7 +19,7 @@ namespace AIIndustry.Gameplay
         private readonly List<string> _chat = new List<string>();
         private HostServer _host;
         private GuestClient _guest;
-        private TcpTransport _transport;
+        private int _port;
         private LanDiscovery _discovery;
         private SharedGateway _gateway;
         private float _nextPose;
@@ -34,12 +34,17 @@ namespace AIIndustry.Gameplay
         public SharedGame Game => _host != null ? _host.Game : _guest.Game;
         public PlayerId LocalPlayer => _host != null ? HostServer.HostId : _guest.LocalPlayer;
 
-        /// <summary>Joueur dont on voit la rue : soi-même, ou l'ami à qui l'on rend visite.</summary>
-        public PlayerId Street { get; private set; }
+        /// <summary>Code à donner aux amis. En ligne, tous les joueurs l'ont.</summary>
+        public string Code => Room != null ? Room.Code : _host != null ? _host.Code : "";
 
-        /// <summary>Code et adresse à donner aux amis. Vides chez un invité.</summary>
-        public string Code => _host != null ? _host.Code : "";
+        /// <summary>Adresse sur le réseau de la maison. Vide en ligne, et chez un invité.</summary>
         public string Address { get; private set; } = "";
+
+        /// <summary>Salon en ligne, ou null sur le réseau de la maison.</summary>
+        public IOnlineRoom Room { get; private set; }
+
+        /// <summary>Numéro de relais du salon quand cette liaison a commencé.</summary>
+        public int StartedRelay { get; private set; }
 
         /// <summary>Derniers messages écrits, prêts à afficher.</summary>
         public IReadOnlyList<string> Chat => _chat;
@@ -47,35 +52,57 @@ namespace AIIndustry.Gameplay
         public event Action PlayersChanged;
         public event Action<PlayerId, string> ChatReceived;
 
-        /// <summary>La partie s'arrête sans que le joueur l'ait demandé.</summary>
-        public event Action Ended;
+        /// <summary>La partie s'arrête sans que le joueur l'ait demandé. Donne la raison, et le salon en ligne s'il y en avait un.</summary>
+        public event Action<FarewellReason, IOnlineRoom> Ended;
 
-        /// <summary>Il faut montrer une autre rue.</summary>
-        public event Action StreetChanged;
-
-        /// <summary>Ouvre une partie aux amis.</summary>
+        /// <summary>Ouvre une partie sur le réseau de la maison.</summary>
         /// <exception cref="SocketException">Le réseau n'est pas disponible.</exception>
         public static Multiplayer StartHost(string version, string name, string save, Money startingMoney, IReadOnlyList<PremisesSite> sites)
         {
             TcpTransport transport = TcpTransport.Host();
-            Multiplayer hub = Create(transport);
+            Multiplayer hub = StartHost(transport, NewCode(), version, name, save, startingMoney, sites);
+            hub._discovery = LanDiscovery.Announce();
+            hub._port = transport.Port;
+            hub.Address = LanDiscovery.LocalAddress() + (transport.Port != TcpTransport.DefaultPort ? ":" + transport.Port : "");
+            return hub;
+        }
+
+        /// <summary>Fait tourner la partie d'un salon en ligne.</summary>
+        public static Multiplayer StartHost(IOnlineRoom room, string version, string name, string save, Money startingMoney, IReadOnlyList<PremisesSite> sites)
+        {
+            Multiplayer hub = StartHost(room.CreateTransport(), room.Code, version, name, save, startingMoney, sites);
+            hub.Room = room;
+            hub.StartedRelay = room.Relay;
+            hub._host.Expelled += room.Expel;
+            return hub;
+        }
+
+        private static Multiplayer StartHost(ITransport transport, string code, string version, string name, string save, Money startingMoney, IReadOnlyList<PremisesSite> sites)
+        {
+            Multiplayer hub = Create();
             var game = new SharedGame(Environment.TickCount, startingMoney, sites, JsonUtility.FromJson<PlayerSave>);
-            hub._host = new HostServer(transport, game, version, NewCode(), name, save);
+            hub._host = new HostServer(transport, game, version, code, name, save);
             hub._host.Rejected += hub.OnRejected;
             hub._host.PoseReceived += hub.OnPose;
             hub._host.ChatReceived += hub.OnChat;
-            hub._discovery = LanDiscovery.Announce();
-            hub.Address = LanDiscovery.LocalAddress() + (transport.Port != TcpTransport.DefaultPort ? ":" + transport.Port : "");
             hub.Open();
             return hub;
         }
 
-        /// <summary>Demande à entrer dans une partie. « joined » ou « refused » est appelé une seule fois.</summary>
+        /// <summary>Demande à entrer dans une partie du réseau de la maison. « joined » ou « refused » est appelé une seule fois.</summary>
         public static Multiplayer StartJoin(string address, int port, string version, string code, string key, string name, string save, Money startingMoney, IReadOnlyList<PremisesSite> sites,
-            Action joined, Action<FarewellReason> refused)
+            Action joined, Action<FarewellReason> refused) => StartJoin(TcpTransport.Join(address, port), null, version, code, key, name, save, startingMoney, sites, joined, refused);
+
+        /// <summary>Entre dans la partie d'un salon en ligne.</summary>
+        public static Multiplayer StartJoin(IOnlineRoom room, string version, string key, string name, string save, Money startingMoney, IReadOnlyList<PremisesSite> sites,
+            Action joined, Action<FarewellReason> refused) => StartJoin(room.CreateTransport(), room, version, room.Code, key, name, save, startingMoney, sites, joined, refused);
+
+        private static Multiplayer StartJoin(ITransport transport, IOnlineRoom room, string version, string code, string key, string name, string save, Money startingMoney,
+            IReadOnlyList<PremisesSite> sites, Action joined, Action<FarewellReason> refused)
         {
-            TcpTransport transport = TcpTransport.Join(address, port);
-            Multiplayer hub = Create(transport);
+            Multiplayer hub = Create();
+            hub.Room = room;
+            hub.StartedRelay = room?.Relay ?? 0;
             GuestClient guest = hub._guest = new GuestClient(transport, version, code, key, name, save, seed => new SharedGame(seed, startingMoney, sites, JsonUtility.FromJson<PlayerSave>));
             guest.Rejected += hub.OnRejected;
             guest.PoseReceived += hub.OnPose;
@@ -87,31 +114,37 @@ namespace AIIndustry.Gameplay
             };
             guest.Ended += reason =>
             {
-                bool wasOpen = Current == hub;
-                hub.Close();
-                if (!wasOpen)
+                if (Current == hub)
                 {
-                    refused(reason);
+                    hub.Interrupt(reason);
                     return;
                 }
-                LastFarewell = reason;
-                hub.Ended?.Invoke();
+                hub.Room = null;
+                hub.Close();
+                refused(reason);
             };
             return hub;
         }
 
-        private static Multiplayer Create(TcpTransport transport)
+        /// <summary>Arrête cette liaison. Le salon en ligne, lui, peut continuer avec quelqu'un d'autre.</summary>
+        private void Interrupt(FarewellReason reason)
+        {
+            IOnlineRoom room = Room;
+            Room = null;
+            Close();
+            Ended?.Invoke(reason, room);
+        }
+
+        private static Multiplayer Create()
         {
             var hub = new GameObject("Multijoueur").AddComponent<Multiplayer>();
             DontDestroyOnLoad(hub.gameObject);
-            hub._transport = transport;
             return hub;
         }
 
         private void Open()
         {
             Current = this;
-            Street = LocalPlayer;
             Game.PlayersChanged += OnPlayersChanged;
         }
 
@@ -120,14 +153,6 @@ namespace AIIndustry.Gameplay
         {
             _gateway?.Dispose();
             return _gateway = new SharedGateway(Game.Session, LocalPlayer, Submit);
-        }
-
-        /// <summary>Va chez un ami, ou rentre chez soi.</summary>
-        public void Visit(PlayerId friend)
-        {
-            if (Street == friend || !Game.Has(friend)) return;
-            Street = friend;
-            StreetChanged?.Invoke();
         }
 
         public bool TryGetPose(PlayerId id, out PlayerPose pose) => _poses.TryGetValue(id, out pose);
@@ -145,7 +170,7 @@ namespace AIIndustry.Gameplay
         {
             if (Time.unscaledTime < _nextPose) return;
             _nextPose = Time.unscaledTime + PoseInterval;
-            var pose = new PlayerPose(Street, position.x, position.y, position.z, yaw, pitch);
+            var pose = new PlayerPose(position.x, position.y, position.z, yaw, pitch);
             if (_host != null) _host.SendPose(pose);
             else _guest.SendPose(pose);
         }
@@ -158,6 +183,8 @@ namespace AIIndustry.Gameplay
             _gateway?.Dispose();
             _host?.Dispose();
             _guest?.Dispose();
+            Room?.Dispose();
+            Room = null;
             _discovery?.Dispose();
             enabled = false;
             Destroy(gameObject);
@@ -172,9 +199,11 @@ namespace AIIndustry.Gameplay
         private void Update()
         {
             _guest?.Poll();
-            if (_host == null) return;
+            // Le salon a fermé, ou il a désigné un autre ordinateur.
+            if (Current == this && Room != null && (!Room.IsOpen || Room.Relay != StartedRelay)) Interrupt(FarewellReason.Closed);
+            if (_host == null || Current != this) return;
             _host.Advance(Time.deltaTime);
-            _discovery?.Announce(Game.NameOf(HostServer.HostId), _transport.Port, Game.Players.Count, Time.unscaledTime);
+            _discovery?.Announce(Game.NameOf(HostServer.HostId), _port, Game.Players.Count, Time.unscaledTime);
         }
 
         private void OnApplicationQuit() => Close();
@@ -184,7 +213,6 @@ namespace AIIndustry.Gameplay
             foreach (PlayerId id in new List<PlayerId>(_poses.Keys))
                 if (!Game.Has(id)) _poses.Remove(id);
             PlayersChanged?.Invoke();
-            if (!Game.Has(Street)) Visit(LocalPlayer); // l'ami visité est parti
         }
 
         private void OnRejected(RejectionReason reason) => _gateway?.Reject(reason);

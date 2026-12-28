@@ -82,6 +82,21 @@ namespace AIIndustry.Core
         public Money Reward { get; }
     }
 
+    /// <summary>Ce qui a changé dans l'apparence d'un joueur ou dans ce qu'il conduit.</summary>
+    public enum LookPart { Avatar, Vehicle }
+
+    public readonly struct LookChanged
+    {
+        public LookChanged(PlayerId owner, LookPart part)
+        {
+            Owner = owner;
+            Part = part;
+        }
+
+        public PlayerId Owner { get; }
+        public LookPart Part { get; }
+    }
+
     public readonly struct StyleChanged
     {
         public StyleChanged(PlayerId owner, StyleTarget target)

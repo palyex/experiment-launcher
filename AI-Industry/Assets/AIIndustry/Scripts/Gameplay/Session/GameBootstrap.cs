@@ -13,10 +13,10 @@ namespace AIIndustry.Gameplay
     {
         public LocalGame(IGameGateway gateway, PlayerRig player, PlayerSpaceView space, IReadOnlyList<PlayerSpaceView> spaces,
             LocalPreferences preferences, NotificationChannel notifications, ScreenChannel screens, SoundPlayer sounds,
-            PlayerId street, FriendsView friends)
+            FriendsView friends, HomesView homes)
         {
-            Street = street;
             Friends = friends;
+            Homes = homes;
             Gateway = gateway;
             Player = player;
             Space = space;
@@ -38,18 +38,18 @@ namespace AIIndustry.Gameplay
         public ScreenChannel Screens { get; }
         public SoundPlayer Sounds { get; }
 
-        /// <summary>Joueur dont on voit le local : soi-même, sauf en visite.</summary>
-        public PlayerId Street { get; }
         /// <summary>Vrai pendant le menu d'accueil : le temps de la partie est arrêté.</summary>
         public bool IsAtTitle { get; internal set; }
-        public bool IsVisiting => Street != Gateway.LocalPlayer;
 
         /// <summary>Personnages des amis, ou null en solo.</summary>
         public FriendsView Friends { get; }
+
+        /// <summary>Bases des joueurs dans la rue, ou null en solo.</summary>
+        public HomesView Homes { get; }
     }
 
     /// <summary>Pourquoi le décor change.</summary>
-    public enum Travel { Moved, Visit, Home, GameOpened, GameJoined, GameLeft, Title }
+    public enum Travel { Moved, GameOpened, GameJoined, GameLeft, Relay, Title }
 
     /// <summary>
     /// Démarre la partie : crée la session, le joueur, puis relie le local où il habite.
@@ -59,6 +59,7 @@ namespace AIIndustry.Gameplay
     {
         /// <summary>Durée de l'écran de déménagement.</summary>
         public const float MovingSeconds = 3.2f, TravelSeconds = 1.1f;
+        public const float RelaySeconds = 12f;
 
         [SerializeField] private GameConfig config;
         [SerializeField] private PlayerRig playerPrefab;
@@ -68,6 +69,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private OutdoorAmbience ambience;
         [SerializeField] private SkyView sky;
         [SerializeField] private FriendsView friends;
+        [SerializeField] private HomesView homes;
         [SerializeField] private TitleCamera titleCamera;
 
         private GameSession _session;
@@ -109,21 +111,19 @@ namespace AIIndustry.Gameplay
             _sites = spaces.Select(item => item.CreateSite()).ToArray();
             var store = new SaveStore(Directory);
             Multiplayer shared = Multiplayer.Current;
-            PlayerId localPlayer, street;
+            PlayerId localPlayer;
             SessionGateway gateway;
             if (shared != null)
             {
                 _session = shared.Game.Session;
                 localPlayer = shared.LocalPlayer;
-                street = shared.Street;
                 gateway = shared.CreateGateway();
                 _shared = shared;
-                shared.StreetChanged += OnStreetChanged;
                 shared.Ended += OnSharedGameEnded;
             }
             else
             {
-                localPlayer = street = new PlayerId(0);
+                localPlayer = new PlayerId(0);
                 _session = new GameSession(TestToolsEnabled, Environment.TickCount);
                 PlayerSave save = store.Load();
                 HasSave = save != null;
@@ -132,9 +132,18 @@ namespace AIIndustry.Gameplay
                 gateway = new LocalGameGateway(_session, localPlayer);
             }
             _session.TryGetPlayer(localPlayer, out PlayerProfile profile);
-            _session.TryGetPlayer(street, out PlayerProfile owner);
-            PlayerSpaceView space = spaces.First(item => item.Premises == owner.Progress.Premises);
-            foreach (PlayerSpaceView item in spaces) item.SetOccupied(item == space);
+            PlayerSpaceView space;
+            if (shared != null)
+            {
+                foreach (PlayerSpaceView item in spaces) item.gameObject.SetActive(false); // la rue appartient aux joueurs
+                space = homes.BuildOwn(shared, profile);
+            }
+            else
+            {
+                homes.ShowAlone();
+                space = spaces.First(item => item.Premises == profile.Progress.Premises);
+                foreach (PlayerSpaceView item in spaces) item.SetOccupied(item == space);
+            }
 
             var notifications = new NotificationChannel();
             var screens = new ScreenChannel();
@@ -147,11 +156,11 @@ namespace AIIndustry.Gameplay
             PlayerRig player = Instantiate(playerPrefab);
             player.name = "Joueur local";
             if (shared != null) friends.Initialize(shared, gateway);
-            bool isVisitor = street != localPlayer;
-            space.Bind(street, isVisitor ? (IGameGateway)new SpectatorGateway(gateway) : gateway, notifications, screens, isVisitor ? friends.Find(street).Hands : player.HeldItem.CarryPoint);
-            player.InitializeLocal(gateway, preferences, space, soundPlayer, isVisitor);
+            space.Bind(localPlayer, gateway, notifications, screens, player.HeldItem.CarryPoint);
+            player.InitializeLocal(gateway, preferences, space, soundPlayer);
 
-            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, street, shared != null ? friends : null);
+            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null);
+            Entry = new OnlineEntry(this);
             if (shared == null && StartsAtTitle)
             {
                 Game.IsAtTitle = true;
@@ -159,6 +168,16 @@ namespace AIIndustry.Gameplay
             }
             sounds.Initialize(Game);
             sky.Initialize(Game);
+            if (shared == null)
+            {
+                foreach (PlayerSpaceView item in spaces) sky.Adopt(item);
+            }
+            else
+            {
+                sky.Adopt(space);
+                // Chez les autres, on voit tout ce qui se passe, sans rien pouvoir demander.
+                homes.ShowOthers(sky, (id, home) => home.Bind(id, new SpectatorGateway(gateway), notifications, new ScreenChannel(), friends.Find(id).Hands));
+            }
             ambience.Initialize(Game, sky);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
@@ -171,17 +190,66 @@ namespace AIIndustry.Gameplay
         /// <summary>La partie est déjà dans le nouveau local : on l'enregistre, puis on recharge la scène pour l'y montrer.</summary>
         private void OnPremisesChanged(PremisesChanged change)
         {
-            if (change.Owner != Game.Street) return;
+            if (change.Owner != Game.Gateway.LocalPlayer)
+            {
+                homes.Rebuild(change.Owner);
+                return;
+            }
             _autoSave.SaveNow();
-            s_hasJustMoved = !Game.IsVisiting;
+            s_hasJustMoved = true;
             Go(Travel.Moved, change.Owner, MovingSeconds);
         }
 
-        private void OnStreetChanged() => Go(Multiplayer.Current.Street == Game.Gateway.LocalPlayer ? Travel.Home : Travel.Visit, Multiplayer.Current.Street, TravelSeconds);
-
-        private void OnSharedGameEnded()
+        private void OnSharedGameEnded(FarewellReason reason, IOnlineRoom room)
         {
-            _autoSave.SaveNow(); // ce qu'il a gagné chez son ami le suit
+            _autoSave.SaveNow(); // ce qu'il a gagné le suit
+            if (room != null && room.IsOpen && reason == FarewellReason.Closed && !_isMoving)
+            {
+                StartCoroutine(TakeOver(room));
+                return;
+            }
+            Multiplayer.LastFarewell = room != null && room.WasExpelled ? FarewellReason.Kicked : reason;
+            room?.Dispose();
+            BackToSolo();
+        }
+
+        /// <summary>
+        /// L'ordinateur qui faisait tourner la partie est parti. Le salon en désigne un autre : si c'est celui-ci,
+        /// la partie reprend ici ; sinon on le rejoint. Personne ne perd rien, chacun a sa progression.
+        /// </summary>
+        private IEnumerator TakeOver(IOnlineRoom room)
+        {
+            _isMoving = true;
+            Traveling?.Invoke(Travel.Relay, Game.Gateway.LocalPlayer);
+            int relay = _shared.StartedRelay;
+            bool? isIn = null;
+            for (float left = RelaySeconds; left > 0f && room.IsOpen && room.Relay == relay; left -= Time.unscaledDeltaTime) yield return null;
+            if (room.IsOpen && room.Relay != relay)
+            {
+                if (room.IsMine)
+                {
+                    StartHostIn(room);
+                    isIn = true;
+                }
+                else
+                {
+                    _joining = StartJoinIn(room, () => isIn = true, _ => isIn = false);
+                    while (!isIn.HasValue) yield return null;
+                    _joining = null;
+                }
+            }
+            if (isIn != true)
+            {
+                // Exclu, ou plus personne : retour en solo.
+                Multiplayer.LastFarewell = room.WasExpelled ? FarewellReason.Kicked : FarewellReason.Closed;
+                room.Dispose();
+            }
+            StartsAtTitle = false;
+            SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        private void BackToSolo()
+        {
             Go(Travel.GameLeft, Game.Gateway.LocalPlayer, TravelSeconds);
         }
 
@@ -218,7 +286,6 @@ namespace AIIndustry.Gameplay
         {
             if (_shared != null)
             {
-                _shared.StreetChanged -= OnStreetChanged;
                 _shared.Ended -= OnSharedGameEnded;
             }
             if (_joining != null && _joining != Multiplayer.Current) _joining.Close();
@@ -248,7 +315,49 @@ namespace AIIndustry.Gameplay
         /// <summary>La partie du joueur, qu'il emporte à plusieurs.</summary>
         private string LocalSave => JsonUtility.ToJson(_session.CreateSave(Game.Gateway.LocalPlayer));
 
-        /// <summary>Ouvre sa partie à ses amis. Elle reprend exactement là où elle en est.</summary>
+        /// <summary>Entrée dans les parties en ligne.</summary>
+        public OnlineEntry Entry { get; private set; }
+
+        /// <summary>Fait tourner la partie d'un salon que l'on vient d'ouvrir.</summary>
+        internal void OpenRoom(IOnlineRoom room)
+        {
+            if (Multiplayer.Current != null || _isMoving)
+            {
+                room.Dispose();
+                return;
+            }
+            _autoSave.SaveNow();
+            StartHostIn(room);
+            Go(Travel.GameOpened, Game.Gateway.LocalPlayer, TravelSeconds);
+        }
+
+        /// <summary>Entre dans la partie d'un salon où l'on a trouvé une place.</summary>
+        internal void JoinRoom(IOnlineRoom room, Action joined, Action<FarewellReason> refused)
+        {
+            if (Multiplayer.Current != null || _isMoving || _joining != null)
+            {
+                refused(FarewellReason.Closed);
+                return;
+            }
+            _joining = StartJoinIn(room, () =>
+            {
+                _joining = null;
+                _autoSave.SaveNow();
+                Go(Travel.GameJoined, Game.Gateway.LocalPlayer, TravelSeconds);
+                joined();
+            }, reason =>
+            {
+                _joining = null;
+                refused(reason);
+            });
+        }
+
+        private void StartHostIn(IOnlineRoom room) => Multiplayer.StartHost(room, Application.version, Game.Preferences.PlayerName, LocalSave, config.StartingMoney, _sites);
+
+        private Multiplayer StartJoinIn(IOnlineRoom room, Action joined, Action<FarewellReason> refused) =>
+            Multiplayer.StartJoin(room, Application.version, Game.Preferences.FriendKey, Game.Preferences.PlayerName, LocalSave, config.StartingMoney, _sites, joined, refused);
+
+        /// <summary>Ouvre sa partie sur le réseau de la maison. Elle reprend exactement là où elle en est.</summary>
         /// <returns>Faux si le réseau n'est pas disponible.</returns>
         public bool OpenToFriends()
         {
@@ -267,7 +376,7 @@ namespace AIIndustry.Gameplay
             return true;
         }
 
-        /// <summary>Entre dans la partie d'un ami, avec sa propre progression. « refused » est appelé si la porte reste fermée.</summary>
+        /// <summary>Entre dans une partie du réseau de la maison, avec sa propre progression. « refused » est appelé si la porte reste fermée.</summary>
         public void JoinFriend(string address, int port, string code, Action<FarewellReason> refused)
         {
             if (Multiplayer.Current != null || _isMoving || _joining != null) return;
@@ -283,12 +392,13 @@ namespace AIIndustry.Gameplay
             });
         }
 
-        /// <summary>Revient en solo. L'hôte ferme la partie pour tout le monde.</summary>
+        /// <summary>Revient en solo. En ligne, la partie continue sans lui.</summary>
         public void LeaveFriends()
         {
             if (Multiplayer.Current == null || _isMoving) return;
             Multiplayer.Current.Close();
-            OnSharedGameEnded();
+            _autoSave.SaveNow();
+            BackToSolo();
         }
 
         /// <summary>Efface la sauvegarde et recommence avec le capital de départ.</summary>

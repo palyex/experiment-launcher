@@ -1,6 +1,7 @@
 using System.Linq;
 using AIIndustry.Core;
 using AIIndustry.Gameplay;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
@@ -109,7 +110,13 @@ namespace AIIndustry.UI
             _game.Player.Interactor.TargetChanged -= OnTargetChanged;
         }
 
-        private string FriendName => Multiplayer.Current != null ? Multiplayer.Current.Game.NameOf(_game.Street) : "";
+        /// <summary>Chez soi, chez un autre joueur ou dans la rue.</summary>
+        private string PlaceName()
+        {
+            Vector3 here = _game.Player.transform.position;
+            if (_game.Space.Contains(here)) return _game.Space.DisplayName;
+            return _game.Homes != null && Multiplayer.Current != null && _game.Homes.TryFindAt(here, out PlayerId owner) ? $"Chez {Multiplayer.Current.Game.NameOf(owner)}" : "Dehors";
+        }
 
         public void SetVisible(bool visible) => _panel.Show(visible);
 
@@ -145,7 +152,7 @@ namespace AIIndustry.UI
         private void ShowSurroundings()
         {
             IReadOnlyPlayerEnergy energy = _profile.Energy;
-            _place.text = _game.Space.Contains(_game.Player.transform.position) ? _game.IsVisiting ? $"Chez {FriendName}" : _game.Space.DisplayName : "Dehors";
+            _place.text = PlaceName();
             _watts.text = energy.HasPower ? $"{EnergyTexts.Watts(energy.WattsUsed)} sur {EnergyTexts.Watts(energy.Capacity)}" : "Courant coupé";
             _power.EnableInClassList("mesure--alerte", energy.IsOverloaded || !energy.HasPower);
             bool slowed = energy.ComputerSpeed < 1;
@@ -167,13 +174,6 @@ namespace AIIndustry.UI
             _level.text = $"Niveau {progress.Level}";
             _experience.Fill((progress.Experience - progress.ExperienceForLevel) / (double)(progress.ExperienceForNextLevel - progress.ExperienceForLevel));
 
-            if (_game.IsVisiting)
-            {
-                _objectiveTitle.text = $"En visite chez {FriendName}";
-                _objectiveDetail.text = $"Faites le tour de ses machines. Pour rentrer, appuyez sur {_game.Player.Input.FriendsKeyName}.";
-                RefreshPrompt();
-                return;
-            }
             Objective next = Objectives.For(_profile).FirstOrDefault(objective => !objective.IsDone);
             _objective.Show(next.Title != null);
             _objectiveTitle.text = next.Title;

@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
 {
-    /// <summary>Écran montré pendant que le décor change : déménagement, visite chez un ami, entrée dans une partie.</summary>
+    /// <summary>Écran montré pendant que le décor change : déménagement, entrée dans une partie, relève.</summary>
     internal sealed class MovingView
     {
         private readonly GameBootstrap _bootstrap;
@@ -30,15 +30,12 @@ namespace AIIndustry.UI
         private void OnTraveling(Travel travel, PlayerId who)
         {
             Multiplayer shared = Multiplayer.Current;
-            string friend = shared != null ? shared.Game.NameOf(who) : "";
             switch (travel)
             {
-                case Travel.Moved when who != _game.Gateway.LocalPlayer: Show(who, HardwareTexts.Name(PremisesOf(who)), $"{friend} déménage.", GameBootstrap.MovingSeconds); break;
                 case Travel.Moved: Show(who, HardwareTexts.Name(PremisesOf(who)), "Les déménageurs installent vos PC.", GameBootstrap.MovingSeconds); break;
-                case Travel.Visit: Show(who, $"Chez {friend}", HardwareTexts.Name(PremisesOf(who)), GameBootstrap.TravelSeconds); break;
-                case Travel.Home: Show(who, "Retour chez vous", HardwareTexts.Name(PremisesOf(who)), GameBootstrap.TravelSeconds); break;
-                case Travel.GameOpened: Show(who, "Votre partie est ouverte", $"Vos amis entrent avec le code {shared.Code}.", GameBootstrap.TravelSeconds); break;
-                case Travel.GameJoined: Show(null, $"Partie de {shared.Game.NameOf(HostServer.HostId)}", "Votre local, votre argent et votre IA vous suivent.", GameBootstrap.TravelSeconds); break;
+                case Travel.GameOpened: Show(who, "Votre rue est ouverte", $"Vos amis peuvent entrer avec le code {FriendTexts.Code(shared)}.", GameBootstrap.TravelSeconds); break;
+                case Travel.GameJoined: Show(who, "Vous rejoignez la rue", "Votre base s'installe en face des autres, avec tout ce que vous avez.", GameBootstrap.TravelSeconds); break;
+                case Travel.Relay: Show(who, "La partie change d'ordinateur", "Un joueur est parti. On vous reconnecte aux autres.", GameBootstrap.RelaySeconds); break;
                 case Travel.Title: Show(null, "À bientôt", "Votre partie est enregistrée.", GameBootstrap.TravelSeconds); break;
                 case Travel.GameLeft: Show(null, "Retour en solo", "Vous gardez tout ce que vous avez gagné.", GameBootstrap.TravelSeconds); break;
             }

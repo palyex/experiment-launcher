@@ -77,7 +77,10 @@ namespace AIIndustry.Core
         // Clients
         UnknownOffer,
         ContractInProgress,
-        NoContract
+        NoContract,
+
+        // Véhicules
+        UnknownVehicle
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

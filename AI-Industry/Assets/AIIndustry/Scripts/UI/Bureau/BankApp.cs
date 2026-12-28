@@ -67,6 +67,8 @@ namespace AIIndustry.UI
                 case TransactionReason.PowerPlan: return "Électricien";
                 case TransactionReason.Equipment: return "Ventilateurs et climatiseurs";
                 case TransactionReason.Contract: return "Contrat livré";
+                case TransactionReason.Vehicle: return "Véhicules";
+                case TransactionReason.Clothes: return "Vêtements";
                 case TransactionReason.Style: return "Décoration";
                 case TransactionReason.Gift: return "Cadeau entre amis";
                 case TransactionReason.Premises: return "Achat d'un local";

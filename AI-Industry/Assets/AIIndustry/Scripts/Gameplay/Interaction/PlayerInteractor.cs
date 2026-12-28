@@ -15,17 +15,17 @@ namespace AIIndustry.Gameplay
         private InteractionHighlighter _highlighter;
         private PlayerInputReader _input;
         private IGameGateway _gateway;
-        private bool _isVisitor;
+        private PlayerSpaceView _home;
 
         /// <summary>Déclenché quand l'objet visé change. Null = plus rien à portée.</summary>
         public event Action<Interactable> TargetChanged;
 
         public Interactable Target { get; private set; }
 
-        /// <param name="isVisitor">Chez un ami, on regarde : on ne touche à rien.</param>
-        public void Initialize(PlayerInputReader input, IGameGateway gateway, bool isVisitor)
+        /// <param name="home">Local du joueur. Chez les autres, on regarde et on ouvre les portes : on ne touche à rien.</param>
+        public void Initialize(PlayerInputReader input, IGameGateway gateway, PlayerSpaceView home)
         {
-            _isVisitor = isVisitor;
+            _home = home;
             _input = input;
             _gateway = gateway;
         }
@@ -51,8 +51,14 @@ namespace AIIndustry.Gameplay
             // Le premier obstacle arrête le rayon : on n'interagit pas à travers un mur ou un meuble.
             if (!Physics.Raycast(viewPoint.position, viewPoint.forward, out RaycastHit hit, config.InteractionDistance, interactionMask, QueryTriggerInteraction.Ignore)) return null;
             Interactable found = hit.collider.GetComponentInParent<Interactable>();
-            if (_isVisitor && !(found is InfoInteractable)) return null;
-            return found != null && (found.IsAvailable || found.SecondaryText != null || found.TertiaryText != null) ? found : null;
+            if (found == null || !IsAllowed(found)) return null;
+            return  (found.IsAvailable || found.SecondaryText != null || found.TertiaryText != null) ? found : null;
+        }
+
+        private bool IsAllowed(Interactable found)
+        {
+            var place = found.GetComponentInParent<PlayerSpaceView>();
+            return place == null || place == _home || found is InfoInteractable || found is DeviceView device && EnergyCatalog.IsDoor(device.DeviceId);
         }
 
         private void SetTarget(Interactable target)

@@ -62,6 +62,9 @@ namespace AIIndustry.Core
         public event Action<PlayerId, PlayerPose> PoseReceived;
         public event Action<PlayerId, string> ChatReceived;
 
+        /// <summary>Un correspondant vient d'être exclu.</summary>
+        public event Action<int> Expelled;
+
         /// <summary>Demande de l'hôte : il passe par les mêmes vérifications que ses invités.</summary>
         public void Submit(IGameCommand command) => Submit(HostId, command);
 
@@ -112,6 +115,7 @@ namespace AIIndustry.Core
             foreach (KeyValuePair<int, Guest> entry in _guests.Where(entry => entry.Value.IsIn && entry.Value.Id == id).ToArray())
             {
                 _banned.Add(entry.Value.Key);
+                Expelled?.Invoke(entry.Key);
                 SayFarewell(entry.Key, FarewellReason.Kicked);
             }
         }

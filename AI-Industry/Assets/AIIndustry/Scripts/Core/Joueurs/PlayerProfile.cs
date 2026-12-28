@@ -14,6 +14,8 @@ namespace AIIndustry.Core
         IReadOnlyPlayerEnergy Energy { get; }
         IReadOnlyPlayerClients Clients { get; }
         IReadOnlyPlayerStyle Style { get; }
+        IReadOnlyPlayerAvatar Avatar { get; }
+        IReadOnlyPlayerGarage Garage { get; }
 
         /// <summary>Puissance de calcul de toutes les machines allumées, réduite pour les PC trop chauds.</summary>
         int Compute { get; }
@@ -52,6 +54,8 @@ namespace AIIndustry.Core
             Lab = new AiLab(Wallet, Progress, () => ExactCompute, () => AiMemory, () => Clients.TrainingShare);
             Clients = new PlayerClients(Wallet, Progress, () => Lab.Model, () => ExactCompute, (uint)id.GetHashCode() * 7919u + 2463534242u);
             Style = new PlayerStyle(Wallet, Progress);
+            Avatar = new PlayerAvatar(Wallet, Progress);
+            Garage = new PlayerGarage(Wallet, Progress);
             Energy = new PlayerEnergy(Wallet, Space, Hardware, Progress, site.Layout, () => Lab.IsWorking);
             Space.DeviceChanged += (_, __) => StopWithoutPower();
         }
@@ -68,6 +72,8 @@ namespace AIIndustry.Core
         public PlayerEnergy Energy { get; }
         public PlayerClients Clients { get; }
         public PlayerStyle Style { get; }
+        public PlayerAvatar Avatar { get; }
+        public PlayerGarage Garage { get; }
 
         public int Compute => ExactCompute > 0 ? System.Math.Max(1, (int)System.Math.Round(ExactCompute)) : 0;
         public int AiMemory => System.Math.Max(IsPersonalComputerRunning ? PersonalAiMemory : 0, Running.Sum(computer => computer.Build.AiMemory));
@@ -80,6 +86,8 @@ namespace AIIndustry.Core
         IReadOnlyPlayerEnergy IReadOnlyPlayerProfile.Energy => Energy;
         IReadOnlyPlayerClients IReadOnlyPlayerProfile.Clients => Clients;
         IReadOnlyPlayerStyle IReadOnlyPlayerProfile.Style => Style;
+        IReadOnlyPlayerAvatar IReadOnlyPlayerProfile.Avatar => Avatar;
+        IReadOnlyPlayerGarage IReadOnlyPlayerProfile.Garage => Garage;
 
         private double ExactCompute => (IsPersonalComputerRunning ? PersonalCompute : 0) + Running.Sum(computer => computer.Build.Compute * computer.Speed);
         private IEnumerable<Computer> Running => Hardware.All.Where(computer => computer.Build.IsRunning);
@@ -159,7 +167,9 @@ namespace AIIndustry.Core
             energy = Energy.CreateSave(),
             premises = (int)Progress.Premises,
             clients = Clients.CreateSave(),
-            style = Style.CreateSave()
+            style = Style.CreateSave(),
+            avatar = Avatar.CreateSave(),
+            garage = Garage.CreateSave()
         };
 
         internal void Restore(PlayerSave save)
@@ -172,6 +182,8 @@ namespace AIIndustry.Core
             Lab.Restore(save.lab);
             Clients.Restore(save.clients);
             Style.Restore(save.style);
+            Avatar.Restore(save.avatar);
+            Garage.Restore(save.garage);
             StopWithoutPower();
         }
     }

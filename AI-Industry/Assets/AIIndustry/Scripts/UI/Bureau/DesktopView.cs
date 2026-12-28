@@ -90,6 +90,7 @@ namespace AIIndustry.UI
             game.Gateway.ProgressChanged += OnProgressChanged;
             game.Gateway.ClientsChanged += OnClientsChanged;
             game.Gateway.StyleChanged += OnStyleChanged;
+            game.Gateway.LookChanged += OnLookChanged;
             _panel.schedule.Execute(Tick).Every(TickMs);
         }
 
@@ -105,6 +106,7 @@ namespace AIIndustry.UI
             _game.Gateway.ProgressChanged -= OnProgressChanged;
             _game.Gateway.ClientsChanged -= OnClientsChanged;
             _game.Gateway.StyleChanged -= OnStyleChanged;
+            _game.Gateway.LookChanged -= OnLookChanged;
         }
 
         /// <summary>Choisit l'appareil que le joueur utilise : le vieil ordinateur ou la tablette. Les deux montrent les mêmes applications.</summary>
@@ -240,6 +242,7 @@ namespace AIIndustry.UI
         private void OnEnergyChanged(EnergyChanged change) => Refresh();
         private void OnClientsChanged(ClientsChanged change) => Refresh();
         private void OnStyleChanged(StyleChanged change) => Refresh();
+        private void OnLookChanged(LookChanged change) => Refresh();
         private void OnProgressChanged(ProgressChanged change)
         {
             if (change.LevelUp) Refresh();

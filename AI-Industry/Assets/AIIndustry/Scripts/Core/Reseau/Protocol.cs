@@ -21,12 +21,35 @@ namespace AIIndustry.Core
         BadSave
     }
 
+    /// <summary>Où se trouve le véhicule sorti d'un joueur, conduit ou garé.</summary>
+    public readonly struct VehiclePose
+    {
+        public VehiclePose(float x, float y, float z, float yaw, float steering, bool isDriven)
+        {
+            X = x;
+            Y = y;
+            Z = z;
+            Yaw = yaw;
+            Steering = steering;
+            IsDriven = isDriven;
+        }
+
+        public float X { get; }
+        public float Y { get; }
+        public float Z { get; }
+        public float Yaw { get; }
+
+        /// <summary>Angle des roues avant, en degrés.</summary>
+        public float Steering { get; }
+        public bool IsDriven { get; }
+    }
+
     /// <summary>Où se tient un joueur et où il regarde. Purement visuel : aucune règle n'en dépend.</summary>
     public readonly struct PlayerPose
     {
-        public PlayerPose(PlayerId street, float x, float y, float z, float yaw, float pitch)
+        public PlayerPose(float x, float y, float z, float yaw, float pitch, VehiclePose? vehicle = null)
         {
-            Street = street;
+            Vehicle = vehicle;
             X = x;
             Y = y;
             Z = z;
@@ -34,18 +57,22 @@ namespace AIIndustry.Core
             Pitch = pitch;
         }
 
-        /// <summary>Joueur chez qui il se trouve.</summary>
-        public PlayerId Street { get; }
         public float X { get; }
         public float Y { get; }
         public float Z { get; }
         public float Yaw { get; }
         public float Pitch { get; }
 
+        /// <summary>Null si aucun véhicule n'est sorti.</summary>
+        public VehiclePose? Vehicle { get; }
+
         internal void Write(BinaryWriter writer)
         {
-            writer.Write(Street.Value);
             foreach (float value in new[] { X, Y, Z, Yaw, Pitch }) writer.Write(value);
+            writer.Write(Vehicle.HasValue);
+            if (!(Vehicle is VehiclePose vehicle)) return;
+            foreach (float value in new[] { vehicle.X, vehicle.Y, vehicle.Z, vehicle.Yaw, vehicle.Steering }) writer.Write(value);
+            writer.Write(vehicle.IsDriven);
         }
 
         internal static PlayerPose Read(BinaryReader reader)
@@ -55,7 +82,7 @@ namespace AIIndustry.Core
                 float value = reader.ReadSingle();
                 return Math.Abs(value) < 10000f ? value : throw new InvalidDataException("Position invalide."); // écarte aussi NaN
             }
-            return new PlayerPose(new PlayerId(reader.ReadUInt64()), Number(), Number(), Number(), Number(), Number());
+            return new PlayerPose(Number(), Number(), Number(), Number(), Number(), reader.ReadBoolean() ? new VehiclePose(Number(), Number(), Number(), Number(), Number(), reader.ReadBoolean()) : (VehiclePose?)null);
         }
     }
 

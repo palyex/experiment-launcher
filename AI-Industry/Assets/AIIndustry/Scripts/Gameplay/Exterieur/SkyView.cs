@@ -38,6 +38,7 @@ namespace AIIndustry.Gameplay
                 Mathf.MoveTowards(a.Rain, b.Rain, step), Mathf.MoveTowards(a.Fog, b.Fog, step * 0.05f), Mathf.MoveTowards(a.Haze, b.Haze, step), Mathf.MoveTowards(a.Wind, b.Wind, step));
         }
 
+        private const int MaxShelters = 16; // comme dans Pluie.shader
         private const float ChangeSeconds = 14f, WetSeconds = 18f, DrySeconds = 70f;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Smoothness = Shader.PropertyToID("_Smoothness"), EmissionColor = Shader.PropertyToID("_EmissionColor"),
@@ -57,8 +58,6 @@ namespace AIIndustry.Gameplay
         [SerializeField] private NightMaterial[] nightMaterials = Array.Empty<NightMaterial>();
         [Tooltip("Sols et routes : ils foncent et brillent sous la pluie.")]
         [SerializeField] private Material[] wetMaterials = Array.Empty<Material>();
-        [Tooltip("Bâtiments où il ne pleut pas.")]
-        [SerializeField] private Bounds[] shelters = Array.Empty<Bounds>();
 
         private readonly Dictionary<Material, Material> _copies = new Dictionary<Material, Material>();
         private readonly List<Material> _wet = new List<Material>();
@@ -68,7 +67,8 @@ namespace AIIndustry.Gameplay
         private LocalGame _game;
         private Material _sky;
         private ReflectionProbe _probe;
-        private float[] _lightPower;
+        private readonly List<(Light Light, float Power)> _lights = new List<(Light, float)>();
+        private readonly List<PlayerSpaceView> _buildings = new List<PlayerSpaceView>();
         private Look _look;
         private float _wetness, _lamps = -1f, _flash, _nextFlash, _thunderIn = -1f, _thunderDelay = 1f;
         private float _reflectedDay = -1f, _reflectedCover, _reflectionDelay;
@@ -86,10 +86,9 @@ namespace AIIndustry.Gameplay
         public bool AreLampsLit => _lamps > 0.5f;
 
         /// <summary>Appelé par l'éditeur quand il construit le quartier.</summary>
-        public SkyView Define(NightMaterial[] materials, Bounds[] buildings)
+        public SkyView Define(NightMaterial[] materials)
         {
             nightMaterials = materials;
-            shelters = buildings;
             return this;
         }
 
@@ -100,18 +99,8 @@ namespace AIIndustry.Gameplay
             RenderSettings.skybox = _sky;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            _lightPower = Array.ConvertAll(nightLights, item => item.intensity);
+            foreach (Light item in nightLights) _lights.Add((item, item.intensity));
             CopyMaterials();
-
-            var min = new Vector4[8];
-            var max = new Vector4[8];
-            for (int i = 0; i < Mathf.Min(8, shelters.Length); i++)
-            {
-                min[i] = shelters[i].min;
-                max[i] = shelters[i].max;
-            }
-            Shader.SetGlobalVectorArray(ShelterMin, min);
-            Shader.SetGlobalVectorArray(ShelterMax, max);
 
             _probe = game.Space.GetComponentInChildren<ReflectionProbe>();
             _look = LookOf(game.Gateway.World.Weather);
@@ -120,7 +109,41 @@ namespace AIIndustry.Gameplay
             Draw();
         }
 
-        private bool IsOutside => _game.IsAtTitle || !_game.Space.Contains(_game.Player.transform.position);
+        /// <summary>Un bâtiment apparaît dans la rue : ses lampes, ses vitres et ses sols suivent le ciel, et il n'y pleut pas.</summary>
+        public void Adopt(PlayerSpaceView building)
+        {
+            _buildings.Add(building);
+            foreach (Light item in building.NightLights) _lights.Add((item, item.intensity));
+            UseCopies(building.GetComponentsInChildren<MeshRenderer>(true));
+            _lamps = -1f; // à rallumer s'il fait nuit
+            Shelter();
+        }
+
+        /// <summary>À appeler avant de détruire un bâtiment.</summary>
+        public void Forget(PlayerSpaceView building)
+        {
+            if (!_buildings.Remove(building)) return;
+            _lights.RemoveAll(item => Array.IndexOf(building.NightLights, item.Light) >= 0);
+            Shelter();
+        }
+
+        private void Shelter()
+        {
+            var min = new Vector4[MaxShelters];
+            var max = new Vector4[MaxShelters];
+            int count = 0;
+            foreach (PlayerSpaceView building in _buildings)
+                foreach (Bounds roof in building.Roofs)
+                {
+                    if (count == MaxShelters) break;
+                    min[count] = roof.min;
+                    max[count++] = roof.max;
+                }
+            Shader.SetGlobalVectorArray(ShelterMin, min);
+            Shader.SetGlobalVectorArray(ShelterMax, max);
+        }
+
+        private bool IsOutside => _game.IsAtTitle || !_buildings.Exists(building => building.Contains(_game.Player.transform.position));
 
         private void Update()
         {
@@ -240,10 +263,10 @@ namespace AIIndustry.Gameplay
             if (!Mathf.Approximately(lamps, _lamps))
             {
                 _lamps = lamps;
-                for (int i = 0; i < nightLights.Length; i++)
+                foreach ((Light item, float full) in _lights)
                 {
-                    nightLights[i].enabled = lamps > 0f;
-                    nightLights[i].intensity = _lightPower[i] * lamps;
+                    item.enabled = lamps > 0f;
+                    item.intensity = full * lamps;
                 }
                 foreach ((Material copy, Color glow) in _glowing) copy.SetColor(EmissionColor, glow * lamps);
             }
@@ -293,7 +316,12 @@ namespace AIIndustry.Gameplay
             }
             foreach (NightMaterial item in nightMaterials) _glowing.Add((Copy(item.material), item.glow));
 
-            foreach (MeshRenderer item in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            UseCopies(FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+        }
+
+        private void UseCopies(MeshRenderer[] renderers)
+        {
+            foreach (MeshRenderer item in renderers)
             {
                 Material[] materials = item.sharedMaterials;
                 bool changed = false;

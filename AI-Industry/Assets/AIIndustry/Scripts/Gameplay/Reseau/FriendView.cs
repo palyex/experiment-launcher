@@ -12,7 +12,7 @@ namespace AIIndustry.Gameplay
         private const float Smoothing = 12f, TeleportDistance = 4f, StepsPerMeter = 2.5f, MaxSwing = 34f;
 
         [SerializeField] private HeldItemView heldItem;
-        [Tooltip("Tout ce qui se voit, éteint quand il est dans une autre rue.")]
+        [Tooltip("Tout ce qui se voit, éteint tant qu'on ne sait pas où il est.")]
         [SerializeField] private GameObject look;
         [Tooltip("Là où sont ses yeux. Porte aussi ce qu'il tient.")]
         [SerializeField] private Transform head;

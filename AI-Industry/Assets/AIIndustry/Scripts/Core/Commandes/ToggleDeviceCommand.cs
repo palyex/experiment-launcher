@@ -1,6 +1,6 @@
 namespace AIIndustry.Core
 {
-    /// <summary>Allumer ou éteindre un appareil. Seul le propriétaire de l'espace en a le droit.</summary>
+    /// <summary>Allumer ou éteindre un appareil. Seul le propriétaire en a le droit, sauf pour les portes : un voisin peut entrer.</summary>
     public sealed class ToggleDeviceCommand : IGameCommand
     {
         public ToggleDeviceCommand(PlayerId spaceOwner, string deviceId)
@@ -14,8 +14,9 @@ namespace AIIndustry.Core
 
         public CommandResult Execute(GameSession session, PlayerProfile sender)
         {
-            return SpaceOwner == sender.Id
-                ? sender.ToggleDevice(DeviceId)
+            if (SpaceOwner == sender.Id) return sender.ToggleDevice(DeviceId);
+            return EnergyCatalog.IsDoor(DeviceId) && session.TryGetPlayer(SpaceOwner, out PlayerProfile owner)
+                ? owner.ToggleDevice(DeviceId)
                 : CommandResult.Rejected(RejectionReason.NotAllowed);
         }
     }

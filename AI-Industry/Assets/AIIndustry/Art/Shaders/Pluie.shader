@@ -32,7 +32,7 @@ Shader "AI Industry/Pluie"
             CBUFFER_END
             float _PluieForce, _QuartierVent;
             half4 _PluieLumiere;
-            float4 _PluieAbrisMin[8], _PluieAbrisMax[8];
+            float4 _PluieAbrisMin[16], _PluieAbrisMax[16];
 
             struct Attributes { float3 seed : POSITION; float2 corner : TEXCOORD0; float2 extra : TEXCOORD1; };
             struct Varyings { float4 position : SV_POSITION; float2 uv : TEXCOORD0; half alpha : TEXCOORD1; };
@@ -66,7 +66,7 @@ Shader "AI Industry/Pluie"
                     corner = world + side * (v.corner.x - 0.5) * (0.004 + 0.0009 * distance) + fall * (v.corner.y - 0.5) * (0.28 + 0.2 * v.extra.y);
                     alpha = smoothstep(0.5, 1.6, distance) * smoothstep(10, 7, distance) * step(_Ground, world.y);
                 }
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < 16; i++)
                     if (all(world > _PluieAbrisMin[i].xyz) && all(world < _PluieAbrisMax[i].xyz)) kept = 0;
                 o.alpha = alpha;
                 o.position = kept > 0.5 ? TransformWorldToHClip(corner) : float4(0, 0, -10, 1);

@@ -29,6 +29,7 @@ namespace AIIndustry.Gameplay
             _gateway.WeatherChanged += OnWeatherChanged;
             _gateway.ClientsChanged += OnClientsChanged;
             _gateway.StyleChanged += OnStyleChanged;
+            _gateway.LookChanged += OnLookChanged;
         }
 
         /// <summary>Efface la partie enregistrée. Rien ne sera réécrit avant le prochain démarrage.</summary>
@@ -63,6 +64,7 @@ namespace AIIndustry.Gameplay
         private void OnWeatherChanged(Weather weather) => Schedule();
         private void OnClientsChanged(ClientsChanged change) => Schedule();
         private void OnStyleChanged(StyleChanged change) => Schedule();
+        private void OnLookChanged(LookChanged change) => Schedule();
 
         // Le délai ne repart pas à chaque changement : une activité continue n'empêche jamais d'enregistrer.
         private void Schedule()
@@ -91,6 +93,7 @@ namespace AIIndustry.Gameplay
             _gateway.WeatherChanged -= OnWeatherChanged;
             _gateway.ClientsChanged -= OnClientsChanged;
             _gateway.StyleChanged -= OnStyleChanged;
+            _gateway.LookChanged -= OnLookChanged;
             _gateway = null;
         }
     }

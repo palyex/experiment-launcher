@@ -99,6 +99,20 @@ namespace AIIndustry.Core
                 writer.Write(command.Receiver.Value);
                 writer.Write(command.Amount.Cents);
             }, reader => new GiveMoneyCommand(new PlayerId(reader.ReadUInt64()), Money.FromCents(reader.ReadInt64())));
+            Add((writer, command) => writer.Write(command.VehicleId), reader => new BuyVehicleCommand(Text(reader)));
+            Add((writer, command) => writer.Write(command.VehicleId), reader => new CallVehicleCommand(Text(reader)));
+            Add<StoreVehicleCommand>((_, __) => { }, _ => new StoreVehicleCommand());
+            Add((writer, command) =>
+            {
+                writer.Write(command.VehicleId);
+                writer.Write((int)command.Part);
+            }, reader => new UpgradeVehicleCommand(Text(reader), Choice<VehiclePart>(reader)));
+            Add((writer, command) =>
+            {
+                writer.Write(command.VehicleId);
+                writer.Write(command.OptionId);
+            }, reader => new CustomizeVehicleCommand(Text(reader), Text(reader)));
+            Add((writer, command) => writer.Write(command.ItemId), reader => new WearCommand(Text(reader)));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace AIIndustry.Gameplay
 {
-    /// <summary>Personnages des amis : chacun n'est visible que s'il se trouve dans la même rue que le joueur.</summary>
+    /// <summary>Personnages des autres joueurs.</summary>
     public sealed class FriendsView : MonoBehaviour
     {
         [SerializeField] private FriendView prefab;
@@ -53,7 +53,7 @@ namespace AIIndustry.Gameplay
             if (_shared == null) return;
             foreach (FriendView friend in _friends)
             {
-                bool isHere = _shared.TryGetPose(friend.Id, out PlayerPose pose) && pose.Street == _shared.Street;
+                bool isHere = _shared.TryGetPose(friend.Id, out PlayerPose pose);
                 if (isHere) friend.MoveTo(pose);
                 friend.SetVisible(isHere);
             }
