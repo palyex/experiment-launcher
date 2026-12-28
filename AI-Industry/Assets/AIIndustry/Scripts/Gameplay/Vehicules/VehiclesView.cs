@@ -22,6 +22,9 @@ namespace AIIndustry.Gameplay
         /// <summary>Véhicule du joueur de cet ordinateur, ou null s'il est rangé.</summary>
         public VehicleView Mine => Find(_gateway.LocalPlayer);
 
+        /// <summary>Tous ceux qui sont sortis.</summary>
+        public IEnumerable<VehicleView> All => _vehicles.Values;
+
         public VehicleView Find(PlayerId id) => _vehicles.TryGetValue(id, out VehicleView vehicle) ? vehicle : null;
 
         public void Initialize(IGameGateway gateway, Multiplayer shared, PlayerSpaceView home, VehicleDriver driver, SkyView sky, SoundPlayer sounds)

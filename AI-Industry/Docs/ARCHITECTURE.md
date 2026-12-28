@@ -73,7 +73,9 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Personnalisation | **0.9.0, fait** | Espaces, argent, niveau |
 | Parties à plusieurs (réseau local, adresse directe) | **0.9.0, fait** | Tous |
 | Menu d'accueil, montage animé, une seule partie en solo et à plusieurs | **0.10.0, fait** | Tous |
-| Parties à plusieurs par internet, sans réglage (Epic) | 1.0 | Parties à plusieurs |
+| Parties en ligne ouvertes à tous (Epic), bases face à face | **0.11.0, fait** ; liaison entre deux PC à essayer | Parties à plusieurs |
+| Véhicules, avatar, magasin, bonus | **0.11.0, fait** | Argent, niveau |
+| Paysage, ciels HDRI, lumière volumétrique, circulation et passants | **0.11.0, fait** | Aucune |
 
 ## 4. Feuille de route
 
@@ -86,10 +88,11 @@ Les phases du début ont été remplacées par des versions jouables, publiées 
 | **0.7** | Beaucoup de nouveaux composants, boîtiers et PC bien plus réalistes, chambre plus détaillée | Publiée |
 | **0.8** | Extérieur refait, météo, jour et nuit | Publiée |
 | **0.9** | Personnaliser son PC, son local et sa façade ; clients et contrats ; bureau amélioré ; jouer à quatre | Publiée |
-| **1.0** | Epic Online Services : se rejoindre par internet avec le seul code | À venir |
+| **0.10** | Menu d'accueil, montage plus vivant | Publiée |
+| **0.11** | Jeu en ligne par Epic, rue commune, véhicules, magasin de vêtements, bonus, circulation, ciels HDRI, montagnes, lumière volumétrique | Publiée |
+| **0.12** | Animalerie, avatar, composants encore plus détaillés, déménagement à la montagne (il y neige : les PC se refroidissent seuls), routeur et multiprises | À venir |
 
-Epic demandera un compte développeur, gratuit, et les identifiants du produit : la marche à suivre est expliquée avant de commencer.
-Il suffira d'écrire un nouveau `ITransport` : tout le reste du multijoueur est déjà en place.
+Le transport Epic est un `ITransport` comme les autres : le reste du multijoueur n'en sait rien.
 
 ### L'extérieur
 

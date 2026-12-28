@@ -109,6 +109,16 @@ namespace AIIndustry.Editor
             return material;
         }
 
+        /// <summary>Collines et montagnes : herbe, sous-bois, roche et neige selon la pente et l'altitude.</summary>
+        public Material Relief(string name, string grass, string soil, string rock)
+        {
+            Material material = LoadOrCreate(name, "AI Industry/Relief");
+            material.SetTexture("_Grass", Texture(grass));
+            material.SetTexture("_Soil", Texture(soil));
+            material.SetTexture("_Rock", Texture(rock));
+            return material;
+        }
+
         public Material Rain(string name, Color color, bool splash, Vector4 road)
         {
             Material material = LoadOrCreate(name, "AI Industry/Pluie");
@@ -118,7 +128,28 @@ namespace AIIndustry.Editor
             return material;
         }
 
-        public Material Sky() => LoadOrCreate("Ciel", "AI Industry/Ciel");
+        /// <summary>Ciel et ses photos (Outils/ciels.py).</summary>
+        public Material Sky()
+        {
+            Material sky = LoadOrCreate("Ciel", "AI Industry/Ciel");
+            foreach (string name in new[] { "Jour", "Couchant", "Couvert" })
+            {
+                string path = $"{Root}/Art/Ciels/Ciel_{name}.hdr";
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                if (importer.mipmapEnabled || importer.maxTextureSize != 4096 || importer.wrapModeV != TextureWrapMode.Clamp)
+                {
+                    importer.mipmapEnabled = false;
+                    importer.maxTextureSize = 4096;
+                    importer.npotScale = TextureImporterNPOTScale.None;
+                    importer.wrapModeU = TextureWrapMode.Repeat;
+                    importer.wrapModeV = TextureWrapMode.Clamp;
+                    importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                    importer.SaveAndReimport();
+                }
+                sky.SetTexture("_" + name, AssetDatabase.LoadAssetAtPath<Texture2D>(path));
+            }
+            return sky;
+        }
 
         private Material LoadOrCreate(string name, string shaderName)
         {

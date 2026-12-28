@@ -3,6 +3,10 @@ Shader "AI Industry/Ciel"
 {
     Properties
     {
+        [NoScaleOffset] _Jour ("Photo : jour", 2D) = "black" {}
+        [NoScaleOffset] _Couchant ("Photo : couchant", 2D) = "black" {}
+        [NoScaleOffset] _Couvert ("Photo : couvert", 2D) = "black" {}
+        _Photos ("Part de chaque photo, puis rotation", Vector) = (0, 0, 0, 0)
         _Zenith ("Zénith", Color) = (0.2, 0.4, 0.75, 1)
         _Horizon ("Horizon", Color) = (0.7, 0.8, 0.9, 1)
         _SunColor ("Soleil", Color) = (1, 0.9, 0.75, 1)
@@ -30,9 +34,12 @@ Shader "AI Industry/Ciel"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Zenith, _Horizon, _SunColor, _CloudLit, _CloudShade, _Hills;
-                float4 _SunDirection, _MoonDirection;
+                float4 _SunDirection, _MoonDirection, _Photos;
                 float _Cover, _Haze, _Night, _Glow;
             CBUFFER_END
+
+            TEXTURE2D(_Jour); TEXTURE2D(_Couchant); TEXTURE2D(_Couvert);
+            SAMPLER(sampler_Jour);
 
             struct Varyings { float4 position : SV_POSITION; float3 direction : TEXCOORD0; };
 
@@ -73,11 +80,29 @@ Shader "AI Industry/Ciel"
                 return smoothstep(edge, edge + lerp(0.26, 0.34, _Cover), shape);
             }
 
+            /// Ciel photographié (HDRI). L'image ne contient que la moitié haute ; son soleil est au milieu.
+            half3 Photo(float3 d, out float share)
+            {
+                float turn = atan2(d.x, d.z) / 6.2831853 - _Photos.w;
+                float2 uv = float2(frac(turn + 0.5), saturate(asin(saturate(d.y)) / 1.5707963) * 0.996 + 0.002);
+                half3 color = 0;
+                share = _Photos.x + _Photos.y + _Photos.z;
+                // Niveau de détail fixé : à la couture de l'image, le calcul automatique tracerait un trait.
+                if (_Photos.x > 0.002) color += SAMPLE_TEXTURE2D_LOD(_Jour, sampler_Jour, uv, 0).rgb * _Photos.x;
+                if (_Photos.y > 0.002) color += SAMPLE_TEXTURE2D_LOD(_Couchant, sampler_Jour, uv, 0).rgb * _Photos.y;
+                if (_Photos.z > 0.002) color += SAMPLE_TEXTURE2D_LOD(_Couvert, sampler_Jour, uv, 0).rgb * _Photos.z;
+                return color / max(share, 0.001);
+            }
+
             half4 Fragment(Varyings i) : SV_Target
             {
                 float3 d = normalize(i.direction);
                 float up = max(d.y, 0);
                 half3 sky = lerp(_Horizon.rgb, _Zenith.rgb, 1 - pow(1 - up, 3.2));
+                float photo;
+                half3 image = Photo(d, photo);
+                // La photo prend la clarté de l'heure et du temps qu'il fait.
+                image *= lerp(1, dot(_CloudLit.rgb, half3(0.3, 0.6, 0.1)), 0.85);
 
                 // Lueur autour du soleil, plus large près de l'horizon
                 float sun = saturate(dot(d, _SunDirection.xyz));
@@ -104,14 +129,16 @@ Shader "AI Industry/Ciel"
                     sky += half3(0.5, 0.6, 0.8) * (pow(saturate(moon), 900) * 0.35 + pow(saturate(moon), 40) * 0.05) * _Night * veil;
                 }
 
-                // Nuages, projetés sur un plafond courbe
-                if (d.y > 0.005)
+                sky = lerp(sky, image + (sky - lerp(_Horizon.rgb, _Zenith.rgb, 1 - pow(1 - up, 3.2))) * 0.6, photo);
+
+                // Nuages, projetés sur un plafond courbe. Une photo a déjà les siens.
+                if (d.y > 0.005 && photo < 0.998)
                 {
                     float2 p = d.xz / (d.y + 0.16) * 1.15 + _Time.y * float2(0.0065, 0.0028);
                     float density = Clouds(p, 5) * smoothstep(0.01, 0.16, d.y);
                     float lit = saturate(density - Clouds(p + _SunDirection.xz * 0.16, 3) * 0.75 + 0.45);
                     half3 cloud = lerp(_CloudShade.rgb, _CloudLit.rgb, lit) + _SunColor.rgb * pow(sun, 10) * 0.35 * _Glow * veil * (1 - density * 0.6);
-                    sky = lerp(sky, cloud, density * 0.94);
+                    sky = lerp(sky, cloud, density * 0.94 * (1 - photo));
                 }
 
                 // Collines au loin, puis la brume qui avale l'horizon
@@ -119,7 +146,7 @@ Shader "AI Industry/Ciel"
                 float ridge = 0.2 * pow(Fbm(around * 3.4 + 3, 5), 2.2), far = 0.015 + 0.32 * pow(Fbm(around * 2.3 + 9, 5), 2.2);
                 sky = lerp(sky, lerp(_Hills.rgb, _Horizon.rgb, 0.62), smoothstep(far + 0.002, far - 0.002, d.y));
                 sky = lerp(sky, lerp(_Hills.rgb, _Horizon.rgb, 0.3), smoothstep(ridge + 0.002, ridge - 0.002, d.y));
-                sky = lerp(sky, _Horizon.rgb, max(_Haze * exp(-up * lerp(9, 1.2, _Haze)), smoothstep(0.012, -0.02, d.y)));
+                sky = lerp(sky, _Horizon.rgb, max(max(_Haze * exp(-up * lerp(9, 1.2, _Haze)), _Photos.z * 0.92 * exp(-up * up * 11)), smoothstep(0.012, -0.02, d.y))); // par temps couvert, le ciel se fond avec les montagnes dans la brume
                 return half4(sky, 1);
             }
             ENDHLSL

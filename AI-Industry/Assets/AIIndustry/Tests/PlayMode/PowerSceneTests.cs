@@ -33,6 +33,7 @@ namespace AIIndustry.Tests
             yield return ReadGauges();
             Assert.AreEqual("190 W sur 600 W", Text("courant-valeur"));
             Assert.Greater(Panel.LitCount, 0);
+            Assert.AreEqual(190, Panel.ShownWatts, "Le compteur écrit les watts consommés.");
 
             yield return Use(EnergyCatalog.BreakerId, NearPanel);
             yield return ReadGauges();

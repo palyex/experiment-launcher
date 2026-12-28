@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using AIIndustry.Gameplay;
 using UnityEditor;
 using UnityEngine;
@@ -19,6 +20,9 @@ namespace AIIndustry.Editor
         /// <summary>Boucle du quartier : deux rues de traverse mènent à l'avenue des magasins. « Bend » est leur milieu, en x.</summary>
         private const float Bend = 53f, HalfRoad = 3f, Walk = 1.8f, Avenue = 41f, LotFront = Avenue + HalfRoad + Walk;
         private const float LimitX = Bend + HalfRoad + Walk + 0.5f, LimitNorth = 65f, LimitSouth = -36.4f;
+
+        /// <summary>Partie plate du quartier. Autour commencent les collines (LandscapeBuilder).</summary>
+        private const float TownX = 84f, TownNorth = 74f, TownSouth = -60f;
 
         /// <summary>La chaussée est plus basse que les trottoirs.</summary>
         private const float RoadTop = Ground - 0.11f;
@@ -374,6 +378,7 @@ namespace AIIndustry.Editor
 
             BuildShops(Group(root, "Avenue"));
             BuildLimits(Group(root, "Limites"));
+            new LandscapeBuilder(_art, Rect.MinMaxRect(-TownX, TownSouth, TownX, TownNorth), Ground, RoadCenter, (id, parent, at, yaw, scale) => Model(id, parent, at, yaw, scale)).Build(Group(root, "Paysage"));
 
             Finish(ground);
             return BuildSky(root);
@@ -381,15 +386,15 @@ namespace AIIndustry.Editor
 
         private void BuildGround(GameObject ground)
         {
-            const float length = 220f, inner = Bend - HalfRoad - Walk, outer = Bend + HalfRoad + Walk, north = 100f;
+            const float length = 2f * (TownX + LandscapeBuilder.TunnelAt + 5f), inner = Bend - HalfRoad - Walk, outer = Bend + HalfRoad + Walk, north = TownNorth;
             const float south = 2f * RoadCenter - PlotFront;
             void Grass(string name, float x0, float x1, float z0, float z1) =>
                 Surface(Box(ground, "Herbe_" + name, new Vector3(x1 - x0, 0.1f, z1 - z0), new Vector3((x0 + x1) / 2f, Ground - 0.06f, (z0 + z1) / 2f), _grass, 0f, true), SoundId.PasHerbe);
-            Grass("Sud", -length / 2f, length / 2f, south - 90f, south);
+            Grass("Sud", -TownX, TownX, TownSouth, south);
             Grass("Milieu", -inner, inner, PlotFront, Avenue - HalfRoad - Walk);
             Grass("Nord", -outer, outer, LotFront, north);
-            Grass("Est", outer, length / 2f, PlotFront, north);
-            Grass("Ouest", -length / 2f, -outer, PlotFront, north);
+            Grass("Est", outer, TownX, PlotFront, north);
+            Grass("Ouest", -TownX, -outer, PlotFront, north);
 
             Road(ground, "Rue", -length / 2f, length / 2f, RoadFar, RoadNear);
             Road(ground, "Avenue", -Bend - HalfRoad, Bend + HalfRoad, Avenue - HalfRoad, Avenue + HalfRoad);
@@ -495,23 +500,31 @@ namespace AIIndustry.Editor
                 Fence(limits, "Cloture_" + end, wood, new Vector3(side * LimitX, Ground, RoadNear + Walk + 0.6f), new Vector3(side * LimitX, Ground, LimitNorth));
                 Fence(limits, "Cloture_Bas_" + end, wood, new Vector3(side * LimitX, Ground, LimitSouth), new Vector3(side * LimitX, Ground, RoadFar - Walk - 0.6f));
                 Fence(limits, "Cloture_Sud_" + end, wood, new Vector3(side * 23f, Ground, LimitSouth), new Vector3(side * LimitX, Ground, LimitSouth));
-                // La rue continue, mais elle est barrée pour travaux.
-                var red = new List<Block>();
-                var white = new List<Block>();
-                for (int i = 0; i < 3; i++)
-                {
-                    float z = RoadCenter + (i - 1) * 2f;
-                    for (int k = 0; k < 6; k++) (k % 2 == 0 ? red : white).Add(new Block(new Vector3(0.04f, 0.24f, 0.3f), new Vector3(0f, 0.92f, z - 0.75f + k * 0.3f)));
-                    foreach (float foot in new[] { -0.7f, 0.7f }) white.Add(new Block(new Vector3(0.06f, 1.02f, 0.06f), new Vector3(0.05f, 0.51f, z + foot)));
-                    foreach (float foot in new[] { -0.7f, 0.7f }) red.Add(new Block(new Vector3(0.6f, 0.05f, 0.1f), new Vector3(0.05f, 0.03f, z + foot)));
-                }
-                var place = new Vector3(side * LimitX, RoadTop, 0f);
-                Part(limits, "Barriere_Rouge_" + end, Blocks("Barriere_Rouge", 0.006f, red.ToArray()), place, _art.Lit("Barriere_Rouge", new Color32(206, 44, 36, 255), 0.35f));
-                Part(limits, "Barriere_Blanche_" + end, Blocks("Barriere_Blanche", 0.006f, white.ToArray()), place, _white);
+                // La rue continue : seules les voitures des habitants passent la barrière.
+                foreach (float lane in new[] { 1f, -1f }) BuildGate(limits, side, lane);
             }
             Fence(limits, "Cloture_Nord", wood, new Vector3(-LimitX, Ground, LimitNorth), new Vector3(LimitX, Ground, LimitNorth));
             Collider(limits, new Vector3(LimitX * 2f, 8f, 1f), new Vector3(0f, 4f, LimitNorth + 0.5f));
             Collider(limits, new Vector3(LimitX * 2f, 8f, 1f), new Vector3(0f, 4f, LimitSouth - 0.5f));
+        }
+
+        public List<Object> Gates { get; } = new List<Object>();
+
+        /// <summary>Barrière levante d'une voie : borne au bord de la route, bras rayé qui s'arrête au milieu.</summary>
+        private void BuildGate(GameObject limits, float side, float lane)
+        {
+            float edge = RoadCenter + lane * (HalfRoad + 0.28f);
+            GameObject gate = Group(limits, $"Barriere_{(side > 0f ? "Est" : "Ouest")}_{(lane > 0f ? "Nord" : "Sud")}", new Vector3(side * TownPlan.GateX, Ground, edge));
+            Material red = _art.Lit("Barriere_Rouge", new Color32(206, 44, 36, 255), 0.35f), dark = _art.Lit("Barriere_Borne", new Color32(44, 48, 56, 255), 0.4f);
+            Part(gate, "Borne", Blocks("Barriere_Borne", 0.02f, new Block(new Vector3(0.34f, 0.94f, 0.3f), new Vector3(0f, 0.47f, 0f)), new Block(new Vector3(0.42f, 0.05f, 0.38f), new Vector3(0f, 0.025f, 0f)), new Block(new Vector3(0.38f, 0.04f, 0.34f), new Vector3(0f, 0.96f, 0f))), Vector3.zero, dark);
+            Part(gate, "Bandeau", Blocks("Barriere_Bandeau", 0.004f, new Block(new Vector3(0.35f, 0.07f, 0.31f), new Vector3(0f, 0.74f, 0f))), Vector3.zero, _art.Emissive("Barriere_Bandeau", new Color32(255, 176, 60, 255), 1.4f));
+            GameObject arm = Group(gate, "Bras", new Vector3(side * -0.24f, 0.86f, 0f));
+            Block[] Stripes(int first) => Enumerable.Range(0, 11).Where(i => i % 2 == first).Select(i => new Block(new Vector3(0.045f, 0.1f, 0.28f), new Vector3(0f, 0f, -lane * (0.05f + i * 0.28f)))).ToArray();
+            string name = lane > 0f ? "Nord" : "Sud";
+            Part(arm, "Rouge", Blocks("Barriere_Bras_Rouge_" + name, 0.006f, Stripes(0)), Vector3.zero, red);
+            Part(arm, "Blanc", Blocks("Barriere_Bras_Blanc_" + name, 0.006f, Stripes(1)), Vector3.zero, _white);
+            Part(arm, "Contrepoids", Blocks("Barriere_Contrepoids_" + name, 0.01f, new Block(new Vector3(0.09f, 0.2f, 0.3f), new Vector3(0f, 0f, lane * 0.24f))), Vector3.zero, dark);
+            Gates.Add(gate.AddComponent<BoomGate>().Set("arm", arm.transform).Set("side", lane));
         }
 
         /// <summary>Clôture en bois à deux lisses.</summary>
@@ -585,7 +598,7 @@ namespace AIIndustry.Editor
             Collider(hedge, new Vector3(length, height + 2f, 0.55f), new Vector3(0f, height / 2f + 1f, 0f));
         }
 
-        /// <summary>Mobilier, voitures garées, plaques et fils électriques.</summary>
+        /// <summary>Mobilier, plaques et fils électriques.</summary>
         private void BuildStreet(GameObject street)
         {
             float north = RoadNear + 1.35f, south = RoadFar - 1.35f;
@@ -602,13 +615,6 @@ namespace AIIndustry.Editor
             {
                 Model("avaloir", street, new Vector3(x, RoadTop + 0.004f, RoadNear - 0.3f));
                 Model("avaloir", street, new Vector3(x + 3f, RoadTop + 0.004f, RoadFar + 0.3f));
-            }
-
-            // Une voiture regarde vers -Z dans son modèle ; elle se gare le long du trottoir sud.
-            foreach ((int kind, float x) in new[] { (1, 34f), (3, 66f), (2, -38f), (1, -70f) })
-            {
-                Transform car = Model("voiture-" + kind, street, new Vector3(x, RoadTop, RoadFar + 1.15f), -90f);
-                if (Mathf.Abs(x) < LimitX) Collider(car.gameObject, new Vector3(1.8f, 1.45f, 4.05f), new Vector3(0f, 0.75f, 0f));
             }
 
             const float gap = 28f, wire = 7.05f;
@@ -679,10 +685,9 @@ namespace AIIndustry.Editor
             }
             foreach (float side in new[] { 1f, -1f })
             {
-                // Le long des rues de traverse, puis au bout de la rue, des maisons et des arbres ferment la vue.
+                // Le long des rues de traverse, des maisons et des arbres.
                 for (int i = 0; i < 4; i++) House(parent, $"Traverse_{(side > 0f ? "Est" : "Ouest")}_{i + 1}", kinds[(i * 3 + (side > 0f ? 1 : 4)) % kinds.Length], new Vector3(side * (LimitX + 7f), Ground, 15f + i * 13f), side * 90f);
                 for (int i = 0; i < 5; i++) Model("arbre-" + (i % 4 + 1), parent, new Vector3(side * (LimitX + 1.8f), Ground, 8.6f + i * 13f), i * 57f, 0.9f);
-                Model("maison-" + (side > 0f ? 2 : 6), parent, new Vector3(side * 94f, Ground, RoadCenter + 1f), side * 90f);
                 for (int i = 0; i < 4; i++) Model("arbre-" + (i % 4 + 1), parent, new Vector3(side * (87f + i % 2 * 2f), Ground, RoadCenter - 13.5f + i * 9f), i * 80f);
             }
         }
@@ -708,7 +713,7 @@ namespace AIIndustry.Editor
             probe.clearFlags = UnityEngine.Rendering.ReflectionProbeClearFlags.Skybox;
             probe.cullingMask = 0;
             probe.size = new Vector3(260f, 60f, 200f);
-            probe.resolution = 128;
+            probe.resolution = 256;
             probe.importance = 0;
 
             var road = new Vector4(RoadFar, RoadNear, RoadTop + 0.012f, 0f);

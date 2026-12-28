@@ -29,18 +29,9 @@ qu'il offre.
 
 Les progressions que la 0.9.0 gardait chez l'hôte (dossier `amis`) ne sont plus lues.
 
-## Préparer les parties par internet
+## Les parties par internet
 
-Aujourd'hui, on se rejoint sur le même réseau, ou par l'adresse de l'hôte. Pour que le code suffise partout, il faut un compte
-développeur Epic, gratuit :
-
-1. Ouvrez https://dev.epicgames.com/portal et connectez-vous avec un compte Epic.
-2. Créez une organisation, puis un produit nommé « AI Industry ».
-3. Dans **Product Settings**, onglet **Clients**, créez une politique de type « Peer2Peer », puis un client qui l'utilise.
-4. Notez les identifiants de l'onglet **SDK Download & Credentials** : Product ID, Sandbox ID, Deployment ID, Client ID et
-   Client Secret.
-
-N'écrivez jamais le Client Secret dans ce dépôt : il est public.
+Elles sont arrivées avec la [version 0.11.0](PHASE-11.md) : il n'y a rien à préparer.
 
 ## Où se règle quoi
 

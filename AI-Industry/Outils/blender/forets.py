@@ -9,7 +9,7 @@ from mathutils import Vector
 import composants as C, exterieur  # noqa: F401  (déclare les arbres)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-ARBRES = (("rue-sapin-2", 12.0), ("rue-sapin-1", 9.4), ("rue-arbre-4", 8.8), ("rue-arbre-2", 8.4))   # modèle, hauteur couverte par l'image
+ARBRES = (("rue-sapin-2", 12.0), ("rue-sapin-1", 9.4), ("rue-arbre-4", 8.8), ("rue-arbre-2", 11.4))   # modèle, hauteur couverte par l'image
 
 
 def vue(nom, haut, sortie):
@@ -26,5 +26,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         planche = Image.new("RGBA", (2048, 1024))
         for i, (nom, haut) in enumerate(ARBRES): f = Path(d) / f"{i}.png"; vue(nom, haut, f); planche.paste(Image.open(f), (i * 512, 0))
+    # De loin, une ombre n'est jamais noire : on la remonte vers le vert.
+    planche = Image.merge("RGBA", [c.point(lambda v, b=b: int(min(255, b + v * 1.25 * (1 - b / 255)))) for c, b in zip(planche.split()[:3], (24, 42, 26))] + [planche.getchannel("A")])
     a = planche.getchannel("A").point(lambda v: 255 if v > 90 else 0); planche.putalpha(a)
     matieres._finir(planche, "Foret", (2048, 1024))

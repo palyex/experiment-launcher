@@ -44,8 +44,8 @@ namespace AIIndustry.Gameplay
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Smoothness = Shader.PropertyToID("_Smoothness"), EmissionColor = Shader.PropertyToID("_EmissionColor"),
             Zenith = Shader.PropertyToID("_Zenith"), Horizon = Shader.PropertyToID("_Horizon"), SunColor = Shader.PropertyToID("_SunColor"), CloudLit = Shader.PropertyToID("_CloudLit"),
             CloudShade = Shader.PropertyToID("_CloudShade"), Hills = Shader.PropertyToID("_Hills"), SunDirection = Shader.PropertyToID("_SunDirection"), MoonDirection = Shader.PropertyToID("_MoonDirection"),
-            Cover = Shader.PropertyToID("_Cover"), Haze = Shader.PropertyToID("_Haze"), Night = Shader.PropertyToID("_Night"), Glow = Shader.PropertyToID("_Glow"),
-            WindForce = Shader.PropertyToID("_QuartierVent"), RainForce = Shader.PropertyToID("_PluieForce"), RainLight = Shader.PropertyToID("_PluieLumiere"),
+            Photos = Shader.PropertyToID("_Photos"), Cover = Shader.PropertyToID("_Cover"), Haze = Shader.PropertyToID("_Haze"), Night = Shader.PropertyToID("_Night"), Glow = Shader.PropertyToID("_Glow"),
+            AirDensity = Shader.PropertyToID("_AirDensite"), AirLamps = Shader.PropertyToID("_AirLampes"), WindForce = Shader.PropertyToID("_QuartierVent"), RainForce = Shader.PropertyToID("_PluieForce"), RainLight = Shader.PropertyToID("_PluieLumiere"),
             ShelterMin = Shader.PropertyToID("_PluieAbrisMin"), ShelterMax = Shader.PropertyToID("_PluieAbrisMax");
 
         [Tooltip("Soleil le jour, lune la nuit.")]
@@ -181,12 +181,12 @@ namespace AIIndustry.Gameplay
         {
             switch (weather)
             {
-                case Weather.Cloudy: return new Look(0.5f, 0.05f, 0f, 0.0055f, 0.12f, 0.35f);
-                case Weather.Overcast: return new Look(0.95f, 0.3f, 0f, 0.009f, 0.3f, 0.5f);
+                case Weather.Cloudy: return new Look(0.5f, 0.05f, 0f, 0.0028f, 0.12f, 0.35f);
+                case Weather.Overcast: return new Look(0.95f, 0.3f, 0f, 0.0055f, 0.3f, 0.5f);
                 case Weather.Rain: return new Look(1f, 0.5f, 0.6f, 0.014f, 0.55f, 0.7f);
                 case Weather.Storm: return new Look(1f, 0.85f, 1f, 0.018f, 0.6f, 1.6f);
                 case Weather.Fog: return new Look(0.8f, 0.15f, 0f, 0.05f, 1f, 0.1f);
-                default: return new Look(0.16f, 0f, 0f, 0.0045f, 0.05f, 0.25f);
+                default: return new Look(0.16f, 0f, 0f, 0.0021f, 0.05f, 0.25f);
             }
         }
 
@@ -246,6 +246,10 @@ namespace AIIndustry.Gameplay
             _sky.SetVector(SunDirection, sunSide);
             _sky.SetVector(MoonDirection, moonSide);
             _sky.SetFloat(Cover, cover);
+            // Ciels photographiés : jour, couchant ou couvert. La nuit garde ses étoiles et sa lune. L'image tourne avec le soleil.
+            float closed = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.9f, cover)), low = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(15f, 4f, height));
+            float lit = Mathf.Max(Daylight, Mathf.InverseLerp(-11f, -5f, height));
+            _sky.SetVector(Photos, new Vector4((1f - closed) * (1f - low) * lit, (1f - closed) * low * lit, closed * lit, Mathf.Atan2(sunSide.x, sunSide.z) / (2f * Mathf.PI)));
             _sky.SetFloat(Haze, _look.Haze);
             _sky.SetFloat(Night, 1f - Daylight);
             _sky.SetFloat(Glow, Mathf.Lerp(0.45f, 1f, dusk));
@@ -258,6 +262,11 @@ namespace AIIndustry.Gameplay
             RenderSettings.ambientGroundColor = Ambient(new Color(0.34f, 0.29f, 0.25f), new Color(0.26f, 0.21f, 0.19f), new Color(0.06f, 0.075f, 0.11f), new Color(0.18f, 0.16f, 0.16f));
             RenderSettings.fogColor = horizon;
             RenderSettings.fogDensity = _look.Fog;
+
+            // Lumière volumétrique : la poussière d'une pièce se voit de près ; dehors, l'air s'épaissit à l'aube, le soir et par mauvais temps.
+            float air = Mathf.Lerp(0.05f, 0.006f + 0.007f * dusk + 0.004f * night + 0.35f * Mathf.Max(0f, _look.Fog - 0.002f), Outside);
+            Shader.SetGlobalFloat(AirDensity, _game.Preferences.HasVolumetricLight ? air : 0f);
+            Shader.SetGlobalFloat(AirLamps, Mathf.Lerp(0.12f, 1.6f, Outside));
 
             Color Ambient(Color day, Color evening, Color outsideNight, Color insideNight) =>
                 Color.Lerp(Color.Lerp(day, evening, dusk * 0.6f) * dim, Color.Lerp(outsideNight, insideNight, home), night) + Color.white * (_flash * 0.12f);

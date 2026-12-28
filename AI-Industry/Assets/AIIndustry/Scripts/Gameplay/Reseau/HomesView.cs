@@ -8,7 +8,7 @@ namespace AIIndustry.Gameplay
 {
     /// <summary>
     /// Les bases des joueurs dans la rue commune : trois terrains de chaque côté, qui se font face.
-    /// En solo, la rue garde les quatre bâtiments du quartier.
+    /// Seul ou à plusieurs, déménager remplace le bâtiment du joueur sur son terrain ; les autres terrains ont une maison du quartier.
     /// </summary>
     public sealed class HomesView : MonoBehaviour
     {
@@ -28,10 +28,12 @@ namespace AIIndustry.Gameplay
         public static Vector3 PlotPosition(int plot) => new Vector3(plot < 2 ? 0f : plot < 4 ? -Side : Side, 0f, plot % 2 == 0 ? 0f : Across);
         public static float PlotYaw(int plot) => plot % 2 == 0 ? 0f : 180f;
 
-        /// <summary>En solo, deux terrains du sud n'ont pas de bâtiment du jeu.</summary>
-        public void ShowAlone()
+        /// <summary>En solo : le local du joueur sur le premier terrain, des voisins sur les autres.</summary>
+        public void ShowAlone(PlayerSpaceView home)
         {
-            for (int i = 0; i < freeHouses.Length; i++) freeHouses[i].SetActive(i == 3 || i == 5);
+            home.PlaceOn(PlotPosition(0), PlotYaw(0));
+            home.SetOccupied(true);
+            for (int i = 0; i < freeHouses.Length; i++) freeHouses[i].SetActive(i != 0);
         }
 
         /// <summary>Construit la base du joueur sur son terrain, sans la relier : c'est GameBootstrap qui s'en charge.</summary>

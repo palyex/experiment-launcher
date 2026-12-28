@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AIIndustry.Gameplay
+{
+    /// <summary>
+    /// La vie du quartier : voitures qui circulent et habitants qui se promènent. C'est un décor animé, calculé par chaque
+    /// ordinateur : à plusieurs, deux joueurs ne voient pas les mêmes passants.
+    /// </summary>
+    public sealed class TownLife : MonoBehaviour
+    {
+        /// <summary>Hauteurs de la chaussée et du trottoir, comme dans OutsideBuilder.</summary>
+        public const float RoadY = -0.17f, WalkY = -0.06f;
+
+        private struct Obstacle
+        {
+            public Vector2 At;
+            public float Radius;
+            public bool IsPlayer;
+            public TrafficCar Car;
+        }
+
+        [SerializeField] private TrafficCar[] cars = Array.Empty<TrafficCar>();
+        [SerializeField] private Passerby[] people = Array.Empty<Passerby>();
+        [SerializeField] private BoomGate[] gates = Array.Empty<BoomGate>();
+
+        private readonly List<Obstacle> _obstacles = new List<Obstacle>();
+        private readonly TrafficCar[] _inJunction = new TrafficCar[TownPlan.Junctions.Length];
+        private readonly bool[] _wanted = new bool[TownPlan.Crossings.Length];
+        private LocalGame _game;
+        private SkyView _sky;
+        private ServiceVan[] _vans = Array.Empty<ServiceVan>();
+        private float _honk, _search;
+
+        /// <summary>Les tests automatiques qui n'en ont pas besoin gardent une rue vide.</summary>
+        public static bool IsEnabled { get; set; } = true;
+
+        public IReadOnlyList<TrafficCar> Cars => cars;
+        public IReadOnlyList<Passerby> People => people;
+        public IReadOnlyList<BoomGate> Gates => gates;
+        public bool IsNight => _sky.AreLampsLit;
+        public Vector3 PlayerPosition => _game.Player.transform.position;
+
+        public void Initialize(LocalGame game, SkyView sky)
+        {
+            _game = game;
+            _sky = sky;
+            gameObject.SetActive(IsEnabled);
+            if (!IsEnabled) return;
+            foreach (TrafficCar car in cars) sky.Follow(car.GetComponentsInChildren<MeshRenderer>(true));
+            for (int i = 0; i < cars.Length; i++)
+            {
+                TrafficRoute route = TownPlan.Routes[i % TownPlan.Routes.Length];
+                cars[i].Initialize(this);
+                cars[i].Begin(route, StartPlace(i, route));
+            }
+            int seed = Environment.TickCount & 0xffff;
+            for (int i = 0; i < people.Length; i++) people[i].Initialize(this, game.Notifications, seed + i);
+        }
+
+        /// <summary>Départ étalé le long du trajet, loin des autres et hors des carrefours.</summary>
+        private float StartPlace(int index, TrafficRoute route)
+        {
+            for (float at = 20f + index * 23f; at < route.Length - 20f; at += 5f)
+            {
+                Vector2 place = route.At(at);
+                bool isFree = true;
+                foreach (Rect zone in TownPlan.Junctions) isFree &= (zone.center - place).magnitude > 18f;
+                foreach (Rect zone in TownPlan.Crossings) isFree &= (zone.center - place).magnitude > 9f;
+                for (int i = 0; i < index; i++) isFree &= (cars[i].Route.At(cars[i].Distance) - place).magnitude > 12f;
+                if (isFree) return at;
+            }
+            return 0f;
+        }
+
+        // ---------- Ce que demandent les voitures ----------
+
+        /// <summary>Mètres libres devant le pare-chocs, le long du trajet.</summary>
+        public float ClearAhead(TrafficCar car, float reach, out bool isPlayer)
+        {
+            isPlayer = false;
+            const float step = 0.8f;
+            for (float ahead = 0f; ahead < reach; ahead += step)
+            {
+                float distance = car.Distance + TrafficCar.HalfLength + ahead;
+                if (distance > car.Route.Length) break;
+                Vector2 at = car.Route.At(distance);
+                foreach (Obstacle item in _obstacles)
+                {
+                    if (item.Car == car || (item.At - at).sqrMagnitude > (item.Radius + 1.02f) * (item.Radius + 1.02f)) continue;
+                    // On ne freine pas pour ce qui est déjà à côté ou derrière soi.
+                    if (Vector2.Dot(item.At - at, car.Route.Direction(distance)) < -0.35f) continue;
+                    isPlayer = item.IsPlayer;
+                    return ahead;
+                }
+            }
+            return float.MaxValue;
+        }
+
+        public bool TryEnter(int junction, TrafficCar car)
+        {
+            if (_inJunction[junction] == null) _inJunction[junction] = car;
+            return _inJunction[junction] == car;
+        }
+
+        public void Leave(int junction, TrafficCar car)
+        {
+            if (_inJunction[junction] == car) _inJunction[junction] = null;
+        }
+
+        /// <summary>Quelqu'un attend au passage piéton, ou le traverse.</summary>
+        public bool IsWanted(int crossing) => _wanted[crossing];
+
+        // ---------- Ce que demandent les passants ----------
+
+        public bool CanCross(int crossing)
+        {
+            foreach (TrafficCar car in cars)
+                if (!car.LetsCross(crossing)) return false;
+            Vector2 middle = TownPlan.Crossings[crossing].center;
+            foreach (ServiceVan van in _vans)
+                if (van != null && van.IsVisible && (Flat(van.transform.position) - middle).sqrMagnitude < 13f * 13f) return false;
+            VehicleView mine = _game.Player.Driver.Vehicle;
+            return mine == null || Mathf.Abs(mine.Speed) < 0.5f || (Flat(mine.transform.position) - middle).sqrMagnitude > 18f * 18f;
+        }
+
+        /// <summary>Le joueur, ou un véhicule de joueur, est juste devant.</summary>
+        public bool IsInTheWay(Vector3 from, Vector3 forward)
+        {
+            Vector2 at = Flat(from), ahead = Flat(forward);
+            foreach (Obstacle item in _obstacles)
+            {
+                if (!item.IsPlayer) continue;
+                Vector2 towards = item.At - at;
+                float front = Vector2.Dot(towards, ahead), side = Mathf.Abs(towards.x * ahead.y - towards.y * ahead.x);
+                if (front > 0f && front < item.Radius + 0.75f && side < item.Radius + 0.3f) return true;
+            }
+            return false;
+        }
+
+        // ---------- Chaque image ----------
+
+        private static Vector2 Flat(Vector3 position) => new Vector2(position.x, position.z);
+
+        private void Add(Vector3 position, float radius, bool isPlayer, TrafficCar car = null) => _obstacles.Add(new Obstacle { At = Flat(position), Radius = radius, IsPlayer = isPlayer, Car = car });
+
+        /// <summary>Un véhicule compte pour trois disques, de l'avant à l'arrière.</summary>
+        private void AddLong(Transform vehicle, float halfLength, float radius, bool isPlayer, TrafficCar car = null)
+        {
+            for (int i = -1; i <= 1; i++) Add(vehicle.position + vehicle.forward * (i * (halfLength - radius)), radius, isPlayer, car);
+        }
+
+        private void Look()
+        {
+            _obstacles.Clear();
+            if (!_game.IsAtTitle && _game.Player.Driver.Vehicle == null) Add(PlayerPosition, 0.35f, true);
+            foreach (VehicleView vehicle in _game.Vehicles.All)
+                if (vehicle.gameObject.activeSelf) AddLong(vehicle.transform, vehicle.Box.size.z / 2f, vehicle.Box.size.x / 2f, true);
+            foreach (ServiceVan van in _vans)
+                if (van != null && van.IsVisible) AddLong(van.transform, 2.5f, 0.98f, false);
+            foreach (TrafficCar car in cars) AddLong(car.transform, TrafficCar.HalfLength, 0.9f, false, car);
+            Array.Clear(_wanted, 0, _wanted.Length);
+            foreach (Passerby person in people)
+            {
+                if (person.Crossing >= 0) _wanted[person.Crossing] = true;
+                if (person.IsOnRoad) Add(person.transform.position, 0.3f, false);
+            }
+        }
+
+        private void Update()
+        {
+            if (_game == null || Time.deltaTime <= 0f) return;
+            float seconds = Mathf.Min(Time.deltaTime, 0.1f);
+            if ((_search -= seconds) <= 0f)
+            {
+                _search = 3f; // chaque base a ses camionnettes, et les joueurs vont et viennent
+                _vans = FindObjectsByType<ServiceVan>(FindObjectsSortMode.None);
+            }
+            Look();
+            _honk = Mathf.Max(0f, _honk - seconds);
+            foreach (TrafficCar car in cars)
+            {
+                car.Drive(seconds);
+                if (car.IsAnnoyed && _honk <= 0f)
+                {
+                    _honk = 5f;
+                    _game.Sounds.PlayAt(SoundId.Klaxon, car.transform.position, 0.7f, 1.1f);
+                }
+                if (car.Distance >= car.Route.Length - 0.6f) Restart(car);
+            }
+            foreach (Passerby person in people) person.Walk(seconds);
+            foreach (BoomGate gate in gates)
+            {
+                Vector2 at = Flat(gate.transform.position);
+                bool open = false;
+                foreach (TrafficCar car in cars) open |= (Flat(car.transform.position) - at).sqrMagnitude < 13f * 13f && Mathf.Abs(car.transform.position.z - gate.transform.position.z) < 2f;
+                foreach (ServiceVan van in _vans) open |= van != null && van.IsVisible && (Flat(van.transform.position) - at).sqrMagnitude < 13f * 13f;
+                gate.Move(open, seconds);
+            }
+        }
+
+        /// <summary>Au fond du tunnel, la voiture repart pour un autre trajet dès que l'entrée est libre.</summary>
+        private void Restart(TrafficCar car)
+        {
+            TrafficRoute route = TownPlan.Routes[UnityEngine.Random.Range(0, TownPlan.Routes.Length)];
+            foreach (TrafficCar other in cars)
+                if (other != car && (Flat(other.transform.position) - route.At(0f)).sqrMagnitude < 14f * 14f) return;
+            car.Begin(route, 0f);
+        }
+    }
+}

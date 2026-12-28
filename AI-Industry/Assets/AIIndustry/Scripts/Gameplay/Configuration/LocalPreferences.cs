@@ -21,6 +21,8 @@ namespace AIIndustry.Gameplay
 
         private const string FriendKeyKey = "AIIndustry.CleAmi";
 
+        private const string RaysKey = "AIIndustry.LumiereVolumetrique";
+
         private float _mouseSensitivity;
         private float _volume;
 
@@ -46,6 +48,13 @@ namespace AIIndustry.Gameplay
         {
             get => PlayerPrefs.GetInt(WallpaperKey, 0);
             set => PlayerPrefs.SetInt(WallpaperKey, value);
+        }
+
+        /// <summary>Rayons du soleil et halos des lampes. À couper sur un ordinateur modeste.</summary>
+        public bool HasVolumetricLight
+        {
+            get => PlayerPrefs.GetInt(RaysKey, 1) != 0;
+            set => PlayerPrefs.SetInt(RaysKey, value ? 1 : 0);
         }
 
         /// <summary>Nom montré aux amis. Choisi par le joueur, jamais pris dans Windows.</summary>

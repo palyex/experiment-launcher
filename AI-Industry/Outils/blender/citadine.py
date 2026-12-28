@@ -200,12 +200,8 @@ def galet(m, mat, c, t, q=.45, n=26, k=14, creux=None):
     return g(m, mat, c, t, q, *((16, 9) if K.LEGER else (n, k)), creux)
 
 
-def garee(m, peinture):
-    """Voiture du quartier, avant vers -Z : elle ne roule pas, tout tient en une pièce."""
-    K.LEGER = True; citadine(m, True); K.LEGER = False; demi = Matrix.Rotation(math.pi, 4, "Z")
-    for c, _, formes in m.rotors:
-        for o in formes: o.data.transform(Matrix.Translation(V(c))); m.formes.append(o)
-    m.rotors.clear()
-    for o in m.formes:
-        o.data.transform(demi)
+def circule(m, peinture):
+    """Voiture des habitants, avant vers +Z : la citadine allégée. Ses roues restent à part pour tourner."""
+    K.LEGER = True; citadine(m, True); K.LEGER = False
+    for o in [*m.formes, *(o for _, _, formes in m.rotors for o in formes)]:
         for i, x in enumerate(o.data.materials): o.data.materials[i] = C.materiau({P: peinture, "JanteVehicule": "Alu", "NeonVehicule": "Puce"}.get(x.name, x.name))

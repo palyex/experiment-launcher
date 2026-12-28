@@ -487,23 +487,37 @@ namespace AIIndustry.Editor
             CablePart(cables, "Cable_Lampe", 0.0035f, _black, Socket(3) + Vector3.up * 0.03f, new Vector3(1.93f, 0.1f, -0.8f), new Vector3(2.02f, 0.012f, -0.6f), new Vector3(2.1f, 0.05f, 0.1f), new Vector3(2.165f, 0.4f, 0.55f), new Vector3(2.15f, 0.77f, 0.66f), new Vector3(2.02f, 0.757f, 0.69f));
         }
 
-        /// <summary>Tableau électrique : levier du disjoncteur général et rangée de voyants qui montre la consommation.</summary>
+        /// <summary>Compteur, disjoncteur de branchement et coffret. L'écran et les voyants montrent la consommation en direct.</summary>
         private DeviceView BuildPowerPanel(GameObject parent)
         {
             _products.Place("tableau", parent);
-            Collider(parent, new Vector3(0.34f, 0.46f, 0.12f), new Vector3(0f, 0f, -0.05f));
-            Box(parent, "Gaine", new Vector3(0.05f, 0.8f, 0.028f), new Vector3(0f, 0.6f, -0.014f), _white, 0.003f);
+            Collider(parent, new Vector3(0.36f, 0.72f, 0.12f), new Vector3(0f, 0f, -0.05f));
 
-            const float front = -0.0832f;
             Material segmentOff = _art.Lit("Voyant_Eteint", new Color32(40, 45, 54, 255), 0.4f);
-            Mesh segment = Blocks("Tableau_Segment", 0.0012f, new Block(new Vector3(0.0125f, 0.03f, 0.003f), Vector3.zero));
+            Mesh segment = Blocks("Tableau_Segment", 0.0008f, new Block(new Vector3(0.0074f, 0.009f, 0.002f), Vector3.zero));
             var segments = new Object[14];
             for (int i = 0; i < segments.Length; i++) // vu de face, de gauche à droite
-                segments[i] = Part(parent, "Segment_" + (i + 1), segment, new Vector3(-0.104f + i * 0.016f, 0.152f, front), segmentOff).GetComponent<Renderer>();
+                segments[i] = Part(parent, "Segment_" + (i + 1), segment, new Vector3(-0.066f + (i - 6.5f) * 0.0091f, 0.241f, -0.0818f), segmentOff).GetComponent<Renderer>();
 
-            GameObject pivot = Group(parent, "Levier", new Vector3(0f, 0.012f, front - 0.014f));
-            Part(pivot, "Manette", Blocks("Tableau_Levier", 0.003f, new Block(new Vector3(0.044f, 0.018f, 0.03f), new Vector3(0f, 0f, -0.012f))), Vector3.zero, _black);
-            GameObject lamp = Part(parent, "Voyant", Lathe("Tableau_Voyant", 24, new Vector2(0f, 0.004f), new Vector2(0.005f, 0.003f), new Vector2(0.007f, 0f)), new Vector3(0.028f, 0.045f, front - 0.0135f), segmentOff);
+            // Écran : cinq chiffres à sept segments, puis « W »
+            Box(parent, "Ecran_Fond", new Vector3(0.12f, 0.05f, 0.0006f), new Vector3(-0.066f, 0.284f, -0.0837f), _art.Emissive("Compteur_Ecran", new Color32(150, 196, 128, 255), 0.42f), 0f);
+            Material ink = _art.Lit("Compteur_Chiffres", new Color32(20, 30, 20, 255), 0.2f);
+            Mesh[] glyphs = Enumerable.Range(0, 10).Select(digit => _art.Save(Digit(digit))).ToArray();
+            var digits = new Object[5];
+            for (int i = 0; i < digits.Length; i++)
+            {
+                GameObject place = Group(parent, "Chiffre_" + (i + 1), new Vector3(-0.108f + i * 0.0178f, 0.281f, -0.0843f));
+                digits[i] = place.AddComponent<MeshFilter>();
+                place.AddComponent<MeshRenderer>().sharedMaterial = ink;
+            }
+            const float unit = -0.0145f;
+            Part(parent, "Watts", Blocks("Compteur_W", 0f, new Block(new Vector3(0.0018f, 0.013f, 0.0003f), new Vector3(-0.0052f, 0f, 0f)), new Block(new Vector3(0.0018f, 0.013f, 0.0003f), new Vector3(0.0052f, 0f, 0f)),
+                new Block(new Vector3(0.0018f, 0.008f, 0.0003f), new Vector3(0f, -0.0025f, 0f)), new Block(new Vector3(0.012f, 0.0018f, 0.0003f), new Vector3(0f, -0.0065f, 0f))), new Vector3(unit, 0.2755f, -0.0843f), ink);
+            GameObject pulse = Box(parent, "Impulsion", new Vector3(0.006f, 0.006f, 0.002f), new Vector3(-0.004f, 0.214f, -0.0836f), segmentOff, 0.001f);
+
+            GameObject pivot = Group(parent, "Levier", new Vector3(0.096f, 0.23f, -0.076f));
+            Part(pivot, "Manette", Blocks("Tableau_Levier", 0.003f, new Block(new Vector3(0.04f, 0.018f, 0.032f), new Vector3(0f, 0f, -0.012f))), Vector3.zero, _art.Lit("Tableau_Manette", new Color32(34, 92, 200, 255), 0.5f));
+            GameObject lamp = Part(parent, "Voyant", Lathe("Tableau_Voyant", 24, new Vector2(0f, 0.004f), new Vector2(0.005f, 0.003f), new Vector2(0.007f, 0f)), new Vector3(0.1225f, 0.26f, -0.0745f), segmentOff);
             lamp.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
 
             DeviceView device = Device(parent, EnergyCatalog.BreakerId, "le courant", null, true, true).Set("turnOnText", "Remettre").Set("turnOffText", "Couper")
@@ -513,8 +527,24 @@ namespace AIIndustry.Editor
             Glow(lamp, device, "Voyant_Courant", new Color32(120, 255, 150, 255), 2.4f, _art.Emissive("Voyant_Coupure", new Color32(255, 60, 44, 255), 2.6f));
             parent.AddComponent<PowerPanelView>().Set("segments", segments).Set("off", segmentOff)
                 .Set("normal", _art.Emissive("Segment_Normal", new Color32(110, 240, 150, 255), 1.5f)).Set("high", _art.Emissive("Segment_Haut", new Color32(255, 186, 84, 255), 1.7f))
-                .Set("overload", _art.Emissive("Segment_Surcharge", new Color32(255, 60, 44, 255), 2.2f));
+                .Set("overload", _art.Emissive("Segment_Surcharge", new Color32(255, 60, 44, 255), 2.2f))
+                .Set("digits", digits).Set("glyphs", glyphs.Cast<Object>().ToArray()).Set("pulse", pulse.GetComponent<Renderer>());
             return device;
+        }
+
+        /// <summary>Chiffre à sept segments, haut de 2,4 cm.</summary>
+        private static Mesh Digit(int value)
+        {
+            // Haut, haut droite, bas droite, bas, bas gauche, haut gauche, milieu
+            string[] lit = { "1111110", "0110000", "1101101", "1111001", "0110011", "1011011", "1011111", "1110000", "1111111", "1111011" };
+            const float w = 0.0106f, h = 0.0115f, thick = 0.0021f, deep = 0.0003f;
+            Vector3 flat = new Vector3(w - thick, thick, deep), tall = new Vector3(thick, h - thick, deep);
+            var places = new[]
+            {
+                new Block(flat, new Vector3(0f, h, 0f)), new Block(tall, new Vector3(w / 2f, h / 2f, 0f)), new Block(tall, new Vector3(w / 2f, -h / 2f, 0f)), new Block(flat, new Vector3(0f, -h, 0f)),
+                new Block(tall, new Vector3(-w / 2f, -h / 2f, 0f)), new Block(tall, new Vector3(-w / 2f, h / 2f, 0f)), new Block(flat, Vector3.zero)
+            };
+            return Blocks("Chiffre_" + value, 0f, places.Where((block, i) => lit[value][i] == '1').ToArray());
         }
     }
 }

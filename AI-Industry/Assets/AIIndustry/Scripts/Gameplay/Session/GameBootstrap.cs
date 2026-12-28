@@ -79,6 +79,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private VehiclesView vehicles;
         [SerializeField] private VehicleStudio studio;
         [SerializeField] private ClothesShop shop;
+        [Tooltip("Voitures et passants du quartier.")]
+        [SerializeField] private TownLife town;
         [SerializeField] private TitleCamera titleCamera;
 
         private GameSession _session;
@@ -149,9 +151,9 @@ namespace AIIndustry.Gameplay
             }
             else
             {
-                homes.ShowAlone();
                 space = spaces.First(item => item.Premises == profile.Progress.Premises);
-                foreach (PlayerSpaceView item in spaces) item.SetOccupied(item == space);
+                foreach (PlayerSpaceView item in spaces) item.gameObject.SetActive(item == space); // déménager remplace le bâtiment
+                homes.ShowAlone(space);
             }
 
             var notifications = new NotificationChannel();
@@ -179,7 +181,7 @@ namespace AIIndustry.Gameplay
             sky.Initialize(Game);
             if (shared == null)
             {
-                foreach (PlayerSpaceView item in spaces) sky.Adopt(item);
+                sky.Adopt(space);
             }
             else
             {
@@ -191,6 +193,7 @@ namespace AIIndustry.Gameplay
             shop.Initialize(gateway, profile, screens);
             vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer);
             ambience.Initialize(Game, sky);
+            town.Initialize(Game, sky);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
             Ready?.Invoke(Game);

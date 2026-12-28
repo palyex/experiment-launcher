@@ -72,7 +72,8 @@ namespace AIIndustry.Tests
                 }
                 SocketView[] sockets = Game.Space.GetComponentsInChildren<SocketView>(true);
                 Assert.AreEqual(sockets.Length, sockets.Select(socket => socket.SocketId).Distinct().Count(), "Deux prises portent le même nom.");
-                Assert.AreEqual(1, Game.Spaces.Count(space => space.transform.Find("Habite").gameObject.activeSelf));
+                Assert.AreEqual(1, Game.Spaces.Count(space => space.gameObject.activeInHierarchy), "Le nouveau bâtiment remplace l'ancien.");
+                Assert.Less(Mathf.Abs(Game.Space.transform.position.x), 0.01f, "Il est sur le même terrain.");
                 Physics.SyncTransforms();
                 foreach (SocketView socket in sockets.Where(socket => socket.gameObject.activeInHierarchy))
                 {

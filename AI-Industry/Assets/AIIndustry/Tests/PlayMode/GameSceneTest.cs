@@ -28,6 +28,9 @@ namespace AIIndustry.Tests
         protected Transform Player => Game.Player.transform;
         protected Transform Head => Game.Player.ViewCamera.transform;
 
+        /// <summary>Voitures et passants : seulement pour les tests qui les regardent.</summary>
+        protected virtual bool HasTraffic => false;
+
         [UnitySetUp]
         public IEnumerator LoadScene()
         {
@@ -41,6 +44,7 @@ namespace AIIndustry.Tests
             _saves = Path.Combine(Application.temporaryCachePath, "Tests", System.Guid.NewGuid().ToString());
             GameBootstrap.SaveDirectory = _saves; // ne touche jamais à la vraie partie
             GameBootstrap.StartsAtTitle = false;
+            TownLife.IsEnabled = HasTraffic;
             yield return OpenGame();
         }
 

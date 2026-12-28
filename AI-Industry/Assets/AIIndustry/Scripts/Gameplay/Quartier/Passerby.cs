@@ -1,0 +1,169 @@
+using System.Collections.Generic;
+using System.Linq;
+using AIIndustry.Core;
+using UnityEngine;
+
+namespace AIIndustry.Gameplay
+{
+    /// <summary>Habitant qui se promène sur les trottoirs, traverse aux passages piétons et répond quand on lui parle.</summary>
+    [RequireComponent(typeof(CapsuleCollider))]
+    public sealed class Passerby : Interactable
+    {
+        private const float StepsPerMeter = 2.5f, KeepRight = 0.24f, TalkSeconds = 4f, PatienceSeconds = 3f;
+
+        private static readonly string[] s_names = { "Léa", "Noé", "Inès", "Hugo", "Jade", "Milo", "Zoé", "Sacha", "Lina", "Tom", "Anouk", "Basile" };
+        private static readonly string[] s_words =
+        {
+            "Belle journée pour monter un PC, non ?", "Ton IA, elle sait faire les devoirs ? C'est pour un ami.", "Le magasin Fil Rouge a de nouvelles tenues, au bout de l'avenue.",
+            "Un gros PC chauffe vite. Mon ventilateur m'a sauvé l'été dernier.", "Il paraît qu'il y a une caisse à ouvrir chaque jour dans l'application Bonus.", "J'ai fait sauter le courant hier. Trois PC sur la même prise…",
+            "Un quad, c'est moins cher qu'une voiture, et ça passe partout.", "Mon rêve ? Un centre de données avec vue sur la montagne.", "Range bien tes câbles, on se prend les pieds dedans.",
+            "Tes contrats, livre-les à temps. Les clients se passent le mot.", "On voit la neige sur les sommets, ce matin.", "Je promène mes idées. Elles en avaient besoin."
+        };
+
+        [SerializeField] private AvatarView avatar;
+
+        private readonly Dictionary<AvatarSlot, AvatarItem> _clothes = new Dictionary<AvatarSlot, AvatarItem>();
+        private TownLife _town;
+        private NotificationChannel _notifications;
+        private System.Random _random;
+        private Vector2 _from, _to;
+        private int _node, _walk = -1, _crossing = -1;
+        private float _pace, _place, _length, _step, _swing, _talk, _wait, _wave;
+        private string _name;
+        private bool _isCrossing;
+
+        public override string DisplayName => _name;
+        public override string ActionText => "Parler";
+        public override bool IsAvailable => !_isCrossing;
+
+        /// <summary>Passage piéton où il attend ou qu'il traverse, ou -1.</summary>
+        public int Crossing => _crossing;
+        public bool IsOnRoad => _isCrossing;
+
+        public void Initialize(TownLife town, NotificationChannel notifications, int seed)
+        {
+            _town = town;
+            _notifications = notifications;
+            _random = new System.Random(seed);
+            _name = s_names[seed % s_names.Length];
+            _pace = Mathf.Lerp(1.05f, 1.55f, (float)_random.NextDouble());
+            foreach (AvatarSlot slot in System.Enum.GetValues(typeof(AvatarSlot)))
+            {
+                AvatarItem[] items = AvatarCatalog.All.Where(item => item.Slot == slot && item.RequiredLevel < 9).ToArray();
+                bool isBare = (slot == AvatarSlot.Hat || slot == AvatarSlot.Glasses || slot == AvatarSlot.Back) && _random.Next(100) < 55;
+                bool isDressed = slot == AvatarSlot.Top || slot == AvatarSlot.Bottom;
+                _clothes[slot] = isBare ? items[0] : items[_random.Next(isDressed ? 1 : 0, items.Length)];
+            }
+            avatar.Dress(slot => _clothes[slot]);
+            SetHighlightRenderers(avatar.GetComponentsInChildren<Renderer>().Where(item => item.gameObject.activeInHierarchy && item.transform != avatar.Skull).ToArray());
+            _node = _random.Next(TownPlan.Corners.Length);
+            Choose();
+            if (_crossing >= 0) Choose();
+            _place = _length * (_crossing >= 0 ? 0f : (float)_random.NextDouble());
+            Move();
+            transform.rotation = Facing();
+        }
+
+        public override void Interact(IGameGateway gateway)
+        {
+            _talk = TalkSeconds;
+            _notifications.Post($"{_name} : « {s_words[_random.Next(s_words.Length)]} »");
+        }
+
+        /// <summary>Prend un trottoir au hasard, sans revenir sur ses pas si c'est possible.</summary>
+        private void Choose()
+        {
+            int before = _walk;
+            int[] ways = Enumerable.Range(0, TownPlan.Walks.Length).Where(i => TownPlan.Walks[i].A == _node || TownPlan.Walks[i].B == _node).ToArray();
+            int[] others = ways.Where(i => i != before).ToArray();
+            if (others.Length > 0) ways = others;
+            _walk = ways[_random.Next(ways.Length)];
+            Aim();
+        }
+
+        private void Aim()
+        {
+            (int a, int b, int crossing) = TownPlan.Walks[_walk];
+            _from = TownPlan.Corners[_node];
+            _to = TownPlan.Corners[a == _node ? b : a];
+            _length = Vector2.Distance(_from, _to);
+            _place = 0f;
+            _crossing = crossing;
+            _isCrossing = false;
+        }
+
+        private Quaternion Facing()
+        {
+            Vector2 forward = _to - _from;
+            return Quaternion.LookRotation(new Vector3(forward.x, 0f, forward.y));
+        }
+
+        private void Move()
+        {
+            Vector2 forward = (_to - _from) / _length, at = _from + forward * _place + new Vector2(forward.y, -forward.x) * KeepRight;
+            float height = _isCrossing ? TownLife.RoadY : TownLife.WalkY;
+            Vector3 position = transform.position, wanted = new Vector3(at.x, height, at.y);
+            float y = Mathf.MoveTowards(position.y, height, Time.deltaTime * 0.9f);
+            // Au coin, il glisse d'un trottoir à l'autre au lieu de sauter.
+            Vector3 flat = Vector3.MoveTowards(new Vector3(position.x, 0f, position.z), new Vector3(wanted.x, 0f, wanted.z), (position - wanted).sqrMagnitude > 9f ? float.MaxValue : _pace * 1.6f * Time.deltaTime);
+            transform.position = new Vector3(flat.x, y, flat.z);
+        }
+
+        public void Walk(float seconds)
+        {
+            float speed = _pace;
+            _talk = Mathf.Max(0f, _talk - seconds);
+            Quaternion facing = Facing();
+            if (_talk > 0f)
+            {
+                speed = 0f;
+                Vector3 towards = _town.PlayerPosition - transform.position;
+                towards.y = 0f;
+                if (towards.sqrMagnitude > 0.01f) facing = Quaternion.LookRotation(towards);
+            }
+            else if (_crossing >= 0 && !_isCrossing)
+            {
+                if (_town.CanCross(_crossing)) _isCrossing = true;
+                else speed = 0f;
+            }
+            else if (_town.IsInTheWay(transform.position, facing * Vector3.forward))
+            {
+                speed = 0f;
+                _wait += seconds;
+                if (_wait > PatienceSeconds && !_isCrossing)
+                {
+                    float done = _place;
+                    (int a, int b, _) = TownPlan.Walks[_walk];
+                    _node = a == _node ? b : a;
+                    Aim();
+                    _place = _length - done;
+                    _wait = 0f;
+                }
+            }
+            else _wait = 0f;
+
+            Vector3 before = transform.position;
+            _place += speed * seconds;
+            if (_place >= _length)
+            {
+                (int a, int b, _) = TownPlan.Walks[_walk];
+                _node = a == _node ? b : a;
+                Choose();
+            }
+            if (speed > 0f) Move();
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, 260f * seconds);
+
+            // Marche, et petit signe de la main quand on lui parle
+            float blend = 1f - Mathf.Exp(-9f * seconds), moved = Vector3.Distance(before, transform.position);
+            _step += moved * StepsPerMeter * Mathf.PI / 2f;
+            _swing = Mathf.Lerp(_swing, speed > 0f ? 26f : 0f, blend);
+            _wave = Mathf.Lerp(_wave, _talk > TalkSeconds - 1.8f ? 1f : 0f, blend);
+            float stride = Mathf.Sin(_step) * _swing;
+            avatar.LeftLeg.localRotation = Quaternion.Euler(-stride, 0f, 0f);
+            avatar.RightLeg.localRotation = Quaternion.Euler(stride, 0f, 0f);
+            avatar.LeftArm.localRotation = Quaternion.Euler(stride * 0.8f, 0f, -4f);
+            avatar.RightArm.localRotation = Quaternion.Slerp(Quaternion.Euler(-stride * 0.8f, 0f, 4f), Quaternion.Euler(0f, 0f, 142f + 16f * Mathf.Sin(Time.time * 11f)), _wave);
+            avatar.transform.localPosition = new Vector3(0f, Mathf.Abs(Mathf.Cos(_step)) * _swing * 0.0006f, 0f);
+        }
+    }
+}

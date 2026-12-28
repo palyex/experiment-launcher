@@ -888,27 +888,67 @@ def climatiseur(m):
 
 
 def tableau(m):
-    """Tableau électrique : disjoncteur général à part (levier animé par le jeu), rangée de disjoncteurs divisionnaires."""
-    l, h, p = 0.32, 0.44, 0.075
-    m.boite("Blanc", (0, 0, -p / 2), (l, h, p), 0.008, 4); m.boite("Gris", (0, 0, -p - 0.0002), (l - 0.03, h - 0.03, 0.002), 0.001)
-    m.boite("Etiquette", (0, 0, -p - 0.002), (l - 0.036, h - 0.036, 0.003), 0.0014)
-    # fenêtre du compteur : le jeu y place les voyants
-    m.boite("NoirMetal", (0, 0.152, -p - 0.004), (0.25, 0.064, 0.006), 0.004, 3); m.boite("Puce", (0, 0.152, -p - 0.0072), (0.236, 0.05, 0.001), 0.0004)
-    for y in (0.02, -0.12):
-        m.boite("Gris", (0, y, -p - 0.0036), (0.262, 0.098, 0.001), 0.0004)
-    # disjoncteur général
-    m.boite("Blanc", (0, 0.02, -p - 0.012), (0.086, 0.09, 0.02), 0.003, 3); m.boite("Bleu", (0, 0.057, -p - 0.0224), (0.078, 0.01, 0.001), 0.0004); m.boite("Puce", (0, 0.012, -p - 0.0222), (0.05, 0.05, 0.001), 0.0004)
-    for x in (-0.106, -0.07, 0.07, 0.106): m.boite("Etiquette", (x, 0.02, -p - 0.0066), (0.03, 0.09, 0.008), 0.0016)
-    # rangée du bas
-    for i in range(7):
-        x = -0.108 + i * 0.036; libre = i > 4
-        m.boite("Etiquette" if libre else "Blanc", (x, -0.12, -p - (0.0066 if libre else 0.011)), (0.0335, 0.09, 0.008 if libre else 0.018), 0.002, 2)
-        if libre: continue
-        m.boite("Puce", (x, -0.122, -p - 0.0202), (0.018, 0.034, 0.001), 0.0004); m.boite("NoirMetal", (x, -0.113, -p - 0.025), (0.015, 0.011, 0.012), 0.002, 2)
-        m.boite("Bleu", (x, -0.083, -p - 0.0202), (0.026, 0.006, 0.001), 0.0004)
-        for y in (-0.157,): m.cyl("Acier", (x, y, -p - 0.0202), 0.004, 0.0014, "z", 16)
-    for x in (-l / 2 + 0.013, l / 2 - 0.013):
-        for y in (-h / 2 + 0.013, h / 2 - 0.013): m.cyl("Acier", (x, y, -p - 0.0006), 0.004, 0.0016, "z", 16)
+    """Installation électrique complète : panneau de contrôle (compteur communicant, disjoncteur de branchement) et coffret à deux
+    rangées. Le jeu ajoute ce qui bouge : chiffres de l'écran, voyants, levier du disjoncteur."""
+    m.boite("Blanc", (0, 0, -.009), (.35, .72, .018), .005, 3); m.boite("Gris", (0, .02, -.0186), (.34, .004, .0012), .0004)
+    # ---- Compteur ----
+    x, y, z = -.066, .222, -.018
+    m.boite("Etiquette", (x, y, z - .026), (.172, .226, .052), .012, 5); m.boite("Blanc", (x, y + .02, z - .056), (.16, .172, .012), .006, 4); m.boite("Menthe", (x, y - .077, z - .0535), (.164, .056, .009), .004, 3)
+    m.boite("NoirMetal", (x, y + .062, z - .0628), (.132, .062, .004), .003, 4); m.boite("Puce", (x, y + .062, z - .0652), (.122, .052, .001), .0004)   # écran
+    m.boite("Puce", (x, y + .019, z - .0624), (.132, .015, .002), .001, 2)   # barre de voyants
+    for d, signe in ((-.021, "\u2212"), (.021, "+")): m.boite("Gris", (x + d, y - .008, z - .0636), (.034, .016, .005), .0024, 3); m.texte("Etiquette", signe, (x + d, y - .008, z - .0663), .014)
+    m.boite("Translucide", (x + .062, y - .008, z - .063), (.008, .008, .004), .002, 3); m.boite("Gris", (x - .062, y - .008, z - .0626), (.012, .012, .002), .001, 2)
+    m.boite("Papier", (x, y - .038, z - .0622), (.13, .022, .0008), .0002)
+    for i, w in enumerate((2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 1, 1, 3, 1, 2, 2, 1)): m.boite("Puce", (x - .058 + i * .0036, y - .035, z - .0627), (.0007 * w, .011, .0003), 0)
+    m.texte("Puce", "N\u00b0 0747 2026 118", (x - .02, y - .0455, z - .0627), .0052); m.texte("Puce", "230 V~  50 Hz", (x + .045, y - .033, z - .0627), .0055); m.texte("Puce", "90 A", (x + .045, y - .042, z - .0627), .0055)
+    m.texte("Etiquette", "COMPTEUR", (x, y - .066, z - .0582), .0092); m.texte("Etiquette", "relev\u00e9 \u00e0 distance", (x, y - .078, z - .0582), .0056)
+    for d in (-.07, .07):   # vis plombées
+        m.anneau("Gris", (x + d, y - .092, z - .0585), .0046, .0066, .003, "z", 24); m.vis((x + d, y - .092, z - .058), .0044)
+    m.tuyau("Acier", [(x + .07, y - .092, z - .061), (x + .064, y - .104, z - .066), (x + .052, y - .102, z - .066), (x + .046, y - .094, z - .063)], .0006); m.cyl("Alu", (x + .057, y - .106, z - .066), .0055, .003, "z", 20, biseau=.0006)
+    for i in range(9): m.boite("Gris", (x - .064 + i * .016, y + .1145, z - .026), (.009, .002, .03), .0008)   # aération
+    # ---- Disjoncteur de branchement ----
+    x, y = .096, .222
+    m.boite("Etiquette", (x, y, z - .022), (.108, .206, .044), .006, 4); m.boite("Blanc", (x, y + .004, z - .047), (.1, .15, .014), .004, 3); m.boite("NoirMetal", (x, y + .008, z - .0545), (.062, .07, .003), .003, 3); m.boite("Puce", (x, y + .008, z - .0563), (.046, .056, .001), .0004)
+    m.texte("Etiquette", "I", (x - .0265, y + .03, z - .0562), .009); m.texte("Etiquette", "O", (x - .0265, y - .014, z - .0562), .009)
+    m.cyl("Clignotant", (x + .03, y - .046, z - .056), .0068, .006, "z", 28, biseau=.0012); m.texte("Puce", "TEST", (x + .03, y - .058, z - .0542), .0056)
+    m.texte("Puce", "DISJONCTEUR", (x - .006, y + .066, z - .0542), .0078); m.texte("Puce", "500 mA  s\u00e9lectif", (x - .006, y + .056, z - .0542), .0055)
+    m.boite("Papier", (x - .018, y - .05, z - .0541), (.046, .018, .0006), .0002); m.texte("Puce", "15 / 30 / 45 A", (x - .018, y - .05, z - .0546), .0058)
+    for d in (-.04, .04):
+        for e in (-.092, .092): m.anneau("Gris", (x + d, y + e, z - .0442), .0042, .006, .002, "z", 24); m.vis((x + d, y + e, z - .0438), .004)
+    for d in (-.024, .024): m.tuyau("CableBleu" if d < 0 else "Fonte", [(-.066 + d, .108, z - .02), (-.066 + d, .094, z - .021), (.02 + d * .4, .088 - d * .12, z - .022), (x + d, .096, z - .021), (x + d, .118, z - .02)], .0042)
+    for d in (-.024, .024): m.tuyau("CableBleu" if d < 0 else "Fonte", [(x + d * .5 + .004, .12, z - .012), (x + d * .5 + .004, .06, z - .012)], .0042)
+    # ---- Coffret ----
+    y, h = -.148, .39; m.boite("Etiquette", (0, y, -.018 - .034), (.336, h, .068), .01, 4)
+    m.boite("Blanc", (0, y, -.0865), (.324, h - .014, .003), .0014, 2)
+    f = -.088
+    for r, rang in enumerate((-.045, -.215)):
+        # ouverture du plastron, rail et rangée de treize modules
+        m.boite("Puce", (0, rang, f - .0002), (.292, .056, .0008), .0003); [m.boite("Gris", (0, rang + d, f - .0008), (.298, .0024, .0018), .0006) for d in (-.0292, .0292)]
+        m.boite("Papier", (0, rang + .041, f - .0006), (.292, .0145, .0008), .0002); m.boite("Translucide", (0, rang + .041, f - .0014), (.294, .0165, .0006), .0002)
+        noms = ("PRISES", "BUREAU", "SERVEURS", "LUMI\u00c8RE", "CLIM.", "VOLETS") if r == 0 else ("CUISINE", "FOUR", "LAVAGE", "EAU CH.", "GARAGE", "")
+        w = .0218; x0 = -6 * w
+        # interrupteur différentiel : deux modules
+        cx = x0 + w * .5; m.boite("Blanc", (cx, rang, f - .009), (w * 2 - .0008, .054, .019), .0016, 2); m.boite("Blanc", (cx, rang, f - .021), (w * 2 - .0012, .03, .008), .0014, 2)
+        m.boite("Bleu", (cx + .009, rang + .004, f - .0285), (.018, .011, .011), .002, 3); m.boite("Clignotant", (cx - .013, rang + .006, f - .0262), (.009, .009, .004), .0014, 2); m.texte("Puce", "T", (cx - .013, rang + .006, f - .0284), .0055); m.texte("Puce", "30 mA", (cx, rang - .01, f - .0252), .0048); m.texte("Puce", "40 A", (cx, rang - .0205, f - .0188), .0046); m.texte("Puce", "DIFF.", (cx, rang + .041, f - .0012), .0056)
+        for k in range(2):
+            for d in (-.022, .022): m.cyl("Puce", (cx + (k - .5) * w, rang + d, f - .0186), .0036, .0006, "z", 18); m.vis((cx + (k - .5) * w, rang + d, f - .0184), .0028)
+        for i in range(11):
+            cx = x0 + (i + 2) * w; vide = (r == 1 and i > 8)
+            if vide: m.boite("Etiquette", (cx, rang, f - .004), (w - .0008, .05, .009), .001); [m.boite("Gris", (cx, rang + d, f - .0088), (w - .006, .0014, .0004), 0) for d in (-.012, 0, .012)]; continue
+            m.boite("Blanc", (cx, rang, f - .009), (w - .0008, .054, .019), .0014, 2); m.boite("Blanc", (cx, rang, f - .021), (w - .0012, .03, .008), .0012, 2); m.boite("NoirMetal", (cx, rang + .003, f - .0252), (.0115, .016, .001), .0004); m.boite("NoirMetal", (cx, rang + .0065, f - .029), (.0098, .0075, .009), .0016, 3); m.boite("Corail", (cx, rang - .0025, f - .0259), (.006, .0022, .0006), 0)
+            cal = ("20", "20", "32", "10", "20", "16")[i // 2]; m.texte("Puce", f"C{cal}", (cx, rang - .0095, f - .0252), .0054)
+            for d in (-.022, .022): m.cyl("Puce", (cx, rang + d, f - .0186), .0036, .0006, "z", 18); m.vis((cx, rang + d, f - .0184), .0028)
+            if i % 2 == 0 and noms[i // 2]: m.texte("Puce", noms[i // 2], (cx + w * .5 * (i < 10), rang + .041, f - .0012), .0052)
+            if i % 2 == 0 and i: m.boite("Gris", (cx - w / 2, rang + .041, f - .0013), (.0005, .012, .0002), 0)
+    # prise de courant du coffret, notice, vis du plastron
+    m.boite("Papier", (.09, -.303, f - .0008), (.1, .034, .0008), .0002); m.texte("Puce", "COUPEZ LE COURANT", (.09, -.297, f - .0014), .0062); m.texte("Puce", "avant toute intervention", (.09, -.308, f - .0014), .005)
+    m.boite("AutoJaune", (-.11, -.303, f - .0008), (.03, .03, .0008), .0002); m.boite("Puce", (-.108, -.2975, f - .0014), (.0032, .013, .0004), 0, rot=None); m.boite("Puce", (-.1115, -.303, f - .0014), (.01, .0026, .0004), 0); m.boite("Puce", (-.112, -.309, f - .0014), (.0032, .013, .0004), 0)
+    m.texte("Puce", "TABLEAU 26 MODULES", (-.03, -.303, f - .0014), .0056)
+    for a in (-.152, .152):
+        for b in (.028, -.13, -.326): m.vis((a, b, f), .0044)
+    for i in range(6): m.boite("Gris", (-.05 + i * .02, y - h / 2 + .001, -.05), (.012, .002, .03), .0006)
+    # ---- Goulotte ----
+    m.boite("Blanc", (0, .66, -.022), (.2, .6, .044), .004, 3); [m.boite("Gris", (d, .66, -.0445), (.0012, .598, .0006), 0) for d in (-.082, .082)]; m.boite("Etiquette", (0, .368, -.024), (.21, .02, .05), .003, 2)
 
 
 F = dict   # paramètres d'un modèle

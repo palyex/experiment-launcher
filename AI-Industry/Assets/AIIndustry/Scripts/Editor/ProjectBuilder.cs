@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using AIIndustry.Gameplay;
+using AIIndustry.Rendering;
 using AIIndustry.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -43,6 +44,7 @@ namespace AIIndustry.Editor
             PlayerConfig playerConfig = LoadOrCreate<PlayerConfig>("Settings/Jeu/ReglagesJoueur.asset");
 
             ConfigureLighting(art);
+            AddVolumetricLight();
 
             var products = new ProductBuilder(art);
             ProductModelLibrary models = products.Build(LoadOrCreate<ProductModelLibrary>("Settings/Jeu/ModelesProduits.asset"));
@@ -77,13 +79,14 @@ namespace AIIndustry.Editor
             SkyView sky = outside.BuildNeighbourhood();
             HomesView homes = new GameObject("Bases").AddComponent<HomesView>().Set("prefabs", prefabs.ToArray()).Set("freeHouses", outside.FreeHouses.Cast<Object>().ToArray());
             VehiclesView vehicles = new GameObject("Vehicules").AddComponent<VehiclesView>().Set("library", vehicleLibrary);
+            TownLife town = new TownBuilder(art, products).Build(avatar, outside.Gates);
             VehicleStudio studio = garage.BuildStudio(vehicleLibrary);
             ClothesShop shop = avatars.BuildShop(avatar);
             GameSounds sounds = BuildSounds(LoadOrCreate<SoundLibrary>("Settings/Jeu/Sons.asset"), out OutdoorAmbience ambience);
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("shop", shop).Set("titleCamera", BuildTitleCamera());
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("shop", shop).Set("town", town).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
@@ -130,9 +133,34 @@ namespace AIIndustry.Editor
             RenderSettings.ambientGroundColor = new Color(0.34f, 0.29f, 0.25f);
             RenderSettings.fog = true; // SkyView règle ensuite ciel, brume et lumière selon l'heure
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.0045f;
+            RenderSettings.fogDensity = 0.0021f;
             // Éclairage entièrement en temps réel : le joueur pourra tout déplacer, rien n'est précalculé.
             Lightmapping.lightingSettings = null;
+        }
+
+        /// <summary>Ajoute la lumière volumétrique au moteur de rendu, une seule fois.</summary>
+        private static void AddVolumetricLight()
+        {
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(Root + "/Settings/Rendu/PC_Renderer.asset");
+            VolumetricLightFeature feature = renderer.rendererFeatures.OfType<VolumetricLightFeature>().FirstOrDefault();
+            if (feature == null)
+            {
+                feature = ScriptableObject.CreateInstance<VolumetricLightFeature>();
+                feature.name = "LumiereVolumetrique";
+                AssetDatabase.AddObjectToAsset(feature, renderer);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long id);
+                var data = new SerializedObject(renderer);
+                SerializedProperty features = data.FindProperty("m_RendererFeatures"), map = data.FindProperty("m_RendererFeatureMap");
+                features.InsertArrayElementAtIndex(features.arraySize);
+                features.GetArrayElementAtIndex(features.arraySize - 1).objectReferenceValue = feature;
+                map.InsertArrayElementAtIndex(map.arraySize);
+                map.GetArrayElementAtIndex(map.arraySize - 1).longValue = id;
+                data.ApplyModifiedProperties();
+            }
+            feature.Set("shader", Shader.Find("Hidden/AI Industry/Rayons"));
+            EditorUtility.SetDirty(feature);
+            EditorUtility.SetDirty(renderer);
+            AssetDatabase.SaveAssets();
         }
 
         private static PlayerRig BuildPlayerPrefab(ArtLibrary art, PlayerConfig config, ProductModelLibrary models, HardwareBuilder hardware, AvatarView avatar)
@@ -151,7 +179,7 @@ namespace AIIndustry.Editor
             head.transform.localPosition = new Vector3(0f, 1.64f, 0f);
             var camera = head.AddComponent<Camera>();
             camera.nearClipPlane = 0.04f;
-            camera.farClipPlane = 280f;
+            camera.farClipPlane = 760f;
             camera.fieldOfView = 68f;
             var listener = head.AddComponent<AudioListener>();
             UniversalAdditionalCameraData cameraData = camera.GetUniversalAdditionalCameraData();
@@ -248,7 +276,7 @@ namespace AIIndustry.Editor
             var camera = holder.AddComponent<Camera>();
             camera.enabled = false;
             camera.fieldOfView = 48f;
-            camera.farClipPlane = 300f;
+            camera.farClipPlane = 760f;
             UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;

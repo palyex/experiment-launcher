@@ -75,6 +75,7 @@ def sapin(m, hauteur=9.0, largeur=2.1, graine=1, couronnes=21):
             a = k * 2 * math.pi / n + c * 1.3 + g.uniform(-0.2, 0.2); d = Vector((math.cos(a), math.sin(a), 0)); pente = -0.42 + 0.75 * u + g.uniform(-0.1, 0.1); haut = (d + Vector((0, 0, pente))).normalized() * r
             cote = Vector((-d.y, d.x, g.uniform(-0.25, 0.25))).normalized() * r * 0.86; pied = Vector((0, 0, z + g.uniform(-0.1, 0.1)))
             liste.append((pied, haut, cote, d * 0.9 + Vector((0, 0, 0.7)), 0.5 + 0.5 * u, 0.25 + 0.5 * u))
+            if k % 2 == 0: liste.append((Vector((0, 0, z - 0.25)) + d * 0.16, Vector((0, 0, 0.95)) + d * 0.12, Vector((-d.y, d.x, 0)) * 0.75, d + Vector((0, 0, 0.3)), 0.4 + 0.4 * u, 0.15))   # rameaux qui cachent le tronc
             if r > 0.7: q = haut.cross(cote).normalized() * r * 0.5; liste.append((pied + haut * 0.12, haut * 0.86, q, d + Vector((0, 0, 0.4)), 0.42 + 0.5 * u, 0.3))
     for k in range(3): a = k * 2.1; liste.append((Vector((0, 0, hauteur * 0.9)), Vector((0, 0, hauteur * 0.12)), Vector((math.cos(a), math.sin(a), 0)) * hauteur * 0.07, Vector((0, 0, 1)), 1, 0.8))
     cartes(m, "PlanteSapin", liste)
@@ -356,9 +357,9 @@ def bouts(m, L, l, yp, yf, plaque, calandre=0.8, feu=(0.13, 0.26), recul=0.1, ph
         else: o = m.texte("Puce", plaque, (0.015, y, -z - 0.009), 0.085); o.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
 
 
-def garee(m, peinture):
-    from citadine import garee as g   # le dessin de la citadine des joueurs, allégé
-    g(m, peinture)
+def circule(m, peinture):
+    from citadine import circule as c   # le dessin de la citadine des joueurs, allégé
+    c(m, peinture)
 
 
 def fourgon(m, peinture="AutoBlanche", bande="AutoOrange", nom="LIVRAISON", graine=1):
@@ -437,7 +438,7 @@ OBJETS = {
     "rue-buisson-1": (buisson, F()), "rue-buisson-2": (buisson, F(l=0.8, h=0.65, graine=4, feuille="PlanteClaire", rameaux=70)), "rue-haie": (haie, F()), "rue-haie-haute": (haie, F(h=1.75, p=0.8, graine=4, rameaux=560)), "rue-herbe": (touffes, F()), "rue-herbe-haute": (touffes, F(cote=1.2, n=26, h=0.34, graine=5)), "rue-fleurs": (touffes, F(cote=1.4, n=34, h=0.36, graine=3, feuille="PlanteFleurs")),
     "rue-maison-1": (maison, F(etages=2, garage=True)), "rue-maison-2": (maison, F(l=9.4, murs="BriqueClaire", couverture="Ardoise", volets=None, graine=4, pente=42)), "rue-maison-3": (maison, F(l=7.6, p=7.6, etages=2, murs="EnduitSable", volets="VoletVert", graine=7)), "rue-maison-4": (maison, F(l=8.2, etages=2, murs="Brique", couverture="Ardoise", volets="Huisserie", graine=11, pente=36)), "rue-maison-5": (maison, F(l=9.0, murs="EnduitBlanc", volets="VoletRouge", graine=15, garage=True)), "rue-maison-6": (maison, F(l=8.0, etages=2, murs="EnduitRose", volets="VoletVert", graine=21)),
     "rue-chez-soi": (chez_soi, F()), "rue-toit-garage": (toit_garage, F()), "rue-toit-entrepot": (toit_entrepot, F()), "rue-toit-centre": (toit_centre, F()),
-    "rue-voiture-1": (garee, F(peinture="AutoBleue")), "rue-voiture-2": (garee, F(peinture="AutoRouge")), "rue-voiture-3": (garee, F(peinture="AutoGrise")), "rue-fourgon": (fourgon, F()), "rue-fourgon-electricien": (fourgon, F(peinture="AutoBleue", bande="AutoJaune", nom="VOLT & FILS", graine=3)),
+    "rue-voiture": (circule, F(peinture="AutoBleue")), "rue-fourgon": (fourgon, F()), "rue-fourgon-electricien": (fourgon, F(peinture="AutoBleue", bande="AutoJaune", nom="VOLT & FILS", graine=3)),
     "rue-lampadaire": (lampadaire, F()), "rue-banc": (banc, F()), "rue-corbeille": (corbeille, F()), "rue-boite-lettres": (boite_lettres, F()), "rue-cloture": (cloture, F()), "rue-plaque": (plaque_egout, F()), "rue-avaloir": (avaloir, F()), "rue-panneau": (panneau, F()), "rue-poteau": (poteau, F()),
 }
 C.COMPOSANTS.update(OBJETS)
