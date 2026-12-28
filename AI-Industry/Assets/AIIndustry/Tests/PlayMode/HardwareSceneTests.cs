@@ -278,6 +278,7 @@ namespace AIIndustry.Tests
             BuildFromStorage();
             yield return Frames(200);
             Assert.IsNotNull(Machine.Screen);
+            Assert.IsNotNull(Machine.Screen.GetComponent<MeshFilter>().sharedMesh, "L'écran a une forme : on le voit.");
             Assert.IsFalse(Machine.Screen.IsLit, "Éteint, son écran est noir.");
             Game.Space.Machines.Active = Machine;
             Game.Screens.Open(GameScreen.ComputerSheet);

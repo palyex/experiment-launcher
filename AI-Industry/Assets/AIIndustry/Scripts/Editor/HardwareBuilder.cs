@@ -239,7 +239,7 @@ namespace AIIndustry.Editor
         {
             var root = new GameObject("Ecran_Watercooling");
             root.transform.localPosition = new Vector3(0f, 0f, -0.0417f);
-            root.AddComponent<MeshFilter>().sharedMesh = Disc("Ecran_Pompe", 0.0252f, 48);
+            root.AddComponent<MeshFilter>().sharedMesh = _art.Save(Disc("Ecran_Pompe", 0.0252f, 48)); // sans fichier, le prefab perdrait sa forme
             var renderer = root.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = _art.Unlit("Ecran_Pompe", Color.black);
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
