@@ -69,6 +69,28 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator Les_passants_ont_des_chemins_degages()
+        {
+            yield return OpenMountain();
+            TownLife village = Object.FindObjectsByType<TownLife>(FindObjectsSortMode.None).Single(town => town.isActiveAndEnabled);
+            FootPaths paths = village.Plan.Paths;
+            var wrong = new List<string>();
+            foreach ((int a, int b, int crossing) in paths.Lines)
+            {
+                Vector3 from = paths.Corners[a], to = paths.Corners[b], along = (to - from).normalized, right = new Vector3(along.z, 0f, -along.x);
+                for (float d = 0f; d <= Vector3.Distance(from, to); d += 0.4f)
+                    foreach (float side in new[] { -0.24f, 0.24f })
+                    {
+                        Vector3 at = from + along * d + right * side;
+                        Collider hit = Physics.OverlapCapsule(at + Vector3.up * 0.55f, at + Vector3.up * 1.35f, 0.24f, Physics.DefaultRaycastLayers | Physics.IgnoreRaycastLayer, QueryTriggerInteraction.Ignore).FirstOrDefault(item => item.GetComponentInParent<Passerby>() == null && item.GetComponentInParent<PlayerRig>() == null);
+                        if (hit != null) wrong.Add($"{a}-{b} en {at} : {hit.transform.parent?.name}/{hit.name}");
+                        else if (!Ground(at, out float ground) || Mathf.Abs(ground - at.y) > (crossing >= 0 ? 0.16f : 0.12f)) wrong.Add($"{a}-{b} en {at} : sol à {ground - at.y:0.00} m");
+                    }
+            }
+            Assert.IsEmpty(wrong, $"{wrong.Count} endroits :\n" + string.Join("\n", wrong.Take(30)));
+        }
+
+        [UnityTest]
         public IEnumerator Ce_qui_borde_les_routes_est_solide()
         {
             yield return OpenMountain();

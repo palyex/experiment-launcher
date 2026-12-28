@@ -222,7 +222,7 @@ namespace AIIndustry.Gameplay
             region.Shop.Initialize(gateway, profile, screens);
             sky.AdoptShop(region.PetShop.Inside);
             region.PetShop.Initialize(player.transform, screens);
-            vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer, screens, here, towns[(int)here].SnowAt);
+            vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer, id => id == localPlayer ? space : homes.Find(id), here, towns[(int)here].SnowAt);
             foreach (TunnelView tunnel in region.Tunnels) sky.AdoptCover(tunnel.Inside);
             pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);

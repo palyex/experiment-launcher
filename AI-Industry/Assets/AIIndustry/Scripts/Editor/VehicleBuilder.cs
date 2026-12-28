@@ -11,18 +11,51 @@ namespace AIIndustry.Editor
     /// <summary>Prefabs des véhicules (Outils/blender/vehicules.py), leurs couleurs, et le studio qui les filme.</summary>
     internal sealed class VehicleBuilder : SceneBuilder
     {
+        /// <summary>Coffre d'un véhicule. Les battants sont les pièces « Piece_ » du modèle.</summary>
+        private readonly struct Trunk
+        {
+            public Trunk(Vector3 floor, Vector3 size, bool isOpenAir, params (string Name, Vector3 Angles)[] lids) => (Floor, Size, IsOpenAir, Lids) = (floor, size, isOpenAir, lids);
+            public Vector3 Floor { get; }
+            public Vector3 Size { get; }
+            public bool IsOpenAir { get; }
+            public (string Name, Vector3 Angles)[] Lids { get; }
+        }
+
+        private static readonly (string, Vector3)[] s_doors = { ("PorteG", new Vector3(0f, 118f, 0f)), ("PorteD", new Vector3(0f, -118f, 0f)) };
+        private static readonly Dictionary<string, Trunk> s_trunks = new Dictionary<string, Trunk>
+        {
+            ["quad"] = new Trunk(new Vector3(0f, 0.935f, -0.72f), new Vector3(0.8f, 1f, 0.62f), true),
+            ["voiture"] = new Trunk(new Vector3(0f, 0.518f, -1.4f), new Vector3(1.1f, 0.62f, 0.78f), false, ("Hayon", new Vector3(78f, 0f, 0f))),
+            ["camion"] = new Trunk(new Vector3(0f, 0.795f, -1.6f), new Vector3(1.86f, 1.85f, 1.9f), false, s_doors),
+            ["montagne"] = new Trunk(new Vector3(0f, 0.778f, -1.46f), new Vector3(1.36f, 1.1f, 1.34f), true, ("Hayon", new Vector3(-88f, 0f, 0f))),
+            ["chenillette"] = new Trunk(new Vector3(0f, 0.905f, -1.45f), new Vector3(1.84f, 1.5f, 1.84f), false, s_doors)
+        };
+
+        /// <summary>Hauteur du coussin et place du siège, tours de volant, rapports et souplesse de la caisse.</summary>
+        private static readonly Dictionary<string, (float Cushion, float Seat, float Wheel, float Ratio, int Gears, float Softness)> s_cabins = new Dictionary<string, (float, float, float, float, int, float)>
+        {
+            ["quad"] = (0f, 0f, 0f, 1f, 1, -0.5f), // un quad penche vers l'intérieur, avec son pilote
+            ["voiture"] = (0.58f, -0.24f, 0.18f, 6f, 5, 0.4f),
+            ["camion"] = (1.2f, 1.36f, 0.21f, 8f, 6, 0.62f),
+            ["montagne"] = (0.93f, 0f, 0.19f, 6.5f, 6, 0.55f),
+            ["chenillette"] = (1.2f, 1f, 0.19f, 7f, 1, 0.3f)
+        };
+
         private readonly ProductBuilder _products;
 
-        public VehicleBuilder(ArtLibrary art, ProductBuilder products) : base(art) => _products = products;
+        private readonly ProductModelLibrary _models;
+        private readonly CartonView _carton;
+
+        public VehicleBuilder(ArtLibrary art, ProductBuilder products, ProductModelLibrary models, CartonView carton) : base(art) => (_products, _models, _carton) = (products, models, carton);
 
         public VehicleLibrary Build(VehicleLibrary library)
         {
             library.Set("vehicles", new Object[]
             {
-                BuildVehicle("quad", "Votre quad", 0.29f, new Vector3(1.2f, 0.72f, 2.05f), 0.32f, new Vector3(0f, 0.36f, -0.22f), true, 4.6f, 1.45f, cargo: (new Vector3(0f, 0.93f, -0.72f), new Vector2Int(2, 1))),
+                BuildVehicle("quad", "Votre quad", 0.29f, new Vector3(1.2f, 0.72f, 2.05f), 0.32f, new Vector3(0f, 0.36f, -0.22f), true, 4.6f, 1.45f),
                 BuildVehicle("voiture", "Votre citadine", 0.325f, new Vector3(1.8f, 1.14f, 4.1f), 0.32f, new Vector3(0f, 0.1f, 0f), false, 6.2f, 1.08f),
                 BuildVehicle("camion", "Votre camion", 0.38f, new Vector3(2.12f, 2.44f, 5.36f), 0.38f, new Vector3(0f, 0.3f, 1.5f), false, 8.8f, 0.78f),
-                BuildVehicle("montagne", "Votre tout-terrain", 0.42f, new Vector3(1.96f, 1.48f, 4.86f), 0.42f, new Vector3(0f, 0.3f, 0.1f), false, 7.2f, 0.92f, cargo: (new Vector3(0f, 0.775f, -1.46f), new Vector2Int(2, 3))),
+                BuildVehicle("montagne", "Votre tout-terrain", 0.42f, new Vector3(1.96f, 1.48f, 4.86f), 0.42f, new Vector3(0f, 0.3f, 0.1f), false, 7.2f, 0.92f),
                 BuildVehicle("chenillette", "Votre chenillette", 0.27f, new Vector3(2.44f, 2.1f, 5.6f), 0.42f, new Vector3(0f, 0.6f, 1.1f), false, 9.4f, 0.62f, 0.25f)
             });
             library.Define(Colours().ToArray());
@@ -55,7 +88,7 @@ namespace AIIndustry.Editor
         }
 
         /// <param name="clearance">Hauteur du bas de la carrosserie : ce qui est plus bas (bordure, trottoir) se franchit.</param>
-        private VehicleView BuildVehicle(string id, string label, float wheelRadius, Vector3 size, float clearance, Vector3 seat, bool isOpen, float cameraDistance, float pitch, float forward = 0f, (Vector3 Floor, Vector2Int Grid)? cargo = null)
+        private VehicleView BuildVehicle(string id, string label, float wheelRadius, Vector3 size, float clearance, Vector3 seat, bool isOpen, float cameraDistance, float pitch, float forward = 0f)
         {
             var root = new GameObject("Vehicule_" + id);
             var box = root.AddComponent<BoxCollider>();
@@ -73,7 +106,38 @@ namespace AIIndustry.Editor
             foreach (Transform wheel in wheels) wheel.SetParent(chassis.transform, true);
 
             TrackView[] tracks = id == "chenillette" ? new[] { BuildTrack(chassis, wheels, -1f), BuildTrack(chassis, wheels, 1f) } : new TrackView[0];
-            GameObject[] boxes = cargo.HasValue ? BuildCargo(body, cargo.Value.Floor, cargo.Value.Grid) : new GameObject[0];
+            Transform Point(string name) => model.Find("Point_" + name);
+            var cabin = s_cabins[id];
+            Transform eye = Group(body, "Oeil", Point("Oeil").localPosition).transform;
+            // Le bonhomme a une grosse tête : dans une cabine il est réduit, assis sur le coussin, les yeux à hauteur de la vue.
+            float driver = 1f;
+            if (!isOpen)
+            {
+                const float hips = 0.42f, eyes = 1.347f;
+                driver = (eye.localPosition.y - cabin.Cushion) / (eyes - hips);
+                seat = new Vector3(eye.localPosition.x, cabin.Cushion - hips * driver, cabin.Seat);
+            }
+            Transform place = Group(body, "Siege", seat).transform;
+            place.localScale = Vector3.one * driver;
+
+            // Le volant tourne autour de sa colonne, les mains le suivent.
+            Vector3 hub = Point("Volant").localPosition, column = Point("VolantAxe").localPosition - hub;
+            Transform wheelPivot = Group(body, "Volant", hub).transform;
+            wheelPivot.localRotation = Quaternion.LookRotation(-column, isOpen ? Vector3.forward : Vector3.up);
+            model.Find("Piece_Volant").SetParent(wheelPivot, true);
+            Object[] grips = new[] { -1f, 1f }.Select(side =>
+            {
+                Transform grip = Group(wheelPivot.gameObject, side < 0f ? "Main_Gauche" : "Main_Droite").transform;
+                if (isOpen) grip.position = body.transform.TransformPoint(new Vector3(side * 0.37f, 1.045f, 0.225f));
+                else grip.localPosition = new Vector3(side * cabin.Wheel * 0.97f, 0.035f, -0.02f);
+                return (Object)grip;
+            }).ToArray();
+            Dashboard dashboard = BuildDashboard(model, Point);
+
+            Trunk load = s_trunks[id];
+            VehicleTrunk trunk = body.AddComponent<VehicleTrunk>().Set("displayName", "le coffre").Set("floor", load.Floor).Set("size", load.Size).Set("isOpenAir", load.IsOpenAir)
+                .Set("lids", load.Lids.Select(lid => (Object)model.Find("Piece_" + lid.Name)).ToArray()).Set("models", _models).Set("carton", _carton)
+                .Set("ghost", _art.Transparent("Pose_Libre", new Color(0.36f, 0.94f, 0.62f, 0.34f), 0f, false)).Set("openAngles", load.Lids.Select(lid => lid.Angles).ToArray());
 
             Light Lamp(string name, LightType type, Vector3 position, float range, float intensity)
             {
@@ -101,8 +165,10 @@ namespace AIIndustry.Editor
             engine.minDistance = 7f;
             engine.maxDistance = 45f;
 
-            root.AddComponent<VehicleView>().Set("displayName", label).Set("vehicleId", id).Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("wheelRadius", wheelRadius).Set("tracks", tracks.Cast<Object>().ToArray()).Set("cargo", boxes.Cast<Object>().ToArray())
-                .Set("seat", Group(body, "Siege", seat).transform).Set("isOpen", isOpen).Set("cameraDistance", cameraDistance).Set("beam", beam).Set("underGlow", glow).Set("engine", engine).Set("enginePitch", pitch)
+            root.AddComponent<VehicleView>().Set("displayName", label).Set("vehicleId", id).Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("wheelRadius", wheelRadius).Set("tracks", tracks.Cast<Object>().ToArray()).Set("trunk", trunk).Set("dashboard", dashboard)
+                .Set("eye", eye).Set("steeringWheel", wheelPivot).Set("steeringRatio", cabin.Ratio).Set("grips", grips).Set("gears", cabin.Gears).Set("softness", cabin.Softness)
+                .Set("glassOutside", _products.Material("VerreAuto")).Set("glassInside", _art.Transparent("Vitre_Habitacle", new Color32(196, 214, 222, 12), 0.9f, true))
+                .Set("seat", place).Set("isOpen", isOpen).Set("cameraDistance", cameraDistance).Set("beam", beam).Set("underGlow", glow).Set("engine", engine).Set("enginePitch", pitch)
                 .Set("paint", _products.Material("PeintureVehicule")).Set("rims", _products.Material("JanteVehicule")).Set("glow", _products.Material("NeonVehicule"));
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{ArtLibrary.Root}/Prefabs/{root.name}.prefab");
             Object.DestroyImmediate(root);
@@ -119,26 +185,38 @@ namespace AIIndustry.Editor
             return track.AddComponent<TrackView>().Set("link", link.transform).Set("wheels", rollers.Select(wheel => new Vector2(wheel.localPosition.z, wheel.localPosition.y)).ToArray());
         }
 
-        /// <summary>Cartons empilés sur deux rangs. Le joueur les voit apparaître quand il charge.</summary>
-        private GameObject[] BuildCargo(GameObject body, Vector3 floor, Vector2Int grid)
+        private Mesh _dashboardGlass;
+
+        /// <summary>Carré d'un écran de bord, le même pour tous. Il est enregistré : un prefab ne garde pas une forme sans fichier.</summary>
+        private Mesh DashboardGlass => _dashboardGlass != null ? _dashboardGlass : _dashboardGlass = _art.Save(MeshFactory.Picture("Ecran_Tableau", 1f, 1f));
+
+        /// <summary>Compteurs et écran central : deux surfaces posées sur les dalles noires du modèle, et le panneau qui les dessine.</summary>
+        private Dashboard BuildDashboard(Transform model, System.Func<string, Transform> point)
         {
-            Material card = _art.Lit("Carton", new Color32(184, 142, 98, 255), 0.08f, normalMap: "Enduit_Normales", normalScale: 0.2f, tiling: 3f), tape = _art.Lit("Ruban_Adhesif", new Color32(208, 180, 134, 255), 0.55f);
-            GameObject load = Group(body, "Chargement", floor);
-            var boxes = new List<GameObject>();
-            float width = grid.y > 1 ? 0.52f : 0.34f, depth = grid.y > 1 ? 0.42f : 0.36f, height = grid.y > 1 ? 0.34f : 0.26f;
-            for (int layer = 0; layer < 2; layer++)
-                for (int row = 0; row < grid.y; row++)
-                    for (int column = 0; column < grid.x; column++)
-                    {
-                        int number = boxes.Count;
-                        GameObject box = Group(load, $"Carton_{number + 1}", new Vector3((column - (grid.x - 1) / 2f) * (width + 0.04f), layer * (height + 0.004f), ((grid.y - 1) / 2f - row) * (depth + 0.04f)));
-                        box.transform.localRotation = Quaternion.Euler(0f, (number * 37 % 9) - 4f, 0f);
-                        Box(box, "Boite", new Vector3(width, height, depth), new Vector3(0f, height / 2f, 0f), card, 0.006f);
-                        Box(box, "Ruban", new Vector3(0.05f, height + 0.004f, depth + 0.004f), new Vector3(0f, height / 2f, 0f), tape, 0f);
-                        box.SetActive(false);
-                        boxes.Add(box);
-                    }
-            return boxes.ToArray();
+            GameObject root = Group(model.gameObject, "Tableau");
+            MeshRenderer Glass(string name, out float shape)
+            {
+                shape = 1f;
+                if (point(name) == null) return null;
+                Vector3 middle = point(name).localPosition, corner = point(name + "Coin").localPosition - middle;
+                float width = 2f * Mathf.Abs(corner.x), height = 2f * new Vector2(corner.y, corner.z).magnitude;
+                shape = width / height;
+                GameObject glass = Group(root, name, middle);
+                glass.transform.localRotation = Quaternion.LookRotation(middle - point(name + "Axe").localPosition);
+                glass.transform.localScale = new Vector3(width, height, 1f);
+                glass.AddComponent<MeshFilter>().sharedMesh = DashboardGlass;
+                var renderer = glass.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = _art.Unlit("Ecran_Pompe", Color.black);
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                return renderer;
+            }
+            MeshRenderer cluster = Glass("Compteur", out float wide), centre = Glass("Ecran", out float tall);
+            GameObject panel = Group(root, "Affichage");
+            panel.SetActive(false);
+            Dashboard board = root.AddComponent<Dashboard>().Set("document", panel.AddComponent<UnityEngine.UIElements.UIDocument>()).Set("settings", ProjectBuilder.BuildPanelSettings())
+                .Set("font", AssetDatabase.LoadAssetAtPath<Font>(ArtLibrary.Root + "/UI/Polices/Manrope_700Bold.ttf")).Set("cluster", cluster).Set("shapes", new Vector2(wide, tall));
+            if (centre != null) board.Set("centre", centre);
+            return board;
         }
 
         /// <summary>Pièce fermée, loin sous la rue : personne n'y va, seule sa caméra la voit.</summary>

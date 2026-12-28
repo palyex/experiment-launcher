@@ -42,6 +42,9 @@ namespace AIIndustry.Gameplay
         /// <summary>Verbe de la troisième touche, « Déplacer » par exemple, ou null.</summary>
         public virtual string TertiaryText => null;
 
+        /// <summary>Ce qui est vraiment visé, quand un objet en contient d'autres. Null : rien d'utilisable à cet endroit.</summary>
+        public virtual Interactable Resolve(Ray ray, Vector3 hit) => this;
+
         public abstract void Interact(IGameGateway gateway);
 
         public virtual void InteractSecondary(IGameGateway gateway) { }

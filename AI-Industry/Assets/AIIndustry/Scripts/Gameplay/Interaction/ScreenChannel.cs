@@ -14,9 +14,7 @@ namespace AIIndustry.Gameplay
         ComputerSheet,
         /// <summary>Essayage du magasin de vêtements.</summary>
         Wardrobe,
-        PetShop,
-        /// <summary>Coffre de son véhicule.</summary>
-        Trunk
+        PetShop
     }
 
     /// <summary>Permet à un objet du décor de demander l'ouverture d'un écran, sans connaître l'interface.</summary>

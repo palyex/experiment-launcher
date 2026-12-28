@@ -145,6 +145,8 @@ namespace AIIndustry.Gameplay
         {
             foreach (TrafficCar car in cars)
                 if (!car.LetsCross(crossing)) return false;
+            foreach (SnowPlough plough in ploughs)
+                if (!plough.Car.IsAway && !plough.Car.LetsCross(crossing)) return false;
             Vector2 middle = Plan.Crossings[crossing].center;
             foreach (ServiceVan van in _vans)
                 if (van != null && van.IsVisible && (Flat(van.transform.position) - middle).sqrMagnitude < 13f * 13f) return false;

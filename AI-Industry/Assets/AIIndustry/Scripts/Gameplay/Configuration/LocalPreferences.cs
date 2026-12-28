@@ -17,7 +17,7 @@ namespace AIIndustry.Gameplay
         private const string Prefix = "AIIndustry.";
         private const string SensitivityKey = Prefix + "SensibiliteSouris", VolumeKey = Prefix + "Volume", WallpaperKey = Prefix + "FondEcran", NameKey = Prefix + "Pseudo",
             FriendKeyKey = Prefix + "CleAmi", RaysKey = Prefix + "LumiereVolumetrique", EffectsKey = Prefix + "VolumeEffets", AmbienceKey = Prefix + "VolumeAmbiance",
-            MachinesKey = Prefix + "VolumePC", FieldKey = Prefix + "ChampDeVision", InvertKey = Prefix + "SourisInversee", QualityKey = Prefix + "Qualite",
+            MachinesKey = Prefix + "VolumePC", FieldKey = Prefix + "ChampDeVision", InsideKey = Prefix + "VueInterieure", InvertKey = Prefix + "SourisInversee", QualityKey = Prefix + "Qualite",
             SyncKey = Prefix + "SynchroVerticale", FrameKey = Prefix + "LimiteImages", ScaleKey = Prefix + "TailleInterface", GoalKey = Prefix + "ObjectifVisible",
             KeysKey = Prefix + "TouchesVisibles";
 
@@ -79,6 +79,13 @@ namespace AIIndustry.Gameplay
         {
             get => Read(InvertKey, false);
             set => Save(InvertKey, value);
+        }
+
+        /// <summary>Au volant, vrai pour voir par les yeux du conducteur.</summary>
+        public bool DrivesInside
+        {
+            get => Read(InsideKey, false);
+            set => Save(InsideKey, value);
         }
 
         /// <summary>Champ de vision à pied, en degrés de haut en bas.</summary>

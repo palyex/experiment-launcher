@@ -148,8 +148,8 @@ def plaque(m, mat, grille, e, epais=0.0):
     return ob
 
 
-def creuser(cible, outils):
-    """Retire des volumes d'une carrosserie. L'intérieur garde la matière de l'outil."""
+def creuser(cible, outils, melees=False):
+    """Retire des volumes d'une carrosserie. L'intérieur garde la matière de l'outil. « melees » : des outils se chevauchent."""
     # Un seul calcul pour tous les trous : on réunit d'abord les outils.
     bm = bmesh.new(); mats = []
     for q in outils:
@@ -158,7 +158,7 @@ def creuser(cible, outils):
         for f in bm.faces[k:]: f.material_index = mats.index(n)
         bpy.data.objects.remove(q, do_unlink=True)
     me = bpy.data.meshes.new("trous"); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); [me.materials.append(n) for n in mats]; o = bpy.data.objects.new("trous", me); bpy.context.collection.objects.link(o)
-    x = cible.modifiers.new("trou", "BOOLEAN"); x.object = o; x.operation = "DIFFERENCE"; x.solver = "EXACT"; x.material_mode = "TRANSFER"
+    x = cible.modifiers.new("trou", "BOOLEAN"); x.object = o; x.operation = "DIFFERENCE"; x.solver = "EXACT"; x.material_mode = "TRANSFER"; x.use_self = melees
     bpy.context.view_layer.objects.active = cible; bpy.ops.object.modifier_apply(modifier="trou"); bpy.data.objects.remove(o, do_unlink=True)
     me = cible.data; me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(32))
 

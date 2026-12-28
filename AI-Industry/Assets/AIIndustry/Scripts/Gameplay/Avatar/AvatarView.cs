@@ -57,6 +57,26 @@ namespace AIIndustry.Gameplay
 
         private Material _skinNow;
 
+        /// <summary>Longueur d'un bras, de l'épaule au creux de la main.</summary>
+        private const float ArmLength = 0.36f;
+
+        /// <summary>Cache la tête et ce qu'elle porte : la caméra est dedans.</summary>
+        public void SetHeadVisible(bool visible) => skull.localScale = visible ? Vector3.one : Vector3.zero;
+
+        /// <summary>Tend les bras jusqu'aux prises du volant ou du guidon.</summary>
+        public void Reach(Transform left, Transform right)
+        {
+            Reach(leftArm, left.position);
+            Reach(rightArm, right.position);
+        }
+
+        private void Reach(Transform arm, Vector3 target)
+        {
+            Vector3 towards = transform.InverseTransformPoint(target) - arm.localPosition;
+            arm.localRotation = Quaternion.FromToRotation(Vector3.down, towards);
+            arm.localScale = new Vector3(1f, Mathf.Clamp(towards.magnitude / ArmLength, 0.7f, 1.6f), 1f);
+        }
+
         /// <summary>Assis, les mains sur le guidon.</summary>
         public void Sit()
         {

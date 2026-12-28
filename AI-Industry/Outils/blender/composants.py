@@ -132,7 +132,7 @@ class Modele:
 
     led = "Led"
 
-    def __init__(self): self.formes, self.rotors, self.points, self.panneau = [], [], {}, []
+    def __init__(self): self.formes, self.rotors, self.points, self.panneau, self.pieces = [], [], {}, [], {}
 
     def _objet(self, bm, mat, cible=None, lisse=True):
         me = bpy.data.meshes.new("forme"); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
@@ -1345,6 +1345,9 @@ def fabriquer(nom):
     objets = [fusion(m.formes, "Corps")] if m.formes else []
     for i, (c, axe, formes) in enumerate(m.rotors): objets.append(fusion(formes, f"Rotor_{axe}_{i + 1}", c))
     if m.panneau: objets.append(fusion(m.panneau, "Panneau"))
+    for n, (c, formes) in m.pieces.items():   # ce qui s'ouvre ou se tourne : tracé en place, puis ramené autour de son pivot
+        for o in formes: o.data.transform(Matrix.Translation((-c[0], -c[2], -c[1])))
+        objets.append(fusion(formes, "Piece_" + n, c))
     return m, objets
 
 

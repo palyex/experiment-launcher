@@ -27,6 +27,7 @@ namespace AIIndustry.Gameplay
         private InputAction _wheel;
         private InputAction _tablet;
         private InputAction _friends;
+        private InputAction _view;
         private InputAction _pause;
         private InputAction _debug;
 
@@ -47,6 +48,7 @@ namespace AIIndustry.Gameplay
         public int WheelSteps => System.Math.Sign(_wheel.ReadValue<float>());
         public bool TabletPressed => _tablet.WasPressedThisFrame();
         public bool FriendsPressed => _friends.WasPressedThisFrame();
+        public bool ViewPressed => _view.WasPressedThisFrame();
         public bool PausePressed => _pause.WasPressedThisFrame();
         public bool DebugPressed => _debug.WasPressedThisFrame();
 
@@ -56,6 +58,8 @@ namespace AIIndustry.Gameplay
         public string SecondaryKeyName => _secondary.GetBindingDisplayString(0);
         public string TurnKeyName => _turn.GetBindingDisplayString(0);
         public string TabletKeyName => _tablet.GetBindingDisplayString(0);
+
+        public string ViewKeyName => _view.GetBindingDisplayString(0);
 
         public string FriendsKeyName => _friends.GetBindingDisplayString(0);
 
@@ -97,6 +101,7 @@ namespace AIIndustry.Gameplay
             _wheel = _gameplay.FindAction("Molette", true);
             _tablet = _gameplay.FindAction("Tablette", true);
             _friends = _gameplay.FindAction("Amis", true);
+            _view = _gameplay.FindAction("Vue", true);
             _pause = _system.FindAction("Pause", true);
             _debug = _system.FindAction("Test", true);
         }

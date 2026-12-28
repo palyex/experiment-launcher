@@ -4,6 +4,8 @@ from mathutils import Matrix, Vector
 from carrosserie import *
 import composants as C
 from citadine import galet, P
+import interieur as I
+from camion import coffrage
 
 C.MATERIAUX.setdefault("BandeJaune", ((246, 196, 44), 0, .5, 0))
 lerp = lambda p, q: (lambda u: (p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u))
@@ -14,12 +16,12 @@ def nappe(H, a, b, c, d, nu=24, nv=8):
     return [[(Vector(H.point(a + (b - a) * i / nu, c + (d - c) * j / nv)), H.normale(a + (b - a) * i / nu, c + (d - c) * j / nv)) for j in range(nv + 1)] for i in range(nu + 1)]
 
 
-def habitacle(m, H, vitres, vs, anneaux=8, epais=.026):
+def habitacle(m, H, vitres, vs, anneaux=8, epais=.026, centre=(1.5, 0)):
     """Cabine ajourée de ses vitres (u0, u1, v0, v1), avec leurs joints."""
     n = len(H.boucle); us = sorted({round(u % 1, 6) for u in [i / n for i in range(n)] + [x for w in vitres for x in w[:2]]}); vs = sorted({*vs, *(x for w in vitres for x in w[2:])})
     dans = lambda u, a, b: any(a <= u + k <= b for k in (-1, 0, 1))
     bm = H.maillage(us, vs, anneaux, lambda u, v: not any(dans(u, a, b) and c < v < d for a, b, c, d in vitres), False)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=epais); m._objet(bm, P)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=epais); I.garnir(m._objet(bm, P), (0, centre[0], centre[1]))
     for w in vitres: g = nappe(H, *w); plaque(m, "VerreAuto", g, -.008); tube(m, "Noir", bord_nappe(g, -.002), .011, True, 6)
 
 
@@ -71,7 +73,7 @@ def toutterrain(m):
     feux = {s: loger("z-", lerp((s * .72, .8), (s * .85, .8)), lerp((s * .72, 1.1), (s * .84, 1.1)), .04, 6, 10) for s in (-1, 1)}
     for s in (-1, 1):
         for z in (AV, AR): t = []; m.cyl("Puce", (s * .92, RAYON + .03, z), RAYON + .09, .46, "x", 64, cible=t); trous.append(t[0])
-    t = []; m.boite("NoirMetal", (0, 1.25, -1.46), (1.38, .98, 1.46), .03, 3, t); trous.append(t[0]); creuser(corps, trous); m.formes.append(corps)
+    t = []; m.boite("NoirMetal", (0, 1.25, -1.46), (1.38, .98, 1.46), .03, 3, t); trous.append(t[0]); I.creux(m, trous, (0, .97, .08), (1.56, .72, 1.36)); creuser(corps, trous, True); m.formes.append(corps)
     # ---- Cabine ----
     H = Coque(haut, pavillon, .2, 128); pare = (H.u_de(.5, 0, .69, (.08, .25)), H.u_de(.5, 0, -.69, (.25, .42))); lunette = (H.u_de(.5, 0, -.6, (.58, .75)), H.u_de(.5, 0, .6, (.75, .92))); vitres = [(*pare, .07, .86), (*lunette, .16, .82)]
     for s, z in ((1, (-.2, .2)), (-1, (.3, .7))):
@@ -82,7 +84,7 @@ def toutterrain(m):
     for s in (-1, 1):
         m.boite("Noir", (s * .775, PLAT + .012, -1.47), (.15, .03, 1.5), .012, 3); tube(m, "NoirMetal", [(s * .775, PLAT + .02, -2.12), (s * .775, PLAT + .08, -2.1), (s * .775, PLAT + .1, -2.06), (s * .775, PLAT + .1, -.95), (s * .775, PLAT + .08, -.9), (s * .775, PLAT + .02, -.88)], .02, False, 10)
         for z in (-2.0, -1.46, -.92): m.anneau("Acier", (s * .68, .98, z), .02, .028, .008, "x", 20)
-    m.boite("Noir", (0, PLAT + .012, -2.22), (1.6, .03, .09), .012, 3)
+    m.boite("Noir", (0, PLAT + .012, -2.24), (1.38, .03, .08), .012, 3)
     # Arceau et sa rampe, plaque de protection de la lunette
     m.tuyau("NoirMetal", [(-.74, PLAT, -.82), (-.72, 1.6, -.8), (-.66, 1.86, -.76), (-.55, 1.93, -.75), (.55, 1.93, -.75), (.66, 1.86, -.76), (.72, 1.6, -.8), (.74, PLAT, -.82)], .034)
     for s in (-1, 1): m.tuyau("NoirMetal", [(s * .72, 1.62, -.8), (s * .75, 1.4, -1.2), (s * .775, PLAT + .06, -1.6)], .026)
@@ -128,10 +130,11 @@ def toutterrain(m):
     for z in (AV, AR):
         for s in (-1, 1): roue(m, (s * .86, RAYON, z), RAYON, .28, s, "crampons", rayon=.56)
     for s in (-1, 1): m.cyl("NeonVehicule", (s * .8, .47, 0), .016, 1.4, "z", 12)
-    # ---- Intérieur ----
-    m.boite("Puce", (0, PLAT + .006, .1), (1.56, .02, 1.3), .005); galet(m, "Noir", (0, 1.2, .74), (1.5, .24, .34), .4); m.boite("Laque", (.05, 1.31, .62), (.28, .15, .014), .008, 3); m.boite("Led", (.05, 1.312, .6125), (.25, .125, .002), .001)
-    for x in (-.36, .36): galet(m, "CuirSiege", (x, 1.3, -.06), (.46, .5, .14), .45); galet(m, "CuirSiege", (x, 1.63, -.1), (.25, .15, .09), .55)
-    galet(m, "CuirSiege", (0, 1.28, -.48), (1.2, .4, .12), .45); volant(m, (-.36, 1.33, .5), .18, 62)
+    # ---- Habitacle ----
+    I.cabine(m, .77, .755, .625, .46, 1.235, -.58, cote=-.37, siege_z=.0, assise=.93, banquette=-.36, inclinaison=28, rayon=.19, ecran=(.28, .16), ceinture=1.15, metal="Alu"); m.points["Oeil"] = (-.37, 1.6, .02)
+    surface(m, "PlastiqueBord", lambda u, v: ((u * 2 - 1) * .8, 1.23 - .02 * v, .58 + .42 * v - .14 * v * (u * 2 - 1) ** 2), 24, 6, .012); galet(m, "Laque", (0, 1.74, .4), (.2, .06, .03), .6); m.boite("Miroir", (0, 1.74, .3835), (.18, .046, .003), .012, 3); m.cyl("Noir", (0, 1.79, .42), .008, .08, "y", 12)
+    m.boite("NoirMetal", (.37, 1.28, .5), (.34, .02, .02), .009, 3); [m.boite("Garniture", (s * .34, 1.82, .34), (.42, .014, .15), .006, 3) for s in (-1, 1)]
+    I.detacher(m, "Hayon", (0, .785, -2.24), [(-2.17, 1.25), (-2.17, .775), (-2.6, .775), (-2.6, 1.25)], .705, [corps], tranche="NoirMetal")
 
 
 # ---------- Chenillette ----------
@@ -158,10 +161,10 @@ def dome(s, cx, cz): x, y, z = bulle(cx, cz, 1); return x * s, y + .04 * (1 - s 
 def chenillette(m):
     A = Coque(nez, plat, .2, 180); bm = A.maillage([i / 180 for i in range(180)], [0, .05, .12, .22, .35, .5, .65, .78, .88, .95, 1], 5); pose = Pose(bm); corps = m._objet(bm, P, []); trous = []
     def loger(b, h, prof, nu=22, nv=6): g = pose.nappe("z+", (b, h), nu, nv); trous.append(poche(m, "Noir", g, prof)); return g
-    phares = {s: loger(lerp((s * .46, .98), (s * .84, .99)), lerp((s * .44, 1.13), (s * .84, 1.16)), .08) for s in (-1, 1)}; calandre = loger(lerp((-.36, .96), (.36, .96)), lerp((-.38, 1.16), (.38, 1.16)), .06); creuser(corps, trous); m.formes.append(corps)
+    phares = {s: loger(lerp((s * .46, .98), (s * .84, .99)), lerp((s * .44, 1.13), (s * .84, 1.16)), .08) for s in (-1, 1)}; calandre = loger(lerp((-.36, .96), (.36, .96)), lerp((-.38, 1.16), (.38, 1.16)), .06); I.creux(m, trous, (0, 1.2, 1.2), (1.74, .56, 1.5)); creuser(corps, trous, True); m.formes.append(corps)
     H = Coque(bulle, dome, .2, 128); vitres = [(H.u_de(.5, 0, .8, (.08, .25)), H.u_de(.5, 0, -.8, (.25, .42)), .05, .86)]
     for s, z in ((1, (-.2, .2)), (-1, (.3, .7))): vitres.append((*sorted((H.u_de(.4, 2, 1.86, z), H.u_de(.4, 2, .75, z))), .06, .84))
-    habitacle(m, H, vitres, [0, .04, .15, .3, .45, .6, .75, .9, .93, .96, .98, 1])
+    habitacle(m, H, vitres, [0, .04, .15, .3, .45, .6, .75, .9, .93, .96, .98, 1], centre=(1.8, 1.2))
     # ---- Optiques et calandre ----
     for s, g in phares.items():
         plaque(m, "VerrePhare", g, .002); tube(m, "Noir", bord_nappe(g, -.002), .009, True, 6)
@@ -194,17 +197,18 @@ def chenillette(m):
     for s in (-1, 1): m.cyl("Noir", (s * .56, 2.36, .72), .06, .04, "y", 32); m.cyl("LedAmbre", (s * .56, 2.42, .72), .05, .09, "y", 32, biseau=.02)
     m.cyl("Noir", (.3, 2.36, .52), .016, .05, "y", 16); m.tuyau("Noir", [(.3, 2.38, .52), (.3, 2.8, .46), (.3, 3.15, .36)], .004)
     # ---- Soute : caisse isotherme, porte arrière, échelle ----
-    l, y0, y1, z0, z1 = 1.02, SOL + .09, 2.5, -2.42, .18; m.boite("AutoBlanche", (0, (y0 + y1) / 2, (z0 + z1) / 2), (l * 2, y1 - y0, z1 - z0), .05, 5)
+    l, y0, y1, z0, z1 = 1.02, SOL + .09, 2.5, -2.42, .18; coffrage(m, l, y0, y1, z0, z1)
     for s in (-1, 1):
         for y in (y0 + .05, y1 - .05): m.boite("Alu", (s * l, y, (z0 + z1) / 2), (.03, .09, z1 - z0 - .06), .008, 3)
         for z in (z0 + .05, z1 - .05): m.boite("Alu", (s * l, (y0 + y1) / 2, z), (.03, y1 - y0 - .06, .09), .012, 3)
         m.boite(P, (s * (l + .004), 1.16, (z0 + z1) / 2), (.01, .3, z1 - z0 - .2), .002); m.boite("Laque", (s * (l + .004), 1.35, (z0 + z1) / 2), (.01, .04, z1 - z0 - .2), .002); [m.boite("Clignotant", (s * (l + .012), .9, z), (.014, .03, .09), .006, 3) for z in (-2.2, -1.1, 0)]
         k = len(m.formes); m.texte("Laque", "LIVRAISON DES CIMES", (0, 0, 0), .2, "-z", .002)
         for o in m.formes[k:]: o.data.transform(Matrix.Translation(V((s * (l + .008), 1.72, (z0 + z1) / 2))) @ Matrix.Rotation(math.pi / 2 * (1 if s > 0 else -1), 4, "Z"))
-        m.boite("AutoBlanche", (s * .49, (y0 + y1) / 2, z0 - .016), (.94, 1.5, .03), .01, 3); m.tuyau("Acier", [(s * .2, y0 + .12, z0 - .055), (s * .2, y1 - .12, z0 - .055)], .014); [m.boite("Alu", (s * .2, y, z0 - .042), (.07, .06, .03), .008, 3) for y in (y0 + .2, 1.55, y1 - .2)]
+        k = len(m.formes); m.boite("AutoBlanche", (s * .49, (y0 + y1) / 2, z0 - .016), (.97, 1.6, .032), .01, 3); m.tuyau("Acier", [(s * .2, y0 + .12, z0 - .055), (s * .2, y1 - .12, z0 - .055)], .014); [m.boite("Alu", (s * .2, y, z0 - .042), (.07, .06, .03), .008, 3) for y in (y0 + .2, 1.55, y1 - .2)]
         for y in (1.0, 1.65, 2.3): m.boite("Alu", (s * .9, y, z0 - .036), (.17, .05, .014), .005, 3)
-        m.boite("Corail", (s * .1, 1.4, z0 - .06), (.1, .04, .026), .01, 3); m.boite("Noir", (s * .9, .78, -2.46), (.3, .13, .05), .02, 3); m.boite("FeuRouge", (s * .95, .78, -2.49), (.13, .09, .02), .01, 3); m.boite("Clignotant", (s * .84, .78, -2.49), (.07, .09, .02), .008, 3); m.boite("FeuRouge", (s * .9, y1 - .07, z0 - .01), (.12, .04, .02), .008, 3)
-    m.boite("Puce", (0, (y0 + y1) / 2, z0 - .028), (.012, 1.5, .012), 0); m.boite("NoirMetal", (0, .7, -2.52), (1.3, .05, .22), .012, 3); [m.boite("Alu", (0, .728, -2.45 - i * .045), (1.2, .006, .018), .002) for i in range(4)]; immat(m, -2.64, .7, -1); m.cyl("NoirMetal", (0, .5, -2.45), .04, .26, "z", 20)
+        m.boite("Corail", (s * .1, 1.4, z0 - .06), (.1, .04, .026), .01, 3); m.boite("Caoutchouc", (s * .006, (y0 + y1) / 2, z0 - .018), (.01, 1.56, .034), .002); I.piece(m, "PorteG" if s < 0 else "PorteD", (s * .99, (y0 + y1) / 2, z0 - .03), m.formes[k:])
+        m.boite("Noir", (s * .9, .78, -2.46), (.3, .13, .05), .02, 3); m.boite("FeuRouge", (s * .95, .78, -2.49), (.13, .09, .02), .01, 3); m.boite("Clignotant", (s * .84, .78, -2.49), (.07, .09, .02), .008, 3); m.boite("FeuRouge", (s * .9, y1 - .07, z0 - .01), (.12, .04, .02), .008, 3)
+    m.boite("NoirMetal", (0, .7, -2.52), (1.3, .05, .22), .012, 3); [m.boite("Alu", (0, .728, -2.45 - i * .045), (1.2, .006, .018), .002) for i in range(4)]; immat(m, -2.64, .7, -1); m.cyl("NoirMetal", (0, .5, -2.45), .04, .26, "z", 20)
     # Skis et pelle sur le toit de la soute
     for s in (-1, 1): tube(m, "NoirMetal", [(s * .8, y1, .02), (s * .81, y1 + .075, .0), (s * .82, y1 + .1, -.06), (s * .82, y1 + .1, -2.2), (s * .81, y1 + .075, -2.27), (s * .8, y1, -2.3)], .017, False, 10)
     for z in (-.3, -1.15, -2.0): m.boite("NoirMetal", (0, y1 + .1, z), (1.64, .022, .04), .006)
@@ -214,9 +218,10 @@ def chenillette(m):
         m.boite("NoirMetal", (s * .56, .42, 0), (.1, .16, 3.5), .02, 3)
         for z, r in ((1.95, .27), (.98, .27), (.0, .27), (-.98, .27), (-1.95, .27)): roue(m, (s * .87, .33 if abs(z) < 1.9 else .4, z), r, .2, s, "tole", "Alu", .72, True); m.cyl("NoirMetal", (s * .68, .33 if abs(z) < 1.9 else .4, z), .05, .3, "x", 20)
         m.cyl("NeonVehicule", (s * .5, .3, 0), .016, 3.4, "z", 12)
-    # ---- Intérieur ----
-    m.boite("Puce", (0, SOL + .58, 1.2), (1.76, .02, 1.8), .005); galet(m, "Noir", (0, 1.34, 2.0), (1.66, .24, .4), .4); m.boite("Laque", (0, 1.5, 1.86), (.36, .2, .014), .008, 3); m.boite("Led", (0, 1.502, 1.8525), (.33, .17, .002), .001); volant(m, (-.42, 1.5, 1.72), .18, 55)
-    for x in (-.42, .42): galet(m, "CuirSiege", (x, 1.5, .98), (.5, .56, .15), .45); galet(m, "CuirSiege", (x, 1.86, .93), (.27, .16, .1), .55)
+    # ---- Cabine ----
+    I.cabine(m, .865, 1.93, .935, 1.62, 1.46, .47, cote=-.44, siege_z=1.0, assise=1.2, inclinaison=34, rayon=.19, ecran=(.36, .22), ceinture=1.3, metal="Alu"); m.points["Oeil"] = (-.44, 1.88, 1.02)
+    surface(m, "PlastiqueBord", lambda u, v: ((u * 2 - 1) * .89, 1.455 - .09 * v, 1.74 + .52 * v - .2 * v * (u * 2 - 1) ** 2), 24, 8, .012)
+    [m.boite("Garniture", (s * .4, 2.2, 1.5), (.46, .014, .16), .006, 3) for s in (-1, 1)]; m.tuyau("Noir", [(.5, 1.5, 1.7), (.56, 1.56, 1.5), (.62, 1.5, 1.4)], .012)
 
 
 def patin(m):

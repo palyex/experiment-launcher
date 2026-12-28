@@ -70,7 +70,7 @@ namespace AIIndustry.Editor
                 space.SetOccupied(space.Premises == Core.Premises.Bedroom);
                 prefabs.Add(PrefabUtility.SaveAsPrefabAssetAndConnect(space.gameObject, $"{Root}/Prefabs/{space.name}.prefab", InteractionMode.AutomatedAction).GetComponent<PlayerSpaceView>());
             }
-            var garage = new VehicleBuilder(art, products);
+            var garage = new VehicleBuilder(art, products, models, hardware.Carton);
             VehicleLibrary vehicleLibrary = garage.Build(LoadOrCreate<VehicleLibrary>("Settings/Jeu/Vehicules.asset"));
             PlayerRig player = BuildPlayerPrefab(art, playerConfig, models, hardware, avatar);
 
@@ -96,7 +96,7 @@ namespace AIIndustry.Editor
             var mountain = new MountainBuilder(art, products, outside);
             GameObject mountainRoot = mountain.Build();
             SnowyRoads snow = mountain.BuildSnowCovers();
-            TownLife village = new TownBuilder(art, products).BuildMountain(mountain.Road, snow);
+            TownLife village = new TownBuilder(art, products).BuildMountain(mountain.Road, snow, avatar);
             RegionView mountainView = BuildRegion(Core.Region.Mountain, mountain.FreeHouses, avatars.BuildShop(avatar, MountainBuilder.ClothesFront), animals.BuildShop(petLibrary, MountainBuilder.PetFront), mountainRoot, snow.gameObject, village.gameObject);
             mountain.Dress(mountainView);
             SkyView sky = outside.BuildSky();

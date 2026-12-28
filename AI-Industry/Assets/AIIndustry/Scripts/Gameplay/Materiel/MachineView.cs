@@ -58,7 +58,7 @@ namespace AIIndustry.Gameplay
         private bool _isChanging;
         private float _upright;
         private float _shownUpright = -1f;
-        private bool _isCarried;
+        private bool _isCarried, _isStowed;
         private float _glide = 1f;
         private Pose _glideFrom, _glideTo;
         private bool _wasClosed;
@@ -69,6 +69,9 @@ namespace AIIndustry.Gameplay
         private float _kick;
         private float _kickForce;
         private ProductModel _box;
+
+        /// <summary>Nom de l'objet qui porte tout le PC : un coffre le rend avant de disparaître.</summary>
+        public const string PlaceName = "Place_PC";
 
         public AssemblyCamera Camera => assemblyCamera;
         public ProtectiveFilm Film => film;
@@ -289,6 +292,7 @@ namespace AIIndustry.Gameplay
         private void Update()
         {
             if (Context == null) return;
+            if (Data.IsLoaded) Stow();
             UpdateClosed(false);
             if (_kick > 0f)
             {
@@ -314,15 +318,33 @@ namespace AIIndustry.Gameplay
             if (place != null) Destroy(place.gameObject);
         }
 
+        /// <summary>Chargé dans un véhicule : on le voit dans son coffre, et nulle part s'il n'est pas dans cette rue.</summary>
+        private void Stow()
+        {
+            Transform spot = Context.Space.Trunk != null ? Context.Space.Trunk.SpotOf(Data.Id) : null;
+            if (_isStowed && place.gameObject.activeSelf == (spot != null) && place.parent == (spot != null ? spot : transform)) return;
+            _isStowed = true;
+            place.name = PlaceName;
+            place.SetParent(spot != null ? spot : transform, false);
+            place.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            place.gameObject.SetActive(spot != null);
+            foreach (Collider item in chassis.GetComponentsInChildren<Collider>(true)) item.enabled = false;
+        }
+
         /// <summary>Suit la partie : posé dans le local, ou dans les bras du joueur.</summary>
         private void Place()
         {
-            place.gameObject.SetActive(!Data.IsLoaded); // dans le coffre d'un véhicule, on ne le voit plus
-            if (Data.IsLoaded) return;
+            if (Data.IsLoaded)
+            {
+                Stow();
+                return;
+            }
+            place.gameObject.SetActive(true);
             Transform carrier = !isServer ? _carrier : Context.Space.Forklift != null ? Context.Space.Forklift.Load : null;
             bool carried = Data.IsCarried && carrier != null;
-            if (carried != _isCarried)
+            if (carried != _isCarried || _isStowed)
             {
+                _isStowed = false;
                 place.SetParent(carried ? carrier : transform, isServer); // une baie glisse jusqu'à sa nouvelle place
                 if (isServer) (_glideFrom, _glide) = (new Pose(place.localPosition, place.localRotation), 0f);
                 _isCarried = carried;

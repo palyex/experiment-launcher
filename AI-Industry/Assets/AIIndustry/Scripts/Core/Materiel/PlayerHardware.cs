@@ -463,7 +463,7 @@ namespace AIIndustry.Core
             Done(HardwareChange.Unplugged, null);
         }
 
-        /// <summary>Soulève un PC, même allumé : ses câbles restent branchés et le suivent.</summary>
+        /// <summary>Règle l'écran d'un watercooling.</summary>
         internal CommandResult SetScreen(int computerId, ScreenFace face, ScreenTint tint)
         {
             if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
@@ -473,6 +473,7 @@ namespace AIIndustry.Core
             return Done(HardwareChange.ScreenChanged, null);
         }
 
+        /// <summary>Soulève un PC, même allumé : ses câbles restent branchés et le suivent.</summary>
         public CommandResult LiftComputer(int computerId)
         {
             if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;

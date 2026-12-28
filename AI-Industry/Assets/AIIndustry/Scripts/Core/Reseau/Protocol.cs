@@ -24,8 +24,9 @@ namespace AIIndustry.Core
     /// <summary>Où se trouve le véhicule sorti d'un joueur, conduit ou garé.</summary>
     public readonly struct VehiclePose
     {
-        public VehiclePose(float x, float y, float z, float yaw, float steering, bool isDriven)
+        public VehiclePose(float x, float y, float z, float yaw, float steering, bool isDriven, bool isTrunkOpen = false)
         {
+            IsTrunkOpen = isTrunkOpen;
             X = x;
             Y = y;
             Z = z;
@@ -42,6 +43,7 @@ namespace AIIndustry.Core
         /// <summary>Angle des roues avant, en degrés.</summary>
         public float Steering { get; }
         public bool IsDriven { get; }
+        public bool IsTrunkOpen { get; }
     }
 
     /// <summary>Où se tient un joueur et où il regarde. Purement visuel : aucune règle n'en dépend.</summary>
@@ -78,6 +80,7 @@ namespace AIIndustry.Core
             if (!(Vehicle is VehiclePose vehicle)) return;
             foreach (float value in new[] { vehicle.X, vehicle.Y, vehicle.Z, vehicle.Yaw, vehicle.Steering }) writer.Write(value);
             writer.Write(vehicle.IsDriven);
+            writer.Write(vehicle.IsTrunkOpen);
         }
 
         internal static PlayerPose Read(BinaryReader reader)
@@ -92,7 +95,7 @@ namespace AIIndustry.Core
                 byte value = reader.ReadByte();
                 return value < RegionCatalog.All.Count ? (Region)value : throw new InvalidDataException("Région inconnue.");
             }
-            return new PlayerPose(Number(), Number(), Number(), Number(), Number(), Place(), reader.ReadBoolean() ? new VehiclePose(Number(), Number(), Number(), Number(), Number(), reader.ReadBoolean()) : (VehiclePose?)null);
+            return new PlayerPose(Number(), Number(), Number(), Number(), Number(), Place(), reader.ReadBoolean() ? new VehiclePose(Number(), Number(), Number(), Number(), Number(), reader.ReadBoolean(), reader.ReadBoolean()) : (VehiclePose?)null);
         }
     }
 

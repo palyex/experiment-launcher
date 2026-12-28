@@ -65,12 +65,14 @@ namespace AIIndustry.Gameplay
             if (_gateway.TryGetProfile(Id, out IReadOnlyPlayerProfile profile)) avatar.Dress(profile.Avatar);
         }
 
-        /// <summary>Au volant, il suit son véhicule. Dans une cabine fermée, on ne le voit pas.</summary>
+        /// <summary>Au volant, il suit son véhicule. On le voit par les vitres.</summary>
         public void Ride(VehicleView vehicle)
         {
             if (vehicle == _vehicle) return;
             _vehicle = vehicle;
-            look.SetActive(IsVisible && (vehicle == null || vehicle.IsOpen));
+            look.SetActive(IsVisible);
+            avatar.LeftArm.localScale = avatar.RightArm.localScale = Vector3.one;
+            look.transform.localScale = vehicle != null ? vehicle.Seat.localScale : Vector3.one;
             body.localPosition = new Vector3(0f, _bodyHeight, 0f);
         }
 
@@ -89,6 +91,7 @@ namespace AIIndustry.Gameplay
             if (_vehicle == null) return;
             transform.SetPositionAndRotation(_vehicle.Seat.position, _vehicle.Seat.rotation);
             avatar.Sit();
+            if (_vehicle.Grips is Transform[] grips && grips.Length == 2) avatar.Reach(grips[0], grips[1]);
         }
 
         private void Update()

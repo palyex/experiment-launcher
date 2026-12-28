@@ -493,6 +493,15 @@ namespace AIIndustry.Editor
                 lane.AddComponent<MeshCollider>().sharedMesh = lane.GetComponent<MeshFilter>().sharedMesh;
                 Surface(lane, SoundId.PasDur);
             }
+            // Passages piétons, peints au-dessus de la rue
+            var stripes = new List<Block>();
+            foreach (Rect zone in ValleyPlan.Crossings)
+            {
+                bool isAcross = zone.width > zone.height; // on traverse d'ouest en est
+                for (float at = -3f; at <= 3.01f; at += 0.86f)
+                    stripes.Add(new Block(isAcross ? new Vector3(0.46f, 0.006f, zone.height) : new Vector3(zone.width, 0.006f, 0.46f), new Vector3(zone.center.x + (isAcross ? at : 0f), Valley + 0.076f, zone.center.y + (isAcross ? 0f : at))));
+            }
+            Part(streets, "Passages", Blocks("Village_Passages", 0f, stripes.ToArray()), Vector3.zero, _art.Lit("Passage_Pieton", new Color32(226, 226, 220, 255), 0.3f));
             Roundabout(streets, ValleyPlan.BelvedereTurn, Valley + 0.066f, Valley + 0.036f);
             BuildSquare(Group(parent, "Place"));
             BuildRiver(Group(parent, "Torrent"));
@@ -502,8 +511,8 @@ namespace AIIndustry.Editor
             {
                 GameObject house = Chalet(houses, customer != null ? "Client_" + customer : $"Chalet_{x:0}_{z:0}", kind, new Vector3(x, Valley, z), yaw);
                 if (customer != null) BuildCustomer(house, kind, customer);
-                // Murets de part et d'autre de l'entrée
-                float front = new[] { 8f, 8.6f, 7.4f, 9.2f, 7.6f }[kind - 1] / 2f + 1.5f;
+                // Murets de part et d'autre de l'entrée, contre la maison : le bord de la rue reste libre pour les passants
+                float front = new[] { 8f, 8.6f, 7.4f, 9.2f, 7.6f }[kind - 1] / 2f + 0.85f;
                 foreach (float side in new[] { 1f, -1f })
                     if (kind != 2 || side < 0f) LowWall(house, new Vector3(side * 3.4f, 0f, -front), 0f);
             }
@@ -518,7 +527,7 @@ namespace AIIndustry.Editor
                 Lantern(parent, new Vector3(-105f, Valley, MountainTerrain.Tunnel.y + side * 5.6f), true);
                 LowWall(parent, new Vector3(MountainTerrain.Tunnel.x + 3f, Valley, MountainTerrain.Tunnel.y + side * 8.2f), side * 28f, 1.15f);
             }
-            Solid("panneau-ville", parent, new Vector3(-83.4f, Valley, 155.6f), -90f, new Vector3(2.7f, 2f, 0.3f));
+            Solid("panneau-ville", parent, new Vector3(-83.4f, Valley, 156.6f), -90f, new Vector3(2.7f, 2f, 0.3f));
             Solid("panneau-village", parent, new Vector3(-20.4f, Valley, 127f), 0f, new Vector3(2.7f, 2f, 0.3f));
             Solid("bonhomme", parent, new Vector3(-14f, Valley, 151.5f), 30f, new Vector3(0.9f, 1.9f, 0.9f));
             Solid("bonhomme", parent, new Vector3(30f, Valley, 236.5f), 160f, new Vector3(0.9f, 1.9f, 0.9f), 1.15f);

@@ -39,7 +39,7 @@ namespace AIIndustry.UI
         private void Refresh()
         {
             _hud.EnableInClassList("hud--conduite", _driver.IsDriving);
-            _dial.Show(_driver.Vehicle != null); // la vitesse d'un chariot élévateur n'intéresse personne
+            _dial.Show(_driver.Vehicle != null && !_driver.IsInside); // de l'intérieur, on lit le tableau de bord ; la vitesse d'un chariot élévateur n'intéresse personne
             _act = null;
             ShowKeys();
         }
@@ -56,6 +56,7 @@ namespace AIIndustry.UI
             }
             Key("Espace", "frein à main");
             Key(_input.SecondaryKeyName, "klaxon");
+            if (_driver.CanLookInside) Key(_input.ViewKeyName, _driver.IsInside ? "vue extérieure" : "vue du conducteur");
             Key(_input.InteractKeyName, "descendre");
         }
 

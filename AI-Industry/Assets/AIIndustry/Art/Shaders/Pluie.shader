@@ -34,7 +34,8 @@ Shader "AI Industry/Pluie"
             CBUFFER_END
             float _PluieForce, _QuartierVent, _QuartierSouffle;
             half4 _PluieLumiere;
-            float4 _PluieAbrisMin[16], _PluieAbrisMax[16];
+            float4 _PluieAbrisMin[16], _PluieAbrisMax[16], _PluieCabineTaille;
+            float4x4 _PluieCabine; // véhicule dans lequel se trouve la caméra
 
             struct Attributes { float3 seed : POSITION; float2 corner : TEXCOORD0; float2 extra : TEXCOORD1; };
             struct Varyings { float4 position : SV_POSITION; float2 uv : TEXCOORD0; half alpha : TEXCOORD1; float depth : TEXCOORD2; };
@@ -99,6 +100,7 @@ Shader "AI Industry/Pluie"
                 }
                 for (int i = 0; i < 16; i++)
                     if (all(world > _PluieAbrisMin[i].xyz) && all(world < _PluieAbrisMax[i].xyz)) kept = 0;
+                if (all(abs(mul(_PluieCabine, float4(world, 1)).xyz) < _PluieCabineTaille.xyz)) kept = 0;
                 o.alpha = alpha;
                 o.depth = -TransformWorldToView(corner).z;
                 o.position = kept > 0.5 ? TransformWorldToHClip(corner) : float4(0, 0, -10, 1);

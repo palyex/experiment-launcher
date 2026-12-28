@@ -54,12 +54,15 @@ def quad(m):
     galet(m, P, (0, .69, -.6), (.36, .14, .46), .55); surface(m, "CuirSiege", lambda u, v: ((v * 2 - 1) * (.105 + .055 * u), .905 - .055 * math.sin(math.pi * u) ** 1.2 - .02 * u - .06 * abs(v * 2 - 1) ** 2.6, .06 - .72 * u), 26, 12, .05); [tube(m, "Etiquette", [((v / 8 - 1) * (.1 + .055 * u), .909 - .055 * math.sin(math.pi * u) ** 1.2 - .02 * u - .06 * abs(v / 8 - 1) ** 2.6, .06 - .72 * u) for v in range(1, 16)], .0022, False, 5) for u in (.3, .62)]
     m.boite("Noir", (0, .8, -.32), (.24, .1, .66), .03, 3)
     # ---- Guidon ----
+    k = len(m.formes)
     tube(m, "NoirMetal", [(0, .74, .46), (0, 1.0, .32)], .024, False, 16); barre = arc_lisse([(-.41, 1.03, .2), (-.24, 1.075, .28), (-.09, 1.01, .32), (.09, 1.01, .32), (.24, 1.075, .28), (.41, 1.03, .2)]); tube(m, "Alu", barre, .0125, False, 12); tube(m, "Corail", [(-.13, 1.055, .3), (.13, 1.055, .3)], .02, False, 16)
     for s in (-1, 1):
         tube(m, "Caoutchouc", [(s * .3, 1.062, .255), (s * .42, 1.028, .196)], .0195, False, 16); [m.anneau("Caoutchouc", (s * (.31 + i * .02), 1.059 - i * .0055, .25 - i * .0095), .015, .0225, .006, "x", 16) for i in range(5)]
         tube(m, "Alu", arc_lisse([(s * .27, 1.06, .3), (s * .33, 1.05, .3), (s * .42, 1.03, .255)]), .006, False, 8); m.boite("Noir", (s * .265, 1.075, .275), (.05, .045, .05), .01, 3); surface(m, "Noir", lambda u, v, s=s: (s * (.28 + .17 * u), 1.0 + .12 * v - .03 * u, .325 - .11 * u ** 2), 10, 6, .01)
         tube(m, "Caoutchouc", arc_lisse([(s * .25, 1.07, .28), (s * .16, 1.1, .36), (s * .06, .95, .44)]), .005, False, 6); m.tuyau("Noir", [(s * .27, 1.08, .27), (s * .33, 1.2, .25), (s * .35, 1.24, .25)], .007); galet(m, "Noir", (s * .36, 1.28, .25), (.13, .085, .03), .6); m.boite("Miroir", (s * .36, 1.28, .2335), (.11, .068, .003), .012, 3)
-    m.boite("Puce", (0, 1.09, .3), (.15, .075, .045), .02, 4); m.boite("Led", (0, 1.093, .2765), (.12, .05, .002), .001)
+    import interieur as I
+    I.compteurs(m, (0, 1.115, .31), 30, .17, .085, False); c, n = (0, .9, .375), Vector((0, .26, -.14)).normalized(); m.points["Volant"] = c; m.points["VolantAxe"] = tuple(Vector(c) + n * .1); m.points["Oeil"] = (0, 1.5, -.2)
+    I.piece(m, "Volant", c, m.formes[k:])
     # ---- Pare-chocs, porte-bagages, treuil, bas ----
     for y, l in ((.46, .2), (.63, .17)): tube(m, "NoirMetal", arc_lisse([(-l, y - .04, .8), (-l, y, 1.0), (l, y, 1.0), (l, y - .04, .8)]), .016, False, 12)
     for x in (-.12, .12): tube(m, "NoirMetal", [(x, .46, 1.0), (x, .63, 1.0)], .012, False, 10)

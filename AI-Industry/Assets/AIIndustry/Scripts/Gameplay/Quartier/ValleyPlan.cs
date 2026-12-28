@@ -7,8 +7,9 @@ namespace AIIndustry.Gameplay
     /// <summary>Ce qui se partage la chaussée dans une région : trajets, carrefours et passages piétons.</summary>
     public sealed class TrafficPlan
     {
-        public TrafficPlan(TrafficRoute[] routes, Rect[] junctions, Rect[] crossings)
+        public TrafficPlan(TrafficRoute[] routes, Rect[] junctions, Rect[] crossings, FootPaths paths)
         {
+            Paths = paths;
             Routes = routes;
             Junctions = junctions;
             Crossings = crossings;
@@ -17,6 +18,7 @@ namespace AIIndustry.Gameplay
         public TrafficRoute[] Routes { get; }
         public Rect[] Junctions { get; }
         public Rect[] Crossings { get; }
+        public FootPaths Paths { get; }
     }
 
     /// <summary>
@@ -55,8 +57,42 @@ namespace AIIndustry.Gameplay
                 Join(In((Deep, Climb - Lane, 0f), (up, Climb - Lane, 5f), (up, Belvedere + Lane, 5f), (-84f, Belvedere + Lane, 0f)), Around(BelvedereTurn, Lane, StreetY, 11f),
                     In((-84f, Belvedere - Lane, 0f), (down, Belvedere - Lane, 3.4f), (down, Climb + Lane, 3.4f), (Deep, Climb + Lane, 0f)))
             };
-            return new TrafficPlan(routes.Select(line => new TrafficRoute(line, TopSpeed)).ToArray(), s_junctions, new Rect[0]);
+            return new TrafficPlan(routes.Select(line => new TrafficRoute(line, TopSpeed)).ToArray(), s_junctions, Crossings, s_paths);
         }
+
+        // ---------- À pied ----------
+
+        /// <summary>Passages piétons : place du village, rue du Torrent, route du Belvédère, montée des Sapins.</summary>
+        public static readonly Rect[] Crossings =
+        {
+            Rect.MinMaxRect(Main - 3.6f, 174.6f, Main + 3.6f, 177.4f), Rect.MinMaxRect(18.6f, Torrent - 3.6f, 21.4f, Torrent + 3.6f), Rect.MinMaxRect(10.6f, Belvedere - 3.6f, 13.4f, Belvedere + 3.6f), Rect.MinMaxRect(-61.4f, Climb - 3.6f, -58.6f, Climb + 3.6f)
+        };
+
+        /// <summary>On marche sur la neige tassée au bord de la chaussée, et sur les ponts contre le parapet.</summary>
+        private const float Edge = 4.35f, OnBridge = 3.35f, BankSouth = 214.6f, BankNorth = 229.4f, SnowY = -55f + 0.045f, SquareY = -55f + 0.045f, PlateauWalk = TownLife.WalkY;
+
+        private static readonly FootPaths s_paths = new FootPaths(new[]
+        {
+            // 0 à 5 : la montée des Sapins, au nord puis au sud
+            new Vector3(-94f, SnowY, Climb + Edge), new Vector3(-60f, SnowY, Climb + Edge), new Vector3(Main - Edge, SnowY, Climb + Edge), new Vector3(-94f, SnowY, Climb - Edge), new Vector3(-60f, SnowY, Climb - Edge), new Vector3(Main - Edge, SnowY, Climb - Edge),
+            // 6 à 9 : la rue principale et la place ; 10 à 15 : la rue du Torrent
+            new Vector3(Main - Edge, SnowY, 131f), new Vector3(Main - Edge, SnowY, 176f), new Vector3(Main + Edge, SnowY, 176f), new Vector3(Main - Edge, SnowY, 203f),
+            new Vector3(Main + Edge, SnowY, Torrent - Edge), new Vector3(20f, SnowY, Torrent - Edge), new Vector3(94f, SnowY, Torrent - Edge), new Vector3(Main + Edge, SnowY, Torrent + Edge), new Vector3(20f, SnowY, Torrent + Edge), new Vector3(East - Edge, SnowY, Torrent + Edge),
+            // 16 à 21 : les deux ponts
+            new Vector3(Main - OnBridge, SnowY, BankSouth), new Vector3(Main - OnBridge, SnowY, BankNorth), new Vector3(Main + OnBridge, SnowY, BankSouth), new Vector3(Main + OnBridge, SnowY, BankNorth), new Vector3(East - OnBridge, SnowY, BankSouth), new Vector3(East - OnBridge, SnowY, BankNorth),
+            // 22 à 29 : la route du Belvédère
+            new Vector3(-80f, SnowY, Belvedere - Edge), new Vector3(Main - Edge, SnowY, Belvedere - Edge), new Vector3(Main + Edge, SnowY, Belvedere - Edge), new Vector3(12f, SnowY, Belvedere - Edge), new Vector3(East - Edge, SnowY, Belvedere - Edge),
+            new Vector3(-80f, SnowY, Belvedere + Edge), new Vector3(12f, SnowY, Belvedere + Edge), new Vector3(96f, SnowY, Belvedere + Edge),
+            // 30 à 34 : le marché, autour de la fontaine
+            new Vector3(Main + Edge, SnowY, 164f), new Vector3(-3f, SquareY, 164f), new Vector3(1.4f, SquareY, 172.4f), new Vector3(5f, SquareY, 182f), new Vector3(5f, SnowY, Torrent - Edge),
+            // 35 à 38 : la rue des joueurs, sur le plateau
+            new Vector3(-36f, PlateauWalk, -9.5f), new Vector3(46f, PlateauWalk, -9.5f), new Vector3(-36f, PlateauWalk, -17.3f), new Vector3(46f, PlateauWalk, -17.3f)
+        }, new[]
+        {
+            (0, 1, -1), (1, 2, -1), (3, 4, -1), (4, 5, -1), (1, 4, 3), (5, 6, -1), (2, 7, -1), (7, 8, 0), (7, 9, -1), (30, 8, -1), (8, 10, -1), (10, 34, -1), (34, 11, -1), (11, 12, -1), (11, 14, 1), (13, 14, -1), (14, 15, -1),
+            (9, 16, -1), (16, 17, -1), (17, 23, -1), (13, 18, -1), (18, 19, -1), (19, 24, -1), (15, 20, -1), (20, 21, -1), (21, 26, -1),
+            (22, 23, -1), (24, 25, -1), (25, 26, -1), (25, 28, 2), (27, 28, -1), (28, 29, -1), (30, 31, -1), (31, 32, -1), (32, 33, -1), (33, 34, -1), (35, 36, -1), (37, 38, -1)
+        }, -0.02f, true);
 
         private static Vector3[] Flat(float height, (float X, float Z, float Radius)[] corners) =>
             TrafficRoute.Round(corners.Select(item => new Vector2(item.X, item.Z)).ToArray(), corners.Select(item => item.Radius).ToArray()).Select(at => new Vector3(at.x, height, at.y)).ToArray();

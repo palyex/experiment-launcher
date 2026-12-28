@@ -20,13 +20,24 @@ namespace AIIndustry.Gameplay
             "Tes contrats, livre-les à temps. Les clients se passent le mot.", "On voit la neige sur les sommets, ce matin.", "Je promène mes idées. Elles en avaient besoin."
         };
 
+        private static readonly string[] s_winterNames = { "Maud", "Armand", "Céleste", "Bruno", "Elsa", "Gaspard", "Odile", "Rémi", "Salomé", "Théo", "Yvonne", "Loup" };
+        private static readonly string[] s_winterWords =
+        {
+            "Avec ce froid, plus besoin de ventilateur. Les PC adorent la montagne.", "Prends le chocolat chaud du marché, à côté de la fontaine. Fais-moi confiance.", "Si un client attend sa commande, regarde la lumière devant sa porte.",
+            "En colimaçon, freine avant le virage. Pas dedans.", "Des pneus neige, ça change la vie. Et ça évite le torrent.", "La déneigeuse passe toujours. Il faut juste être patient.", "Le tunnel mène tout droit à la ville. Là-bas, il paraît qu'on voit le bitume.",
+            "J'ai porté mon PC à pied jusqu'au plateau. Plus jamais, je charge le coffre maintenant.", "Tu as vu la vue depuis le Belvédère ? On dirait une carte postale.", "Mes doigts sont trop gelés pour taper mon mot de passe.", "La chenillette passe partout. Le portefeuille, un peu moins.",
+            "On m'a livré mon PC hier, encore tiède. J'ai mis les mains dessus une heure."
+        };
+        private static readonly string[] s_stormWords = { "Rentre vite, on n'y voit plus rien !", "Quand ça souffle comme ça, la route ferme. Attends la déneigeuse.", "Tempête ! Accroche ton bonnet." };
+
         [SerializeField] private AvatarView avatar;
 
         private readonly Dictionary<AvatarSlot, AvatarItem> _clothes = new Dictionary<AvatarSlot, AvatarItem>();
         private TownLife _town;
         private NotificationChannel _notifications;
         private System.Random _random;
-        private Vector2 _from, _to;
+        private Vector3 _from, _to;
+        private FootPaths _paths;
         private int _node, _walk = -1, _crossing = -1;
         private float _pace, _place, _length, _step, _swing, _talk, _wait, _wave;
         private string _name;
@@ -45,7 +56,8 @@ namespace AIIndustry.Gameplay
             _town = town;
             _notifications = notifications;
             _random = new System.Random(seed);
-            _name = s_names[seed % s_names.Length];
+            _paths = town.Plan.Paths;
+            _name = _paths.IsWinter ? s_winterNames[seed % s_winterNames.Length] : s_names[seed % s_names.Length];
             _pace = Mathf.Lerp(1.05f, 1.55f, (float)_random.NextDouble());
             foreach (AvatarSlot slot in System.Enum.GetValues(typeof(AvatarSlot)))
             {
@@ -54,9 +66,10 @@ namespace AIIndustry.Gameplay
                 bool isDressed = slot == AvatarSlot.Top || slot == AvatarSlot.Bottom || slot == AvatarSlot.Shoes || slot == AvatarSlot.Hair;
                 _clothes[slot] = isBare ? items[0] : items[_random.Next(isDressed ? 1 : 0, items.Length)];
             }
+            if (_paths.IsWinter) WrapUp();
             avatar.Dress(slot => _clothes[slot]);
             SetHighlightRenderers(avatar.GetComponentsInChildren<Renderer>().Where(item => item.gameObject.activeInHierarchy && item.transform != avatar.Skull).ToArray());
-            _node = _random.Next(TownPlan.Corners.Length);
+            _node = _random.Next(_paths.Corners.Length);
             Choose();
             if (_crossing >= 0) Choose();
             _place = _length * (_crossing >= 0 ? 0f : (float)_random.NextDouble());
@@ -67,14 +80,37 @@ namespace AIIndustry.Gameplay
         public override void Interact(IGameGateway gateway)
         {
             _talk = TalkSeconds;
-            _notifications.Post($"{_name} : « {s_words[_random.Next(s_words.Length)]} »");
+            _notifications.Post($"{_name} : « {Say()} »");
+        }
+
+        private string Say()
+        {
+            string[] words = !_paths.IsWinter ? s_words : _town.Snow != null && _town.Snow.IsClosed ? s_stormWords : s_winterWords;
+            return words[_random.Next(words.Length)];
+        }
+
+        /// <summary>Tenue d'hiver : bonnet, gros pull et bottes, parfois un masque de ski.</summary>
+        private void WrapUp()
+        {
+            AvatarItem Pick(params string[] ids)
+            {
+                string id = ids[_random.Next(ids.Length)]; // tiré une seule fois, avant de chercher
+                return AvatarCatalog.All.First(item => item.Id == id);
+            }
+
+            _clothes[AvatarSlot.Hat] = Pick("tete-bonnet", "tete-bonnet", "tete-bonnet", "tete-viking", "tete-casque-audio");
+            _clothes[AvatarSlot.Top] = Pick("haut-pull", "haut-pull", "haut-sweat");
+            _clothes[AvatarSlot.Bottom] = Pick("bas-jean", "bas-noir", "bas-beige", "bas-gris");
+            _clothes[AvatarSlot.Shoes] = Pick("pieds-bottes");
+            _clothes[AvatarSlot.Glasses] = Pick("yeux-aucun", "yeux-aucun", "yeux-ski", "yeux-rondes");
+            _clothes[AvatarSlot.Back] = Pick("dos-aucun", "dos-aucun", "dos-sac");
         }
 
         /// <summary>Prend un trottoir au hasard, sans revenir sur ses pas si c'est possible.</summary>
         private void Choose()
         {
             int before = _walk;
-            int[] ways = Enumerable.Range(0, TownPlan.Walks.Length).Where(i => TownPlan.Walks[i].A == _node || TownPlan.Walks[i].B == _node).ToArray();
+            int[] ways = _paths.From(_node).ToArray();
             int[] others = ways.Where(i => i != before).ToArray();
             if (others.Length > 0) ways = others;
             _walk = ways[_random.Next(ways.Length)];
@@ -83,27 +119,26 @@ namespace AIIndustry.Gameplay
 
         private void Aim()
         {
-            (int a, int b, int crossing) = TownPlan.Walks[_walk];
-            _from = TownPlan.Corners[_node];
-            _to = TownPlan.Corners[a == _node ? b : a];
-            _length = Vector2.Distance(_from, _to);
+            _from = _paths.Corners[_node];
+            _to = _paths.Corners[_paths.Other(_walk, _node)];
+            _length = Vector3.Distance(_from, _to);
             _place = 0f;
-            _crossing = crossing;
+            _crossing = _paths.Lines[_walk].Crossing;
             _isCrossing = false;
         }
 
         private Quaternion Facing()
         {
-            Vector2 forward = _to - _from;
-            return Quaternion.LookRotation(new Vector3(forward.x, 0f, forward.y));
+            Vector3 forward = _to - _from;
+            return Quaternion.LookRotation(new Vector3(forward.x, 0f, forward.z));
         }
 
         private void Move()
         {
-            Vector2 forward = (_to - _from) / _length, at = _from + forward * _place + new Vector2(forward.y, -forward.x) * KeepRight;
-            float height = _isCrossing ? TownLife.RoadY : TownLife.WalkY;
-            Vector3 position = transform.position, wanted = new Vector3(at.x, height, at.y);
-            float y = Mathf.MoveTowards(position.y, height, Time.deltaTime * 0.9f);
+            Vector3 forward = (_to - _from) / _length, wanted = _from + forward * _place + new Vector3(forward.z, 0f, -forward.x) * KeepRight, position = transform.position;
+            if (_isCrossing) wanted.y -= _paths.Drop;
+            float height = wanted.y;
+            float y = Mathf.Abs(position.y - height) > 1f ? height : Mathf.MoveTowards(position.y, height, Time.deltaTime * 0.9f);
             // Au coin, il glisse d'un trottoir à l'autre au lieu de sauter.
             Vector3 flat = Vector3.MoveTowards(new Vector3(position.x, 0f, position.z), new Vector3(wanted.x, 0f, wanted.z), (position - wanted).sqrMagnitude > 9f ? float.MaxValue : _pace * 1.6f * Time.deltaTime);
             transform.position = new Vector3(flat.x, y, flat.z);
@@ -133,8 +168,7 @@ namespace AIIndustry.Gameplay
                 if (_wait > PatienceSeconds && !_isCrossing)
                 {
                     float done = _place;
-                    (int a, int b, _) = TownPlan.Walks[_walk];
-                    _node = a == _node ? b : a;
+                    _node = _paths.Other(_walk, _node);
                     Aim();
                     _place = _length - done;
                     _wait = 0f;
@@ -146,8 +180,7 @@ namespace AIIndustry.Gameplay
             _place += speed * seconds;
             if (_place >= _length)
             {
-                (int a, int b, _) = TownPlan.Walks[_walk];
-                _node = a == _node ? b : a;
+                _node = _paths.Other(_walk, _node);
                 Choose();
             }
             if (speed > 0f) Move();

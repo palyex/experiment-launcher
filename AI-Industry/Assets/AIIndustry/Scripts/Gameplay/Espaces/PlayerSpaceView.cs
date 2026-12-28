@@ -68,6 +68,9 @@ namespace AIIndustry.Gameplay
         /// <summary>PC montés par le joueur, posés où il veut.</summary>
         public MachinesView Machines { get; private set; }
 
+        /// <summary>Coffre du véhicule sorti par le propriétaire, ou null.</summary>
+        public VehicleTrunk Trunk { get; set; }
+
         /// <summary>Chariot élévateur, ou null si ce local n'en a pas.</summary>
         public ForkliftView Forklift { get; private set; }
 

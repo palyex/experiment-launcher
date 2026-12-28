@@ -38,7 +38,7 @@ namespace AIIndustry.Gameplay
             placement.Initialize(input, gateway, space, interactor);
             motor.Teleport(space.SpawnPoint.position, space.SpawnPoint.eulerAngles.y);
             footsteps.Initialize(sounds);
-            if (gateway.TryGetProfile(gateway.LocalPlayer, out IReadOnlyPlayerProfile profile)) driver.Initialize(input, preferences, notifications, sounds, profile);
+            if (gateway.TryGetProfile(gateway.LocalPlayer, out IReadOnlyPlayerProfile profile)) driver.Initialize(input, preferences, notifications, sounds, profile, gateway.World);
             SetLocalComponents(true);
             input.SetGameplayEnabled(true);
         }

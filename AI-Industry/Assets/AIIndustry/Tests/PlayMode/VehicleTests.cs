@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using System.Linq;
 using AIIndustry.Core;
 using AIIndustry.Gameplay;
@@ -30,8 +31,15 @@ namespace AIIndustry.Tests
             Assert.IsTrue(Game.Player.Driver.IsDriving);
         }
 
+        /// <summary>Se met derrière le véhicule et vise un point donné dans son repère.</summary>
+        private IEnumerator LookInTrunk(Vector3 at, float behind = 1.1f)
+        {
+            float back = Mine.Box.center.z - Mine.Box.size.z / 2f - behind;
+            yield return StandAndLookAt(Mine.transform.TransformPoint(0f, 0.05f, back), Mine.transform.TransformPoint(at));
+        }
+
         [UnityTest]
-        public IEnumerator On_charge_un_carton_dans_le_coffre_et_on_le_reprend()
+        public IEnumerator On_ouvre_le_coffre_on_y_pose_ses_cartons_et_on_les_reprend()
         {
             GetRich();
             Game.Gateway.Send(new BuyVehicleCommand("voiture"));
@@ -40,24 +48,185 @@ namespace AIIndustry.Tests
             Game.Gateway.Send(new PickUpParcelsCommand());
             Assert.AreEqual(HandsContent.Parcels, Profile.Hardware.Hands);
             int carried = Profile.Hardware.CarriedCount;
+            var floor = new Vector3(0.1f, 0.52f, -1.45f);
 
-            yield return StandAndLookAt(Mine.transform.TransformPoint(-1.9f, 0.05f, 0f), Mine.Box.bounds.center);
-            Assert.AreEqual("Ranger", Game.Player.Interactor.Target.ActionText);
+            // Fermé : la première touche ouvre le hayon, elle ne pose rien.
+            yield return LookInTrunk(new Vector3(0f, 0.9f, -1.9f));
+            Assert.AreSame(Mine.Trunk, Game.Player.Interactor.Target);
+            Assert.AreEqual("Ouvrir", Game.Player.Interactor.Target.ActionText);
+            yield return Tap(Keys.eKey);
+            Assert.IsTrue(Mine.Trunk.IsOpen);
+            Assert.AreEqual(HandsContent.Parcels, Profile.Hardware.Hands);
+            yield return Frames(60);
+
+            // Ouvert : on pose là où l'on regarde, et cela se voit.
+            yield return LookInTrunk(floor);
+            Assert.AreEqual("Poser", Game.Player.Interactor.Target.ActionText);
             yield return Tap(Keys.eKey);
             Assert.AreEqual(HandsContent.Empty, Profile.Hardware.Hands);
             Assert.AreEqual(carried, Profile.Hardware.LoadedSpace);
+            yield return Frames(90);
+            Assert.AreEqual(carried, Mine.Trunk.Loads.Count);
+            foreach (LoadedView load in Mine.Trunk.Loads)
+            {
+                Assert.IsTrue(load.IsStill, load.DisplayName + " est posé.");
+                Assert.IsNotEmpty(load.GetComponentsInChildren<Renderer>(), "On le voit.");
+                Assert.Less(Mathf.Abs(load.transform.localPosition.x) + load.Room.x / 2f, 0.58f, "Il tient dans la largeur.");
+            }
             Assert.IsFalse(Game.Player.Driver.IsDriving);
 
-            yield return Tap(Keys.rKey);
-            Assert.IsTrue(Has("coffre", "voile--visible"));
-            Assert.AreEqual($"{carried} places prises sur 8", Text("coffre-nombre"));
-            int box = Profile.Hardware.Items.First(item => item.Place == ItemPlace.LoadedBox).Id;
-            Click(Root.Q<Button>($"coffre-{box}"));
-            yield return Frames(2);
+            // Il suit la voiture, coffre fermé.
+            LoadedView box = Mine.Trunk.Loads.First();
+            Vector3 place = Mine.transform.InverseTransformPoint(box.transform.position);
+            Mine.SetDriven(true);
+            Assert.IsFalse(Mine.Trunk.IsOpen, "Le hayon se ferme quand on part.");
+            for (int i = 0; i < 60; i++)
+            {
+                Mine.Drive(Profile, new Vector2(0.4f, 1f), false, 1f / 60f);
+                yield return null;
+            }
+            Assert.Greater(Mine.Speed, 1f);
+            Assert.Less(Vector3.Distance(Mine.transform.InverseTransformPoint(box.transform.position), place), 0.12f, "Le chargement reste en place.");
+            Mine.SetDriven(false);
+            Mine.PlaceAt(Game.Space.ParkingSpot.position, Game.Space.ParkingSpot.eulerAngles.y);
+
+            // On rouvre et on reprend.
+            yield return LookInTrunk(new Vector3(0f, 0.9f, -1.9f));
+            yield return Tap(Keys.eKey);
+            yield return Frames(60);
+            yield return LookInTrunk(Mine.transform.InverseTransformPoint(box.transform.position) + Vector3.up * box.Room.y * 0.7f);
+            Assert.AreEqual("Prendre", Game.Player.Interactor.Target.ActionText);
+            yield return Tap(Keys.eKey);
             Assert.AreEqual(HandsContent.Parcels, Profile.Hardware.Hands);
             Assert.AreEqual(carried - 1, Profile.Hardware.LoadedSpace);
-            Click(Root.Q<Button>("coffre-fermer"));
-            Assert.IsFalse(Has("coffre", "voile--visible"));
+            yield return Frames(3);
+            Assert.AreEqual(carried - 1, Mine.Trunk.Loads.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator Chaque_vehicule_porte_tout_ce_qu_il_annonce_et_rend_les_pc()
+        {
+            yield return BuildAndCarryPc();
+            GetRich();
+            int id = Profile.Hardware.Computers[0].Id;
+            foreach (string vehicle in new[] { "quad", "voiture", "camion" })
+            {
+                Game.Gateway.Send(new BuyVehicleCommand(vehicle));
+                Game.Gateway.Send(new CallVehicleCommand(vehicle));
+                yield return Frames(4);
+                Assert.AreEqual(vehicle, Mine.VehicleId);
+                Send(new LoadVehicleCommand());
+                yield return Frames(90);
+                LoadedView load = Mine.Trunk.Loads.Single();
+                MachineView machine = Game.Space.Machines.Find(id);
+                Renderer seen = load.GetComponentsInChildren<Renderer>().FirstOrDefault(item => item.enabled && item.gameObject.activeInHierarchy);
+                Assert.IsNotNull(seen, "Le vrai PC est dans le coffre : " + vehicle);
+                Bounds inside = Mine.Box.bounds;
+                inside.Expand(new Vector3(0.1f, 1.5f, 0.1f));
+                Assert.IsTrue(inside.Contains(seen.bounds.center), $"{vehicle} : {seen.bounds.center} hors de {inside}");
+                Send(new UnloadComputerCommand(id));
+                yield return Frames(3);
+                Assert.AreEqual(0, Mine.Trunk.Loads.Count);
+                Assert.IsNotNull(machine);
+                Assert.AreEqual(HandsContent.Computer, Profile.Hardware.Hands);
+                Assert.IsNotEmpty(Game.Player.HeldItem.CarryPoint.GetComponentsInChildren<Renderer>(), "Il est revenu dans les bras.");
+                Game.Gateway.Send(new StoreVehicleCommand());
+                yield return Frames(2);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Au_volant_on_voit_par_les_yeux_du_conducteur()
+        {
+            GetRich();
+            foreach (string id in new[] { "voiture", "camion", "quad" })
+            {
+                Game.Preferences.DrivesInside = false;
+                Game.Gateway.Send(new BuyVehicleCommand(id));
+                Game.Gateway.Send(new CallVehicleCommand(id));
+                yield return Frames(3);
+                Game.Player.Driver.Enter(Mine);
+                yield return Frames(4);
+                Assert.IsFalse(Game.Player.Driver.IsInside);
+                Assert.Greater(Vector3.Distance(Head.position, Mine.Eye.position), 2.5f, "D'abord derrière.");
+                yield return Tap(Keys.vKey);
+                yield return Frames(3);
+                Assert.IsTrue(Game.Player.Driver.IsInside, id);
+                Assert.Less(Vector3.Distance(Head.position, Mine.Eye.position), 0.12f, id);
+                Assert.Greater(Vector3.Dot(Head.forward, Mine.transform.forward), 0.95f);
+                Assert.IsTrue(Has("hud", "hud--conduite"));
+
+                // Les mains tiennent le volant, qui tourne avec les roues ; les compteurs suivent.
+                var driver = Mine.Seat.GetComponentInChildren<AvatarView>();
+                Assert.IsNotNull(driver);
+                Assert.AreEqual(Vector3.zero, driver.Skull.localScale, "On ne voit pas l'intérieur de sa tête.");
+                Quaternion straight = Mine.Grips[0].parent.localRotation;
+                Press(Keys.wKey);
+                Press(Keys.dKey);
+                yield return Frames(80);
+                Release(Keys.dKey);
+                Release(Keys.wKey);
+                Assert.Greater(Quaternion.Angle(straight, Mine.Grips[0].parent.localRotation), 8f, "Le volant tourne : " + id);
+                foreach (Transform grip in Mine.Grips) Assert.Less(Vector3.Distance(grip.position, Mine.Seat.position), 1.6f);
+                Dashboard board = Mine.GetComponentInChildren<Dashboard>();
+                Assert.IsTrue(board.IsLit);
+                Assert.Greater(int.Parse(board.Speed), 3, "Le compteur du tableau de bord marche.");
+                Assert.Greater(Mine.Rpm, 0.12f);
+
+                yield return Tap(Keys.vKey);
+                yield return Frames(2);
+                Assert.IsFalse(Game.Player.Driver.IsInside);
+                Assert.AreEqual(Vector3.one, driver.Skull.localScale);
+                Game.Player.Driver.Exit();
+                yield return Frames(2);
+                Assert.IsFalse(board.IsLit, "Contact coupé.");
+                Game.Gateway.Send(new StoreVehicleCommand());
+                yield return Frames(2);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator La_voiture_a_du_poids_elle_freine_elle_glisse_et_change_de_vitesse()
+        {
+            GetRich();
+            Game.Gateway.Send(new BuyVehicleCommand("voiture"));
+            yield return Frames(3);
+            var start = new Vector3(-40f, -0.17f, -14.9f);
+            const float step = 1f / 60f;
+            Mine.PlaceAt(start, 90f);
+            var gears = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < 260; i++)
+            {
+                Mine.Drive(Profile, Vector2.up, false, step);
+                gears.Add(Mine.GearName);
+            }
+            Assert.Greater(gears.Count, 3, "Les rapports passent : " + string.Join(", ", gears));
+            float fast = Mine.Speed;
+            Assert.Greater(fast, 9f);
+            Assert.Less(Mathf.Abs(Mine.Slip), 0.05f, "Tout droit, elle ne glisse pas.");
+
+            // Lâcher la pédale ralentit doucement ; freiner arrête en une distance crédible.
+            for (int i = 0; i < 30; i++) Mine.Drive(Profile, Vector2.zero, false, step);
+            Assert.Less(Mine.Speed, fast);
+            Assert.Greater(Mine.Speed, fast * 0.8f);
+            float before = Mine.transform.position.x, speed = Mine.Speed;
+            for (int i = 0; i < 400 && Mine.Speed > 0.01f; i++) Mine.Drive(Profile, Vector2.down, false, step);
+            float distance = Mine.transform.position.x - before;
+            Assert.Greater(distance, speed * speed / 30f, "Pas d'arrêt net.");
+            Assert.Less(distance, speed * speed / 8f);
+
+            // Frein à main dans un virage : l'arrière décroche, puis les pneus reprennent.
+            Mine.PlaceAt(start, 90f);
+            for (int i = 0; i < 220; i++) Mine.Drive(Profile, Vector2.up, false, step);
+            float most = 0f;
+            for (int i = 0; i < 35; i++)
+            {
+                Mine.Drive(Profile, new Vector2(1f, 0f), true, step);
+                most = Mathf.Max(most, Mathf.Abs(Mine.Slip));
+            }
+            Assert.Greater(most, 1.4f, "Elle dérape.");
+            for (int i = 0; i < 90; i++) Mine.Drive(Profile, Vector2.zero, false, step);
+            Assert.Less(Mathf.Abs(Mine.Slip), 0.1f, "Elle se rattrape.");
         }
 
         [UnityTest]
@@ -210,6 +379,41 @@ namespace AIIndustry.Tests
             yield return Tap(Keys.escapeKey);
             Assert.IsFalse(Has("essayage", "voile--visible"));
             Assert.AreEqual(3, Game.Shop.Mannequin.ClothesCount);
+        }
+
+        private void Send(IGameCommand command)
+        {
+            RejectionReason? refused = null;
+            void OnRejected(RejectionReason reason) => refused = reason;
+            Game.Gateway.CommandRejected += OnRejected;
+            Game.Gateway.Send(command);
+            Game.Gateway.CommandRejected -= OnRejected;
+            Assert.IsNull(refused, command.GetType().Name);
+        }
+
+        /// <summary>Un PC complet, fermé, dans les bras.</summary>
+        private IEnumerator BuildAndCarryPc()
+        {
+            Object.DestroyImmediate(Object.FindFirstObjectByType<AutoSave>());
+            var save = new PlayerSave { moneyCents = 40000000, experience = 60 * 9 * 8 };
+            save.hardware.format = 1;
+            foreach (string part in ProductKit.All[0].ProductIds) save.hardware.items.Add(new ItemSave { product = part, place = (int)ItemPlace.Stored });
+            Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
+            File.WriteAllText(SavePath, JsonUtility.ToJson(save));
+            yield return ReopenGame();
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+            {
+                IReadOnlyHardwareItem item = Profile.Hardware.Items.FirstOrDefault(candidate => candidate.Place == ItemPlace.Stored && candidate.Product.Category == category);
+                if (item == null) continue;
+                Send(new TakeItemCommand(item.Id));
+                if (category == ComponentCategory.Case) Send(new PlaceHeldCommand(Game.Space.ToPlacement(Vector3.zero, 0f)));
+                else Send(new InstallHeldCommand(Profile.Hardware.Computers[0].Id));
+            }
+            IReadOnlyComputer computer = Profile.Hardware.Computers[0];
+            for (int i = 0; i < 8 && computer.Build.NextCable != null; i++) Send(new ConnectCableCommand(computer.Id));
+            Send(new LiftComputerCommand(computer.Id));
+            yield return Frames(5);
+            Assert.AreEqual(HandsContent.Computer, Profile.Hardware.Hands);
         }
 
         private IEnumerator OpenApp(string id)

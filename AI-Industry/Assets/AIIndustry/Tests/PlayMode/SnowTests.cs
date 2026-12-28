@@ -29,6 +29,35 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest, Timeout(600000)]
+        public IEnumerator Des_habitants_emmitoufles_se_promenent_au_village()
+        {
+            yield return OpenMountain();
+            Time.captureDeltaTime = 1f / 15f;
+            Assert.GreaterOrEqual(Town.People.Count, 12);
+            Vector3[] start = Town.People.Select(person => person.transform.position).ToArray();
+            for (int frame = 0; frame < 15 * 45; frame++)
+            {
+                yield return null;
+                foreach (Passerby person in Town.People)
+                {
+                    Vector3 at = person.transform.position;
+                    foreach (TrafficCar car in Town.Cars.Where(car => !car.IsAway))
+                    {
+                        Vector3 gap = car.transform.InverseTransformPoint(at);
+                        Assert.IsFalse(Mathf.Abs(gap.x) < 0.95f && Mathf.Abs(gap.z) < 2.1f && Mathf.Abs(gap.y) < 2f, $"{person.DisplayName} renversé en {at}.");
+                    }
+                    if (frame % 30 != 0) continue;
+                    Assert.IsTrue(Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out RaycastHit ground, 2.5f, Physics.DefaultRaycastLayers & ~(1 << person.gameObject.layer) | 1, QueryTriggerInteraction.Ignore), $"Rien sous {person.DisplayName} en {at}.");
+                }
+            }
+            Assert.Greater(Town.People.Where((person, i) => (person.transform.position - start[i]).magnitude > 4f).Count(), 9, "Ils avancent.");
+            string said = null;
+            Game.Notifications.Posted += text => said = text;
+            Town.People[0].Interact(Game.Gateway);
+            StringAssert.StartsWith(Town.People[0].DisplayName, said);
+        }
+
+        [UnityTest, Timeout(600000)]
         public IEnumerator Les_voitures_du_village_restent_sur_la_route()
         {
             yield return OpenMountain();

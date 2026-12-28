@@ -52,7 +52,9 @@ namespace AIIndustry.Gameplay
             if (!Physics.Raycast(viewPoint.position, viewPoint.forward, out RaycastHit hit, config.InteractionDistance, interactionMask, QueryTriggerInteraction.Ignore)) return null;
             Interactable found = hit.collider.GetComponentInParent<Interactable>();
             if (found == null || !IsAllowed(found)) return null;
-            return  (found.IsAvailable || found.SecondaryText != null || found.TertiaryText != null) ? found : null;
+            found = found.Resolve(new Ray(viewPoint.position, viewPoint.forward), hit.point);
+            if (found == null) return null;
+            return (found.IsAvailable || found.SecondaryText != null || found.TertiaryText != null) ? found : null;
         }
 
         private bool IsAllowed(Interactable found)

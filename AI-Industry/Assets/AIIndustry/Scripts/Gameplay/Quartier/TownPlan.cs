@@ -45,8 +45,6 @@ namespace AIIndustry.Gameplay
         /// <summary>Passages piétons, sur la chaussée.</summary>
         public static readonly Rect[] Crossings = { Rect.MinMaxRect(7.4f, -16.4f, 10.6f, -10.4f), Rect.MinMaxRect(-1.6f, 38f, 1.6f, 44f), Rect.MinMaxRect(-1.6f, 101f, 1.6f, 107f), Rect.MinMaxRect(-1.6f, -71f, 1.6f, -65f) };
 
-        public static readonly TrafficPlan Traffic = new TrafficPlan(Routes, Junctions, Crossings);
-
         /// <summary>Barrières automatiques, à l'entrée du quartier.</summary>
         public const float GateX = 60.3f;
 
@@ -75,5 +73,8 @@ namespace AIIndustry.Gameplay
             (20, 21, -1), (21, 22, -1), (21, 24, 2), (23, 24, -1), (24, 25, -1),
             (7, 26, -1), (8, 28, -1), (26, 27, -1), (27, 28, -1), (27, 30, 3), (29, 30, -1), (30, 31, -1)
         };
+
+        /// <summary>Tout ce qui précède, pour TownLife.</summary>
+        public static readonly TrafficPlan Traffic = new TrafficPlan(Routes, Junctions, Crossings, new FootPaths(Corners.Select(at => new Vector3(at.x, TownLife.WalkY, at.y)).ToArray(), Walks, TownLife.WalkY - TownLife.RoadY, false));
     }
 }

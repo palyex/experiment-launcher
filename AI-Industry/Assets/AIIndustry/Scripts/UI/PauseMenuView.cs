@@ -167,7 +167,7 @@ namespace AIIndustry.UI
             VisualElement columns = page.Box("commandes");
             Keys(columns, "À pied", (input.MoveKeyNames, "Se déplacer"), ("Maj", "Courir"), ("Espace", "Sauter"), ("Souris", "Regarder autour de soi"));
             Keys(columns, "Construire", (input.InteractKeyName, "Utiliser, prendre, poser"), (input.SecondaryKeyName, "Seconde action, examiner"), (input.TurnKeyName, "Déplacer un PC, tourner l'objet tenu"), ("Molette", "Tourner l'objet tenu"));
-            Keys(columns, "Au volant", (input.MoveKeyNames, "Conduire"), ("Espace", "Frein à main"), (input.SecondaryKeyName, "Klaxon"), (input.InteractKeyName, "Descendre"));
+            Keys(columns, "Au volant", (input.MoveKeyNames, "Conduire"), ("Espace", "Frein à main"), (input.SecondaryKeyName, "Klaxon"), (input.ViewKeyName, "Vue du conducteur"), (input.InteractKeyName, "Descendre"));
             Keys(columns, "Menus", (input.TabletKeyName, "Ouvrir la tablette"), (input.FriendsKeyName, "Jouer en ligne, tchat"), ("Échap", "Fermer un menu, mettre en pause"));
         }
 

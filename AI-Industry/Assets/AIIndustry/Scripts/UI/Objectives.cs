@@ -85,7 +85,7 @@ namespace AIIndustry.UI
             return new[]
             {
                 new Objective("Acceptez une commande de PC", "Application Clients, onglet PC à livrer : les habitants de Valcime disent ce qu'il leur faut.", sells || profile.Orders.All.Any(order => order.IsAccepted)),
-                new Objective("Chargez le PC dans votre véhicule", "Portez-le jusqu'au coffre. Pas de véhicule assez grand ? L'application Véhicules vend un tout-terrain.", sells || hardware.Computers.Any(item => item.IsLoaded)),
+                new Objective("Chargez le PC dans votre véhicule", "Ouvrez le coffre, puis posez-le dedans. Pas de véhicule assez grand ? L'application Véhicules vend un tout-terrain.", sells || hardware.Computers.Any(item => item.IsLoaded)),
                 new Objective("Livrez votre premier PC", "Descendez la route jusqu'au village : un faisceau orange signale la porte du client.", sells),
                 new Objective("Emménagez dans le grand chalet", $"Il faut {large.Price} et une IA en version {large.RequiredVersion}.", home.Tier >= large.Tier),
                 new Objective("Livrez cinq PC", "Plus votre niveau monte, plus les commandes paient.", profile.Orders.Delivered >= 5),

@@ -22,6 +22,12 @@ namespace AIIndustry.Gameplay
         private BoxCollider _box;
 
         public Transform Seat => seat;
+
+        /// <summary>Yeux du conducteur, ou null si l'on ne conduit pas d'ici.</summary>
+        public virtual Transform Eye => null;
+
+        /// <summary>Prises des mains, gauche puis droite, ou null.</summary>
+        public virtual Transform[] Grips => null;
         public bool IsOpen => isOpen;
         public float CameraDistance => cameraDistance;
         public BoxCollider Box => _box != null ? _box : _box = GetComponent<BoxCollider>();
@@ -52,6 +58,9 @@ namespace AIIndustry.Gameplay
 
         /// <summary>Seconde touche au volant. Faux si elle sert à klaxonner.</summary>
         public virtual bool ActSecondary() => false;
+
+        /// <summary>Le conducteur regarde depuis l'intérieur, ou de nouveau de dehors.</summary>
+        public virtual void SetInside(bool inside) { }
 
         protected void Bump(float strength) => Bumped?.Invoke(strength);
 

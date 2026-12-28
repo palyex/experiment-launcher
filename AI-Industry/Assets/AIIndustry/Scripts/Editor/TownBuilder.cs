@@ -10,7 +10,7 @@ namespace AIIndustry.Editor
     /// <summary>Voitures des habitants et passants : ce que TownLife fait bouger.</summary>
     internal sealed class TownBuilder : SceneBuilder
     {
-        private const int People = 20;
+        private const int People = 20, Villagers = 18;
         private static readonly string[] s_paints = { "AutoBleue", "AutoRouge", "AutoBlanche", "AutoGrise", "AutoOrange", "AutoJaune", "AutoBleue", "AutoBlanche", "AutoGrise", "AutoRouge", "AutoBleue", "AutoOrange" };
 
         private readonly ProductBuilder _products;
@@ -27,13 +27,14 @@ namespace AIIndustry.Editor
         }
 
         /// <summary>À la montagne : voitures du village et déneigeuses.</summary>
-        public TownLife BuildMountain(Vector3[] road, SnowyRoads snow)
+        public TownLife BuildMountain(Vector3[] road, SnowyRoads snow, AvatarView avatar)
         {
             var root = new GameObject("Vie_Du_Village");
-            GameObject street = Group(root, "Voitures"), ploughs = Group(root, "Deneigeuses");
+            GameObject street = Group(root, "Voitures"), ploughs = Group(root, "Deneigeuses"), walkers = Group(root, "Passants");
+            Object[] people = Enumerable.Range(0, Villagers).Select(i => (Object)BuildPasserby(walkers, i, avatar)).ToArray();
             Object[] cars = s_paints.Take(9).Select((paint, i) => (Object)BuildCar(street, i, paint)).ToArray();
             int[][] rounds = { new[] { 0, 1 }, new[] { 2 }, new[] { 3, 1, 0 } };
-            return root.AddComponent<TownLife>().Set("cars", cars).Set("road", road).Set("snow", snow).Set("ploughs", rounds.Select((round, i) => (Object)BuildPlough(ploughs, i, round)).ToArray());
+            return root.AddComponent<TownLife>().Set("cars", cars).Set("people", people).Set("road", road).Set("snow", snow).Set("ploughs", rounds.Select((round, i) => (Object)BuildPlough(ploughs, i, round)).ToArray());
         }
 
         private SnowPlough BuildPlough(GameObject street, int index, int[] rounds)
