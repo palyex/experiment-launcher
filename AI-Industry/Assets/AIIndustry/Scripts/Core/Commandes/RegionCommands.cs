@@ -31,10 +31,10 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Orders.Deliver(CustomerId);
     }
 
-    /// <summary>Ranger dans son véhicule le PC que l'on porte.</summary>
-    public sealed class LoadComputerCommand : IGameCommand
+    /// <summary>Mettre dans le coffre de son véhicule ce que l'on porte.</summary>
+    public sealed class LoadVehicleCommand : IGameCommand
     {
-        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.LoadComputer();
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.LoadVehicle();
     }
 
     /// <summary>Reprendre dans ses bras un PC chargé.</summary>
@@ -44,5 +44,14 @@ namespace AIIndustry.Core
 
         public int ComputerId { get; }
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.UnloadComputer(ComputerId);
+    }
+
+    /// <summary>Reprendre un carton ou une pièce dans le coffre.</summary>
+    public sealed class UnloadItemCommand : IGameCommand
+    {
+        public UnloadItemCommand(int itemId) => ItemId = itemId;
+
+        public int ItemId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.UnloadItem(ItemId);
     }
 }

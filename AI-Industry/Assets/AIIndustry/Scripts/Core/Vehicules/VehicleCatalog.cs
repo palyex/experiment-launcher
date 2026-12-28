@@ -46,6 +46,9 @@ namespace AIIndustry.Core
         /// <summary>Nombre de PC qu'il transporte.</summary>
         public int Cargo { get; }
 
+        /// <summary>Places de son coffre : un carton ou une pièce en prend une, un PC BoxesPerComputer.</summary>
+        public int Space => Cargo * VehicleCatalog.BoxesPerComputer;
+
         /// <summary>Part de sa tenue de route qui lui reste sur la neige.</summary>
         public float SnowGrip { get; }
         public Region RequiredRegion { get; }
@@ -70,7 +73,7 @@ namespace AIIndustry.Core
     /// <summary>Véhicules, peintures, jantes et néons en vente. Leurs couleurs et modèles sont décrits côté éditeur.</summary>
     public static class VehicleCatalog
     {
-        public const int MaxUpgrade = 3;
+        public const int MaxUpgrade = 3, BoxesPerComputer = 4;
 
         /// <summary>Jantes et néon d'origine : rien à acheter.</summary>
         public const string OriginalRims = "jantes-alu", NoGlow = "neon-aucun";
@@ -82,8 +85,8 @@ namespace AIIndustry.Core
             new VehicleDefinition("quad", "Quad", "Petit prix, il se faufile partout.", 900, 3, 52, 6.5f, 1.25f, "peinture-orange", 1, 0.75f),
             new VehicleDefinition("voiture", "Citadine", "Rapide et confortable, la bonne à tout faire.", 2800, 5, 78, 6f, 1f, "peinture-bleue", 2, 0.5f),
             new VehicleDefinition("camion", "Petit camion", "Lourd et imposant. Personne ne vous manquera.", 9500, 8, 66, 4.2f, 0.75f, "peinture-blanche", 4, 0.6f),
-            new VehicleDefinition("montagne", "Tout-terrain", "Quatre roues motrices et une benne. La neige ne l'arrête pas.", 38000, 4, 92, 7f, 1.05f, "peinture-rouge", 3, 0.95f, Region.Mountain),
-            new VehicleDefinition("chenillette", "Chenillette", "Des chenilles, une grande soute : six PC d'un coup, par tous les temps.", 165000, 12, 60, 5.5f, 1f, "peinture-orange", 6, 1.1f, Region.Mountain)
+            new VehicleDefinition("montagne", "Tout-terrain", "Quatre roues motrices et une benne. La neige ne l'arrête pas.", 380000, 4, 92, 7f, 1.05f, "peinture-rouge", 3, 0.95f, Region.Mountain),
+            new VehicleDefinition("chenillette", "Chenillette", "Des chenilles et une grande soute : six PC, ou tout votre déménagement.", 1650000, 12, 60, 5.5f, 1f, "peinture-orange", 6, 1.1f, Region.Mountain)
         };
 
         public static IReadOnlyList<VehicleOption> Options { get; } = new[]
@@ -103,8 +106,8 @@ namespace AIIndustry.Core
             new VehicleOption("neon-rouge", VehicleSlot.Glow, "Néon rouge", 650)
         };
 
-        /// <summary>Le plus grand chargement possible.</summary>
-        public static int LargestCargo => All.Max(item => item.Cargo);
+        /// <summary>Le plus grand coffre, en places.</summary>
+        public static int LargestSpace => All.Max(item => item.Space);
 
         public static VehicleDefinition Find(string id) => All.FirstOrDefault(item => item.Id == id);
         public static VehicleOption FindOption(string id) => Options.FirstOrDefault(item => item.Id == id);

@@ -123,7 +123,7 @@ namespace AIIndustry.Core
             if (IsTraining || IsReadyToTest) return Rejected(RejectionReason.TrainingInProgress);
             if (_compute() <= 0) return Rejected(RejectionReason.NoComputerRunning);
             if (_memory() < AiCatalog.Memory(NextVersion)) return Rejected(RejectionReason.NotEnoughAiMemory);
-            return AiCatalog.DataPrice(NextVersion, data) > _wallet.Balance ? Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
+            return _progress.Local(AiCatalog.DataPrice(NextVersion, data)) > _wallet.Balance ? Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
         }
 
         /// <summary>Lance l'entraînement de la version suivante.</summary>
@@ -131,7 +131,7 @@ namespace AIIndustry.Core
         {
             CommandResult result = CanTrain(data);
             if (!result.IsAccepted) return result;
-            Money price = AiCatalog.DataPrice(NextVersion, data);
+            Money price = _progress.Local(AiCatalog.DataPrice(NextVersion, data));
             if (price.IsPositive) result = _wallet.Debit(price, TransactionReason.TrainingData);
             if (!result.IsAccepted) return result;
             Data = data;
@@ -189,7 +189,7 @@ namespace AIIndustry.Core
             Money total = Money.FromCents((long)Math.Floor(_dueCents + 1e-6));
             if (!total.IsPositive || !_wallet.Credit(total, TransactionReason.AiRevenue).IsAccepted) return;
             _dueCents -= total.Cents;
-            _dueExperience += total.Cents / 100.0;
+            _dueExperience += total.Cents / 100.0 / _incomeFactor(); // sinon les niveaux défileraient avec les prix
             long experience = (long)_dueExperience;
             if (experience <= 0) return;
             _dueExperience -= experience;

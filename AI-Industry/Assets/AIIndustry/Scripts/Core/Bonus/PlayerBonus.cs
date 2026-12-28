@@ -74,6 +74,7 @@ namespace AIIndustry.Core
 
         private void Give(BonusGift gift)
         {
+            if (gift.Kind == BonusKind.Money) gift = new BonusGift(BonusKind.Money, _progress.Local(gift.Money));
             switch (gift.Kind)
             {
                 case BonusKind.Money: _wallet.Credit(gift.Money, TransactionReason.Bonus); break;

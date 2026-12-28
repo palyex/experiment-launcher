@@ -13,22 +13,26 @@ namespace AIIndustry.Gameplay
         [SerializeField] private float closeFieldOfView = 38f;
         [SerializeField] private float smoothTime = 0.18f;
 
-        private float _normal;
+        private LocalPreferences _preferences;
+        private float _designed;
         private float _speed;
         private float _handsDistance;
 
         private void Awake()
         {
-            _normal = viewCamera.fieldOfView;
+            _designed = viewCamera.fieldOfView;
             _handsDistance = hands.localPosition.z;
         }
 
+        public void Initialize(LocalPreferences preferences) => _preferences = preferences;
+
         private void LateUpdate()
         {
+            if (_preferences == null) return;
             bool isBuilding = interactor.Target is MachineView machine && (!machine.IsClosed || machine.IsMoving);
-            viewCamera.fieldOfView = Mathf.SmoothDamp(viewCamera.fieldOfView, isBuilding ? closeFieldOfView : _normal, ref _speed, smoothTime);
+            viewCamera.fieldOfView = Mathf.SmoothDamp(viewCamera.fieldOfView, isBuilding ? closeFieldOfView : _preferences.FieldOfView, ref _speed, smoothTime);
             Vector3 place = hands.localPosition;
-            place.z = _handsDistance * HalfTan(_normal) / HalfTan(viewCamera.fieldOfView);
+            place.z = _handsDistance * HalfTan(_designed) / HalfTan(viewCamera.fieldOfView);
             hands.localPosition = place;
         }
 

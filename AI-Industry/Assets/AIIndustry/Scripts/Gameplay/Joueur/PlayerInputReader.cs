@@ -53,7 +53,6 @@ namespace AIIndustry.Gameplay
         /// <summary>Nom de la touche tel qu'il est imprimé sur le clavier du joueur.</summary>
         public string InteractKeyName => _interact.GetBindingDisplayString(0);
 
-        public string JumpKeyName => _jump.GetBindingDisplayString(0);
         public string SecondaryKeyName => _secondary.GetBindingDisplayString(0);
         public string TurnKeyName => _turn.GetBindingDisplayString(0);
         public string TabletKeyName => _tablet.GetBindingDisplayString(0);

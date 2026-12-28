@@ -32,6 +32,7 @@ namespace AIIndustry.Gameplay
         {
             motor.Initialize(input);
             look.Initialize(input, preferences);
+            zoom.Initialize(preferences);
             interactor.Initialize(input, gateway, space);
             heldItem.Initialize(gateway.LocalPlayer, gateway);
             placement.Initialize(input, gateway, space, interactor);

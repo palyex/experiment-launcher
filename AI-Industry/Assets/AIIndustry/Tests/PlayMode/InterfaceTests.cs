@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq;
+using AIIndustry.Gameplay;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -93,6 +94,33 @@ namespace AIIndustry.Tests
             finally
             {
                 Game.Preferences.MouseSensitivity = saved;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Les_reglages_du_menu_pause_agissent_tout_de_suite()
+        {
+            LocalPreferences preferences = Game.Preferences;
+            (float effects, float field, bool inverted, bool goal) = (preferences.Effects, preferences.FieldOfView, preferences.IsMouseInverted, preferences.ShowsObjective);
+            try
+            {
+                yield return Tap(Keys.escapeKey);
+                Click(Root.Q<Button>("pause-parametres"));
+                Root.Q<Slider>("effets").value = 0.4f;
+                Assert.AreEqual("40 %", Text("effets-valeur"));
+                Root.Q<Slider>("champ").value = 90f;
+                Click(Root.Q<Button>("inverser"));
+                Assert.AreNotEqual(inverted, preferences.IsMouseInverted);
+                if (!goal) Click(Root.Q<Button>("voir-objectif"));
+                Click(Root.Q<Button>("voir-objectif"));
+                Assert.AreEqual(DisplayStyle.None, Root.Q("objectif").resolvedStyle.display);
+                Click(Root.Q<Button>("pause-reprendre"));
+                yield return Frames(60);
+                Assert.AreEqual(90f, Game.Player.ViewCamera.fieldOfView, 0.5f);
+            }
+            finally
+            {
+                (preferences.Effects, preferences.FieldOfView, preferences.IsMouseInverted, preferences.ShowsObjective) = (effects, field, inverted, goal);
             }
         }
 

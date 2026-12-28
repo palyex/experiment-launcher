@@ -54,7 +54,7 @@ namespace AIIndustry.UI
                 Key(_input.SecondaryKeyName, "descendre");
                 return;
             }
-            Key(_input.JumpKeyName, "frein à main");
+            Key("Espace", "frein à main");
             Key(_input.SecondaryKeyName, "klaxon");
             Key(_input.InteractKeyName, "descendre");
         }

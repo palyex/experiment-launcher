@@ -51,7 +51,7 @@ namespace AIIndustry.Gameplay
 
         private static void Play(AudioSource source, float volume)
         {
-            source.volume = volume;
+            source.volume = volume * LocalPreferences.AmbienceLevel;
             if (volume > 0.001f && !source.isPlaying) source.Play();
             else if (volume <= 0.001f && source.isPlaying) source.Stop();
         }
@@ -59,7 +59,7 @@ namespace AIIndustry.Gameplay
         private void OnThunder(float near)
         {
             thunder.pitch = Random.Range(0.85f, 1.05f);
-            thunder.volume = Mathf.Lerp(0.35f, 0.85f, near) * Mathf.Lerp(0.6f, 1f, _sky.Outside);
+            thunder.volume = Mathf.Lerp(0.35f, 0.85f, near) * Mathf.Lerp(0.6f, 1f, _sky.Outside) * LocalPreferences.AmbienceLevel;
             thunder.Play();
         }
     }

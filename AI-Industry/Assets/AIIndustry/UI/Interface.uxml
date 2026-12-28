@@ -6,20 +6,30 @@
     <ui:VisualElement name="racine" class="racine" picking-mode="Ignore">
         <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
             <ui:VisualElement name="noms" class="hud" picking-mode="Ignore" />
+            <ui:VisualElement class="coin coin--argent" picking-mode="Ignore" />
+            <ui:VisualElement class="coin coin--objectif" picking-mode="Ignore" />
             <ui:VisualElement class="solde" picking-mode="Ignore">
-                <ui:VisualElement class="solde__ligne" picking-mode="Ignore">
-                    <ui:Label name="argent" class="solde__montant" picking-mode="Ignore" />
-                    <ui:Label name="variation" class="solde__variation" picking-mode="Ignore" />
-                </ui:VisualElement>
-                <ui:Label name="revenu" class="solde__revenu" picking-mode="Ignore" />
-                <ui:VisualElement class="solde__ligne" picking-mode="Ignore">
-                    <ui:Label name="niveau" class="solde__niveau" picking-mode="Ignore" />
-                    <ui:VisualElement class="jauge jauge--hud" picking-mode="Ignore">
-                        <ui:VisualElement name="experience" class="jauge__plein" picking-mode="Ignore" />
+                <ui:VisualElement class="solde__tete" picking-mode="Ignore">
+                    <ui:VisualElement name="anneau" class="solde__anneau" picking-mode="Ignore">
+                        <ui:Label name="niveau" class="solde__niveau" picking-mode="Ignore" />
                     </ui:VisualElement>
-                    <ui:Label name="lieu" class="solde__lieu" picking-mode="Ignore" />
+                    <ui:VisualElement picking-mode="Ignore">
+                        <ui:VisualElement class="solde__ligne" picking-mode="Ignore">
+                            <ui:Label name="argent" class="solde__montant" picking-mode="Ignore" />
+                            <ui:Label name="variation" class="solde__variation" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="solde__ligne" picking-mode="Ignore">
+                            <ui:Label name="revenu" class="solde__revenu" picking-mode="Ignore" />
+                            <ui:Label name="lieu" class="solde__lieu" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="solde__mesures" picking-mode="Ignore">
+                    <ui:VisualElement class="mesure" picking-mode="Ignore">
+                        <ui:VisualElement name="meteo-icone" class="solde__meteo" picking-mode="Ignore" />
+                        <ui:Label name="heure-valeur" class="solde__heure" picking-mode="Ignore" />
+                        <ui:Label name="dehors-valeur" class="mesure__valeur" picking-mode="Ignore" />
+                    </ui:VisualElement>
                     <ui:VisualElement name="courant" class="mesure" picking-mode="Ignore">
                         <ui:VisualElement class="mesure__ico ico--zap" picking-mode="Ignore" />
                         <ui:Label name="courant-valeur" class="mesure__valeur" picking-mode="Ignore" />
@@ -29,15 +39,15 @@
                         <ui:Label name="chaleur-valeur" class="mesure__valeur" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement class="solde__ciel" picking-mode="Ignore">
-                    <ui:VisualElement name="meteo-icone" class="solde__meteo" picking-mode="Ignore" />
-                    <ui:Label name="heure-valeur" class="solde__heure" picking-mode="Ignore" />
-                    <ui:Label name="dehors-valeur" class="mesure__valeur" picking-mode="Ignore" />
-                </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="objectif" class="objectif" picking-mode="Ignore">
-                <ui:Label name="objectif-titre" class="objectif__titre" picking-mode="Ignore" />
-                <ui:Label name="objectif-detail" class="objectif__detail" picking-mode="Ignore" />
+                <ui:VisualElement class="objectif__rond" picking-mode="Ignore">
+                    <ui:VisualElement class="objectif__ico ico--flag" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="objectif__mots" picking-mode="Ignore">
+                    <ui:Label name="objectif-titre" class="objectif__titre" picking-mode="Ignore" />
+                    <ui:Label name="objectif-detail" class="objectif__detail" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="montage" class="montage" picking-mode="Ignore" />
             <ui:VisualElement name="viseur" class="viseur" picking-mode="Ignore" />
@@ -63,7 +73,7 @@
                 <ui:VisualElement name="en-main-touches" class="en-main__touches" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="conduite" class="conduite" picking-mode="Ignore" />
-            <ui:VisualElement class="raccourcis" picking-mode="Ignore">
+            <ui:VisualElement name="raccourcis" class="raccourcis" picking-mode="Ignore">
                 <ui:Label name="raccourci-tablette" class="touche" picking-mode="Ignore" />
                 <ui:Label text="Tablette" class="raccourcis__nom" picking-mode="Ignore" />
                 <ui:Label name="raccourci-amis" class="touche" picking-mode="Ignore" />
@@ -78,37 +88,7 @@
         <ui:VisualElement name="essayage" class="voile" />
         <ui:VisualElement name="animalerie" class="voile" />
         <ui:VisualElement name="accueil" class="accueil" />
-        <ui:VisualElement name="pause" class="voile">
-            <ui:VisualElement class="feuille feuille--pause">
-                <ui:Label name="pause-titre" text="Pause" class="feuille__titre" />
-                <ui:VisualElement class="pause__reglage">
-                    <ui:Label text="Sensibilité de la souris" class="pause__libelle" />
-                    <ui:Slider name="sensibilite" class="glissiere" />
-                    <ui:Label name="sensibilite-valeur" class="pause__valeur" />
-                </ui:VisualElement>
-                <ui:VisualElement class="pause__reglage">
-                    <ui:Label text="Volume" class="pause__libelle" />
-                    <ui:Slider name="volume" class="glissiere" />
-                    <ui:Label name="volume-valeur" class="pause__valeur" />
-                </ui:VisualElement>
-                <ui:VisualElement class="pause__touches">
-                    <ui:VisualElement class="pause__touche"><ui:Label name="touches-deplacer" class="touche" /><ui:Label text="se déplacer" /></ui:VisualElement>
-                    <ui:VisualElement class="pause__touche"><ui:Label text="Maj" class="touche" /><ui:Label text="courir" /></ui:VisualElement>
-                    <ui:VisualElement class="pause__touche"><ui:Label text="Espace" class="touche" /><ui:Label text="sauter" /></ui:VisualElement>
-                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-interagir" class="touche" /><ui:Label text="utiliser, prendre, poser" /></ui:VisualElement>
-                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-seconde" class="touche" /><ui:Label text="seconde action" /></ui:VisualElement>
-                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-tourner" class="touche" /><ui:Label text="déplacer, tourner (ou molette)" /></ui:VisualElement>
-                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-tablette" class="touche" /><ui:Label text="ouvrir la tablette" /></ui:VisualElement>
-                    <ui:VisualElement class="pause__touche"><ui:Label name="touche-amis" class="touche" /><ui:Label text="jouer en ligne" /></ui:VisualElement>
-                </ui:VisualElement>
-                <ui:Button name="pause-amis" text="Jouer en ligne" class="bouton bouton--sombre bouton--grand" />
-                <ui:Button name="pause-menu" text="Menu principal" class="bouton bouton--sombre bouton--grand pause__menu" />
-                <ui:VisualElement class="pause__actions">
-                    <ui:Button name="pause-reprendre" text="Reprendre" class="bouton bouton--principal bouton--grand" />
-                    <ui:Button name="pause-quitter" text="Quitter le jeu" class="bouton bouton--sombre bouton--grand" />
-                </ui:VisualElement>
-            </ui:VisualElement>
-        </ui:VisualElement>
+        <ui:VisualElement name="pause" class="voile pause" />
         <ui:VisualElement name="amis" class="voile" />
         <ui:VisualElement name="test" class="test">
             <ui:Label text="Outils de test" class="test__titre" />

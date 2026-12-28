@@ -25,7 +25,7 @@ namespace AIIndustry.Gameplay
             // Le déplacement de la souris est déjà une distance : surtout pas de Time.deltaTime ici.
             Vector2 delta = _input.LookDelta * (config.DegreesPerPixel * _preferences.MouseSensitivity);
             transform.Rotate(0f, delta.x, 0f);
-            _pitch = Mathf.Clamp(_pitch - delta.y, -config.MaxPitch, config.MaxPitch);
+            _pitch = Mathf.Clamp(_pitch - (_preferences.IsMouseInverted ? -delta.y : delta.y), -config.MaxPitch, config.MaxPitch);
             head.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
         }
     }

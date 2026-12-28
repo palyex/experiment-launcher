@@ -344,7 +344,7 @@ namespace AIIndustry.UI
             _needScore.text = lab.Model.Version > 0 ? $"{AiCatalog.Quality(version)}, soit +{gain}" : AiCatalog.Quality(version).ToString();
             foreach (KeyValuePair<AiData, Label> price in _prices)
             {
-                Money cost = AiCatalog.DataPrice(version, price.Key);
+                Money cost = Profile.Progress.Local(AiCatalog.DataPrice(version, price.Key));
                 price.Value.text = cost.IsPositive ? cost.ToString() : "Gratuites";
             }
             RejectionReason reason = lab.CanTrain(_data).Reason;

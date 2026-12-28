@@ -121,7 +121,7 @@ namespace AIIndustry.Tests
         {
             foreach (ProductKit kit in ProductKit.All)
             {
-                Start(100000, null, 20, kit.RequiredPremises);
+                Start(2000000, null, 20, PremisesCatalog.Equivalent(kit.RequiredPremises, kit.RequiredRegion));
                 Assert.AreEqual(kit.ProductIds.Count, kit.Products.Count(), $"{kit.Name} : un produit n'existe pas.");
                 Assert.LessOrEqual(kit.ProductIds.Count + Cords.Length, PlayerHardware.ParcelSlots, "Un kit et ses câbles tiennent dans une livraison.");
                 Build(kit.ProductIds.Concat(Cords).ToArray());

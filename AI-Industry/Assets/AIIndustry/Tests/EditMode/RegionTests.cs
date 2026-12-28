@@ -73,7 +73,7 @@ namespace AIIndustry.Tests
             Ok(new BuyStyleCommand(StyleCatalog.All.First(style => style.RequiredLevel <= _alice.Progress.Level && style.Price.IsPositive).Id));
             Ok(new ToggleComputerCommand(_alice.Hardware.Computers[0].Id));
             _session.Advance(5);
-            Money money = _alice.Wallet.Balance;
+            Money money = _alice.Wallet.Balance - RegionCatalog.Get(Region.Mountain).Price;
 
             Ok(new ChangeRegionCommand());
             for (int pass = 0; pass < 2; pass++)
@@ -126,7 +126,7 @@ namespace AIIndustry.Tests
             Assert.AreEqual(RejectionReason.None, Do(new OrderCommand("boitier-nova")));
             Start(mountain);
             Ok(new ToggleComputerCommand(_alice.Hardware.Computers[0].Id));
-            Assert.AreEqual(income * 1.5, _alice.Lab.IncomePerMinute.Cents, 2);
+            Assert.AreEqual(income * RegionCatalog.Get(Region.Mountain).IncomeFactor, _alice.Lab.IncomePerMinute.Cents, 2);
             Assert.AreEqual(RejectionReason.PremisesMissing, Do(new OrderCommand("boitier-baie")), "Un grand chalet vaut un garage, pas un entrepôt.");
             Assert.AreEqual(RejectionReason.None, Do(new OrderCommand("boitier-nova")));
             Assert.AreEqual(RejectionReason.AiTooSmall, Do(new MoveCommand()));
@@ -157,7 +157,7 @@ namespace AIIndustry.Tests
             int good = _alice.Hardware.Computers[0].Id, weak = _alice.Hardware.Computers[1].Id, unfinished = _alice.Hardware.Computers[2].Id;
             Ok(new ToggleComputerCommand(good));
             Ok(new LiftComputerCommand(good));
-            Ok(new LoadComputerCommand());
+            Ok(new LoadVehicleCommand());
             Assert.IsTrue(_alice.Hardware.FindComputer(good).IsLoaded);
             Assert.IsFalse(_alice.Hardware.FindComputer(good).Build.IsRunning);
             Assert.AreEqual(HandsContent.Empty, _alice.Hardware.Hands);
@@ -167,9 +167,9 @@ namespace AIIndustry.Tests
 
             Ok(new LiftComputerCommand(weak));
             Assert.AreEqual(RejectionReason.OrderTooWeak, Do(new DeliverOrderCommand(customer)));
-            Ok(new LoadComputerCommand());
+            Ok(new LoadVehicleCommand());
             Ok(new LiftComputerCommand(unfinished));
-            Assert.AreEqual(RejectionReason.VehicleFull, Do(new LoadComputerCommand()));
+            Assert.AreEqual(RejectionReason.VehicleFull, Do(new LoadVehicleCommand()));
             Assert.AreNotEqual(RejectionReason.None, Do(new DeliverOrderCommand(customer)));
             Ok(new PlaceHeldCommand(new Placement(0, 0, 0, 0)));
 
@@ -216,13 +216,73 @@ namespace AIIndustry.Tests
         }
 
         [Test]
+        public void Tout_coute_beaucoup_plus_cher_a_la_montagne()
+        {
+            PlayerSave poor = Rich(Premises.DataCenter, 20);
+            poor.moneyCents = 100000;
+            Start(poor);
+            Assert.AreEqual(RejectionReason.NotEnoughMoney, Do(new ChangeRegionCommand()));
+
+            Start(Rich(Premises.SmallChalet, 5));
+            Money before = _alice.Wallet.Balance;
+            Ok(new OrderCommand("boitier-compact"));
+            Assert.AreEqual(Money.FromEuros(450), before - _alice.Wallet.Balance);
+            _session.Advance(PlayerHardware.DeliverySeconds + 1);
+            Ok(new PickUpParcelsCommand());
+            Ok(new PlaceHeldCommand(new Placement(0, 0, 0, 0)));
+            int id = _alice.Hardware.Items[0].Id;
+            Ok(new OpenBoxCommand(id));
+            Ok(new StoreHeldCommand());
+            before = _alice.Wallet.Balance;
+            Ok(new ReturnProductCommand(id));
+            Assert.AreEqual(Money.FromEuros(450), _alice.Wallet.Balance - before);
+
+            PremisesDefinition[] town = PremisesCatalog.In(Region.Town).ToArray(), mountain = PremisesCatalog.In(Region.Mountain).ToArray();
+            for (int i = 0; i < town.Length; i++) Assert.Greater(mountain[i].Price.Cents, town[i].Price.Cents * 20, mountain[i].Premises.ToString());
+        }
+
+        [Test]
+        public void Le_coffre_garde_cartons_pieces_et_PC()
+        {
+            PlayerSave save = Rich(Premises.SmallChalet, 20);
+            AddComputer(save, "recup");
+            Start(save);
+            Ok(new OrderCommand(Enumerable.Repeat("stockage-256", 7).ToArray()));
+            _session.Advance(PlayerHardware.DeliverySeconds + 1);
+            Ok(new PickUpParcelsCommand());
+            Assert.AreEqual(RejectionReason.NoVehicleOut, Do(new LoadVehicleCommand()));
+            Ok(new BuyVehicleCommand("quad"));
+            Ok(new LoadVehicleCommand());
+            Assert.AreEqual(VehicleCatalog.BoxesPerComputer, _alice.Hardware.LoadedSpace, "Le quad se remplit, le reste demeure dans les bras.");
+            Assert.AreEqual(3, _alice.Hardware.CarriedCount);
+            Assert.AreEqual(RejectionReason.VehicleFull, Do(new LoadVehicleCommand()));
+
+            Ok(new BuyVehicleCommand("voiture"));
+            Ok(new LoadVehicleCommand());
+            Assert.AreEqual(7, _alice.Hardware.LoadedSpace);
+            Assert.AreEqual(RejectionReason.VehicleLoaded, Do(new CallVehicleCommand("quad")));
+            Ok(new LiftComputerCommand(_alice.Hardware.Computers[0].Id));
+            Assert.AreEqual(RejectionReason.VehicleFull, Do(new LoadVehicleCommand()), "Un PC prend quatre places.");
+            Ok(new PlaceHeldCommand(new Placement(0, 0, 0, 0)));
+
+            Reload();
+            IReadOnlyHardwareItem[] boxes = _alice.Hardware.Items.Where(item => item.Place == ItemPlace.LoadedBox).ToArray();
+            Assert.AreEqual(7, boxes.Length);
+            foreach (IReadOnlyHardwareItem box in boxes) Ok(new UnloadItemCommand(box.Id));
+            Assert.AreEqual(7, _alice.Hardware.CarriedCount);
+            Ok(new PlaceHeldCommand(new Placement(0, 0, 0, 0)));
+            Ok(new LoadVehicleCommand());
+            Assert.AreEqual(6, _alice.Hardware.LoadedSpace);
+        }
+
+        [Test]
         public void Les_meilleurs_vehicules_ne_se_vendent_qua_la_montagne()
         {
             Start(Rich(Premises.DataCenter, 20));
             Assert.AreEqual(RejectionReason.RegionMissing, Do(new BuyVehicleCommand("chenillette")));
             Start(Rich(Premises.SmallChalet, 20));
             Ok(new BuyVehicleCommand("chenillette"));
-            Assert.AreEqual(VehicleCatalog.LargestCargo, _alice.Garage.Out.Definition.Cargo);
+            Assert.AreEqual(VehicleCatalog.LargestSpace, _alice.Garage.Out.Definition.Space);
         }
     }
 }

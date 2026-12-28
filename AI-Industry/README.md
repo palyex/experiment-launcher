@@ -2,7 +2,7 @@
 
 Simulateur 3D de construction informatique et de développement d'IA. Unity 6.3 LTS (`6000.3.10f1`), C#, URP.
 
-**État : version 0.13.0. Entrepôt et centre de données à étage, serveurs à monter pièce par pièce et chariot élévateur. Prochaine étape : la région de la montagne enneigée, avec sa carte et ses PC à livrer aux clients.**
+**État : version 0.13.1. Menu Échap, réglages et affichage en jeu refaits. Entrepôt et centre de données à étage, serveurs à monter pièce par pièce et chariot élévateur. Prochaine étape : la région de la montagne enneigée, avec sa carte et ses PC à livrer aux clients.**
 
 ![Un PC haut de gamme en marche](Docs/captures/titan.jpg)
 

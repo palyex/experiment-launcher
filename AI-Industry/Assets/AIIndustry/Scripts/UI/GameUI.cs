@@ -41,6 +41,8 @@ namespace AIIndustry.UI
             if (bootstrap != null) bootstrap.Ready -= OnGameReady;
             if (_game == null) return;
             _game.Screens.Requested -= OnScreenRequested;
+            _game.Preferences.Changed -= ApplyScale;
+            _pause.Dispose();
             _hud.Dispose();
             _notifications.Dispose();
             _desktop.Dispose();
@@ -61,7 +63,7 @@ namespace AIIndustry.UI
             root.Query<Button>().ForEach(button => button.Bare());
             _hud = new HudView(root, game, profile);
             _notifications = new NotificationView(root, game);
-            _pause = new PauseMenuView(root, game, CloseMenu, () => Open(Menu.Friends), bootstrap.ReturnToTitle);
+            _pause = new PauseMenuView(root, game, profile, art, CloseMenu, () => Open(Menu.Friends), bootstrap.ReturnToTitle);
             _ = new AssemblyStripView(root, game, profile);
             _debug = new DebugPanelView(root, game, bootstrap.RestartFromZero);
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
@@ -79,6 +81,8 @@ namespace AIIndustry.UI
                 CloseMenu();
             }, () => Open(Menu.Friends), () => Open(Menu.Pause));
             CloseMenu();
+            game.Preferences.Changed += ApplyScale;
+            ApplyScale();
             game.Screens.Requested += OnScreenRequested;
             // Un seul point d'écoute pour tous les boutons, même ceux créés plus tard.
             root.RegisterCallback<ClickEvent>(OnClicked, TrickleDown.TrickleDown);
@@ -102,6 +106,9 @@ namespace AIIndustry.UI
             else if (_game.Player.Input.DebugPressed && _game.Gateway.AllowDebugCommands && (_open == Menu.None || _open == Menu.Debug))
                 Open(_open == Menu.None ? Menu.Debug : Menu.None);
         }
+
+        /// <summary>Une interface plus grande revient à dessiner pour un écran plus petit.</summary>
+        private void ApplyScale() => GetComponent<UIDocument>().panelSettings.referenceResolution = Vector2Int.RoundToInt(new Vector2(1920f, 1080f) * 100f / _game.Preferences.InterfaceScale);
 
         private void LateUpdate() => _names?.Refresh();
 

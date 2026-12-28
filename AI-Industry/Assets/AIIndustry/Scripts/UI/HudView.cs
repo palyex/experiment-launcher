@@ -19,7 +19,7 @@ namespace AIIndustry.UI
         private readonly Label _variation;
         private readonly Label _place;
         private readonly Label _level;
-        private readonly VisualElement _experience;
+        private readonly LevelRing _experience;
         private readonly VisualElement _objective;
         private readonly Label _objectiveTitle;
         private readonly Label _objectiveDetail;
@@ -32,7 +32,7 @@ namespace AIIndustry.UI
         private readonly Label _secondaryAction;
         private readonly VisualElement _tertiary;
         private readonly Label _tertiaryAction;
-        private readonly VisualElement _hands;
+        private readonly VisualElement _hands, _keys;
         private readonly Label _handsText;
         private readonly VisualElement _handsKeys;
         private readonly Label _income;
@@ -54,6 +54,7 @@ namespace AIIndustry.UI
             _hands = root.Q("en-main");
             _handsText = root.Q<Label>("en-main-texte");
             _handsKeys = root.Q("en-main-touches");
+            _keys = root.Q("raccourcis");
             _income = root.Q<Label>("revenu");
             _primary = root.Q("invite-principale");
             _secondary = root.Q("invite-seconde");
@@ -67,7 +68,8 @@ namespace AIIndustry.UI
             _money = root.Q<Label>("argent");
             _variation = root.Q<Label>("variation");
             _level = root.Q<Label>("niveau");
-            _experience = root.Q("experience");
+            _experience = new LevelRing().With("solde__arc");
+            root.Q("anneau").Insert(0, _experience);
             _objective = root.Q("objectif");
             _objectiveTitle = root.Q<Label>("objectif-titre");
             _objectiveDetail = root.Q<Label>("objectif-detail");
@@ -92,6 +94,7 @@ namespace AIIndustry.UI
             _money.text = profile.Wallet.Balance.ToString();
             Refresh();
 
+            game.Preferences.Changed += Refresh;
             game.Gateway.MoneyChanged += OnMoneyChanged;
             game.Gateway.DeviceChanged += OnDeviceChanged;
             game.Gateway.HardwareChanged += OnHardwareChanged;
@@ -102,6 +105,7 @@ namespace AIIndustry.UI
 
         public void Dispose()
         {
+            _game.Preferences.Changed -= Refresh;
             _game.Gateway.MoneyChanged -= OnMoneyChanged;
             _game.Gateway.DeviceChanged -= OnDeviceChanged;
             _game.Gateway.HardwareChanged -= OnHardwareChanged;
@@ -173,13 +177,14 @@ namespace AIIndustry.UI
         private void Refresh()
         {
             IReadOnlyPlayerProgress progress = _profile.Progress;
-            _level.text = $"Niveau {progress.Level}";
-            _experience.Fill((progress.Experience - progress.ExperienceForLevel) / (double)(progress.ExperienceForNextLevel - progress.ExperienceForLevel));
+            _level.text = progress.Level.ToString();
+            _experience.Set((progress.Experience - progress.ExperienceForLevel) / (double)(progress.ExperienceForNextLevel - progress.ExperienceForLevel));
 
             Objective next = Objectives.For(_profile).FirstOrDefault(objective => !objective.IsDone);
-            _objective.Show(next.Title != null);
+            _objective.Show(next.Title != null && _game.Preferences.ShowsObjective);
             _objectiveTitle.text = next.Title;
             _objectiveDetail.text = next.Detail;
+            _keys.Show(_game.Preferences.ShowsKeys);
             RefreshPrompt();
         }
 

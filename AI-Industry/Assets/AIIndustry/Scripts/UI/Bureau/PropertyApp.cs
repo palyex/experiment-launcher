@@ -52,7 +52,7 @@ namespace AIIndustry.UI
         {
             if (!_isChosen) _shown = PremisesCatalog.Next(Profile.Progress.Premises)?.Premises ?? Profile.Progress.Premises;
             _list.Clear();
-            foreach (PremisesDefinition site in PremisesCatalog.All) ShowTile(site);
+            foreach (PremisesDefinition site in PremisesCatalog.In(PremisesCatalog.Get(Profile.Progress.Premises).Region)) ShowTile(site);
             ShowSheet();
         }
 

@@ -44,9 +44,10 @@ namespace AIIndustry.Core
         ServerDelivered,
         /// <summary>Le joueur monte sur le chariot élévateur ou en descend.</summary>
         Forklift,
-        /// <summary>PC rangé dans le véhicule, repris, ou remis à un client.</summary>
-        ComputerLoaded,
-        ComputerUnloaded,
+        /// <summary>PC, cartons ou pièce mis dans le coffre du véhicule, puis repris. Sans objet s'il s'agit d'un PC.</summary>
+        Loaded,
+        Unloaded,
+        /// <summary>PC remis à un client.</summary>
         ComputerSold
     }
 
@@ -114,6 +115,9 @@ namespace AIIndustry.Core
         /// <summary>Vrai dès qu'une machine a démarré une fois.</summary>
         bool HasBuiltComputer { get; }
 
+        /// <summary>Places prises dans le coffre du véhicule.</summary>
+        int LoadedSpace { get; }
+
         IReadOnlyComputer FindComputer(int computerId);
 
         /// <summary>Vrai si la prise est installée et qu'aucun PC ne l'occupe. Une box internet accepte tous les PC.</summary>
@@ -144,6 +148,7 @@ namespace AIIndustry.Core
         private readonly List<EmptyBox> _emptyBoxes = new List<EmptyBox>();
         private readonly Dictionary<string, Placement> _devicePlacements = new Dictionary<string, Placement>();
         private readonly Func<int> _extraSockets;
+        private readonly Func<Money, Money> _localPrice;
         private Computer _endComputer;
         private SpaceLayout _layout;
         private int _nextId = 1;
@@ -153,8 +158,10 @@ namespace AIIndustry.Core
 
         /// <param name="checkUnlocked">Dit si le joueur a le niveau et le local demandés par un produit.</param>
         /// <param name="extraSockets">Nombre de prises que l'électricien a ajoutées.</param>
-        public PlayerHardware(Wallet wallet, Func<ProductDefinition, RejectionReason> checkUnlocked, SpaceLayout layout, Func<int> extraSockets)
+        /// <param name="localPrice">Prix dans la région du joueur.</param>
+        public PlayerHardware(Wallet wallet, Func<ProductDefinition, RejectionReason> checkUnlocked, SpaceLayout layout, Func<int> extraSockets, Func<Money, Money> localPrice = null)
         {
+            _localPrice = localPrice ?? (price => price);
             _layout = layout;
             _extraSockets = extraSockets;
             _wallet = wallet;
@@ -177,7 +184,8 @@ namespace AIIndustry.Core
         public int MaxComputers => Math.Max(1, _layout.Sockets.Count(socket => socket.Kind == SocketKind.Power));
         internal IReadOnlyList<Computer> All => _computers;
         private int PlacedCount => _computers.Count(computer => !computer.IsLoaded);
-        public int LoadedCount => _computers.Count(computer => computer.IsLoaded);
+        public int LoadedSpace => _computers.Count(computer => computer.IsLoaded) * VehicleCatalog.BoxesPerComputer + _items.Count(IsLoaded);
+        private static bool IsLoaded(HardwareItem item) => item.Place == ItemPlace.LoadedBox || item.Place == ItemPlace.LoadedPart;
         private Computer CarriedComputer => _computers.Find(computer => computer.IsCarried);
 
         public IReadOnlyComputer EndComputer => _endComputer;
@@ -214,7 +222,7 @@ namespace AIIndustry.Core
                 RejectionReason locked = _checkUnlocked(product);
                 if (locked != RejectionReason.None) return Rejected(locked);
                 products.Add(product);
-                total += product.Price;
+                total += _localPrice(product.Price);
             }
             if (products.Count(product => !IsRack(product)) > ParcelSlots - _items.Count(IsParcel)) return Rejected(RejectionReason.TooManyParcels);
             int racks = products.Count(IsRack);
@@ -358,7 +366,7 @@ namespace AIIndustry.Core
         {
             HardwareItem item = Find(itemId, ItemPlace.Stored);
             if (item == null) return Rejected(RejectionReason.UnknownItem);
-            CommandResult refund = _wallet.Credit(item.Product.Price, TransactionReason.Refund);
+            CommandResult refund = _wallet.Credit(_localPrice(item.Product.Price), TransactionReason.Refund);
             if (!refund.IsAccepted) return refund;
             _items.Remove(item);
             return Done(HardwareChange.Returned, item);
@@ -484,19 +492,46 @@ namespace AIIndustry.Core
             return Done(HardwareChange.ComputerLifted, null);
         }
 
+        /// <summary>Met dans le coffre ce que le joueur porte : un PC, une pièce, ou autant de cartons qu'il y entre.</summary>
+        internal CommandResult Load(int space)
+        {
+            switch (Hands)
+            {
+                case HandsContent.Computer: return LoadComputer(space);
+                case HandsContent.Part:
+                case HandsContent.Parcels:
+                    HardwareItem[] fitting = _items.Where(item => item.Place == ItemPlace.Held || item.Place == ItemPlace.Carried).Take(Math.Max(0, space - LoadedSpace)).ToArray();
+                    if (fitting.Length == 0) return Rejected(RejectionReason.VehicleFull);
+                    foreach (HardwareItem item in fitting) item.Place = item.Place == ItemPlace.Held ? ItemPlace.LoadedPart : ItemPlace.LoadedBox;
+                    return Done(HardwareChange.Loaded, fitting[0]);
+                case HandsContent.Empty: return Rejected(RejectionReason.HandsEmpty);
+                default: return Rejected(RejectionReason.WrongMachineKind);
+            }
+        }
+
+        /// <summary>Reprend un carton ou une pièce dans le coffre.</summary>
+        internal CommandResult UnloadItem(int itemId)
+        {
+            HardwareItem item = _items.Find(candidate => candidate.Id == itemId && IsLoaded(candidate));
+            if (item == null) return Rejected(RejectionReason.UnknownItem);
+            bool isBox = item.Place == ItemPlace.LoadedBox;
+            if (Hands != HandsContent.Empty && !(isBox && Hands == HandsContent.Parcels)) return Rejected(RejectionReason.HandsFull);
+            item.Place = isBox ? ItemPlace.Carried : ItemPlace.Held;
+            return Done(HardwareChange.Unloaded, item);
+        }
+
         /// <summary>Range dans le véhicule le PC porté. Ses câbles muraux retournent dans l'armoire.</summary>
-        internal CommandResult LoadCarried(int capacity)
+        private CommandResult LoadComputer(int space)
         {
             Computer carried = CarriedComputer;
-            if (carried == null) return Rejected(RejectionReason.HandsEmpty);
             if (carried.Build.IsServer) return Rejected(RejectionReason.WrongMachineKind);
-            if (LoadedCount >= capacity) return Rejected(RejectionReason.VehicleFull);
+            if (LoadedSpace + VehicleCatalog.BoxesPerComputer > space) return Rejected(RejectionReason.VehicleFull);
             CutPower(carried);
             foreach (ComponentCategory cord in Cords)
                 if (carried.Build.Installed(cord) != null && carried.Build.Remove(cord, out HardwareItem cable).IsAccepted) cable.Place = ItemPlace.Stored;
             carried.IsCarried = false;
             carried.IsLoaded = true;
-            return Done(HardwareChange.ComputerLoaded, null);
+            return Done(HardwareChange.Loaded, null);
         }
 
         internal CommandResult UnloadComputer(int computerId)
@@ -506,7 +541,7 @@ namespace AIIndustry.Core
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
             computer.IsLoaded = false;
             computer.IsCarried = true;
-            return Done(HardwareChange.ComputerUnloaded, null);
+            return Done(HardwareChange.Unloaded, null);
         }
 
         /// <summary>Le PC porté change de propriétaire, avec toutes ses pièces.</summary>
@@ -670,7 +705,8 @@ namespace AIIndustry.Core
                     || place == ItemPlace.Carried && CarriedCount >= ParcelSlots
                     || place == ItemPlace.Held && Hands != HandsContent.Empty
                     || (place == ItemPlace.Boxed || place == ItemPlace.Loose) && !_layout.Contains(Read(entry.at))
-                    || place < ItemPlace.InTransit || place > ItemPlace.Loose) place = ItemPlace.Stored;
+                    || place < ItemPlace.InTransit || place > ItemPlace.LoadedPart
+                    || (place == ItemPlace.LoadedBox || place == ItemPlace.LoadedPart) && LoadedSpace >= VehicleCatalog.LargestSpace) place = ItemPlace.Stored;
 
                 HardwareItem item = Add(product, place == ItemPlace.Installed ? ItemPlace.Stored : place);
                 item.ParcelSlot = slot;
@@ -679,7 +715,7 @@ namespace AIIndustry.Core
                 if (place == ItemPlace.Installed) installed.Add((item, entry.computer));
             }
             for (int i = 0; i < computers.Count; i++)
-                if (computers[i]?.loaded == true ? LoadedCount < VehicleCatalog.LargestCargo : PlacedCount < MaxComputers)
+                if (computers[i]?.loaded == true ? LoadedSpace + VehicleCatalog.BoxesPerComputer <= VehicleCatalog.LargestSpace : PlacedCount < MaxComputers)
                     RestoreComputer(computers[i], installed.Where(entry => entry.Computer == i).Select(entry => entry.Item).ToArray(), save.format);
             foreach (EmptyBoxSave box in save.emptyBoxes ?? new List<EmptyBoxSave>())
                 if (box != null && Enum.IsDefined(typeof(ComponentCategory), box.content) && _emptyBoxes.Count < MaxRestoredBoxes)

@@ -46,12 +46,12 @@ namespace AIIndustry.Gameplay
         {
             _level = Mathf.MoveTowards(_level, _active ? 1f : 0f, Time.deltaTime / seconds);
             Apply();
-            if (_level == (_active ? 1f : 0f)) enabled = false;
+            if (_level == 0f && !_active) enabled = false; // en marche, il suit le réglage du volume
         }
 
         private void Apply()
         {
-            _source.volume = volume * _level * _share;
+            _source.volume = volume * _level * _share * LocalPreferences.MachinesLevel;
             _source.pitch = Mathf.Lerp(startPitch, 1f, _level);
             if (_level > 0f && !_source.isPlaying) _source.Play();
             else if (_level <= 0f && _source.isPlaying) _source.Stop();

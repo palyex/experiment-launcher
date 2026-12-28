@@ -143,14 +143,14 @@ namespace AIIndustry.UI
         {
             _page.Clear();
             ProductKit[] kits = ProductKit.All.Where(kit => LockText(kit) == null).ToArray();
-            ProductKit best = !Profile.Hardware.HasBuiltComputer ? kits[0] : kits.LastOrDefault(kit => kit.Price <= Profile.Wallet.Balance) ?? kits[0];
+            ProductKit best = !Profile.Hardware.HasBuiltComputer ? kits[0] : kits.LastOrDefault(kit => Local(kit.Price) <= Profile.Wallet.Balance) ?? kits[0];
 
             VisualElement banner = _page.Box("vitrine");
             VisualElement texts = banner.Box("vitrine__textes");
             texts.Text(best.Name, "vitrine__titre");
             texts.Text($"{best.Pitch} {best.ProductIds.Count} pièces compatibles, prêtes à monter.", "vitrine__detail");
             VisualElement line = texts.Box("vitrine__ligne");
-            line.Button($"Ajouter le kit, {best.Price}", "bouton bouton--clair bouton--grand", () => AddKit(best)).Named("vitrine-ajouter");
+            line.Button($"Ajouter le kit, {Local(best.Price)}", "bouton bouton--clair bouton--grand", () => AddKit(best)).Named("vitrine-ajouter");
             ProductDefinition[] stars = best.Products.Where(product => product.Category == ComponentCategory.Case || product.Category == ComponentCategory.GraphicsCard || product.Category == ComponentCategory.Motherboard)
                 .OrderBy(product => product.Category == ComponentCategory.Case ? 1 : 0).ToArray();
             VisualElement photos = banner.Box("vitrine__photos");
@@ -177,7 +177,7 @@ namespace AIIndustry.UI
                 card.Text(kit.Pitch, "kit__detail");
                 card.Text($"{HardwareTexts.Compute(kit.Products.Sum(product => product.Compute))}, {kit.ProductIds.Count} pièces", "kit__detail");
                 VisualElement foot = card.Box("kit__pied");
-                foot.Text(kit.Price.ToString(), "prix");
+                foot.Text(Local(kit.Price).ToString(), "prix");
                 if (locked != null) Lock(foot, locked);
                 else foot.IconButton("plus", null, "rond", () => AddKit(kit)).Named($"kit-{kit.Id}");
             }
@@ -259,7 +259,7 @@ namespace AIIndustry.UI
                 card.Text(HardwareTexts.Specs(product), "article__fiche");
                 VisualElement foot = card.Box("article__pied");
                 foot.pickingMode = PickingMode.Ignore;
-                foot.Text(product.Price.ToString(), "prix");
+                foot.Text(Local(product.Price).ToString(), "prix");
                 if (locked != null) Lock(foot, locked);
                 else foot.IconButton("plus", null, "rond", () => Add(product)).Named($"acheter-{product.Id}");
             }
@@ -279,7 +279,7 @@ namespace AIIndustry.UI
             sheet.Box("produit__cadre").Photo(Context.Art, product, "produit__photo");
             VisualElement texts = sheet.Box("produit__textes");
             texts.Text(product.Name, "produit__nom");
-            texts.Text(product.Price.ToString(), "produit__prix");
+            texts.Text(Local(product.Price).ToString(), "produit__prix");
             foreach ((string label, string value) in Details(product))
             {
                 VisualElement row = texts.Box("produit__ligne");
@@ -374,7 +374,7 @@ namespace AIIndustry.UI
                 row.Photo(Context.Art, product, "panier__photo");
                 VisualElement texts = row.Box("panier__textes");
                 texts.Text(product.Name, "panier__nom");
-                texts.Text(product.Price.ToString(), "panier__prix");
+                texts.Text(Local(product.Price).ToString(), "panier__prix");
                 row.IconButton("x", null, "panier__retirer", () =>
                 {
                     _cart.Remove(product);
@@ -388,7 +388,7 @@ namespace AIIndustry.UI
                 string machine = _cart.Any(product => product.IsServer) ? "brancher ce serveur" : "brancher ce PC";
                 tip.Text(cords.Length == 2 ? $"Pour {machine}, il faut aussi un câble d'alimentation et un câble internet."
                     : $"Pour {machine}, il faut aussi {HardwareTexts.WithArticle(cords[0].Category).Replace("le ", "un ")}.", "panier__conseil-texte");
-                tip.IconButton("plus", $"Ajouter, {cords.Aggregate(Money.Zero, (sum, product) => sum + product.Price)}", "bouton bouton--clair", () =>
+                tip.IconButton("plus", $"Ajouter, {cords.Aggregate(Money.Zero, (sum, product) => sum + Local(product.Price))}", "bouton bouton--clair", () =>
                 {
                     foreach (ProductDefinition cord in cords) Add(cord);
                 }).Named("panier-ajouter-cables");
@@ -401,7 +401,8 @@ namespace AIIndustry.UI
             ShowPayment();
         }
 
-        private Money Total => _cart.Aggregate(Money.Zero, (sum, product) => sum + product.Price);
+        private Money Local(Money price) => Profile.Progress.Local(price);
+        private Money Total => _cart.Aggregate(Money.Zero, (sum, product) => sum + Local(product.Price));
 
         private void ShowPayment()
         {

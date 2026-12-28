@@ -46,7 +46,7 @@ namespace AIIndustry.Gameplay
             source.spatialBlend = spatial;
             source.pitch = pitch > 0f ? pitch : Random.Range(0.96f, 1.04f);
             source.clip = entry.clips[Random.Range(0, entry.clips.Length)];
-            source.volume = entry.volume * volume;
+            source.volume = entry.volume * volume * LocalPreferences.EffectsLevel;
             source.Play();
             LastPlayed = id;
         }

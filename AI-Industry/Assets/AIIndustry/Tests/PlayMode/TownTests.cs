@@ -62,7 +62,8 @@ namespace AIIndustry.Tests
             Assert.Greater(Player.position.x - car.transform.position.x, TrafficCar.HalfLength, "Elle s'arrête avant lui.");
             Assert.IsTrue(car.IsAnnoyed);
             Game.Player.GetComponent<PlayerMotor>().Teleport(new Vector3(at.x, 0f, -8f), 0f);
-            for (int i = 0; i < 60 * 3; i++) yield return null;
+            // Un passant peut traverser à ce moment-là : elle le laisse d'abord passer.
+            for (int i = 0; i < 60 * 15 && car.Speed <= 3f; i++) yield return null;
             Assert.Greater(car.Speed, 3f, "La voie est libre, elle repart.");
         }
 

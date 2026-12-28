@@ -130,7 +130,7 @@ namespace AIIndustry.UI
             }
             choice.Text(style?.Name ?? "D'origine", "style__nom");
             bool isPlaced = Profile.Style.Current(target) == style;
-            choice.Text(isPlaced ? "Posé" : style == null || Profile.Style.Owns(style) ? "À vous" : style.RequiredLevel > Profile.Progress.Level ? $"Niveau {style.RequiredLevel}" : style.Price.ToString(),
+            choice.Text(isPlaced ? "Posé" : style == null || Profile.Style.Owns(style) ? "À vous" : style.RequiredLevel > Profile.Progress.Level ? $"Niveau {style.RequiredLevel}" : Profile.Progress.Local(style.Price).ToString(),
                 isPlaced ? "style__etat style__etat--pose" : "style__etat");
         }
 
@@ -177,8 +177,8 @@ namespace AIIndustry.UI
             }
             CommandResult result = Profile.Style.CanBuy(_chosen);
             _foot.Text(result.IsAccepted ? "Vous le regardez à l'essai. Une fois acheté, il est à vous pour toujours, même après un déménagement."
-                : result.Reason == RejectionReason.NotEnoughMoney ? $"Il vous manque {_chosen.Price - Profile.Wallet.Balance}." : $"Il faut le niveau {_chosen.RequiredLevel}.", "perso__note");
-            _foot.Text(_chosen.Price.ToString(), "perso__prix");
+                : result.Reason == RejectionReason.NotEnoughMoney ? $"Il vous manque {Profile.Progress.Local(_chosen.Price) - Profile.Wallet.Balance}." : $"Il faut le niveau {_chosen.RequiredLevel}.", "perso__note");
+            _foot.Text(Profile.Progress.Local(_chosen.Price).ToString(), "perso__prix");
             string chosen = _chosen.Id;
             _foot.Button("Acheter et poser", "bouton bouton--principal bouton--grand", () => Context.Send(new BuyStyleCommand(chosen))).Named("style-acheter").SetEnabled(result.IsAccepted);
         }

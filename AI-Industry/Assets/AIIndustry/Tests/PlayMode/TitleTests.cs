@@ -47,7 +47,8 @@ namespace AIIndustry.Tests
             Click(Root.Q<Button>("accueil-reglages"));
             yield return Frames(3);
             Assert.AreEqual("Réglages", Text("pause-titre"));
-            Assert.IsFalse(IsShown("pause-menu"));
+            Assert.IsTrue(IsShown("qualite"));
+            Assert.IsFalse(IsShown("pause-partie"));
             yield return Tap(Keys.escapeKey);
             Assert.IsFalse(Has("pause", "voile--visible"));
             Assert.IsTrue(IsShown("accueil"));

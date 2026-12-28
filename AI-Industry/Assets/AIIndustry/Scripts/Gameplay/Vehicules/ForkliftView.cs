@@ -258,7 +258,7 @@ namespace AIIndustry.Gameplay
         {
             _engineLevel = Mathf.MoveTowards(_engineLevel, _isDriven ? 1f : 0f, Time.deltaTime * 2.5f);
             float effort = Mathf.Clamp01(Mathf.Abs(_speed) / TopSpeed + (Mathf.Approximately(_height, IsLoaded ? LiftHeight : RestHeight) ? 0f : 0.7f));
-            engine.volume = _engineLevel * Mathf.Lerp(0.03f, 0.2f, effort);
+            engine.volume = _engineLevel * Mathf.Lerp(0.03f, 0.2f, effort) * LocalPreferences.MachinesLevel;
             engine.pitch = Mathf.Lerp(0.9f, 1.75f, effort);
             if (_engineLevel > 0f && !engine.isPlaying) engine.Play();
             else if (_engineLevel <= 0f && engine.isPlaying) engine.Stop();

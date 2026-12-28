@@ -11,6 +11,9 @@ namespace AIIndustry.Core
         long ExperienceForLevel { get; }
         long ExperienceForNextLevel { get; }
         Premises Premises { get; }
+
+        /// <summary>Ce que coûte ici une chose au prix de la ville.</summary>
+        Money Local(Money price);
     }
 
     /// <summary>Niveau d'un joueur : il débloque du matériel. L'expérience ne diminue jamais, sauf en changeant de région.</summary>
@@ -27,6 +30,11 @@ namespace AIIndustry.Core
         public long ExperienceForNextLevel => Threshold(Level + 1);
 
         public Premises Premises { get; internal set; }
+        public Money Local(Money price) => Money.FromCents(price.Cents * PriceFactor);
+        private int PriceFactor => RegionCatalog.Of(Premises).PriceFactor;
+
+        /// <summary>Expérience que vaut un paiement : la vie chère ne fait pas monter plus vite.</summary>
+        internal long ExperienceFor(Money paid) => Math.Max(1, paid.Cents / 100 / PriceFactor);
 
         internal void Add(long amount)
         {

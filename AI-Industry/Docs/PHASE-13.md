@@ -36,3 +36,12 @@ et vos PC sont montés à l'étage.
 | Places, prises et quai de chaque local | `Scripts/Editor/WarehouseBuilder.cs`, `DataCenterBuilder.cs` |
 | Conduite du chariot élévateur | `Scripts/Gameplay/Vehicules/ForkliftView.cs` |
 | Dessin des serveurs et du chariot | `Outils/blender/serveur.py`, `chariot.py` |
+
+## Version 0.13.1 : les interfaces
+
+- **Menu Échap** (`Scripts/UI/PauseMenuView.cs`) : plein écran, sur la vue floue du joueur (`MenuBackdrop`, `BlurredView`). À gauche le menu, à droite le point sur la partie, les réglages ou les commandes.
+- **Réglages** (`Scripts/UI/SettingsView.cs`) : une seule page, montrée dans le menu Échap et dans l'application Réglages. Image (qualité, lumière volumétrique, champ de vision, plein écran, définition, synchronisation verticale, images par seconde), Son (général, effets, PC et moteurs, ambiance), Souris (sensibilité, haut et bas inversés) et Interface (taille, objectif, touches).
+- **Où c'est gardé** : `LocalPreferences`, sur l'ordinateur du joueur. Aucun réglage ne fait partie de la sauvegarde ni du jeu en ligne. `DisplaySettings` applique l'image ; dans l'éditeur, la qualité ne modifie pas les fichiers du projet.
+- **En jeu** : argent, niveau et objectif sont posés sur l'image, sans cadre. Le niveau est entouré d'un anneau d'expérience (`LevelRing`).
+
+Rien à régler dans l'Inspector : `ProjectBuilder.Rebuild` crée tout.

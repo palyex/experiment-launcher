@@ -29,6 +29,7 @@ namespace AIIndustry.UI
         private readonly LocalGame _game;
         private readonly Action _close;
         private readonly VisualElement _panel;
+        private readonly MenuBackdrop _backdrop;
         private readonly Multiplayer _shared;
         private readonly List<Row> _rows = new List<Row>();
 
@@ -65,6 +66,7 @@ namespace AIIndustry.UI
             VisualElement body = sheet.Box("amis__corps");
             if (_shared == null) BuildAlone(body);
             else BuildTogether(body);
+            _backdrop = new MenuBackdrop(_panel);
             _panel.schedule.Execute(Tick).Every(400);
         }
 
@@ -72,6 +74,7 @@ namespace AIIndustry.UI
 
         public void Dispose()
         {
+            _backdrop.SetOpen(false);
             _discovery?.Dispose();
             if (_shared == null) return;
             _shared.PlayersChanged -= ShowPlayers;
@@ -82,6 +85,7 @@ namespace AIIndustry.UI
         {
             if (IsOpen == open) return;
             IsOpen = open;
+            _backdrop.SetOpen(open);
             _panel.EnableInClassList("voile--visible", open);
             if (_shared == null)
             {

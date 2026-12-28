@@ -22,7 +22,13 @@ namespace AIIndustry.Core
         /// <summary>Version que l'IA doit avoir atteinte pour y partir.</summary>
         public int RequiredVersion { get; internal set; }
 
-        /// <summary>Multiplie ce que rapporte l'IA, pour toujours.</summary>
+        /// <summary>Ce que doit avoir de côté celui qui part : le prix de son premier local là-bas.</summary>
+        public Money Price => PremisesCatalog.Get(FirstPremises).Price;
+
+        /// <summary>Multiplie les prix des composants, des décors et des données : le joueur arrive avec tout son argent.</summary>
+        public int PriceFactor { get; internal set; }
+
+        /// <summary>Multiplie ce que rapporte l'IA. Plus petit que les prix : la vie y est vraiment plus chère.</summary>
         public double IncomeFactor { get; internal set; }
 
         /// <summary>Vrai si le froid refroidit les machines : ni ventilateur, ni climatiseur.</summary>
@@ -37,8 +43,8 @@ namespace AIIndustry.Core
     {
         private static readonly RegionDefinition[] Definitions =
         {
-            new RegionDefinition { Region = Region.Town, FirstPremises = Premises.Bedroom, IncomeFactor = 1 },
-            new RegionDefinition { Region = Region.Mountain, FirstPremises = Premises.SmallChalet, RequiredPremises = Premises.DataCenter, RequiredVersion = 18, IncomeFactor = 1.5, IsCold = true, HasOrders = true }
+            new RegionDefinition { Region = Region.Town, FirstPremises = Premises.Bedroom, PriceFactor = 1, IncomeFactor = 1 },
+            new RegionDefinition { Region = Region.Mountain, FirstPremises = Premises.SmallChalet, RequiredPremises = Premises.DataCenter, RequiredVersion = 18, PriceFactor = 10, IncomeFactor = 6, IsCold = true, HasOrders = true }
         };
 
         public static IReadOnlyList<RegionDefinition> All => Definitions;

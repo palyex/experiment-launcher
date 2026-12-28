@@ -12,6 +12,7 @@ namespace AIIndustry.UI
         private readonly IReadOnlyPlayerProfile _profile;
         private readonly InterfaceArt _art;
         private readonly VisualElement _panel;
+        private readonly MenuBackdrop _backdrop;
         private readonly VisualElement _items;
         private readonly Label _count;
         private readonly System.Action _close;
@@ -29,16 +30,23 @@ namespace AIIndustry.UI
             _count = header.Text("", "feuille__info").Named("rangement-nombre");
             header.IconButton("x", null, "feuille__fermer", close).Named("rangement-fermer");
             _items = window.Scroll("feuille__corps").contentContainer.With("grille");
+            _backdrop = new MenuBackdrop(_panel);
             _gateway.HardwareChanged += OnHardwareChanged;
         }
 
         public bool IsOpen { get; private set; }
 
-        public void Dispose() => _gateway.HardwareChanged -= OnHardwareChanged;
+        public void Dispose()
+        {
+            _backdrop.SetOpen(false);
+            _gateway.HardwareChanged -= OnHardwareChanged;
+        }
 
         public void SetOpen(bool open)
         {
+            if (IsOpen == open) return;
             IsOpen = open;
+            _backdrop.SetOpen(open);
             _panel.EnableInClassList("voile--visible", open);
             if (open) ShowItems();
         }
@@ -65,7 +73,7 @@ namespace AIIndustry.UI
                 card.Text(HardwareTexts.Name(item.Product.Category, item.Product.IsServer), "piece__detail");
                 int id = item.Id;
                 card.IconButton("hand", "Prendre", "bouton bouton--principal piece__action", () => _gateway.Send(new TakeItemCommand(id))).Named($"prendre-{id}");
-                card.Button($"Renvoyer, +{item.Product.Price}", "bouton bouton--sombre piece__action", () => _gateway.Send(new ReturnProductCommand(id))).Named($"renvoyer-{id}");
+                card.Button($"Renvoyer, +{_profile.Progress.Local(item.Product.Price)}", "bouton bouton--sombre piece__action", () => _gateway.Send(new ReturnProductCommand(id))).Named($"renvoyer-{id}");
             }
         }
     }

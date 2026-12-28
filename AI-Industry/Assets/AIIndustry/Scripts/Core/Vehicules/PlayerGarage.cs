@@ -89,7 +89,7 @@ namespace AIIndustry.Core
         private readonly Func<int> _loaded;
         private Vehicle _out;
 
-        /// <param name="loaded">Nombre de PC dans le véhicule sorti.</param>
+        /// <param name="loaded">Places prises dans le coffre du véhicule sorti.</param>
         public PlayerGarage(Wallet wallet, PlayerProgress progress, Func<int> loaded = null)
         {
             _loaded = loaded ?? (() => 0);
@@ -142,7 +142,7 @@ namespace AIIndustry.Core
         {
             Vehicle vehicle = Own(id);
             if (vehicle == null) return CommandResult.Rejected(RejectionReason.UnknownVehicle);
-            if (_loaded() > vehicle.Definition.Cargo) return CommandResult.Rejected(RejectionReason.VehicleLoaded); // sinon le chargement passe de l'un à l'autre
+            if (_loaded() > vehicle.Definition.Space) return CommandResult.Rejected(RejectionReason.VehicleLoaded); // sinon le chargement passe de l'un à l'autre
             _out = vehicle;
             Calls++;
             Changed?.Invoke();

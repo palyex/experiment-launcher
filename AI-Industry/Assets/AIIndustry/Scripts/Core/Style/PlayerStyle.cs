@@ -36,7 +36,7 @@ namespace AIIndustry.Core
             if (style == null) return CommandResult.Rejected(RejectionReason.UnknownProduct);
             if (Owns(style)) return CommandResult.Rejected(RejectionReason.AlreadyOwned);
             if (style.RequiredLevel > _progress.Level) return CommandResult.Rejected(RejectionReason.LevelTooLow);
-            return style.Price > _wallet.Balance ? CommandResult.Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
+            return _progress.Local(style.Price) > _wallet.Balance ? CommandResult.Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
         }
 
         /// <summary>Achète un style et le pose aussitôt.</summary>
@@ -44,7 +44,7 @@ namespace AIIndustry.Core
         {
             StyleDefinition style = StyleCatalog.Find(id);
             CommandResult result = CanBuy(style);
-            if (result.IsAccepted) result = _wallet.Debit(style.Price, TransactionReason.Style);
+            if (result.IsAccepted) result = _wallet.Debit(_progress.Local(style.Price), TransactionReason.Style);
             if (!result.IsAccepted) return result;
             _owned.Add(style);
             return Set(style.Target, style);

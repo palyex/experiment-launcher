@@ -82,19 +82,19 @@ namespace AIIndustry.Core
             },
             new PremisesDefinition
             {
-                Premises = Premises.SmallChalet, Region = Region.Mountain, Price = Money.Zero, Capacities = new[] { 1500, 3000, 5000 }, PlanPrices = Euros(0, 900, 2600), SocketPrice = Money.FromEuros(300), DegreesPerWatt = 0.0004, AirConditioners = -1
+                Premises = Premises.SmallChalet, Region = Region.Mountain, Price = Money.FromEuros(250000), Capacities = new[] { 1500, 3000, 5000 }, PlanPrices = Euros(0, 12000, 38000), SocketPrice = Money.FromEuros(2500), DegreesPerWatt = 0.0004, AirConditioners = -1
             },
             new PremisesDefinition
             {
-                Premises = Premises.LargeChalet, Region = Region.Mountain, Tier = 1, Price = Money.FromEuros(45000), RequiredVersion = 5, Capacities = new[] { 6000, 10000, 16000 }, PlanPrices = Euros(0, 6000, 15000), SocketPrice = Money.FromEuros(1500), DegreesPerWatt = 0.0003, AirConditioners = -1
+                Premises = Premises.LargeChalet, Region = Region.Mountain, Tier = 1, Price = Money.FromEuros(900000), RequiredVersion = 5, Capacities = new[] { 6000, 10000, 16000 }, PlanPrices = Euros(0, 60000, 160000), SocketPrice = Money.FromEuros(12000), DegreesPerWatt = 0.0003, AirConditioners = -1
             },
             new PremisesDefinition
             {
-                Premises = Premises.Refuge, Region = Region.Mountain, Tier = 2, Price = Money.FromEuros(450000), RequiredVersion = 12, HasServers = true, Capacities = new[] { 18000, 36000, 60000 }, PlanPrices = Euros(0, 45000, 110000), SocketPrice = Money.FromEuros(7000), DegreesPerWatt = 0.0001, AirConditioners = -1
+                Premises = Premises.Refuge, Region = Region.Mountain, Tier = 2, Price = Money.FromEuros(7500000), RequiredVersion = 12, HasServers = true, Capacities = new[] { 18000, 36000, 60000 }, PlanPrices = Euros(0, 400000, 1100000), SocketPrice = Money.FromEuros(60000), DegreesPerWatt = 0.0001, AirConditioners = -1
             },
             new PremisesDefinition
             {
-                Premises = Premises.Observatory, Region = Region.Mountain, Tier = 3, Price = Money.FromEuros(4500000), RequiredVersion = 20, HasServers = true, Capacities = new[] { 60000, 120000, 220000 }, PlanPrices = Euros(0, 260000, 700000), SocketPrice = Money.FromEuros(26000), DegreesPerWatt = 0.00005, AirConditioners = -1
+                Premises = Premises.Observatory, Region = Region.Mountain, Tier = 3, Price = Money.FromEuros(50000000), RequiredVersion = 20, HasServers = true, Capacities = new[] { 60000, 120000, 220000 }, PlanPrices = Euros(0, 2500000, 7000000), SocketPrice = Money.FromEuros(250000), DegreesPerWatt = 0.00005, AirConditioners = -1
             }
         };
 

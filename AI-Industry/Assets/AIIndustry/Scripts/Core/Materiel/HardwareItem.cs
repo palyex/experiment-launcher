@@ -17,7 +17,11 @@ namespace AIIndustry.Core
         /// <summary>Dans son carton fermé, posé dans le local.</summary>
         Boxed,
         /// <summary>Déballé, posé dans le local.</summary>
-        Loose
+        Loose,
+        /// <summary>Dans son carton fermé, dans le coffre du véhicule.</summary>
+        LoadedBox,
+        /// <summary>Déballé, dans le coffre du véhicule.</summary>
+        LoadedPart
     }
 
     public interface IReadOnlyHardwareItem

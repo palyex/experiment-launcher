@@ -114,7 +114,7 @@ namespace AIIndustry.Core
             _hardware.SellCarried();
             Delivered++;
             Remove(order, ClientChange.OrderDelivered, reward);
-            _progress.Add(Math.Max(1, reward.Cents / 100));
+            _progress.Add(_progress.ExperienceFor(reward));
             return paid;
         }
 
@@ -148,7 +148,7 @@ namespace AIIndustry.Core
             ProductKit model = models[models.Count - 1 - (int)(Random() * Math.Min(3, models.Count))];
             _orders.Add(new Order
             {
-                Customer = free[(int)(Random() * free.Length)], Compute = OrderCatalog.Compute(model), AiMemory = OrderCatalog.Memory(model), Reward = OrderCatalog.Reward(model), SecondsLeft = OfferSeconds
+                Customer = free[(int)(Random() * free.Length)], Compute = OrderCatalog.Compute(model), AiMemory = OrderCatalog.Memory(model), Reward = _progress.Local(OrderCatalog.Reward(model)), SecondsLeft = OfferSeconds
             });
             Changed?.Invoke(ClientChange.OrdersChanged, null, Money.Zero);
         }

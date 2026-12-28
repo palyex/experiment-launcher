@@ -150,7 +150,7 @@ namespace AIIndustry.Core
             Delivered++;
             _wallet.Credit(reward, TransactionReason.Contract);
             End(ClientChange.Delivered, ClientCatalog.DeliveredTrust, reward);
-            _progress.Add(Math.Max(1, reward.Cents / 100));
+            _progress.Add(_progress.ExperienceFor(reward));
         }
 
         private void End(ClientChange change, int trust, Money reward = default)
@@ -191,7 +191,7 @@ namespace AIIndustry.Core
             ClientDefinition chosen = free[(int)(Random() * free.Length)];
             _offers.Add(new Contract
             {
-                Client = chosen, Work = ClientCatalog.Work(chosen.Size, model.Version), Reward = ClientCatalog.Reward(chosen.Size, model.Version, Trust),
+                Client = chosen, Work = ClientCatalog.Work(chosen.Size, model.Version), Reward = _progress.Local(ClientCatalog.Reward(chosen.Size, model.Version, Trust)),
                 DelaySeconds = ClientCatalog.Delay(chosen.Size), SecondsLeft = OfferSeconds
             });
             return true;
