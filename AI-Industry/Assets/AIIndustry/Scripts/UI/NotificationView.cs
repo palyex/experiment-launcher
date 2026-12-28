@@ -91,11 +91,12 @@ namespace AIIndustry.UI
             switch (change.Change)
             {
                 case HardwareChange.Ordered: Show(name != null ? $"{name}, commande passée. Livraison devant chez vous." : "Commande passée. Livraison devant chez vous.", "truck", ""); break;
+                case HardwareChange.ServerDelivered: Show("Votre baie vous attend sur le quai, au rez-de-chaussée.", "server", "notification--succes"); break;
                 case HardwareChange.Delivered: Show("Un livreur a déposé vos colis sur le parking.", "package", ""); break;
                 case HardwareChange.Returned: Show($"{name} renvoyé et remboursé.", "rotate-ccw", ""); break;
                 case HardwareChange.BoxesThrown: Show("Cartons recyclés.", "trash-2", "notification--succes"); break;
                 case HardwareChange.Unplugged: Show("Le câble est trop court : il est sorti de sa prise.", "plug", "notification--refus"); break;
-                case HardwareChange.Started: Show("Le PC démarre.", "power", "notification--succes"); break;
+                case HardwareChange.Started: Show("C'est parti, la machine démarre.", "power", "notification--succes"); break;
             }
         }
 

@@ -107,7 +107,9 @@ namespace AIIndustry.Gameplay
             float speed = moved.magnitude / Time.deltaTime;
             _walk += moved.magnitude * StepsPerMeter * Mathf.PI / 2f;
             _swing = Mathf.Lerp(_swing, Mathf.Clamp01(speed / 2.4f) * MaxSwing, blend);
-            bool isCarrying = _gateway.TryGetProfile(Id, out IReadOnlyPlayerProfile profile) && profile.Hardware.Hands != HandsContent.Empty;
+            bool isKnown = _gateway.TryGetProfile(Id, out IReadOnlyPlayerProfile profile), isDriving = isKnown && profile.Hardware.IsOnForklift;
+            if (isDriving) _swing = 0f; // debout sur son chariot élévateur
+            bool isCarrying = isKnown && (isDriving || profile.Hardware.Hands != HandsContent.Empty);
             _carry = Mathf.MoveTowards(_carry, isCarrying ? 1f : 0f, Time.deltaTime * 4f);
 
             float stride = Mathf.Sin(_walk) * _swing, breath = Mathf.Sin(Time.time * 1.7f);
@@ -116,7 +118,7 @@ namespace AIIndustry.Gameplay
             // Bras le long du corps, ou tendus devant lui quand il porte quelque chose.
             avatar.LeftArm.localRotation = Quaternion.Slerp(Quaternion.Euler(stride * 0.8f, 0f, -4f - breath), Quaternion.Euler(-68f + _pitch * 0.5f, 12f, 0f), _carry);
             avatar.RightArm.localRotation = Quaternion.Slerp(Quaternion.Euler(-stride * 0.8f, 0f, 4f + breath), Quaternion.Euler(-68f + _pitch * 0.5f, -12f, 0f), _carry);
-            body.localPosition = new Vector3(0f, _bodyHeight + Mathf.Abs(Mathf.Cos(_walk)) * _swing * 0.0006f, 0f);
+            body.localPosition = new Vector3(0f, _bodyHeight + (isDriving ? ForkliftView.PlatformHeight : 0f) + Mathf.Abs(Mathf.Cos(_walk)) * _swing * 0.0006f, 0f);
         }
     }
 }

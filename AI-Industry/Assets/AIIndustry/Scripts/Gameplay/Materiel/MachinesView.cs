@@ -10,6 +10,7 @@ namespace AIIndustry.Gameplay
     public sealed class MachinesView : HardwareInteractable
     {
         [SerializeField] private MachineView prefab;
+        [SerializeField] private MachineView serverPrefab;
 
         private readonly Dictionary<int, MachineView> _views = new Dictionary<int, MachineView>();
         private Transform _carrier;
@@ -44,7 +45,7 @@ namespace AIIndustry.Gameplay
                 if (_views.TryGetValue(computer.Id, out MachineView view)) view.Refresh();
                 else
                 {
-                    view = Instantiate(prefab, transform, false);
+                    view = Instantiate(computer.Build.IsServer ? serverPrefab : prefab, transform, false);
                     view.SoundEmitted += (sound, position, pitch) => SoundEmitted?.Invoke(sound, position, pitch);
                     _views.Add(computer.Id, view);
                     view.Attach(Context, computer, _carrier, _ready);

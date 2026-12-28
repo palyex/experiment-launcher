@@ -62,10 +62,17 @@ namespace AIIndustry.Core
         private readonly double _halfX;
         private readonly double _halfZ;
         private readonly IReadOnlyList<Placement> _computerSpots;
+        private readonly IReadOnlyList<Placement> _serverSpots;
 
-        public SpaceLayout(double width, double depth, IReadOnlyList<SocketDefinition> sockets, IReadOnlyList<Placement> computerSpots = null)
+        /// <param name="computerSpots">Où les déménageurs posent les PC.</param>
+        /// <param name="serverSpots">Où ils posent les serveurs.</param>
+        /// <param name="docks">Quai : où arrivent les baies commandées. Vide si ce local n'en reçoit pas.</param>
+        public SpaceLayout(double width, double depth, IReadOnlyList<SocketDefinition> sockets, IReadOnlyList<Placement> computerSpots = null, UpperFloor upper = null, IReadOnlyList<Placement> serverSpots = null, IReadOnlyList<Placement> docks = null)
         {
             _computerSpots = computerSpots ?? Array.Empty<Placement>();
+            _serverSpots = serverSpots ?? Array.Empty<Placement>();
+            Docks = docks ?? Array.Empty<Placement>();
+            Upper = upper;
             _halfX = width / 2;
             _halfZ = depth / 2;
             Sockets = sockets;
@@ -75,6 +82,16 @@ namespace AIIndustry.Core
         public static SpaceLayout Default { get; } = new SpaceLayout(4.4, 3.8, Array.Empty<SocketDefinition>());
 
         public IReadOnlyList<SocketDefinition> Sockets { get; }
+        public IReadOnlyList<Placement> Docks { get; }
+
+        /// <summary>Étage, ou null.</summary>
+        public UpperFloor Upper { get; }
+
+        /// <summary>0 au rez-de-chaussée, 1 à l'étage.</summary>
+        public int Storey(double y) => Upper?.Storey(y) ?? 0;
+
+        /// <summary>Hauteur du sol sur lequel on se trouve.</summary>
+        public double FloorAt(double y) => Storey(y) > 0 ? Upper.Height : 0;
 
         /// <summary>Nombre de prises que l'électricien peut ajouter dans ce local.</summary>
         public int MaxExtraSockets
@@ -90,12 +107,18 @@ namespace AIIndustry.Core
         public bool IsInstalled(SocketDefinition socket, int extraSockets) => socket.ExtraRank <= extraSockets;
 
         /// <summary>Où les déménageurs posent ce PC : une place prévue, sinon une rangée au milieu du local.</summary>
-        public Placement ComputerSpot(int index) => index < _computerSpots.Count ? _computerSpots[index]
-            : new Placement(Math.Min(_halfX - 0.4, -_halfX + 0.6 + index % 5 * 0.7), 0, Math.Max(-_halfZ + 0.4, _halfZ - 0.6 - index / 5 * 0.7), 0);
+        public Placement ComputerSpot(int index) => index < _computerSpots.Count ? _computerSpots[index] : FreeSpot(index, Upper?.Height ?? 0);
+
+        /// <summary>La même chose pour une baie, toujours au rez-de-chaussée.</summary>
+        public Placement ServerSpot(int index) => index < _serverSpots.Count ? _serverSpots[index] : FreeSpot(index, 0);
+
+        private Placement FreeSpot(int index, double floor) =>
+            new Placement(Math.Min(_halfX - 0.4, -_halfX + 0.6 + index % 5 * 0.7), floor, Math.Max(-_halfZ + 0.4, _halfZ - 0.6 - index / 5 * 0.7), 0);
 
         // Écrit pour que « pas un nombre » soit refusé aussi.
         public bool Contains(Placement place) =>
-            Math.Abs(place.X) <= _halfX && Math.Abs(place.Z) <= _halfZ && place.Y >= -0.05 && place.Y <= MaxHeight && Math.Abs(place.Yaw) <= 100000;
+            Math.Abs(place.X) <= _halfX && Math.Abs(place.Z) <= _halfZ && place.Y - FloorAt(place.Y) >= -0.05 && place.Y - FloorAt(place.Y) <= MaxHeight && Math.Abs(place.Yaw) <= 100000
+            && (Upper == null || Upper.HasFloor(place.X, place.Z, Storey(place.Y)));
 
         /// <summary>Prise utilisable la plus proche qu'un câble de cette longueur peut atteindre, ou null.</summary>
         /// <param name="isUsable">Dit si une prise est installée et libre, ou null pour les accepter toutes.</param>
@@ -107,6 +130,7 @@ namespace AIIndustry.Core
             foreach (SocketDefinition socket in Sockets)
             {
                 if (socket.Kind != kind || wanted != null && socket.Id != wanted || isUsable != null && !isUsable(socket)) continue;
+                if (Storey(socket.Y) != Storey(from.Y)) continue; // un câble ne traverse pas le plancher
                 double distance = Distance(socket, from);
                 if (distance > bestDistance) continue;
                 best = socket;

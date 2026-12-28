@@ -1,0 +1,77 @@
+using System;
+using AIIndustry.Core;
+using UnityEngine;
+
+namespace AIIndustry.Gameplay
+{
+    /// <summary>Ce que l'on conduit : un véhicule dans la rue, ou le chariot élévateur chez soi. L'avant est vers +Z, l'origine au sol.</summary>
+    [RequireComponent(typeof(BoxCollider))]
+    public abstract class DrivableView : Interactable
+    {
+        private static readonly Collider[] s_touching = new Collider[24];
+
+        [Tooltip("Là où se tient le conducteur : le point entre ses pieds quand il est debout.")]
+        [SerializeField] private Transform seat;
+        [Tooltip("Vrai si le conducteur se voit de dehors.")]
+        [SerializeField] private bool isOpen;
+        [SerializeField, Min(1f)] private float cameraDistance = 6f;
+
+        private BoxCollider _box;
+
+        public Transform Seat => seat;
+        public bool IsOpen => isOpen;
+        public float CameraDistance => cameraDistance;
+        public BoxCollider Box => _box != null ? _box : _box = GetComponent<BoxCollider>();
+
+        /// <summary>Vrai si l'on conduit debout.</summary>
+        public virtual bool IsStanding => false;
+
+        /// <summary>Inclinaison habituelle de la caméra, en degrés.</summary>
+        public virtual float CameraTilt => 12f;
+
+        /// <summary>Décalage habituel de la caméra autour de l'engin, en degrés : 0 pour rester juste derrière.</summary>
+        public virtual float CameraTurn => 0f;
+
+        /// <summary>Vitesse vers l'avant, en mètres par seconde.</summary>
+        public abstract float Speed { get; }
+
+        /// <summary>Force d'un choc, en mètres par seconde perdus.</summary>
+        public event Action<float> Bumped;
+
+        public abstract void SetDriven(bool driven);
+
+        /// <summary>Une image de conduite.</summary>
+        /// <param name="move">X : tourner, de -1 (gauche) à 1. Y : de -1 (freiner, reculer) à 1.</param>
+        public abstract void Drive(IReadOnlyPlayerProfile profile, Vector2 move, bool brake, float seconds);
+
+        /// <summary>Touche principale au volant. Faux si elle sert à descendre.</summary>
+        public virtual bool Act() => false;
+
+        /// <summary>Seconde touche au volant. Faux si elle sert à klaxonner.</summary>
+        public virtual bool ActSecondary() => false;
+
+        protected void Bump(float strength) => Bumped?.Invoke(strength);
+
+        /// <summary>Écarte des murs, des arbres et des autres véhicules.</summary>
+        protected Vector3 PushOut(Vector3 position, Quaternion rotation)
+        {
+            BoxCollider box = Box;
+            for (int turn = 0; turn < 3; turn++)
+            {
+                int count = Physics.OverlapBoxNonAlloc(position + rotation * box.center, box.size / 2f, s_touching, rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                bool moved = false;
+                for (int i = 0; i < count; i++)
+                {
+                    Collider other = s_touching[i];
+                    if (other == box || !Physics.ComputePenetration(box, position, rotation, other, other.transform.position, other.transform.rotation, out Vector3 away, out float depth)) continue;
+                    away.y = 0f;
+                    if (away.sqrMagnitude < 0.1f) continue; // un sol, pas un mur
+                    position += away.normalized * (depth + 0.002f);
+                    moved = true;
+                }
+                if (!moved) break;
+            }
+            return position;
+        }
+    }
+}

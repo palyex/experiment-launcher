@@ -21,6 +21,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private PartSlot support;
         [Tooltip("Vis posée sur chaque point « Vis » du modèle.")]
         [SerializeField] private GameObject screw;
+        [Tooltip("Vrai dans une baie : les pièces y coulissent comme des tiroirs.")]
+        [SerializeField] private bool isServer;
         [Tooltip("Aperçu de la pièce tenue en main, à sa future place.")]
         [SerializeField] private Material hologram;
 
@@ -47,7 +49,7 @@ namespace AIIndustry.Gameplay
         /// <summary>Vrai pendant que la pièce arrive ou se visse.</summary>
         public bool IsMoving => _time < FlySeconds + Gesture.Seconds + (_screws.Count > 0 ? ScrewSeconds + ScrewDelay * _screws.Count : 0f);
 
-        private PartGesture Gesture => _gesture ??= PartGesture.For(category);
+        private PartGesture Gesture => _gesture ??= PartGesture.For(category, isServer);
 
         /// <summary>Son à faire entendre au moment exact du contact.</summary>
         public event Action<SoundId, Vector3> SoundEmitted;

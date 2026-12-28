@@ -203,8 +203,9 @@ namespace AIIndustry.UI
         {
             IReadOnlyPlayerHardware hardware = _profile.Hardware;
             HandsContent hands = hardware.Hands;
-            _hands.Show(hands != HandsContent.Empty);
-            if (hands == HandsContent.Empty)
+            bool isShown = hands != HandsContent.Empty && !hardware.IsOnForklift;
+            _hands.Show(isShown);
+            if (!isShown)
             {
                 _handsState = null;
                 return;

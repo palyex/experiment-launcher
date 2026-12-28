@@ -22,7 +22,7 @@ namespace AIIndustry.Gameplay
             public Material material;
         }
 
-        private const float StandSeconds = 0.75f, FloorGap = 0.006f, LightStep = 0.16f, KickSeconds = 0.16f, KickDepth = 0.004f;
+        private const float StandSeconds = 0.75f, FloorGap = 0.006f, LightStep = 0.16f, KickSeconds = 0.16f, KickDepth = 0.004f, GlideSeconds = 0.4f;
 
         /// <summary>Notes de la progression, en demi-tons : chaque pièce monte d'un cran, et la dernière prépare l'accord final.</summary>
         private static readonly int[] Notes = { 0, 2, 4, 7, 9, 12, 14, 16, 19 };
@@ -37,6 +37,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private LoopFader fan;
         [SerializeField] private AssemblyCamera assemblyCamera;
         [SerializeField] private AssemblySparkle sparkle;
+        [Tooltip("Vrai pour une baie : elle reste debout, sa porte s'ouvre, et seul le chariot élévateur la déplace.")]
+        [SerializeField] private bool isServer;
 
         [Header("Câbles")]
         [Tooltip("Dans l'ordre : carte mère, processeur, carte graphique.")]
@@ -53,6 +55,8 @@ namespace AIIndustry.Gameplay
         private float _upright;
         private float _shownUpright = -1f;
         private bool _isCarried;
+        private float _glide = 1f;
+        private Pose _glideFrom, _glideTo;
         private bool _wasClosed;
         private bool _ready;
         private bool _cordsReady;
@@ -75,6 +79,12 @@ namespace AIIndustry.Gameplay
         /// <summary>PC de la partie que cet objet représente.</summary>
         public IReadOnlyComputer Data { get; private set; }
 
+        /// <summary>Point du sol sur lequel elle est posée.</summary>
+        public Vector3 Ground => place.position;
+
+        /// <summary>Encombrement : largeur, hauteur, profondeur.</summary>
+        public Vector3 Size => Slot(ComponentCategory.Case).Model.Bounds.size;
+
         private IReadOnlyComputerBuild Computer => Data.Build;
 
         /// <param name="isNew">Vrai si le joueur vient de poser le boîtier : la suite s'anime dès maintenant.</param>
@@ -96,9 +106,18 @@ namespace AIIndustry.Gameplay
 
         private bool IsBuilding => !Computer.IsRunning && Hardware.Hands == HandsContent.Empty;
 
-        public override string DisplayName => Hardware.Hands == HandsContent.Part ? HardwareTexts.WithArticle(Hardware.Held.Product.Category)
+        public override string DisplayName => Hardware.Hands == HandsContent.Part ? HardwareTexts.WithArticle(Hardware.Held.Product.Category, Hardware.Held.Product.IsServer)
             : IsBuilding && Computer.NextCable is CableKind cable ? HardwareTexts.Name(cable)
-            : IsBuilding && Computer.NextPlug is ComponentCategory cord ? HardwareTexts.WithArticle(cord) : Hardware.Computers.Count > 1 ? "le " + HardwareTexts.Name(Hardware, Data) : "votre PC";
+            : IsBuilding && Computer.NextPlug is ComponentCategory cord ? HardwareTexts.WithArticle(cord) : Name;
+
+        private string Name
+        {
+            get
+            {
+                string name = HardwareTexts.Name(Hardware, Data);
+                return name.StartsWith("Votre") ? "votre" + name.Substring(5) : "le " + name;
+            }
+        }
 
         public override bool IsAvailable => Hardware.Hands == HandsContent.Empty || Hardware.Hands == HandsContent.Part;
 
@@ -156,8 +175,8 @@ namespace AIIndustry.Gameplay
             }
             WatchPanel();
             UpdateClosed(!_ready);
-            if (!_ready) Stand(_upright = IsClosed ? 1f : 0f);
-            else if (_shownUpright < 0f) Stand(_upright = 0f);
+            if (!_ready) Stand(_upright = isServer || IsClosed ? 1f : 0f);
+            else if (_shownUpright < 0f) Stand(_upright = isServer ? 1f : 0f);
             for (int i = 0; i < cables.Length; i++) ShowCable((CableKind)i, cables[i]);
             fan.SetActive(Computer.IsRunning);
             if (Slot(ComponentCategory.Case).Model is ProductModel box) SetHighlightRenderers(box.GetComponentsInChildren<Renderer>(true));
@@ -219,7 +238,12 @@ namespace AIIndustry.Gameplay
             ProductModel box = Slot(ComponentCategory.Case).Model;
             if (box == _box) return;
             _box = box;
-            if (box != null) box.Closed += () => Emit(SoundId.Panneau, chassis.position);
+            if (box == null) return;
+            box.Closed += () =>
+            {
+                Emit(isServer ? SoundId.Armoire : SoundId.Panneau, chassis.position);
+                if (isServer && _isComplete) Celebrate(); // un PC attend d'être relevé
+            };
         }
 
         private void Update()
@@ -231,9 +255,10 @@ namespace AIIndustry.Gameplay
                 _kick = Mathf.Max(0f, _kick - Time.deltaTime / KickSeconds);
                 Stand(_upright);
             }
+            if (_glide < 1f) Glide();
             // On attend la dernière vis et le dernier câble avant de relever la machine.
             bool wait = IsClosed && _upright <= 0f && (slots.Any(slot => slot.IsMoving) || cables.Any(cable => cable.IsMoving));
-            if (!wait) _upright = Mathf.MoveTowards(_upright, IsClosed ? 1f : 0f, Time.deltaTime / StandSeconds);
+            if (!wait) _upright = Mathf.MoveTowards(_upright, isServer || IsClosed ? 1f : 0f, Time.deltaTime / StandSeconds);
             if (Mathf.Approximately(_upright, _shownUpright)) return;
             Stand(_upright);
             if (_upright < 1f) return;
@@ -245,22 +270,39 @@ namespace AIIndustry.Gameplay
         /// <summary>Suit la partie : posé dans le local, ou dans les bras du joueur.</summary>
         private void Place()
         {
-            bool carried = Data.IsCarried && _carrier != null;
+            Transform carrier = !isServer ? _carrier : Context.Space.Forklift != null ? Context.Space.Forklift.Load : null;
+            bool carried = Data.IsCarried && carrier != null;
             if (carried != _isCarried)
             {
-                place.SetParent(carried ? _carrier : transform, false);
+                place.SetParent(carried ? carrier : transform, isServer); // une baie glisse jusqu'à sa nouvelle place
+                if (isServer) (_glideFrom, _glide) = (new Pose(place.localPosition, place.localRotation), 0f);
                 _isCarried = carried;
                 foreach (Collider item in chassis.GetComponentsInChildren<Collider>(true)) item.enabled = !carried;
             }
-            if (carried) place.SetLocalPositionAndRotation(new Vector3(0f, IsClosed ? -0.42f : -0.25f, 0.24f), Quaternion.Euler(0f, IsClosed ? 24f : 0f, 0f));
+            if (isServer)
+            {
+                Pose seen = new Pose(place.localPosition, place.localRotation);
+                if (carried) place.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                else Context.Space.Apply(Data.Placement, place);
+                _glideTo = new Pose(place.localPosition, place.localRotation);
+                if (_ready && _glide < 1f) place.SetLocalPositionAndRotation(seen.position, seen.rotation);
+            }
+            else if (carried) place.SetLocalPositionAndRotation(new Vector3(0f, IsClosed ? -0.42f : -0.25f, 0.24f), Quaternion.Euler(0f, IsClosed ? 24f : 0f, 0f));
             else Context.Space.Apply(Data.Placement, place);
+        }
+
+        private void Glide()
+        {
+            _glide = Mathf.Min(1f, _glide + Time.deltaTime / GlideSeconds);
+            float t = _glide * _glide * (3f - 2f * _glide);
+            place.SetLocalPositionAndRotation(Vector3.Lerp(_glideFrom.position, _glideTo.position, t), Quaternion.Slerp(_glideFrom.rotation, _glideTo.rotation, t));
         }
 
         /// <summary>Fermée quand il ne manque rien à l'intérieur, sauf si le joueur s'apprête à y monter une pièce.</summary>
         private void UpdateClosed(bool instant)
         {
             IsClosed = Computer.IsRunning || _isComplete && !_isChanging && !(assemblyCamera.IsOpen && !Data.IsCarried);
-            if (Slot(ComponentCategory.Case).Model is ProductModel box && (IsClosed != _wasClosed || instant)) box.SetClosed(IsClosed && (instant || _upright > 0f || !IsMoving), !instant);
+            if (Slot(ComponentCategory.Case).Model is ProductModel box && (IsClosed != _wasClosed || instant)) box.SetClosed(IsClosed && (instant || !isServer && _upright > 0f || !IsMoving), !instant);
             else if (IsClosed && !IsMoving && Slot(ComponentCategory.Case).Model is ProductModel ready) ready.SetClosed(true, true);
             _wasClosed = IsClosed;
         }
@@ -296,8 +338,8 @@ namespace AIIndustry.Gameplay
         private void LateUpdate()
         {
             if (Context == null) return;
-            FollowCord(ComponentCategory.PowerCord, powerCord, powerSleeve, Point(ComponentCategory.PowerSupply, "Secteur"));
-            FollowCord(ComponentCategory.NetworkCable, networkCord, networkSleeve, Point(ComponentCategory.Motherboard, "Reseau"));
+            FollowCord(ComponentCategory.PowerCord, powerCord, powerSleeve, Point(isServer ? ComponentCategory.Case : ComponentCategory.PowerSupply, "Secteur"));
+            FollowCord(ComponentCategory.NetworkCable, networkCord, networkSleeve, Point(isServer ? ComponentCategory.Case : ComponentCategory.Motherboard, "Reseau"));
             _cordsReady = true;
         }
 
@@ -314,8 +356,8 @@ namespace AIIndustry.Gameplay
             bool inHand = socket == null && Hardware.EndComputer == Data && Hardware.EndCord == cord && _carrier != null;
             Pose end = socket != null ? socket.PlugPose(Rank(cord, socket.SocketId)) : inHand ? HandPose : default;
             Material sleeve = sleeves.FirstOrDefault(entry => entry.productId == item.Product.Id).material;
-            view.Follow(new Pose(outlet.position, Quaternion.LookRotation(-chassis.right)), end, (object)socket ?? (inHand ? _carrier : null), LengthOf(cord),
-                Context.Space.transform.position.y, sleeve != null ? sleeve : basic, !_cordsReady);
+            view.Follow(new Pose(outlet.position, Quaternion.LookRotation(isServer ? chassis.forward : -chassis.right)), end, (object)socket ?? (inHand ? _carrier : null), LengthOf(cord),
+                Context.Space.FloorUnder(place.position), sleeve != null ? sleeve : basic, !_cordsReady);
             if (Context.Owner == Context.Gateway.LocalPlayer) CheckLength(cord, socket, inHand);
         }
 
@@ -349,7 +391,7 @@ namespace AIIndustry.Gameplay
             string chosen = Computer.Installed(ComponentCategory.Cables)?.Product.Id ?? "";
             Material sleeve = sleeves.First(entry => entry.productId == chosen).material;
             Transform frame = cable.transform;
-            cable.Show(Route(kind, SettledPosition(frame, outlet, ComponentCategory.PowerSupply), SettledPosition(frame, socket, kind == CableKind.GraphicsCard ? ComponentCategory.GraphicsCard : ComponentCategory.Motherboard)), sleeve, _ready);
+            cable.Show((isServer ? (Func<CableKind, Vector3, Vector3, Vector3[]>)ServerRoute : Route)(kind, SettledPosition(frame, outlet, ComponentCategory.PowerSupply), SettledPosition(frame, socket, kind == CableKind.GraphicsCard ? ComponentCategory.GraphicsCard : ComponentCategory.Motherboard)), sleeve, _ready);
         }
 
         private Transform Point(ComponentCategory part, string point)
@@ -363,6 +405,21 @@ namespace AIIndustry.Gameplay
         {
             PartSlot slot = Slot(part);
             return frame.InverseTransformPoint(slot.transform.TransformPoint(slot.Model.transform.InverseTransformPoint(point.position)));
+        }
+
+        /// <summary>Dans une baie : par la goulotte de droite, puis au-dessus des processeurs.</summary>
+        private static Vector3[] ServerRoute(CableKind kind, Vector3 from, Vector3 to)
+        {
+            const float duct = 0.668f, front = -0.3f, top = 1.6f;
+            switch (kind)
+            {
+                case CableKind.Motherboard:
+                    return new[] { from, from + new Vector3(0.03f, 0.03f, 0.01f), new Vector3(duct, from.y + 0.1f, front), new Vector3(duct, to.y - 0.12f, front), new Vector3(duct - 0.004f, to.y, front * 0.5f), new Vector3(to.x + 0.04f, to.y, to.z - 0.06f), to + new Vector3(0f, 0f, -0.026f), to };
+                case CableKind.Processor:
+                    return new[] { from, from + new Vector3(0.03f, 0.04f, 0.03f), new Vector3(duct + 0.008f, from.y + 0.12f, front + 0.04f), new Vector3(duct + 0.008f, top - 0.12f, front + 0.04f), new Vector3(duct - 0.05f, top, 0.02f), new Vector3(to.x + 0.12f, top, to.z - 0.05f), new Vector3(to.x, to.y + 0.06f, to.z - 0.055f), to + new Vector3(0f, 0f, -0.024f), to };
+                default:
+                    return new[] { from, from + new Vector3(0.03f, 0.05f, -0.01f), new Vector3(duct + 0.004f, from.y + 0.14f, front - 0.02f), new Vector3(duct + 0.004f, to.y - 0.06f, front), new Vector3(to.x + 0.03f, to.y + 0.016f, to.z), to };
+            }
         }
 
         /// <summary>

@@ -25,16 +25,17 @@ namespace AIIndustry.Gameplay
         private MaterialPropertyBlock _print;
 
         /// <summary>Taille d'un carton : largeur, hauteur, profondeur.</summary>
-        public static Vector3 SizeOf(ComponentCategory content, CartonState state = CartonState.Closed)
+        /// <param name="isLarge">Vrai pour une pièce de serveur.</param>
+        public static Vector3 SizeOf(ComponentCategory content, bool isLarge, CartonState state = CartonState.Closed)
         {
-            Vector3 size = SizeOf(content);
+            Vector3 size = isLarge ? LargeSizeOf(content) : SizeOf(content);
             return state == CartonState.Flat ? new Vector3(size.x, FlatHeight, Mathf.Min(0.42f, size.z + size.y * 0.5f)) : size;
         }
 
         /// <param name="product">Produit à montrer en photo, ou null pour un carton vide.</param>
-        public Vector3 Show(ComponentCategory content, CartonState state, ProductDefinition product)
+        public Vector3 Show(ComponentCategory content, bool isLarge, CartonState state, ProductDefinition product)
         {
-            Vector3 size = SizeOf(content, state);
+            Vector3 size = SizeOf(content, isLarge, state);
             for (int i = 0; i < shapes.Length; i++)
             {
                 shapes[i].gameObject.SetActive(i == (int)state);
@@ -53,6 +54,20 @@ namespace AIIndustry.Gameplay
             photo.transform.localScale = new Vector3(height * PhotoRatio, height, 1f);
             photo.transform.localPosition = new Vector3(0f, size.y * 0.47f, -size.z / 2f - 0.0015f);
             return size;
+        }
+
+        private static Vector3 LargeSizeOf(ComponentCategory content)
+        {
+            switch (content)
+            {
+                case ComponentCategory.PowerSupply: return new Vector3(0.54f, 0.34f, 0.5f);
+                case ComponentCategory.Motherboard: return new Vector3(0.54f, 1.1f, 0.2f); // debout, comme un grand écran
+                case ComponentCategory.GraphicsCard: return new Vector3(0.54f, 0.6f, 0.5f);
+                case ComponentCategory.Storage: return new Vector3(0.54f, 0.2f, 0.34f);
+                case ComponentCategory.Cooler: return new Vector3(0.36f, 0.22f, 0.28f);
+                case ComponentCategory.Memory: return new Vector3(0.3f, 0.12f, 0.26f);
+                default: return new Vector3(0.28f, 0.14f, 0.22f);
+            }
         }
 
         private static Vector3 SizeOf(ComponentCategory content)

@@ -39,7 +39,11 @@ namespace AIIndustry.Core
         Unplugged,
         /// <summary>Ventilateur soulevé, puis posé ailleurs.</summary>
         DeviceLifted,
-        DevicePlaced
+        DevicePlaced,
+        /// <summary>Une baie vient d'arriver sur le quai.</summary>
+        ServerDelivered,
+        /// <summary>Le joueur monte sur le chariot élévateur ou en descend.</summary>
+        Forklift
     }
 
     /// <summary>Ce que le joueur tient : une seule sorte de chose à la fois.</summary>
@@ -91,6 +95,15 @@ namespace AIIndustry.Core
         /// <summary>PC en cours de montage, sinon le dernier posé, ou null s'il n'y en a aucun.</summary>
         IReadOnlyComputer Current { get; }
 
+        /// <summary>PC (ou serveur) en cours de montage auquel comparer une pièce, ou null.</summary>
+        IReadOnlyComputer CurrentFor(bool isServer);
+
+        /// <summary>Vrai si le joueur conduit son chariot élévateur.</summary>
+        bool IsOnForklift { get; }
+
+        /// <summary>Baies commandées qui ne sont pas encore sur le quai.</summary>
+        int ServersComing { get; }
+
         /// <summary>Nombre de PC que ce local peut accueillir, une fois toutes ses prises installées.</summary>
         int MaxComputers { get; }
 
@@ -114,6 +127,9 @@ namespace AIIndustry.Core
         public const int ParcelSlots = 12;
         public const int StorageSlots = 40;
         public const double DeliverySeconds = 8;
+
+        /// <summary>Une place du quai est prise si une machine est plus près que cela, en mètres.</summary>
+        private const double DockGap = 0.85;
         private const int SaveFormat = 2, MaxRestoredBoxes = 60;
         private static readonly ComponentCategory[] Cords = { ComponentCategory.PowerCord, ComponentCategory.NetworkCable };
         private static readonly Placement FormerBench = new Placement(1.3, 0, 1.35, 0);
@@ -150,6 +166,10 @@ namespace AIIndustry.Core
         public IReadOnlyList<IReadOnlyEmptyBox> EmptyBoxes => _emptyBoxes;
         public IReadOnlyList<IReadOnlyComputer> Computers => _computers;
         public IReadOnlyComputer Current => _computers.LastOrDefault(computer => !computer.Build.IsRunning && computer.Build.FindFaults().Count > 0) ?? _computers.LastOrDefault();
+        public IReadOnlyComputer CurrentFor(bool isServer) => _computers.LastOrDefault(computer => computer.Build.IsServer == isServer && !computer.Build.IsRunning && computer.Build.FindFaults().Count > 0)
+            ?? _computers.LastOrDefault(computer => computer.Build.IsServer == isServer);
+        public bool IsOnForklift { get; private set; }
+        public int ServersComing => _items.Count(item => IsRack(item.Product) && item.Place == ItemPlace.InTransit);
         public int MaxComputers => Math.Max(1, _layout.Sockets.Count(socket => socket.Kind == SocketKind.Power));
         internal IReadOnlyList<Computer> All => _computers;
         private Computer CarriedComputer => _computers.Find(computer => computer.IsCarried);
@@ -180,7 +200,6 @@ namespace AIIndustry.Core
         public CommandResult Order(IReadOnlyList<string> productIds)
         {
             if (productIds == null || productIds.Count == 0) return Rejected(RejectionReason.UnknownProduct);
-            if (productIds.Count > ParcelSlots - _items.Count(IsParcel)) return Rejected(RejectionReason.TooManyParcels);
             var products = new List<ProductDefinition>();
             Money total = Money.Zero;
             foreach (string id in productIds)
@@ -191,6 +210,10 @@ namespace AIIndustry.Core
                 products.Add(product);
                 total += product.Price;
             }
+            if (products.Count(product => !IsRack(product)) > ParcelSlots - _items.Count(IsParcel)) return Rejected(RejectionReason.TooManyParcels);
+            int racks = products.Count(IsRack);
+            if (racks > 0 && racks + ServersComing > _layout.Docks.Count(IsDockFree)) return Rejected(RejectionReason.DockFull);
+            if (racks > 0 && racks + ServersComing + _computers.Count > MaxComputers) return Rejected(RejectionReason.TooManyComputers);
             CommandResult payment = _wallet.Debit(total, TransactionReason.Purchase);
             if (!payment.IsAccepted) return payment;
 
@@ -199,7 +222,7 @@ namespace AIIndustry.Core
             {
                 last = Add(product, ItemPlace.InTransit);
                 last.ParcelSlot = -1; // ne se réserve pas lui-même
-                last.ParcelSlot = FreeParcelSlot();
+                last.ParcelSlot = IsRack(product) ? -1 : FreeParcelSlot();
                 last.SecondsLeft = DeliverySeconds;
             }
             return Done(HardwareChange.Ordered, products.Count == 1 ? last : null);
@@ -213,6 +236,12 @@ namespace AIIndustry.Core
                 item.SecondsLeft -= seconds;
                 if (item.SecondsLeft > 0) continue;
                 item.SecondsLeft = 0;
+                if (IsRack(item.Product))
+                {
+                    // Quai encombré entre-temps : le camion attend.
+                    if (TryDock(item)) Done(HardwareChange.ServerDelivered, item);
+                    continue;
+                }
                 item.Place = ItemPlace.Parcel;
                 Done(HardwareChange.Delivered, item);
             }
@@ -237,6 +266,7 @@ namespace AIIndustry.Core
             {
                 case HandsContent.Computer:
                     Computer carried = CarriedComputer;
+                    if (carried.Build.IsServer && _layout.Storey(placement.Y) > 0) return Rejected(RejectionReason.GroundFloorOnly);
                     carried.IsCarried = false;
                     carried.Placement = placement;
                     UnplugOutOfReach(carried);
@@ -264,7 +294,7 @@ namespace AIIndustry.Core
             HardwareItem item = Find(itemId, ItemPlace.Boxed);
             if (item == null) return Rejected(RejectionReason.UnknownItem);
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
-            _emptyBoxes.Add(new EmptyBox(_nextId++, item.Product.Category, item.Placement));
+            _emptyBoxes.Add(new EmptyBox(_nextId++, item.Product.Category, item.Product.IsServer, item.Placement));
             item.Place = ItemPlace.Held;
             return Done(HardwareChange.Unpacked, item);
         }
@@ -283,6 +313,8 @@ namespace AIIndustry.Core
                     return Done(HardwareChange.PickedUp, item);
                 case ItemPlace.Loose:
                 case ItemPlace.Stored:
+                    if (IsRack(item.Product)) // du dépôt, elle revient par le quai
+                        return _computers.Count >= MaxComputers ? Rejected(RejectionReason.TooManyComputers) : TryDock(item) ? Done(HardwareChange.ServerDelivered, item) : Rejected(RejectionReason.DockFull);
                     if (hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
                     item.Place = ItemPlace.Held;
                     return Done(HardwareChange.Taken, item);
@@ -394,7 +426,7 @@ namespace AIIndustry.Core
                 string socketId = computer.Build.PluggedInto(cord);
                 if (socketId == null) continue;
                 SocketDefinition socket = _layout.Sockets.FirstOrDefault(candidate => candidate.Id == socketId);
-                if (socket != null && SpaceLayout.Distance(socket, computer.Placement) <= computer.Build.Installed(cord).Product.LengthMm / 1000.0) continue;
+                if (socket != null && _layout.Storey(socket.Y) == _layout.Storey(computer.Placement.Y) && SpaceLayout.Distance(socket, computer.Placement) <= computer.Build.Installed(cord).Product.LengthMm / 1000.0) continue;
                 Unplug(computer, cord);
             }
         }
@@ -419,9 +451,50 @@ namespace AIIndustry.Core
         public CommandResult LiftComputer(int computerId)
         {
             if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
+            return computer.Build.IsServer ? Rejected(RejectionReason.NeedsForklift) : Lift(computer);
+        }
+
+        /// <summary>Monte sur le chariot élévateur, les mains vides, ou en descend, les fourches vides.</summary>
+        internal CommandResult RideForklift(bool ride)
+        {
+            if (ride == IsOnForklift) return CommandResult.Accepted;
+            if (Hands != HandsContent.Empty) return Rejected(ride ? RejectionReason.HandsFull : RejectionReason.ForkliftLoaded);
+            IsOnForklift = ride;
+            return Done(HardwareChange.Forklift, null);
+        }
+
+        /// <summary>Soulève une baie avec le chariot élévateur.</summary>
+        internal CommandResult LiftServer(int computerId)
+        {
+            if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
+            if (!IsOnForklift) return Rejected(RejectionReason.NeedsForklift);
+            return computer.Build.IsServer ? Lift(computer) : Rejected(RejectionReason.WrongMachineKind);
+        }
+
+        private CommandResult Lift(Computer computer)
+        {
             if (Hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
             computer.IsCarried = true;
             return Done(HardwareChange.ComputerLifted, null);
+        }
+
+        private static bool IsRack(ProductDefinition product) => product.IsServer && product.Category == ComponentCategory.Case;
+
+        private bool IsDockFree(Placement dock) =>
+            !_computers.Exists(computer => !computer.IsCarried && _layout.Storey(computer.Placement.Y) == 0 && Math.Abs(computer.Placement.X - dock.X) < DockGap && Math.Abs(computer.Placement.Z - dock.Z) < DockGap);
+
+        /// <summary>Pose une baie vide sur la première place libre du quai.</summary>
+        private bool TryDock(HardwareItem rack)
+        {
+            if (_computers.Count >= MaxComputers) return false;
+            foreach (Placement dock in _layout.Docks)
+            {
+                if (!IsDockFree(dock)) continue;
+                rack.SecondsLeft = 0;
+                AddComputer(dock).Build.Install(rack);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Démonte une pièce, qui passe dans la main. Sans son boîtier, le PC n'existe plus.</summary>
@@ -432,7 +505,7 @@ namespace AIIndustry.Core
             CommandResult result = computer.Build.Remove(category, out HardwareItem item);
             if (!result.IsAccepted) return result;
             if (category == ComponentCategory.Case) _computers.Remove(computer);
-            item.Place = ItemPlace.Held;
+            item.Place = IsRack(item.Product) ? ItemPlace.Stored : ItemPlace.Held; // une baie vide repart au dépôt
             return Done(HardwareChange.Removed, item);
         }
 
@@ -472,6 +545,7 @@ namespace AIIndustry.Core
         internal void MoveTo(SpaceLayout layout)
         {
             CutPower();
+            IsOnForklift = false;
             foreach (Computer computer in _computers) computer.Build.UnplugAll();
             _layout = layout;
             _emptyBoxes.Clear();
@@ -480,11 +554,11 @@ namespace AIIndustry.Core
             CarriedDevice = null;
             foreach (HardwareItem item in _items)
                 if (item.Place == ItemPlace.Held || item.Place == ItemPlace.Boxed || item.Place == ItemPlace.Loose || item.Place == ItemPlace.Carried || item.Place == ItemPlace.Parcel) item.Place = ItemPlace.Stored;
-            for (int i = 0; i < _computers.Count; i++)
+            int servers = 0, others = 0;
+            foreach (Computer computer in _computers)
             {
-                Computer computer = _computers[i];
                 computer.IsCarried = false;
-                computer.Placement = _layout.ComputerSpot(i);
+                computer.Placement = computer.Build.IsServer ? _layout.ServerSpot(servers++) : _layout.ComputerSpot(others++);
                 PlugAll(computer);
             }
             Done(HardwareChange.Moved, null);
@@ -518,7 +592,7 @@ namespace AIIndustry.Core
             foreach (KeyValuePair<string, Placement> device in _devicePlacements) save.devices.Add(new DevicePlaceSave { id = device.Key, at = Save(device.Value) });
             save.hasBuilt = HasBuiltComputer;
             save.format = SaveFormat;
-            foreach (EmptyBox box in _emptyBoxes) save.emptyBoxes.Add(new EmptyBoxSave { content = (int)box.Content, carried = box.IsCarried, at = Save(box.Placement) });
+            foreach (EmptyBox box in _emptyBoxes) save.emptyBoxes.Add(new EmptyBoxSave { content = (int)box.Content, large = box.IsLarge, carried = box.IsCarried, at = Save(box.Placement) });
             return save;
         }
 
@@ -535,8 +609,9 @@ namespace AIIndustry.Core
             {
                 if (entry == null || !ProductCatalog.TryGet(entry.product, out ProductDefinition product)) continue;
                 var place = (ItemPlace)entry.place;
-                int slot = FreeParcelSlot(entry.slot);
-                if ((place == ItemPlace.InTransit || place == ItemPlace.Parcel) && slot < 0
+                int slot = IsRack(product) ? -1 : FreeParcelSlot(entry.slot);
+                if (IsRack(product)) place = place == ItemPlace.InTransit && _layout.Docks.Count > 0 || place == ItemPlace.Installed ? place : ItemPlace.Stored;
+                else if ((place == ItemPlace.InTransit || place == ItemPlace.Parcel) && slot < 0
                     || place == ItemPlace.Carried && CarriedCount >= ParcelSlots
                     || place == ItemPlace.Held && Hands != HandsContent.Empty
                     || (place == ItemPlace.Boxed || place == ItemPlace.Loose) && !_layout.Contains(Read(entry.at))
@@ -552,7 +627,7 @@ namespace AIIndustry.Core
                 RestoreComputer(computers[i], installed.Where(entry => entry.Computer == i).Select(entry => entry.Item).ToArray(), save.format);
             foreach (EmptyBoxSave box in save.emptyBoxes ?? new List<EmptyBoxSave>())
                 if (box != null && Enum.IsDefined(typeof(ComponentCategory), box.content) && _emptyBoxes.Count < MaxRestoredBoxes)
-                    _emptyBoxes.Add(new EmptyBox(_nextId++, (ComponentCategory)box.content, _layout.Contains(Read(box.at)) ? Read(box.at) : FormerBench)
+                    _emptyBoxes.Add(new EmptyBox(_nextId++, (ComponentCategory)box.content, box.large, _layout.Contains(Read(box.at)) ? Read(box.at) : FormerBench)
                         { IsCarried = box.carried && (Hands == HandsContent.Empty || Hands == HandsContent.EmptyBoxes) });
             foreach (DevicePlaceSave device in save.devices ?? new List<DevicePlaceSave>())
                 if (device != null && EnergyCatalog.IsMovable(device.id) && _layout.Contains(Read(device.at))) _devicePlacements[device.id] = Read(device.at);
@@ -573,7 +648,13 @@ namespace AIIndustry.Core
         {
             if (save == null || !parts.Any(part => part.Product.Category == ComponentCategory.Case)) return;
             bool isFromBench = format < 1;
-            Computer computer = AddComputer(!isFromBench && _layout.Contains(Read(save.at)) ? Read(save.at) : FormerBench);
+            bool isServer = parts.First(part => part.Product.Category == ComponentCategory.Case).Product.IsServer;
+            Placement at = Read(save.at);
+            if (isFromBench) at = FormerBench;
+            else if (!_layout.Contains(at) || isServer && _layout.Storey(at.Y) > 0) at = isServer ? _layout.ServerSpot(_computers.Count(other => other.Build.IsServer)) : _layout.ComputerSpot(_computers.Count(other => !other.Build.IsServer));
+            else if (!isServer && _layout.Upper != null && _layout.Storey(at.Y) == 0 && _layout.Sockets.Any(socket => socket.Id == save.powerSocket && _layout.Storey(socket.Y) == 1))
+                at = _layout.ComputerSpot(_computers.Count(other => !other.Build.IsServer)); // d'avant l'étage : il suit sa prise, montée d'un niveau
+            Computer computer = AddComputer(at);
             computer.Temperature = EnergyCatalog.Clamp(save.temperature, EnergyCatalog.OutsideTemperature, EnergyCatalog.StopTemperature);
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
                 foreach (HardwareItem part in parts.Where(part => part.Product.Category == category)) computer.Build.Install(part);
@@ -582,7 +663,7 @@ namespace AIIndustry.Core
                     if (ProductCatalog.TryGet(id, out ProductDefinition product) && computer.Build.CanInstall(product).IsAccepted) computer.Build.Install(Add(product, ItemPlace.Stored));
             for (int i = 0; i < save.cables; i++) if (!computer.Build.ConnectNextCable().IsAccepted) break;
 
-            computer.IsCarried = save.carried && Hands == HandsContent.Empty;
+            computer.IsCarried = save.carried && !isServer && Hands == HandsContent.Empty; // un chariot revient toujours à vide
             foreach ((ComponentCategory cord, string wanted) in new[] { (ComponentCategory.PowerCord, save.powerSocket), (ComponentCategory.NetworkCable, save.networkSocket) })
             {
                 if (computer.Build.Installed(cord) == null || !isFromBench && string.IsNullOrEmpty(wanted)) continue;
@@ -632,7 +713,7 @@ namespace AIIndustry.Core
 
         private HardwareItem Find(int itemId, ItemPlace place) => _items.Find(item => item.Id == itemId && item.Place == place);
 
-        private static bool IsParcel(HardwareItem item) => item.Place == ItemPlace.InTransit || item.Place == ItemPlace.Parcel;
+        private static bool IsParcel(HardwareItem item) => !IsRack(item.Product) && (item.Place == ItemPlace.InTransit || item.Place == ItemPlace.Parcel);
 
         private int FreeParcelSlot(int preferred = 0)
         {

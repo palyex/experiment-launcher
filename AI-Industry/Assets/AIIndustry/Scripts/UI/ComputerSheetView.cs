@@ -129,7 +129,7 @@ namespace AIIndustry.UI
             row.EnableInClassList("ligne--montee", part != null);
             row.Icon(CategoryIcon(category), "ligne__ico");
             VisualElement texts = row.Box("ligne__textes");
-            texts.Text(HardwareTexts.Name(category), "ligne__genre");
+            texts.Text(HardwareTexts.Name(category, computer.IsServer), "ligne__genre");
             bool unplugged = part != null && ComputerBuild.IsCord(category) && computer.PluggedInto(category) == null;
             texts.Text(part == null ? HardwareQueries.IsOptional(category) ? "Facultatif" : "À monter" : unplugged ? part.Product.Name + ", débranché" : part.Product.Name, "ligne__nom");
             if (part != null && !computer.IsRunning)

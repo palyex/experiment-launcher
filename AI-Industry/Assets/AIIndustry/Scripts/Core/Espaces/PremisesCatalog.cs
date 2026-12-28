@@ -17,6 +17,12 @@ namespace AIIndustry.Core
         public Premises Premises { get; internal set; }
         public Money Price { get; internal set; }
 
+        /// <summary>Version que l'IA doit avoir atteinte pour y emménager.</summary>
+        public int RequiredVersion { get; internal set; }
+
+        /// <summary>Vrai si l'on y monte des serveurs : quai au rez-de-chaussée, chariot élévateur, et étage pour les PC.</summary>
+        public bool HasServers { get; internal set; }
+
         /// <summary>Puissance de chaque installation électrique, en watts. La première est fournie.</summary>
         public IReadOnlyList<int> Capacities { get; internal set; }
         public IReadOnlyList<Money> PlanPrices { get; internal set; }
@@ -56,13 +62,13 @@ namespace AIIndustry.Core
             },
             new PremisesDefinition
             {
-                Premises = Premises.Warehouse, Price = Money.FromEuros(48000), Capacities = new[] { 7000, 12000, 18000 }, PlanPrices = Euros(0, 9000, 22000), SocketPrice = Money.FromEuros(2500), DegreesPerWatt = 0.005,
-                FanPrice = Money.FromEuros(1200), FanWatts = 260, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(7500), AirConditionerWatts = 1300, AirConditionerCooling = 3800
+                Premises = Premises.Warehouse, Price = Money.FromEuros(90000), RequiredVersion = 10, HasServers = true, Capacities = new[] { 9000, 18000, 30000 }, PlanPrices = Euros(0, 18000, 48000), SocketPrice = Money.FromEuros(3500), DegreesPerWatt = 0.003,
+                FanPrice = Money.FromEuros(1800), FanWatts = 260, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(14000), AirConditionerWatts = 1600, AirConditionerCooling = 6500
             },
             new PremisesDefinition
             {
-                Premises = Premises.DataCenter, Price = Money.FromEuros(240000), Capacities = new[] { 16000, 30000, 48000 }, PlanPrices = Euros(0, 45000, 110000), SocketPrice = Money.FromEuros(9000), DegreesPerWatt = 0.0028,
-                FanPrice = Money.FromEuros(5000), FanWatts = 600, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(32000), AirConditionerWatts = 2600, AirConditionerCooling = 9000
+                Premises = Premises.DataCenter, Price = Money.FromEuros(900000), RequiredVersion = 16, HasServers = true, Capacities = new[] { 28000, 60000, 110000 }, PlanPrices = Euros(0, 120000, 320000), SocketPrice = Money.FromEuros(14000), DegreesPerWatt = 0.0013,
+                FanPrice = Money.FromEuros(9000), FanWatts = 600, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(75000), AirConditionerWatts = 3600, AirConditionerCooling = 24000
             }
         };
 

@@ -37,7 +37,7 @@ namespace AIIndustry.Gameplay
             _box = box;
             bool isCarton = box != null || IsBoxed;
             carton.gameObject.SetActive(isCarton);
-            if (isCarton) Size = box != null ? carton.Show(box.Content, CartonState.Open, null) : carton.Show(item.Product.Category, CartonState.Closed, item.Product);
+            if (isCarton) Size = box != null ? carton.Show(box.Content, box.IsLarge, CartonState.Open, null) : carton.Show(item.Product.Category, item.Product.IsServer, CartonState.Closed, item.Product);
             else
             {
                 _model = models.Create(item.Product, transform);

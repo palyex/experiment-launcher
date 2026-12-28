@@ -4,13 +4,17 @@ using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
 {
-    /// <summary>Compteur de vitesse et touches de conduite, affichés au volant.</summary>
+    /// <summary>Au volant : compteur de vitesse et touches. Sur le chariot élévateur, ce que ses fourches peuvent faire.</summary>
     internal sealed class DrivingView
     {
         private readonly VehicleDriver _driver;
         private readonly VisualElement _hud;
+        private readonly VisualElement _dial;
         private readonly Label _speed;
+        private readonly VisualElement _keys;
+        private readonly PlayerInputReader _input;
         private int _shown = -1;
+        private string _act;
 
         public DrivingView(VisualElement root, LocalGame game)
         {
@@ -21,14 +25,10 @@ namespace AIIndustry.UI
             dial.pickingMode = PickingMode.Ignore;
             _speed = dial.Text("0", "conduite__vitesse").Named("conduite-vitesse");
             dial.Text("km/h", "conduite__unite");
-            VisualElement keys = panel.Box("conduite__touches");
-            keys.pickingMode = PickingMode.Ignore;
-            PlayerInputReader input = game.Player.Input;
-            foreach ((string key, string action) in new[] { (input.MoveKeyNames, "conduire"), (input.JumpKeyName, "frein à main"), (input.SecondaryKeyName, "klaxon"), (input.InteractKeyName, "descendre") })
-            {
-                keys.Text(key, "touche");
-                keys.Text(action, "conduite__action");
-            }
+            _dial = dial;
+            _keys = panel.Box("conduite__touches");
+            _keys.pickingMode = PickingMode.Ignore;
+            _input = game.Player.Input;
             _driver.Changed += Refresh;
             _speed.schedule.Execute(ShowSpeed).Every(80);
             Refresh();
@@ -36,12 +36,44 @@ namespace AIIndustry.UI
 
         public void Dispose() => _driver.Changed -= Refresh;
 
-        private void Refresh() => _hud.EnableInClassList("hud--conduite", _driver.IsDriving);
+        private void Refresh()
+        {
+            _hud.EnableInClassList("hud--conduite", _driver.IsDriving);
+            _dial.Show(_driver.Vehicle != null); // la vitesse d'un chariot élévateur n'intéresse personne
+            _act = null;
+            ShowKeys();
+        }
+
+        private void ShowKeys()
+        {
+            _keys.Clear();
+            Key(_input.MoveKeyNames, "conduire");
+            if (_driver.Ride is ForkliftView)
+            {
+                if (_act != null) Key(_input.InteractKeyName, _act);
+                Key(_input.SecondaryKeyName, "descendre");
+                return;
+            }
+            Key(_input.JumpKeyName, "frein à main");
+            Key(_input.SecondaryKeyName, "klaxon");
+            Key(_input.InteractKeyName, "descendre");
+        }
+
+        private void Key(string key, string action)
+        {
+            _keys.Text(key, "touche");
+            _keys.Text(action, "conduite__action");
+        }
 
         private void ShowSpeed()
         {
             if (!_driver.IsDriving) return;
-            int speed = Mathf.RoundToInt(Mathf.Abs(_driver.Vehicle.Speed) * 3.6f);
+            if (_driver.Ride is ForkliftView forklift && forklift.ActText != _act)
+            {
+                _act = forklift.ActText;
+                ShowKeys();
+            }
+            int speed = Mathf.RoundToInt(Mathf.Abs(_driver.Ride.Speed) * 3.6f);
             if (speed == _shown) return;
             _shown = speed;
             _speed.text = speed.ToString();

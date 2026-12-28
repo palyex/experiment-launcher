@@ -14,6 +14,19 @@ namespace AIIndustry.Core
             ProductIds = productIds;
         }
 
+        /// <summary>Serveurs complets, pour le rez-de-chaussée des grands locaux.</summary>
+        public static IReadOnlyList<ProductKit> Servers { get; } = new[]
+        {
+            new ProductKit("serveur-h1", "Serveur H1", "Votre première baie : huit accélérateurs.",
+                "serveur-baie", "serveur-alim-6", "serveur-fond-s1", "serveur-cpu-128", "serveur-eau", "serveur-memoire-512", "serveur-disques-32", "serveur-gpu-h1"),
+            new ProductKit("serveur-h2", "Serveur H2", "Une baie givrée, près de deux fois plus rapide.",
+                "serveur-baie-givre", "serveur-alim-12", "serveur-fond-s1", "serveur-cpu-192", "serveur-eau", "serveur-memoire-1024", "serveur-disques-32", "serveur-gpu-h2"),
+            new ProductKit("serveur-h3", "Serveur H3", "Le calcul d'un centre de données.",
+                "serveur-baie-givre", "serveur-alim-12", "serveur-fond-s2", "serveur-cpu-384", "serveur-eau-pro", "serveur-memoire-1024", "serveur-disques-128", "serveur-gpu-h3"),
+            new ProductKit("serveur-h4", "Serveur Royal H4", "Le sommet du jeu, bleu nuit et or.",
+                "serveur-baie-royale", "serveur-alim-24", "serveur-fond-s2", "serveur-cpu-384", "serveur-eau-pro", "serveur-memoire-4096", "serveur-disques-128", "serveur-gpu-h4")
+        };
+
         public static IReadOnlyList<ProductKit> All { get; } = new[]
         {
             new ProductKit("recup", "Kit Récup", "Vieux, lent, mais il démarre.",

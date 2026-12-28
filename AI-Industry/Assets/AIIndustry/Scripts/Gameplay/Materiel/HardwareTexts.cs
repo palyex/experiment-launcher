@@ -50,13 +50,52 @@ namespace AIIndustry.Gameplay
             }
         }
 
+        private static string ServerPart(ComponentCategory category)
+        {
+            switch (category)
+            {
+                case ComponentCategory.Case: return "Baie";
+                case ComponentCategory.Motherboard: return "Fond de panier";
+                case ComponentCategory.Processor: return "Processeurs";
+                case ComponentCategory.Cooler: return "Refroidissement à eau";
+                case ComponentCategory.Storage: return "Disques";
+                case ComponentCategory.GraphicsCard: return "Accélérateurs";
+                default: return Name(category);
+            }
+        }
+
+        /// <summary>Nom d'une pièce, dans un PC ou dans un serveur.</summary>
+        public static string Name(ComponentCategory category, bool isServer) => isServer ? ServerPart(category) : Name(category);
+
+        /// <summary>Avec son article, dans un PC ou dans un serveur.</summary>
+        public static string WithArticle(ComponentCategory category, bool isServer)
+        {
+            if (!isServer) return WithArticle(category);
+            string name = ServerPart(category).ToLowerInvariant();
+            switch (category)
+            {
+                case ComponentCategory.Case:
+                case ComponentCategory.Memory: return "la " + name;
+                case ComponentCategory.Processor:
+                case ComponentCategory.Storage:
+                case ComponentCategory.GraphicsCard: return "les " + name;
+                default: return WithArticle(category).Replace(Name(category).ToLowerInvariant(), name).Replace("la ", "le ");
+            }
+        }
+
         /// <summary>« Votre PC » quand il est seul, sinon « PC 1 », « PC 2 »... dans l'ordre où ils ont été posés.</summary>
         public static string Name(IReadOnlyPlayerHardware hardware, IReadOnlyComputer computer)
         {
-            if (hardware.Computers.Count < 2) return "Votre PC";
-            int rank = 0;
-            while (rank < hardware.Computers.Count && hardware.Computers[rank] != computer) rank++;
-            return $"PC {rank + 1}";
+            // PC et serveurs ont chacun leur numérotation.
+            bool isServer = computer.Build.IsServer;
+            int rank = 1, count = 0;
+            foreach (IReadOnlyComputer other in hardware.Computers)
+            {
+                if (other.Build.IsServer != isServer) continue;
+                count++;
+                if (other.Id < computer.Id) rank++;
+            }
+            return count < 2 ? isServer ? "Votre serveur" : "Votre PC" : $"{(isServer ? "Serveur" : "PC")} {rank}";
         }
 
         /// <summary>Puissance de calcul d'un produit ou d'une machine, par exemple « 36 TOPS ».</summary>
@@ -76,6 +115,7 @@ namespace AIIndustry.Gameplay
         /// <summary>Caractéristiques utiles au choix, par exemple « Support A4, DDR4, format compact ».</summary>
         public static string Specs(ProductDefinition product)
         {
+            if (product.IsServer) return ServerSpecs(product);
             var parts = new List<string>();
             switch (product.Category)
             {
@@ -107,6 +147,22 @@ namespace AIIndustry.Gameplay
                 case ComponentCategory.Cables: parts.Add("Habille les câbles de l'alimentation"); break;
             }
             return string.Join(", ", parts).Replace(" W", "\u00A0W").Replace(" mm", "\u00A0mm").Replace(" Go", "\u00A0Go");
+        }
+
+        private static string ServerSpecs(ProductDefinition product)
+        {
+            string watts = $"{product.WattsUsed / 1000.0:0.0}\u00A0kW";
+            switch (product.Category)
+            {
+                case ComponentCategory.Case: return "Armoire vide, livrée sur votre quai";
+                case ComponentCategory.Motherboard: return $"Support {product.Socket}, mémoire {product.MemoryType}";
+                case ComponentCategory.Processor: return $"Support {product.Socket}, {product.WattsUsed}\u00A0W";
+                case ComponentCategory.Cooler: return $"Pour des processeurs jusqu'à {product.Capacity}\u00A0W";
+                case ComponentCategory.Memory: return $"{product.Gigabytes}\u00A0Go, {product.MemoryType}";
+                case ComponentCategory.Storage: return $"{product.Gigabytes / 1000}\u00A0To";
+                case ComponentCategory.PowerSupply: return $"Fournit {product.Capacity / 1000}\u00A0kW";
+                default: return $"Huit accélérateurs, {product.Gigabytes}\u00A0Go, {watts}";
+            }
         }
     }
 }

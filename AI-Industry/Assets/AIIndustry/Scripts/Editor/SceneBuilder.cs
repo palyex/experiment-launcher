@@ -83,6 +83,18 @@ namespace AIIndustry.Editor
             return box;
         }
 
+        /// <summary>La même chose sur deux niveaux : une fenêtre de l'étage peut être au-dessus d'une porte.</summary>
+        protected void PiercedWall(GameObject parent, string name, float z, float thickness, float halfLength, float bottom, float top, float storey, Material material, IReadOnlyList<Opening> openings)
+        {
+            if (storey <= bottom)
+            {
+                PiercedWall(parent, name, z, thickness, halfLength, bottom, top, material, openings);
+                return;
+            }
+            PiercedWall(parent, name, z, thickness, halfLength, bottom, storey, material, openings.Where(item => item.Bottom < storey));
+            PiercedWall(parent, name + "_Etage", z, thickness, halfLength, storey, top, material, openings.Where(item => item.Bottom >= storey));
+        }
+
         /// <summary>Mur est-ouest percé d'ouvertures. Le même découpage sert au mur intérieur et à la façade.</summary>
         protected void PiercedWall(GameObject parent, string name, float z, float thickness, float halfLength, float bottom, float top, Material material, IEnumerable<Opening> openings)
         {

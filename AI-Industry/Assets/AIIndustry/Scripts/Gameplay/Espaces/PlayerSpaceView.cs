@@ -22,6 +22,10 @@ namespace AIIndustry.Gameplay
 
         [Tooltip("Où les déménageurs posent les PC, dans l'ordre.")]
         [SerializeField] private Transform[] computerSpots = System.Array.Empty<Transform>();
+        [Tooltip("Où ils posent les serveurs, au rez-de-chaussée.")]
+        [SerializeField] private Transform[] serverSpots = System.Array.Empty<Transform>();
+        [Tooltip("Emplacements du quai, où arrivent les baies commandées.")]
+        [SerializeField] private Transform[] docks = System.Array.Empty<Transform>();
         [Tooltip("Ce qui n'existe que si le joueur habite ici : intérieur, livraisons, camionnettes.")]
         [SerializeField] private GameObject occupied;
         [Tooltip("Bâtiment fermé, vu de la rue, quand personne n'y habite.")]
@@ -58,10 +62,14 @@ namespace AIIndustry.Gameplay
             transform.SetPositionAndRotation(plot + turn * new Vector3(0f, 0f, interiorSize.z / 2f + FrontWall), turn);
         }
 
-        /// <summary>Surface au sol, en mètres carrés.</summary>
-        public int Area => Mathf.RoundToInt(interiorSize.x * interiorSize.z);
+        /// <summary>Surface au sol en mètres carrés, étage compris.</summary>
+        public int Area => Mathf.RoundToInt(interiorSize.x * interiorSize.z + (Layout.Upper is UpperFloor upper ? interiorSize.x * (interiorSize.z / 2f - (float)upper.Edge) : 0f));
+
         /// <summary>PC montés par le joueur, posés où il veut.</summary>
         public MachinesView Machines { get; private set; }
+
+        /// <summary>Chariot élévateur, ou null si ce local n'en a pas.</summary>
+        public ForkliftView Forklift { get; private set; }
 
         /// <summary>Peintures, sols et lumières choisis par le joueur.</summary>
         public StyleView Style { get; private set; }
@@ -100,8 +108,14 @@ namespace AIIndustry.Gameplay
         private SpaceLayout CreateLayout()
         {
             SocketDefinition[] sockets = GetComponentsInChildren<SocketView>(true).Select(socket => socket.CreateDefinition(transform)).ToArray();
-            return Layout = new SpaceLayout(interiorSize.x, interiorSize.z, sockets, computerSpots.Select(spot => ToPlacement(spot.position, spot.eulerAngles.y)).ToArray());
+            UpperFloorView upper = GetComponentInChildren<UpperFloorView>(true);
+            return Layout = new SpaceLayout(interiorSize.x, interiorSize.z, sockets, Placements(computerSpots), upper != null ? upper.CreateDefinition() : null, Placements(serverSpots), Placements(docks));
         }
+
+        private Placement[] Placements(Transform[] spots) => spots.Select(spot => ToPlacement(spot.position, spot.eulerAngles.y)).ToArray();
+
+        /// <summary>Hauteur, dans la scène, du sol de l'étage où se trouve ce point.</summary>
+        public float FloorUnder(Vector3 point) => transform.position.y + (float)Layout.FloorAt(transform.InverseTransformPoint(point).y);
 
         /// <summary>Convertit un endroit de la scène dans le repère du local.</summary>
         public Placement ToPlacement(Vector3 position, float yaw)
@@ -136,7 +150,9 @@ namespace AIIndustry.Gameplay
             Machines.SetCarrier(hands);
             Hands = hands;
             var context = new SpaceContext(owner, profile, gateway, notifications, screens, this);
+            Forklift = GetComponentInChildren<ForkliftView>(true);
             foreach (HardwareInteractable item in _hardware) item.Bind(context);
+            if (Forklift != null) Forklift.Bind(context);
             foreach (EnergyView item in GetComponentsInChildren<EnergyView>(true)) item.Bind(context);
             StatueView statue = GetComponentInChildren<StatueView>(true);
             if (statue != null) statue.Bind(context);
@@ -184,6 +200,7 @@ namespace AIIndustry.Gameplay
         private void RefreshHardware()
         {
             foreach (HardwareInteractable item in _hardware) item.Refresh();
+            if (Forklift != null) Forklift.Refresh();
         }
     }
 }

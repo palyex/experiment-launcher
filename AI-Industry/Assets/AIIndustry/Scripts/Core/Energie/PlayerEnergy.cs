@@ -295,7 +295,8 @@ namespace AIIndustry.Core
             if (!computer.IsRunning) return 0;
             if (!_isTraining()) return 12;
             ProductDefinition processor = computer.Installed(ComponentCategory.Processor).Product, cooler = computer.Installed(ComponentCategory.Cooler).Product;
-            return 22 + 25.0 * processor.WattsUsed / cooler.Capacity + 0.015 * (computer.Installed(ComponentCategory.GraphicsCard)?.Product.WattsUsed ?? 0);
+            // L'eau d'une baie passe aussi dans ses accélérateurs : ils chauffent dix fois moins, à puissance égale.
+            return 22 + 25.0 * processor.WattsUsed / cooler.Capacity + (computer.IsServer ? 0.0013 : 0.015) * (computer.Installed(ComponentCategory.GraphicsCard)?.Product.WattsUsed ?? 0);
         }
 
         private void AdvanceBill(double seconds)

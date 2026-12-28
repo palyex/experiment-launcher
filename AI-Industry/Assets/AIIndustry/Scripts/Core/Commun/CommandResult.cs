@@ -85,7 +85,18 @@ namespace AIIndustry.Core
         // Bonus
         CrateNotReady,
         UnknownCode,
-        CodeAlreadyUsed
+        CodeAlreadyUsed,
+
+        // Serveurs
+        /// <summary>Trop lourd pour les bras.</summary>
+        NeedsForklift,
+        NoForklift,
+        ForkliftLoaded,
+        /// <summary>Pièce de PC dans une baie, ou l'inverse.</summary>
+        WrongMachineKind,
+        DockFull,
+        GroundFloorOnly,
+        AiTooSmall
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

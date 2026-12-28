@@ -51,6 +51,14 @@ namespace AIIndustry.UI
                 case RejectionReason.PowerSupplyTooWeak: return "L'alimentation ne fournit pas assez de watts.";
                 case RejectionReason.CableMissing: return "Il reste un câble à brancher.";
 
+                case RejectionReason.NeedsForklift: return "Bien trop lourd pour vos bras. Prenez le chariot élévateur.";
+                case RejectionReason.NoForklift: return "Il n'y a pas de chariot élévateur ici.";
+                case RejectionReason.ForkliftLoaded: return "Posez d'abord le serveur.";
+                case RejectionReason.WrongMachineKind: return "Montage impossible : " + Conflict(reason);
+                case RejectionReason.DockFull: return "Le quai est plein. Déplacez un serveur avec le chariot élévateur.";
+                case RejectionReason.GroundFloorOnly: return "Un serveur reste au rez-de-chaussée.";
+                case RejectionReason.AiTooSmall: return "Votre IA n'est pas encore assez avancée pour ce local.";
+
                 case RejectionReason.LevelTooLow: return "Votre niveau est trop bas pour ce matériel.";
                 case RejectionReason.TooManyComputers: return "Il n'y a plus de place pour un PC de plus ici. Il vous faut un local plus grand.";
                 case RejectionReason.LargestPremises: return "Vous avez déjà le plus grand local.";
@@ -88,6 +96,7 @@ namespace AIIndustry.UI
                 case RejectionReason.WrongSocket: return "le processeur et la carte mère n'ont pas le même support.";
                 case RejectionReason.WrongMemory: return "la mémoire et la carte mère ne sont pas de la même génération.";
                 case RejectionReason.CardTooLong: return "la carte graphique est trop longue pour le boîtier.";
+                case RejectionReason.WrongMachineKind: return "les pièces de serveur vont dans une baie, celles de PC dans un boîtier.";
                 default: return "les pièces sont incompatibles.";
             }
         }

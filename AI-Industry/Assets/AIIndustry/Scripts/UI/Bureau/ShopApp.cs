@@ -29,6 +29,8 @@ namespace AIIndustry.UI
         private Filter _filter;
         private string _state;
 
+        private const string ServerAisle = "serveurs";
+
         private enum Filter
         {
             All,
@@ -68,6 +70,8 @@ namespace AIIndustry.UI
             Aisle(aisles, "accueil", "house", "Accueil", ShowHome);
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
                 Aisle(aisles, category.ToString(), ComputerSheetView.CategoryIcon(category), HardwareTexts.Name(category), () => ShowAisle(category));
+
+            Aisle(aisles, ServerAisle, "server", "Serveurs", ShowServers);
 
             _page = columns.Scroll("boutique__page").Named("boutique-page");
 
@@ -153,8 +157,17 @@ namespace AIIndustry.UI
             foreach (ProductDefinition product in stars) photos.Photo(Context.Art, product, "vitrine__photo");
 
             _page.Text("Kits complets", "boutique__section");
+            ShowKits(ProductKit.All);
+
+            _page.Text("À votre portée", "boutique__section");
+            ShowGrid(ProductCatalog.All.Where(product => Profile.CheckUnlocked(product) == RejectionReason.None)
+                .OrderByDescending(product => product.RequiredLevel).ThenByDescending(product => product.Compute).ThenByDescending(product => product.Price.Cents).Take(8));
+        }
+
+        private void ShowKits(IEnumerable<ProductKit> kits)
+        {
             VisualElement row = _page.Box("kits");
-            foreach (ProductKit kit in ProductKit.All)
+            foreach (ProductKit kit in kits)
             {
                 string locked = LockText(kit);
                 VisualElement card = row.Box("kit");
@@ -168,16 +181,30 @@ namespace AIIndustry.UI
                 if (locked != null) Lock(foot, locked);
                 else foot.IconButton("plus", null, "rond", () => AddKit(kit)).Named($"kit-{kit.Id}");
             }
+        }
 
-            _page.Text("À votre portée", "boutique__section");
-            ShowGrid(ProductCatalog.All.Where(product => Profile.CheckUnlocked(product) == RejectionReason.None)
-                .OrderByDescending(product => product.RequiredLevel).ThenByDescending(product => product.Compute).ThenByDescending(product => product.Price.Cents).Take(8));
+        /// <summary>Tout ce qui va dans une baie, dans l'ordre du montage.</summary>
+        private void ShowServers()
+        {
+            _page.Clear();
+            VisualElement title = _page.Box("boutique__titre-page");
+            title.Text("Serveurs", "boutique__grand-titre");
+            title.Text(PremisesCatalog.Get(Profile.Progress.Premises).HasServers ? "La baie arrive sur votre quai, les pièces devant chez vous." : "Il faut un quai et un chariot élévateur : emménagez dans l'entrepôt.", "boutique__sous-titre");
+            _page.Text("Serveurs complets", "boutique__section");
+            ShowKits(ProductKit.Servers);
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+            {
+                ProductDefinition[] parts = ProductCatalog.All.Where(product => product.IsServer && product.Category == category).OrderBy(product => product.Price.Cents).ToArray();
+                if (parts.Length == 0) continue;
+                _page.Text(HardwareTexts.Name(category, true), "boutique__section");
+                ShowGrid(parts);
+            }
         }
 
         private void ShowAisle(ComponentCategory category)
         {
             _page.Clear();
-            ProductDefinition[] products = ProductCatalog.All.Where(product => product.Category == category).OrderBy(product => product.Price.Cents).ToArray();
+            ProductDefinition[] products = ProductCatalog.All.Where(product => product.Category == category && !product.IsServer).OrderBy(product => product.Price.Cents).ToArray();
             VisualElement title = _page.Box("boutique__titre-page");
             title.Text(HardwareTexts.Name(category), "boutique__grand-titre");
             ProductDefinition[] shown = products.Where(IsShown).ToArray();
@@ -185,7 +212,7 @@ namespace AIIndustry.UI
             VisualElement filters = title.Box("filtres");
             AddFilter(filters, Filter.All, "Tout");
             AddFilter(filters, Filter.Unlocked, "Débloqués");
-            if (Profile.Hardware.Current != null) AddFilter(filters, Filter.Compatible, "Pour mon PC");
+            if (Profile.Hardware.CurrentFor(false) != null) AddFilter(filters, Filter.Compatible, "Pour mon PC");
             if (shown.Length == 0) _page.Text("Rien ne correspond pour l'instant. Choisissez « Tout » pour voir ce qui vous attend.", "boutique__vide");
             ShowGrid(shown);
         }
@@ -206,7 +233,7 @@ namespace AIIndustry.UI
         {
             _page.Clear();
             string query = _search.value.Trim();
-            ProductDefinition[] found = ProductCatalog.All.Where(product => Contains(product.Name, query) || Contains(HardwareTexts.Name(product.Category), query) || Contains(HardwareTexts.Specs(product), query)).ToArray();
+            ProductDefinition[] found = ProductCatalog.All.Where(product => Contains(product.Name, query) || Contains(HardwareTexts.Name(product.Category, product.IsServer), query) || product.IsServer && Contains("serveur", query) || Contains(HardwareTexts.Specs(product), query)).ToArray();
             VisualElement title = _page.Box("boutique__titre-page");
             title.Text($"Résultats pour « {query} »", "boutique__grand-titre");
             title.Text(found.Length == 0 ? "Aucune pièce trouvée. Essayez un nom, comme Nivor, ou un support, comme A4." : $"{found.Length} pièces", "boutique__sous-titre");
@@ -220,7 +247,7 @@ namespace AIIndustry.UI
             VisualElement grid = _page.Box("grille");
             foreach (ProductDefinition product in products)
             {
-                VisualElement card = grid.Button("", "article", () => Open(product.Category.ToString(), () => ShowProduct(product))).Named($"article-{product.Id}");
+                VisualElement card = grid.Button("", "article", () => Open(AisleOf(product), () => ShowProduct(product))).Named($"article-{product.Id}");
                 VisualElement frame = card.Box("article__cadre");
                 frame.pickingMode = PickingMode.Ignore;
                 frame.Photo(Context.Art, product, "article__photo");
@@ -238,10 +265,16 @@ namespace AIIndustry.UI
             }
         }
 
+        private static string AisleOf(ProductDefinition product) => product.IsServer ? ServerAisle : product.Category.ToString();
+
         private void ShowProduct(ProductDefinition product)
         {
             _page.Clear();
-            _page.IconButton("arrow-left", HardwareTexts.Name(product.Category), "lien", () => Open(product.Category.ToString(), () => ShowAisle(product.Category))).Named("produit-retour");
+            _page.IconButton("arrow-left", product.IsServer ? "Serveurs" : HardwareTexts.Name(product.Category), "lien", () =>
+            {
+                if (product.IsServer) Open(ServerAisle, ShowServers);
+                else Open(product.Category.ToString(), () => ShowAisle(product.Category));
+            }).Named("produit-retour");
             VisualElement sheet = _page.Box("produit");
             sheet.Box("produit__cadre").Photo(Context.Art, product, "produit__photo");
             VisualElement texts = sheet.Box("produit__textes");
@@ -257,7 +290,7 @@ namespace AIIndustry.UI
             VisualElement verdict = texts.Box("produit__verdict");
             verdict.EnableInClassList("produit__verdict--alerte", locked != null || conflict != null);
             verdict.Icon(locked != null ? "lock" : conflict != null ? "triangle-alert" : "check", "produit__verdict-ico");
-            verdict.Text(locked != null ? $"{locked} demandé" : conflict ?? "Compatible avec votre PC", "produit__verdict-texte").Named("produit-verdict");
+            verdict.Text(locked != null ? $"{locked} demandé" : conflict ?? (product.IsServer ? "Compatible avec votre serveur" : "Compatible avec votre PC"), "produit__verdict-texte").Named("produit-verdict");
             if (locked == null) texts.IconButton("shopping-cart", "Ajouter au panier", "bouton bouton--boutique bouton--grand", () => Add(product)).Named("produit-ajouter");
         }
 
@@ -271,10 +304,10 @@ namespace AIIndustry.UI
             if (product.WattsUsed > 0) yield return ("Consommation", $"{product.WattsUsed}\u00A0W");
             if (product.Category == ComponentCategory.Cooler) yield return ("Refroidit jusqu'à", $"{product.Capacity}\u00A0W");
             if (product.Category == ComponentCategory.PowerSupply) yield return ("Fournit", $"{product.Capacity}\u00A0W");
-            if (product.Category == ComponentCategory.Case || product.Category == ComponentCategory.Motherboard) yield return ("Format", product.Format == BoardFormat.Compact ? "Compact" : "Standard");
-            if (product.Category == ComponentCategory.Case) yield return ("Carte graphique", $"{product.LengthMm}\u00A0mm au plus");
-            if (product.Category == ComponentCategory.GraphicsCard) yield return ("Longueur", $"{product.LengthMm}\u00A0mm");
-            if (product.Category == ComponentCategory.Processor) yield return ("Affichage intégré", product.HasGraphics ? "Oui" : "Non, carte graphique obligatoire");
+            if (!product.IsServer && (product.Category == ComponentCategory.Case || product.Category == ComponentCategory.Motherboard)) yield return ("Format", product.Format == BoardFormat.Compact ? "Compact" : "Standard");
+            if (!product.IsServer && product.Category == ComponentCategory.Case) yield return ("Carte graphique", $"{product.LengthMm}\u00A0mm au plus");
+            if (!product.IsServer && product.Category == ComponentCategory.GraphicsCard) yield return ("Longueur", $"{product.LengthMm}\u00A0mm");
+            if (!product.IsServer && product.Category == ComponentCategory.Processor) yield return ("Affichage intégré", product.HasGraphics ? "Oui" : "Non, carte graphique obligatoire");
             yield return ("Niveau", product.RequiredLevel.ToString());
         }
 
@@ -302,8 +335,8 @@ namespace AIIndustry.UI
         /// <summary>Prévient avant l'achat si la pièce ne va pas avec ce qui est déjà monté.</summary>
         private string ConflictText(ProductDefinition product)
         {
-            RejectionReason reason = Profile.Hardware.Current?.Build.CheckFit(product) ?? RejectionReason.None;
-            return reason == RejectionReason.None ? null : "Avec votre PC, " + RejectionTexts.Conflict(reason);
+            RejectionReason reason = Profile.Hardware.CurrentFor(product.IsServer)?.Build.CheckFit(product) ?? RejectionReason.None;
+            return reason == RejectionReason.None ? null : (product.IsServer ? "Avec votre serveur, " : "Avec votre PC, ") + RejectionTexts.Conflict(reason);
         }
 
         // ---------- Panier ----------
@@ -352,8 +385,9 @@ namespace AIIndustry.UI
             if (cords.Length > 0)
             {
                 VisualElement tip = _cartFooter.Box("panier__conseil").Named("panier-cables");
-                tip.Text(cords.Length == 2 ? "Pour brancher ce PC, il faut aussi un câble d'alimentation et un câble internet."
-                    : $"Pour brancher ce PC, il faut aussi {HardwareTexts.WithArticle(cords[0].Category).Replace("le ", "un ")}.", "panier__conseil-texte");
+                string machine = _cart.Any(product => product.IsServer) ? "brancher ce serveur" : "brancher ce PC";
+                tip.Text(cords.Length == 2 ? $"Pour {machine}, il faut aussi un câble d'alimentation et un câble internet."
+                    : $"Pour {machine}, il faut aussi {HardwareTexts.WithArticle(cords[0].Category).Replace("le ", "un ")}.", "panier__conseil-texte");
                 tip.IconButton("plus", $"Ajouter, {cords.Aggregate(Money.Zero, (sum, product) => sum + product.Price)}", "bouton bouton--clair", () =>
                 {
                     foreach (ProductDefinition cord in cords) Add(cord);

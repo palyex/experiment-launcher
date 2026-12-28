@@ -6,15 +6,17 @@ using static AIIndustry.Editor.MeshFactory;
 
 namespace AIIndustry.Editor
 {
-    /// <summary>Entrepôt : grand volume sous charpente en acier, grand portail au sud, fenêtres hautes au nord.</summary>
+    /// <summary>Entrepôt : quai et serveurs au rez-de-chaussée derrière un grand portail, PC sur une mezzanine, sous une charpente en acier.</summary>
     internal sealed class WarehouseBuilder : InteriorBuilder
     {
-        private static readonly Opening[] Windows = { new Opening(-3.6f, 2.6f, 2.75f, 3.6f), new Opening(0f, 2.6f, 2.75f, 3.6f), new Opening(3.6f, 2.6f, 2.75f, 3.6f) };
+        private static readonly Opening[] Windows = { new Opening(-3.6f, 2.6f, 5f, 6f), new Opening(0f, 2.6f, 5f, 6f), new Opening(3.6f, 2.6f, 5f, 6f) };
+        private static readonly Opening[] Front = { new Opening(-2f, 4f, 4.3f, 5.7f), new Opening(3.2f, 2.6f, 4.3f, 5.7f) };
+        private const float Storey = 3.3f;
 
         public WarehouseBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside) : base(art, products, hardware, outside, new BuildingPlan
         {
-            Premises = Premises.Warehouse, Name = "Entrepôt", FileName = "Entrepot", HalfX = 5.5f, HalfZ = 4.5f, Height = 4.2f, Plot = new Vector3(-14f, 0f, 0f), Style = FacadeStyle.Steel,
-            Gate = new Opening(-2f, 4f, 0f, 3.2f), Back = Windows
+            Premises = Premises.Warehouse, Name = "Entrepôt", FileName = "Entrepot", HalfX = 5.5f, HalfZ = 4.5f, Height = 6.6f, Storey = Storey, Plot = new Vector3(-14f, 0f, 0f), Style = FacadeStyle.Steel,
+            Gate = new Opening(-2f, 4f, 0f, 3.2f), FrontWindows = Front, Back = Windows
         }) { }
 
         protected override void Furnish(GameObject room, GameObject corner)
@@ -25,31 +27,45 @@ namespace AIIndustry.Editor
             BuildShell(structure, floor, SoundId.PasDur, walls, walls, _art.Lit("Plafond_Entrepot", new Color32(150, 156, 160, 255), 0.25f, 0.2f));
             BuildSkirting(structure, 0.22f, 0.02f, _metal);
             for (int i = 0; i < Windows.Length; i++) BuildGlazing(structure, "Fenetre_Haute_" + (i + 1), Windows[i], HalfZ + 0.08f, 4, _metal);
+            for (int i = 0; i < Front.Length; i++) BuildGlazing(structure, "Fenetre_Portail_" + (i + 1), Front[i], -HalfZ - 0.08f, i == 0 ? 6 : 4, _metal);
             BuildCladding(structure, walls);
             BuildFrame(structure, beam);
 
+            new UpperFloorBuilder(_art).Build(room, new UpperFloorBuilder.Shape
+            {
+                Name = "Entrepot", HalfX = HalfX, HalfZ = HalfZ, Height = Storey, Edge = -1f, StairsX = -4.5f, StairsStart = -3.2f, StairsEnd = 1.2f, Posts = new[] { -4.38f, -1.05f, 2.28f, 5.38f }, Footstep = SoundId.PasBois,
+                Floor = _art.Lit("Plancher_Mezzanine", new Color32(214, 178, 136, 255), 0.25f, texture: "Bois", tiling: 0.55f), Steel = beam, Tread = _metal, Rail = _art.Lit("Rambarde_Jaune", new Color32(240, 186, 44, 255), 0.45f, 0.1f)
+            });
+
+            // Rez-de-chaussée : les serveurs
             GameObject sockets = Group(room, "Prises");
+            ServerRow(sockets, -4.1f, 0, 0, 0, 1, 3, 5, 6);
+            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Serveurs_1", new Vector3(-2.15f, 1.25f, HalfZ)), "box-serveurs-1", 1.13f);
+            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Serveurs_2", new Vector3(1.75f, 1.25f, HalfZ)), "box-serveurs-2", 1.13f);
+            Docks(Group(room, "Quai"), -3.5f, -2.35f);
+            new ForkliftBuilder(_art, _products).Build(room, new Vector3(3.3f, 0f, 0.35f), -90f);
+
+            // Étage : les PC
+            float outlet = Storey + 0.4f, box = Storey + 0.66f;
             float[] north = { -4.2f, -2.4f, -0.6f, 1.2f };
-            for (int i = 0; i < north.Length; i++) PcSocket(sockets, "nord-" + (i + 1), new Vector3(north[i], 0.4f, HalfZ), 0f);
-            PcSocket(sockets, "ouest-1", new Vector3(-HalfX, 0.4f, 2.2f), -90f);
-            PcSocket(sockets, "ouest-2", new Vector3(-HalfX, 0.4f, 0.4f), -90f);
-            PcSocket(sockets, "est-1", new Vector3(HalfX, 0.4f, 2.6f), 90f);
-            PcSocket(sockets, "est-2", new Vector3(HalfX, 0.4f, 1f), 90f);
-            PcSocket(sockets, "nord-5", new Vector3(3f, 0.4f, HalfZ), 0f, 1);
-            PcSocket(sockets, "nord-6", new Vector3(4.6f, 0.4f, HalfZ), 0f, 2);
-            PcSocket(sockets, "est-3", new Vector3(HalfX, 0.4f, -0.6f), 90f, 3);
-            PcSocket(sockets, "ouest-3", new Vector3(-HalfX, 0.4f, -1.3f), -90f, 4);
-            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Nord", new Vector3(0.3f, 0.66f, HalfZ)), "box-nord");
-            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Ouest", new Vector3(-HalfX, 0.66f, 1.3f), -90f), "box-ouest");
-            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Est", new Vector3(HalfX, 0.66f, 1.8f), 90f), "box-est");
+            for (int i = 0; i < north.Length; i++) PcSocket(sockets, "nord-" + (i + 1), new Vector3(north[i], outlet, HalfZ), 0f);
+            PcSocket(sockets, "ouest-1", new Vector3(-HalfX, outlet, 2.6f), -90f);
+            PcSocket(sockets, "est-1", new Vector3(HalfX, outlet, 2.6f), 90f);
+            PcSocket(sockets, "est-2", new Vector3(HalfX, outlet, 1f), 90f);
+            PcSocket(sockets, "nord-5", new Vector3(3f, outlet, HalfZ), 0f, 2);
+            PcSocket(sockets, "nord-6", new Vector3(4.6f, outlet, HalfZ), 0f, 4);
+            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Nord", new Vector3(0.3f, box, HalfZ)), "box-nord", 0.65f);
+            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Est", new Vector3(HalfX, box, 1.8f), 90f), "box-est", 0.65f);
 
-            CeilingTubes(room, corner, 1.8f, 0.7f, 7f, 10f, new Color(0.95f, 0.97f, 1f), new Vector2(-2.8f, 1.6f), new Vector2(2.8f, 1.6f), new Vector2(-2.8f, -1.9f), new Vector2(2.8f, -1.9f));
-            BuildFan(room, new Vector3(1.4f, 0f, 1.2f), -150f, 1.35f);
-            BuildAirConditioner(room, Equipment.AirConditioner, new Vector3(-HalfX, 3.2f, 1.3f), -90f, 1.5f);
-            BuildAirConditioner(room, Equipment.SecondAirConditioner, new Vector3(HalfX, 3.2f, 1.8f), 90f, 1.5f);
-            BuildAirConditioner(room, Equipment.ThirdAirConditioner, new Vector3(-HalfX, 3.2f, -1.4f), -90f, 1.5f);
+            const float high = 5.7f, low = 2.72f;
+            CeilingTubes(room, corner, 1.8f, 6.5f, 9.5f, new Color(0.95f, 0.97f, 1f), new Vector3(-2.6f, high, -2.4f), new Vector3(2.8f, high, -2.4f), new Vector3(-2.8f, high, 1.8f), new Vector3(2.8f, high, 1.8f),
+                new Vector3(-2.8f, low, 2.2f), new Vector3(0.6f, low, 2.2f), new Vector3(3.8f, low, 2.2f));
+            BuildFan(room, new Vector3(1.6f, Storey, 0.6f), -150f, 1.35f);
+            BuildAirConditioner(room, Equipment.AirConditioner, new Vector3(HalfX, 5.6f, 1.8f), 90f, 1.5f);
+            BuildAirConditioner(room, Equipment.SecondAirConditioner, new Vector3(-HalfX, 5.6f, 2.2f), -90f, 1.5f);
+            BuildAirConditioner(room, Equipment.ThirdAirConditioner, new Vector3(HalfX, 5.6f, 0f), 90f, 1.5f);
 
-            BuildRack(Group(room, "Rayonnage", new Vector3(-HalfX + 0.48f, 0f, -3.15f), -90f));
+            BuildRack(Group(room, "Rayonnage", new Vector3(HalfX - 0.48f, 0f, 1.15f), 90f));
             BuildPallet(Group(room, "Palette", new Vector3(1.05f, 0f, -3.85f), 4f), 3);
             BuildMarkings(Group(room, "Marquage"));
         }
@@ -146,8 +162,8 @@ namespace AIIndustry.Editor
             Material yellow = _art.Lit("Marquage_Jaune", new Color32(244, 194, 48, 255), 0.35f);
             const float line = 0.09f, y = 0.002f;
             Part(parent, "Allees", Blocks("Entrepot_Marquage", 0f,
-                new Block(new Vector3(HalfX * 2f - 2.8f, 0.003f, line), new Vector3(0f, y, HalfZ - 1.35f)),
-                new Block(new Vector3(line, 0.003f, 4.6f), new Vector3(-HalfX + 1.4f, y, HalfZ - 1.35f - 2.3f)), new Block(new Vector3(line, 0.003f, 3.6f), new Vector3(HalfX - 1.4f, y, HalfZ - 1.35f - 1.8f))), Vector3.zero, yellow);
+                new Block(new Vector3(8.6f, 0.003f, line), new Vector3(-0.2f, y, HalfZ - 1.6f)),
+                new Block(new Vector3(line, 0.003f, 1.55f), new Vector3(4.1f, y, HalfZ - 0.8f))), Vector3.zero, yellow);
         }
     }
 }

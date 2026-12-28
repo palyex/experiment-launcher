@@ -63,6 +63,7 @@ namespace AIIndustry.Editor
             var prefabs = new List<Object>();
             foreach (PlayerSpaceView space in spaces)
             {
+                space.PlaceOn(HomesView.PlotPosition(0), HomesView.PlotYaw(0)); // la version compilée fige le décor là où il est : chaque local est déjà sur le terrain du joueur
                 styleBuilder.Equip(space);
                 space.SetOccupied(space.Premises == Core.Premises.Bedroom);
                 prefabs.Add(PrefabUtility.SaveAsPrefabAssetAndConnect(space.gameObject, $"{Root}/Prefabs/{space.name}.prefab", InteractionMode.AutomatedAction).GetComponent<PlayerSpaceView>());

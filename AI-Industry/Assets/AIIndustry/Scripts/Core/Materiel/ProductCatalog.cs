@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AIIndustry.Core
 {
@@ -11,7 +12,7 @@ namespace AIIndustry.Core
         /// <summary>Carte mère, ventilateurs et ports : consommation de base d'une machine.</summary>
         public const int BaseWatts = 60;
 
-        private static readonly ProductDefinition[] Products =
+        private static readonly ProductDefinition[] Parts =
         {
             new ProductDefinition { Id = "boitier-recup", Name = "Kolm Récup", Category = ComponentCategory.Case, Price = Money.FromEuros(12), Format = BoardFormat.Compact, LengthMm = 200 },
             new ProductDefinition { Id = "boitier-compact", Name = "Kolm Mini", Category = ComponentCategory.Case, Price = Money.FromEuros(45), Format = BoardFormat.Compact, LengthMm = 250 },
@@ -154,6 +155,7 @@ namespace AIIndustry.Core
             new ProductDefinition { Id = "reseau-blanc-20", Name = "Ether blanc 20 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(44), LengthMm = 20000 }
         };
 
+        private static readonly ProductDefinition[] Products = Parts.Concat(ServerCatalog.Products).ToArray();
         private static readonly Dictionary<string, ProductDefinition> ById = Index();
 
         public static IReadOnlyList<ProductDefinition> All => Products;

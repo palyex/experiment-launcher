@@ -144,6 +144,7 @@ namespace AIIndustry.Core
         {
             PremisesDefinition next = PremisesCatalog.Next(Progress.Premises);
             if (next == null || FindSite(next.Premises) == null) return CommandResult.Rejected(RejectionReason.LargestPremises);
+            if ((Lab.Model?.Version ?? 0) < next.RequiredVersion) return CommandResult.Rejected(RejectionReason.AiTooSmall);
             return next.Price > Wallet.Balance ? CommandResult.Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
         }
 

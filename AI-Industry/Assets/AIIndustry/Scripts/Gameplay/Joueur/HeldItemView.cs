@@ -12,6 +12,7 @@ namespace AIIndustry.Gameplay
     public sealed class HeldItemView : MonoBehaviour
     {
         private const int MaxVisibleBoxes = 4;
+        private const float MaxExtent = 0.6f;
         private const float RaiseSpeed = 5f, LowerOffset = 0.35f;
 
         [SerializeField] private ProductModelLibrary models;
@@ -69,25 +70,25 @@ namespace AIIndustry.Gameplay
             {
                 case HandsContent.Parcels:
                     // Les plus grands dessous, comme on les empilerait vraiment.
-                    Stack(hardware.Items.Where(item => item.Place == ItemPlace.Carried).Select(item => (item.Product.Category, item.Product))
-                        .OrderByDescending(entry => CartonView.SizeOf(entry.Category).x).ToArray(), CartonState.Closed);
+                    Stack(hardware.Items.Where(item => item.Place == ItemPlace.Carried).Select(item => (item.Product.Category, item.Product.IsServer, item.Product))
+                        .OrderByDescending(entry => CartonView.SizeOf(entry.Category, entry.IsServer).x).ToArray(), CartonState.Closed);
                     break;
                 case HandsContent.EmptyBoxes:
-                    Stack(hardware.EmptyBoxes.Where(box => box.IsCarried).Select(box => (box.Content, (ProductDefinition)null)).ToArray(), CartonState.Flat);
+                    Stack(hardware.EmptyBoxes.Where(box => box.IsCarried).Select(box => (box.Content, box.IsLarge, (ProductDefinition)null)).ToArray(), CartonState.Flat);
                     break;
                 case HandsContent.Part: ShowPart(hardware.Held.Product); break;
             }
         }
 
-        private void Stack((ComponentCategory Content, ProductDefinition Product)[] boxes, CartonState state)
+        private void Stack((ComponentCategory Content, bool IsLarge, ProductDefinition Product)[] boxes, CartonState state)
         {
-            float top = -0.3f, scale = boxes.Any(box => box.Content == ComponentCategory.Case) && state == CartonState.Closed ? 0.62f : 0.8f;
+            float top = -0.3f, scale = boxes.Any(box => box.IsLarge || box.Content == ComponentCategory.Case) && state == CartonState.Closed ? 0.62f : 0.8f;
             int count = state == CartonState.Flat ? Mathf.Min(boxes.Length, 10) : Mathf.Min(boxes.Length, MaxVisibleBoxes);
             for (int i = 0; i < count; i++)
             {
                 CartonView copy = Instantiate(carton, carryPoint, false);
                 copy.gameObject.SetActive(true);
-                Vector3 size = copy.Show(boxes[i].Content, state, boxes[i].Product) * scale;
+                Vector3 size = copy.Show(boxes[i].Content, boxes[i].IsLarge, state, boxes[i].Product) * scale;
                 if (i == 0) top = state == CartonState.Flat ? -0.12f : Mathf.Min(-0.06f, 0.02f - size.y);
                 copy.transform.localScale = Vector3.one * scale;
                 copy.transform.SetLocalPositionAndRotation(new Vector3((i % 2 - 0.5f) * 0.02f, top, 0.06f), Quaternion.Euler(0f, (i * 7 % 5 - 2) * 2.5f, 0f));
@@ -103,11 +104,14 @@ namespace AIIndustry.Gameplay
             foreach (Collider item in model.GetComponentsInChildren<Collider>()) item.enabled = false;
             Bounds bounds = model.Bounds;
             float extent = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
+            // Une pièce de serveur cacherait tout l'écran : on la montre plus petite dans les mains.
+            float scale = Mathf.Min(1f, MaxExtent / extent);
+            model.transform.localScale = Vector3.one * scale;
             // Une grande pièce se tient à deux mains, au milieu ; une petite, devant soi à droite.
             float large = Mathf.InverseLerp(0.08f, 0.42f, extent);
             Quaternion rotation = Quaternion.Euler(Mathf.Lerp(38f, 24f, large), Mathf.Lerp(-22f, -14f, large), 0f);
             var center = new Vector3(Mathf.Lerp(0.13f, 0.02f, large), Mathf.Lerp(0.1f, -0.06f, large), Mathf.Lerp(-0.24f, 0.12f, large));
-            model.transform.SetLocalPositionAndRotation(center - rotation * bounds.center, rotation);
+            model.transform.SetLocalPositionAndRotation(center - rotation * bounds.center * scale, rotation);
             _shown.Add(model.gameObject);
         }
 

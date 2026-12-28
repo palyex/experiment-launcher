@@ -55,8 +55,24 @@ namespace AIIndustry.Gameplay
             Cooler = new PartGesture(new Step(0f, 0.08f, new Vector3(0f, 0f, -28f), null), new Step(0.18f, 0.01f, new Vector3(0f, 0f, -20f), null), new Step(0.2f, 0f, Vector3.zero, SoundId.Ventirad, 0.7f)),
             GraphicsCard = new PartGesture(new Step(0f, 0.1f, new Vector3(0f, 8f, 0f), null), new Step(0.2f, 0.022f, new Vector3(0f, 4f, 0f), null), new Step(0.12f, 0.018f, new Vector3(0f, 1f, 0f), null), new Step(0.09f, 0f, Vector3.zero, SoundId.CarteGraphique, 1f));
 
-        public static PartGesture For(ComponentCategory category)
+        /// <summary>Pièces d'un serveur : elles coulissent dans la baie, bien droites, et se verrouillent au fond.</summary>
+        private static PartGesture Drawer(float travel, SoundId sound, float strength) => new PartGesture(
+            new Step(0f, travel, Vector3.zero, null), new Step(0.2f + travel * 0.5f, 0.03f, Vector3.zero, null), new Step(0.09f, 0f, Vector3.zero, sound, strength));
+
+        public static PartGesture For(ComponentCategory category, bool isServer)
         {
+            if (isServer)
+                switch (category)
+                {
+                    case ComponentCategory.Case: return Case;
+                    case ComponentCategory.PowerSupply: return Drawer(0.6f, SoundId.Alimentation, 0.9f);
+                    case ComponentCategory.Motherboard: return Drawer(0.5f, SoundId.CarteMere, 0.7f);
+                    case ComponentCategory.Processor: return Drawer(0.24f, SoundId.Processeur, 0.4f);
+                    case ComponentCategory.Cooler: return Drawer(0.3f, SoundId.Ventirad, 0.6f);
+                    case ComponentCategory.Memory: return Drawer(0.24f, SoundId.Barrette, 0.5f);
+                    case ComponentCategory.Storage: return Drawer(0.4f, SoundId.Alimentation, 0.7f);
+                    case ComponentCategory.GraphicsCard: return Drawer(0.6f, SoundId.CarteGraphique, 1f);
+                }
             switch (category)
             {
                 case ComponentCategory.Case: return Case;

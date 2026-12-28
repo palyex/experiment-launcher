@@ -38,7 +38,7 @@ namespace AIIndustry.Editor
             PcSocket(sockets, "ouest-2", new Vector3(-HalfX, 0.28f, -0.6f), -90f, 2);
             _hardware.BuildInternetBox(Group(sockets, "Repeteur_Nord", new Vector3(0.3f, 0.62f, HalfZ)), "box-nord");
 
-            CeilingTubes(room, corner, 1.5f, 0.2f, 4.2f, 8f, new Color(0.96f, 0.97f, 1f), new Vector2(-1.6f, 0.7f), new Vector2(1.6f, 0.7f), new Vector2(0.4f, -1.7f));
+            CeilingTubes(room, corner, 1.5f, 4.2f, 8f, new Color(0.96f, 0.97f, 1f), new Vector3(-1.6f, Height - 0.2f, 0.7f), new Vector3(1.6f, Height - 0.2f, 0.7f), new Vector3(0.4f, Height - 0.2f, -1.7f));
             BuildFan(room, new Vector3(0.2f, 0f, 0.6f), -160f, 1.1f);
             BuildAirConditioner(room, Equipment.AirConditioner, new Vector3(2.6f, 2.36f, HalfZ), 0f, 1f);
             BuildAirConditioner(room, Equipment.SecondAirConditioner, new Vector3(-HalfX, 2.36f, 1.9f), -90f, 1f);

@@ -11,7 +11,7 @@ namespace AIIndustry.Gameplay
     public sealed class ProductModel : MonoBehaviour
     {
         private const float FlickerSeconds = 0.13f;
-        private const float FanSpeed = 1400f, FanSeconds = 1.6f, PanelSeconds = 0.55f, PanelTravel = 0.3f;
+        private const float FanSpeed = 1400f, FanSeconds = 1.6f, PanelSeconds = 0.55f, PanelTravel = 0.3f, DoorAngle = 118f;
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
         [Tooltip("Identifiant du produit dans le catalogue.")]
@@ -22,6 +22,10 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Transform[] rotors = Array.Empty<Transform>();
         [Tooltip("Boîtier uniquement : panneau latéral amovible.")]
         [SerializeField] private Transform panel;
+        [Tooltip("Porte sur charnières au lieu d'un panneau amovible : elle reste visible, ouverte.")]
+        [SerializeField] private bool isHinged;
+        [Tooltip("Axe des charnières, dans le repère du modèle.")]
+        [SerializeField] private Vector3 hinge;
         [Tooltip("Matériaux qui s'éteignent avec la machine.")]
         [SerializeField] private Material[] lightMaterials = Array.Empty<Material>();
 
@@ -97,7 +101,7 @@ namespace AIIndustry.Gameplay
             if (panel != null)
             {
                 _panelRest = panel.localPosition;
-                panel.gameObject.SetActive(false);
+                PlacePanel();
             }
             ShowLights(false);
         }
@@ -129,6 +133,13 @@ namespace AIIndustry.Gameplay
 
         private void PlacePanel()
         {
+            if (isHinged)
+            {
+                float t = _panelOpen * _panelOpen * (3f - 2f * _panelOpen);
+                Quaternion turn = Quaternion.Euler(0f, DoorAngle * t, 0f);
+                panel.SetLocalPositionAndRotation(hinge + turn * (_panelRest - hinge), turn);
+                return;
+            }
             panel.gameObject.SetActive(_panelOpen < 1f);
             // Il se retire vers le joueur, du côté ouvert.
             panel.position = panel.parent.TransformPoint(_panelRest) - transform.forward * (PanelTravel * _panelOpen * _panelOpen);

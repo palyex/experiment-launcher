@@ -124,6 +124,24 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Hardware.LiftComputer(ComputerId);
     }
 
+    /// <summary>Monter sur le chariot élévateur, ou en descendre.</summary>
+    public sealed class RideForkliftCommand : IGameCommand
+    {
+        public RideForkliftCommand(bool ride) => Ride = ride;
+        public bool Ride { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) =>
+            PremisesCatalog.Get(sender.Progress.Premises).HasServers ? sender.Hardware.RideForklift(Ride) : CommandResult.Rejected(RejectionReason.NoForklift);
+    }
+
+    /// <summary>Soulever un serveur avec les fourches du chariot élévateur.</summary>
+    public sealed class LiftServerCommand : IGameCommand
+    {
+        public LiftServerCommand(int computerId) => ComputerId = computerId;
+        public int ComputerId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) =>
+            sender.Hardware.LiftServer(ComputerId);
+    }
+
     /// <summary>Soulever un appareil, comme le ventilateur, pour le poser ailleurs.</summary>
     public sealed class LiftDeviceCommand : IGameCommand
     {

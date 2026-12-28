@@ -99,6 +99,7 @@ namespace AIIndustry.Editor
                     piece.name = "Maillage";
                     if (holder.name.StartsWith("Rotor_")) rotors.Add(holder);
                     if (holder.name == "Panneau") model.Set("panel", holder);
+                    if (holder.name == "Panneau" && id.StartsWith("serveur-")) model.Set("isHinged", true).Set("hinge", new Vector3(0.012f, 0f, -0.48f));
                     var renderer = piece.GetComponent<MeshRenderer>();
                     renderer.sharedMaterials = renderer.sharedMaterials.Select(material => _materials[material.name]).ToArray();
                 }

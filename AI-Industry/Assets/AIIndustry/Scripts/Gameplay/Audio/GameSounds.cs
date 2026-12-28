@@ -60,6 +60,7 @@ namespace AIIndustry.Gameplay
                 case HardwareChange.Ordered: _player.Play(SoundId.Achat); break;
                 case HardwareChange.Returned: _player.Play(SoundId.Achat); break;
                 case HardwareChange.Delivered: _player.Play(SoundId.Livraison); break;
+                case HardwareChange.ServerDelivered: _player.Play(SoundId.Livraison); break;
                 case HardwareChange.Unpacked: _player.Play(SoundId.Deballer); break;
                 case HardwareChange.PickedUp: _player.Play(SoundId.Prendre); break;
                 case HardwareChange.Removed: _player.Play(SoundId.Prendre); break;

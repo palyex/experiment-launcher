@@ -79,10 +79,12 @@ namespace AIIndustry.Gameplay
             switch (hardware.Hands)
             {
                 case HandsContent.Parcels:
-                    _size = AddCarton().Show(hardware.Items.First(item => item.Place == ItemPlace.Carried).Product.Category, CartonState.Closed, null);
+                    ProductDefinition parcel = hardware.Items.First(item => item.Place == ItemPlace.Carried).Product;
+                    _size = AddCarton().Show(parcel.Category, parcel.IsServer, CartonState.Closed, null);
                     break;
                 case HandsContent.EmptyBoxes:
-                    _size = AddCarton().Show(hardware.EmptyBoxes.First(box => box.IsCarried).Content, CartonState.Open, null);
+                    IReadOnlyEmptyBox empty = hardware.EmptyBoxes.First(box => box.IsCarried);
+                    _size = AddCarton().Show(empty.Content, empty.IsLarge, CartonState.Open, null);
                     break;
                 case HandsContent.Computer:
                     IReadOnlyComputer carried = hardware.Computers.First(computer => computer.IsCarried);

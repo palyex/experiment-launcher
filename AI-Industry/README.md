@@ -2,10 +2,11 @@
 
 Simulateur 3D de construction informatique et de développement d'IA. Unity 6.3 LTS (`6000.3.10f1`), C#, URP.
 
-**État : version 0.12.0. Animalerie « Patte Douce » avec 28 animaux qui vous suivent, et garde-robe élargie à neuf rayons. Prochaines étapes : entrepôt et centre de données à étage avec des serveurs à monter, puis la montagne enneigée.**
+**État : version 0.13.0. Entrepôt et centre de données à étage, serveurs à monter pièce par pièce et chariot élévateur. Prochaine étape : la région de la montagne enneigée, avec sa carte et ses PC à livrer aux clients.**
 
 ![Un PC haut de gamme en marche](Docs/captures/titan.jpg)
 
+- [Guide de la version 0.13.0](Docs/PHASE-13.md) : serveurs, étage et chariot élévateur
 - [Guide de la version 0.12.0](Docs/PHASE-12.md) : animalerie et garde-robe
 - [Guide de la version 0.11.0](Docs/PHASE-11.md) : jouer en ligne, véhicules, magasin, bonus, paysage et lumière
 - [Guide de la version 0.10.0](Docs/PHASE-10.md) : menu d'accueil, montage, bureau du PC, personnages

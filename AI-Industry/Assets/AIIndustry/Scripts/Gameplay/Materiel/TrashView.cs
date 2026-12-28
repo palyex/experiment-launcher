@@ -34,7 +34,7 @@ namespace AIIndustry.Gameplay
                 Context.Notifications.Post("Bac à cartons. Pliez vos cartons vides et apportez-les ici.");
                 return;
             }
-            ComponentCategory[] contents = Hardware.EmptyBoxes.Where(box => box.IsCarried).Select(box => box.Content).ToArray();
+            IReadOnlyEmptyBox[] contents = Hardware.EmptyBoxes.Where(box => box.IsCarried).ToArray();
             gateway.Send(new ThrowBoxesCommand());
             if (CarriedBoxes > 0) return; // refusé
             Transform eyes = Camera.main != null ? Camera.main.transform : mouth;
@@ -42,7 +42,7 @@ namespace AIIndustry.Gameplay
             {
                 CartonView copy = Instantiate(carton, transform, false);
                 copy.gameObject.SetActive(true);
-                copy.Show(contents[i], CartonState.Flat, null);
+                copy.Show(contents[i].Content, contents[i].IsLarge, CartonState.Flat, null);
                 Vector3 from = eyes.position + eyes.forward * 0.6f + Vector3.down * 0.35f;
                 copy.transform.position = from;
                 _falling.Add((copy.transform, from, Time.time + 0.12f + i * FallDelay));

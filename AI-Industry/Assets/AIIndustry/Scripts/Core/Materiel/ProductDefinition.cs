@@ -62,6 +62,9 @@ namespace AIIndustry.Core
         /// <summary>Puissance de calcul pour l'IA : ce qu'une seconde de travail fait avancer.</summary>
         public int Compute { get; internal set; }
 
+        /// <summary>Pièce de serveur : elle ne va que dans une baie, et une baie n'accepte qu'elles.</summary>
+        public bool IsServer { get; internal set; }
+
         /// <summary>Niveau à atteindre pour l'acheter.</summary>
         public int RequiredLevel { get; internal set; } = 1;
 

@@ -16,6 +16,18 @@ namespace AIIndustry.Tests
     {
         private void Send(IGameCommand command) => Game.Gateway.Send(command);
 
+        /// <summary>Une partie avancée : l'IA est assez grande pour tous les locaux.</summary>
+        private IEnumerator OpenAdvancedGame(params ItemSave[] items)
+        {
+            Object.DestroyImmediate(Object.FindFirstObjectByType<AutoSave>());
+            var save = new PlayerSave { moneyCents = 200000000, experience = 60 * 13 * 12, lab = new LabSave { hasModel = true, model = new ModelSave { name = "Nova", version = 16 } } };
+            save.hardware.items.AddRange(items);
+            save.hardware.format = 1;
+            Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
+            File.WriteAllText(SavePath, JsonUtility.ToJson(save));
+            yield return ReopenGame();
+        }
+
         /// <summary>Un déménagement recharge la scène.</summary>
         private IEnumerator WaitForMove(Premises premises)
         {
@@ -62,7 +74,7 @@ namespace AIIndustry.Tests
         [UnityTest]
         public IEnumerator Chaque_local_a_une_place_et_une_prise_pour_chaque_PC()
         {
-            Send(new DebugAdjustMoneyCommand(Money.FromEuros(1000000)));
+            yield return OpenAdvancedGame();
             foreach (Premises premises in new[] { Premises.Bedroom, Premises.Garage, Premises.Warehouse, Premises.DataCenter })
             {
                 if (premises != Premises.Bedroom)
@@ -78,7 +90,8 @@ namespace AIIndustry.Tests
                 foreach (SocketView socket in sockets.Where(socket => socket.gameObject.activeInHierarchy))
                 {
                     Vector3 plug = socket.PlugPoint.position, away = socket.PlugPoint.parent.rotation * Vector3.back;
-                    yield return StandAndLookAt(new Vector3(plug.x, Game.Space.transform.position.y, plug.z) + away * 0.9f, socket.GetComponent<Collider>().bounds.center);
+                    float floor = Game.Space.FloorUnder(plug);
+                    yield return StandAndLookAt(new Vector3(plug.x, floor, plug.z) + away * 0.9f, socket.GetComponent<Collider>().bounds.center);
                     Assert.IsTrue(Physics.Raycast(Head.position, Head.forward, out RaycastHit hit, 2.5f, ~(1 << 2)), socket.SocketId);
                     Assert.AreSame(socket, hit.collider.GetComponentInParent<SocketView>(), $"{premises} : {socket.SocketId} est cachée par {hit.collider.name}.");
                 }
@@ -112,15 +125,8 @@ namespace AIIndustry.Tests
         [UnityTest]
         public IEnumerator Les_PC_et_leurs_cables_suivent_le_demenagement()
         {
-            Object.DestroyImmediate(Object.FindFirstObjectByType<AutoSave>());
-            var save = new PlayerSave { moneyCents = 100000000, experience = 60 * 13 * 12 };
             string[] parts = ProductKit.All[0].ProductIds.Append("cordon-5").Append("reseau-20").ToArray();
-            for (int copy = 0; copy < 2; copy++)
-                foreach (string part in parts) save.hardware.items.Add(new ItemSave { product = part, place = (int)ItemPlace.Stored });
-            save.hardware.format = 1;
-            Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
-            File.WriteAllText(SavePath, JsonUtility.ToJson(save));
-            yield return ReopenGame();
+            yield return OpenAdvancedGame(parts.Concat(parts).Select(part => new ItemSave { product = part, place = (int)ItemPlace.Stored }).ToArray());
 
             for (int copy = 0; copy < 2; copy++)
             {
@@ -152,7 +158,9 @@ namespace AIIndustry.Tests
                 foreach (MachineView machine in Game.Space.Machines.All)
                 {
                     Assert.IsTrue(Game.Space.Contains(machine.Slot(ComponentCategory.Case).transform.position));
-                    foreach (Vector3 point in machine.Cord(ComponentCategory.PowerCord).Points) Assert.Greater(point.y, Game.Space.transform.position.y, "Un câble traverse le sol.");
+                    float floor = Game.Space.FloorUnder(machine.Ground + Vector3.up * 0.1f);
+                    if (premises != Premises.Garage) Assert.Greater(machine.Ground.y - Game.Space.transform.position.y, 3f, "Les PC vont à l'étage.");
+                    foreach (Vector3 point in machine.Cord(ComponentCategory.PowerCord).Points) Assert.Greater(point.y, floor, "Un câble traverse le sol.");
                 }
                 Assert.IsTrue(Profile.Hardware.Computers.All(computer => computer.Build.PluggedInto(ComponentCategory.PowerCord) != null), "Branchés par les déménageurs.");
             }

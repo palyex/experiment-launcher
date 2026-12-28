@@ -58,6 +58,9 @@ namespace AIIndustry.Core
 
         /// <summary>Ce que le carton contenait : il en garde la taille.</summary>
         ComponentCategory Content { get; }
+
+        /// <summary>Vrai pour un carton de pièce de serveur, bien plus grand.</summary>
+        bool IsLarge { get; }
         bool IsCarried { get; }
         Placement Placement { get; }
     }
@@ -65,15 +68,17 @@ namespace AIIndustry.Core
     /// <summary>Carton vide : il encombre le local tant que le joueur ne l'a pas jeté.</summary>
     public sealed class EmptyBox : IReadOnlyEmptyBox
     {
-        internal EmptyBox(int id, ComponentCategory content, Placement placement)
+        internal EmptyBox(int id, ComponentCategory content, bool isLarge, Placement placement)
         {
             Id = id;
+            IsLarge = isLarge;
             Content = content;
             Placement = placement;
         }
 
         public int Id { get; }
         public ComponentCategory Content { get; }
+        public bool IsLarge { get; }
         public bool IsCarried { get; internal set; }
         public Placement Placement { get; internal set; }
     }

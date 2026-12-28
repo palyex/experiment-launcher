@@ -36,6 +36,8 @@ namespace AIIndustry.Editor
         public Premises Premises;
         public string Name, FileName;
         public float HalfX, HalfZ, Height;
+        /// <summary>Hauteur du sol de l'étage, ou 0. Sépare aussi les ouvertures du bas et du haut d'un même mur.</summary>
+        public float Storey;
         public Vector3 Plot;
         public float Yaw;
         public FacadeStyle Style;

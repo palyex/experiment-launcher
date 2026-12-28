@@ -171,6 +171,7 @@ namespace AIIndustry.Core
     public sealed class EmptyBoxSave
     {
         public int content;
+        public bool large;
         public bool carried;
         public PlacementSave at = new PlacementSave();
     }

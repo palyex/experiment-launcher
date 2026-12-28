@@ -13,6 +13,9 @@ namespace AIIndustry.Core
     {
         bool IsRunning { get; }
 
+        /// <summary>Vrai pour une baie de serveur, faux pour un PC.</summary>
+        bool IsServer { get; }
+
         /// <summary>Composant monté à cette place, ou null.</summary>
         IReadOnlyHardwareItem Installed(ComponentCategory category);
         bool IsConnected(CableKind cable);
@@ -65,6 +68,7 @@ namespace AIIndustry.Core
         private readonly Dictionary<ComponentCategory, string> _plugs = new Dictionary<ComponentCategory, string>();
 
         public bool IsRunning { get; private set; }
+        public bool IsServer => Part(ComponentCategory.Case)?.Product.IsServer ?? false;
 
         public static bool IsCord(ComponentCategory category) => category == ComponentCategory.PowerCord || category == ComponentCategory.NetworkCable;
 
@@ -148,6 +152,10 @@ namespace AIIndustry.Core
             ProductDefinition Other(ComponentCategory category) => product.Category == category ? product : Part(category)?.Product;
             ProductDefinition box = Other(ComponentCategory.Case), board = Other(ComponentCategory.Motherboard);
             ProductDefinition card = Other(ComponentCategory.GraphicsCard);
+            // Les câbles, eux, vont partout.
+            if (product.Category != ComponentCategory.Cables && !IsCord(product.Category))
+                foreach (HardwareItem part in _parts.Values)
+                    if (part.Product.Category != product.Category && part.Product.Category != ComponentCategory.Cables && !IsCord(part.Product.Category) && part.Product.IsServer != product.IsServer) return RejectionReason.WrongMachineKind;
             bool Changes(params ComponentCategory[] categories) => System.Array.IndexOf(categories, product.Category) >= 0;
 
             if (Changes(ComponentCategory.Case, ComponentCategory.Motherboard) && box != null && board != null && board.Format > box.Format)

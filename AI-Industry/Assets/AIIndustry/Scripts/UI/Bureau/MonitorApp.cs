@@ -86,7 +86,7 @@ namespace AIIndustry.UI
                 if (part != null) row.Photo(Context.Art, part.Product, "composant__photo");
                 else row.Icon(ComputerSheetView.CategoryIcon(category), "composant__ico");
                 VisualElement texts = row.Box("composant__textes");
-                texts.Text(part?.Product.Name ?? HardwareTexts.Name(category), "composant__nom");
+                texts.Text(part?.Product.Name ?? HardwareTexts.Name(category, computer.IsServer), "composant__nom");
                 texts.Text(part != null ? HardwareTexts.Specs(part.Product) : HardwareQueries.IsOptional(category) ? "Facultatif" : "Non monté", "composant__detail");
             }
         }

@@ -62,7 +62,7 @@ namespace AIIndustry.UI
                 VisualElement card = _items.Box("piece");
                 card.Photo(_art, item.Product, "piece__photo");
                 card.Text(item.Product.Name, "piece__nom");
-                card.Text(HardwareTexts.Name(item.Product.Category), "piece__detail");
+                card.Text(HardwareTexts.Name(item.Product.Category, item.Product.IsServer), "piece__detail");
                 int id = item.Id;
                 card.IconButton("hand", "Prendre", "bouton bouton--principal piece__action", () => _gateway.Send(new TakeItemCommand(id))).Named($"prendre-{id}");
                 card.Button($"Renvoyer, +{item.Product.Price}", "bouton bouton--sombre piece__action", () => _gateway.Send(new ReturnProductCommand(id))).Named($"renvoyer-{id}");

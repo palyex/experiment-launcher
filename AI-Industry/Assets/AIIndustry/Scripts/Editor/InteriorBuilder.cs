@@ -22,7 +22,7 @@ namespace AIIndustry.Editor
         private readonly OutsideBuilder _outside;
         protected readonly ProductBuilder _products;
         private readonly BuildingPlan _plan;
-        private readonly List<Object> _computerSpots = new List<Object>();
+        private readonly List<Object> _computerSpots = new List<Object>(), _serverSpots = new List<Object>(), _docks = new List<Object>();
         protected DeviceView _breaker;
 
         protected InteriorBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside, BuildingPlan plan) : base(art)
@@ -65,7 +65,7 @@ namespace AIIndustry.Editor
             Finish(root);
 
             PlayerSpaceView space = root.AddComponent<PlayerSpaceView>().Set("premises", Premises).Set("displayName", _plan.Name).Set("spawnPoint", spawn.transform).Set("parkingSpot", OutsideBuilder.BuildParking(root, _plan))
-                .Set("interiorSize", new Vector3(HalfX * 2f, Height, HalfZ * 2f)).Set("computerSpots", _computerSpots.ToArray()).Set("occupied", occupied).Set("vacant", vacant);
+                .Set("interiorSize", new Vector3(HalfX * 2f, Height, HalfZ * 2f)).Set("computerSpots", _computerSpots.ToArray()).Set("serverSpots", _serverSpots.ToArray()).Set("docks", _docks.ToArray()).Set("occupied", occupied).Set("vacant", vacant);
             _outside.Entrust(space);
             return space;
         }
@@ -80,8 +80,8 @@ namespace AIIndustry.Editor
             Box(parent, "Plafond", new Vector3(outerX, 0.1f, outerZ), new Vector3(0f, Height + 0.05f, 0f), ceiling, 0f, true);
             Box(parent, "Mur_Est", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(HalfX + Wall / 2f, Height / 2f, 0f), walls, 0f, true, true);
             Box(parent, "Mur_Ouest", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(-HalfX - Wall / 2f, Height / 2f, 0f), west, 0f, true, true);
-            PiercedWall(parent, "Mur_Nord", HalfZ + Wall / 2f, Wall, HalfX + Wall, 0f, Height, walls, _plan.Back);
-            PiercedWall(parent, "Mur_Sud", -HalfZ - Wall / 2f, Wall, HalfX + Wall, 0f, Height, walls, _plan.Front);
+            PiercedWall(parent, "Mur_Nord", HalfZ + Wall / 2f, Wall, HalfX + Wall, 0f, Height, _plan.Storey, walls, _plan.Back);
+            PiercedWall(parent, "Mur_Sud", -HalfZ - Wall / 2f, Wall, HalfX + Wall, 0f, Height, _plan.Storey, walls, _plan.Front);
         }
 
         /// <summary>Plinthe tout autour, interrompue devant la porte et le portail.</summary>
@@ -185,8 +185,44 @@ namespace AIIndustry.Editor
         {
             _hardware.MakeSocket(WallSocket(parent, "Prise_" + id, position, yaw), "prise-" + id, extraRank);
             if (extraRank > 0) return;
-            GameObject place = Group(parent, "Place_PC_" + id, new Vector3(position.x, 0f, position.z) - Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * spot, yaw);
+            GameObject place = Group(parent, "Place_PC_" + id, new Vector3(position.x, position.y > _plan.Storey ? _plan.Storey : 0f, position.z) - Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * spot, yaw);
             _computerSpots.Add(place.transform);
+        }
+
+        /// <summary>
+        /// Rangée de serveurs contre le mur nord, au rez-de-chaussée. Chaque baie a sa prise juste à sa droite : on la vise sans passer derrière.
+        /// </summary>
+        /// <param name="ranks">Rang de chaque prise : 0 si elle est fournie, sinon l'ordre dans lequel l'électricien les ajoute.</param>
+        protected void ServerRow(GameObject parent, float firstX, params int[] ranks)
+        {
+            const float pitch = 1.3f, fromWall = 0.76f;
+            for (int i = 0; i < ranks.Length; i++)
+            {
+                float x = firstX + i * pitch;
+                _serverSpots.Add(Group(parent, "Place_Serveur_" + (i + 1), new Vector3(x, 0f, HalfZ - fromWall)).transform);
+                string id = "serveur-" + (i + 1);
+                _hardware.MakeSocket(WallSocket(parent, "Prise_" + id, new Vector3(x + pitch / 2f, 0.42f, HalfZ), 0f), "prise-" + id, ranks[i]);
+            }
+        }
+
+        /// <summary>Quai : les baies commandées arrivent ici, porte vers le chariot élévateur.</summary>
+        protected void Docks(GameObject parent, float firstX, float z)
+        {
+            const float pitch = 1.2f;
+            Material yellow = _art.Lit("Marquage_Jaune", new Color32(244, 194, 48, 255), 0.35f);
+            var lines = new List<Block>();
+            for (int i = 0; i < 3; i++)
+            {
+                float x = firstX + i * pitch;
+                _docks.Add(Group(parent, "Quai_" + (i + 1), new Vector3(x, 0f, z), 180f).transform);
+                foreach (float side in new[] { -1f, 1f })
+                    foreach (float end in new[] { -1f, 1f })
+                    {
+                        lines.Add(new Block(new Vector3(0.24f, 0.003f, 0.05f), new Vector3(x + side * 0.38f, 0.002f, z + end * 0.62f)));
+                        lines.Add(new Block(new Vector3(0.05f, 0.003f, 0.24f), new Vector3(x + side * 0.475f, 0.002f, z + end * 0.525f)));
+                    }
+            }
+            Part(parent, "Quai_Marquage", Blocks(_plan.FileName + "_Quai", 0f, lines.ToArray()), Vector3.zero, yellow);
         }
 
         /// <summary>Interrupteur près de la porte, pour tout l'éclairage du local.</summary>
@@ -203,8 +239,9 @@ namespace AIIndustry.Editor
             return device;
         }
 
-        /// <summary>Rangée de tubes lumineux au plafond, tous sur le même interrupteur.</summary>
-        protected void CeilingTubes(GameObject parent, GameObject corner, float length, float drop, float intensity, float range, Color color, params Vector2[] places)
+        /// <summary>Tubes lumineux, tous sur le même interrupteur. Chacun pend du plafond ou du plancher de l'étage.</summary>
+        /// <param name="places">Position de chaque tube, hauteur comprise.</param>
+        protected void CeilingTubes(GameObject parent, GameObject corner, float length, float intensity, float range, Color color, params Vector3[] places)
         {
             Material off = _art.Lit("Tube_Eteint", new Color32(224, 228, 230, 255), 0.5f);
             Mesh body = Blocks($"Tube_Coque_{length:0.0}", 0.006f, new Block(new Vector3(length, 0.05f, 0.16f), new Vector3(0f, 0.045f, 0f)), new Block(new Vector3(length + 0.02f, 0.02f, 0.2f), new Vector3(0f, 0.075f, 0f)));
@@ -213,9 +250,10 @@ namespace AIIndustry.Editor
             var tubes = new List<GameObject>();
             for (int i = 0; i < places.Length; i++)
             {
-                GameObject lamp = Group(parent, "Tubes_" + (i + 1), new Vector3(places[i].x, Height - drop, places[i].y));
+                GameObject lamp = Group(parent, "Tubes_" + (i + 1), places[i]);
+                float drop = (places[i].y < _plan.Storey ? _plan.Storey - 0.2f : Height) - places[i].y;
                 Part(lamp, "Coque", body, Vector3.zero, _white);
-                if (drop > 0.2f) Part(lamp, "Chaines", Blocks($"Tube_Chaines_{drop:0.0}", 0f, new Block(new Vector3(0.008f, drop, 0.008f), new Vector3(length * 0.38f, drop / 2f + 0.05f, 0f)), new Block(new Vector3(0.008f, drop, 0.008f), new Vector3(-length * 0.38f, drop / 2f + 0.05f, 0f))), Vector3.zero, _metal);
+                if (drop > 0.2f) Part(lamp, "Chaines", Blocks($"Tube_Chaines_{length:0.0}_{drop:0.00}", 0f, new Block(new Vector3(0.008f, drop, 0.008f), new Vector3(length * 0.38f, drop / 2f + 0.05f, 0f)), new Block(new Vector3(0.008f, drop, 0.008f), new Vector3(-length * 0.38f, drop / 2f + 0.05f, 0f))), Vector3.zero, _metal);
                 GameObject glow = Part(lamp, "Tube", tube, Vector3.zero, off);
                 glow.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 tubes.Add(glow);

@@ -56,8 +56,10 @@ namespace AIIndustry.UI
                 new Objective("Faites tourner deux PC", "Ils travaillent ensemble pour votre IA. Une prise par PC : l'électricien peut en ajouter.", hardware.Computers.Count(item => item.Build.IsRunning) >= 2 || profile.Progress.Premises > Premises.Bedroom),
                 new Objective("Atteignez la version 8", "Regardez dans la boutique ce que votre niveau a débloqué.", version >= 8),
                 new Objective("Emménagez dans le garage", "L'application Immobilier vend des locaux plus grands : plus de prises, plus de puissance, de nouveaux composants.", profile.Progress.Premises > Premises.Bedroom),
-                new Objective("Emménagez dans l'entrepôt", "Huit PC et davantage y tiennent, avec trois climatiseurs.", profile.Progress.Premises > Premises.Garage),
-                new Objective("Ouvrez votre centre de données", "Le plus grand local du quartier.", profile.Progress.Premises > Premises.Warehouse)
+                new Objective("Emménagez dans l'entrepôt", $"Il faut {PremisesCatalog.Get(Premises.Warehouse).Price} et une IA en version {PremisesCatalog.Get(Premises.Warehouse).RequiredVersion}. Serveurs en bas, PC à l'étage.", profile.Progress.Premises > Premises.Garage),
+                new Objective("Faites venir votre première baie", "Rayon Serveurs de la boutique. Elle arrive sur le quai, et le chariot élévateur la met à sa place.", hardware.Computers.Any(item => item.Build.IsServer)),
+                new Objective("Démarrez un serveur", "Il se monte pièce par pièce, comme un PC, puis se branche au mur du fond.", hardware.Computers.Any(item => item.Build.IsServer && item.Build.IsRunning)),
+                new Objective("Ouvrez votre centre de données", $"Il faut {PremisesCatalog.Get(Premises.DataCenter).Price} et une IA en version {PremisesCatalog.Get(Premises.DataCenter).RequiredVersion}.", profile.Progress.Premises > Premises.Warehouse)
             };
         }
 

@@ -25,7 +25,7 @@ namespace AIIndustry.Gameplay
             IReadOnlyHardwareItem item = Hardware.Items.FirstOrDefault(candidate => candidate.Place == ItemPlace.Parcel && candidate.ParcelSlot == slot);
             box.gameObject.SetActive(item != null);
             if (item == null) return;
-            body.size = box.Show(item.Product.Category, CartonState.Closed, item.Product);
+            body.size = box.Show(item.Product.Category, item.Product.IsServer, CartonState.Closed, item.Product);
             body.center = new Vector3(0f, body.size.y / 2f, 0f);
         }
 

@@ -9,23 +9,16 @@ namespace AIIndustry.Gameplay
     /// Un véhicule dans la rue. Le sien se conduit avec VehicleDriver ; celui d'un autre joueur suit la position reçue.
     /// L'avant est vers +Z, l'origine au sol, entre les roues.
     /// </summary>
-    [RequireComponent(typeof(BoxCollider))]
-    public sealed class VehicleView : Interactable
+    public sealed class VehicleView : DrivableView
     {
         private const float Smoothing = 12f, TeleportDistance = 9f, MaxStep = 0.18f, MaxSteering = 34f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Metallic = Shader.PropertyToID("_Metallic"), Smoothness = Shader.PropertyToID("_Smoothness"), EmissionColor = Shader.PropertyToID("_EmissionColor");
-        private static readonly Collider[] s_touching = new Collider[24];
 
         [SerializeField] private string vehicleId = "";
         [Tooltip("Carrosserie : elle penche dans les virages et suit les bosses.")]
         [SerializeField] private Transform body;
         [SerializeField] private Transform[] wheels = Array.Empty<Transform>();
         [SerializeField, Min(0.1f)] private float wheelRadius = 0.31f;
-        [Tooltip("Là où s'assoit le conducteur : le point entre ses pieds quand il est debout.")]
-        [SerializeField] private Transform seat;
-        [Tooltip("Vrai si le conducteur se voit de dehors.")]
-        [SerializeField] private bool isOpen;
-        [SerializeField, Min(1f)] private float cameraDistance = 6f;
         [SerializeField] private Light beam;
         [SerializeField] private Light underGlow;
         [SerializeField] private AudioSource engine;
@@ -36,7 +29,6 @@ namespace AIIndustry.Gameplay
 
         private readonly List<Material> _copies = new List<Material>();
         private Material _paint, _rims, _glow;
-        private BoxCollider _box;
         private Action<VehicleView> _drive, _store;
         private Func<bool> _isNight;
         private float _spin, _steering, _speed, _pitch, _roll, _lean, _dive, _lastSpeed, _engineLevel;
@@ -45,21 +37,12 @@ namespace AIIndustry.Gameplay
         private bool _hasPose;
 
         public string VehicleId => vehicleId;
-        public Transform Seat => seat;
-        public bool IsOpen => isOpen;
-        public float CameraDistance => cameraDistance;
-        public BoxCollider Box => _box != null ? _box : _box = GetComponent<BoxCollider>();
-
-        /// <summary>Vitesse vers l'avant, en mètres par seconde.</summary>
-        public float Speed => _speed;
+        public override float Speed => _speed;
         public float Steering => _steering;
         public bool IsDriven { get; private set; }
 
         /// <summary>Vrai pour le véhicule du joueur de cet ordinateur.</summary>
         public bool IsMine => _drive != null;
-
-        /// <summary>Force d'un choc, en mètres par seconde perdus.</summary>
-        public event Action<float> Bumped;
 
         public override string ActionText => "Conduire";
         public override string SecondaryText => IsMine && !IsDriven ? "Rentrer au garage" : null;
@@ -123,7 +106,7 @@ namespace AIIndustry.Gameplay
 
         // ---------- Place et mouvement ----------
 
-        public void SetDriven(bool driven)
+        public override void SetDriven(bool driven)
         {
             if (IsDriven == driven) return;
             IsDriven = driven;
@@ -150,11 +133,11 @@ namespace AIIndustry.Gameplay
             PlaceAt(_target, _targetYaw);
         }
 
-        /// <summary>Une image de conduite.</summary>
-        /// <param name="throttle">De -1 (freiner, reculer) à 1.</param>
-        /// <param name="turn">De -1 (gauche) à 1.</param>
-        public void Drive(IReadOnlyVehicle data, float throttle, float turn, bool handbrake, float seconds)
+        public override void Drive(IReadOnlyPlayerProfile profile, Vector2 move, bool handbrake, float seconds)
         {
+            IReadOnlyVehicle data = profile.Garage.Out;
+            if (data == null) return;
+            float throttle = move.y, turn = move.x;
             float top = data.TopSpeed / 3.6f, reverse = Mathf.Min(6f, top * 0.4f), grip = data.Grip;
             if (handbrake) _speed = Mathf.MoveTowards(_speed, 0f, 13f * grip * seconds);
             else if (throttle * _speed < -0.05f) _speed = Mathf.MoveTowards(_speed, 0f, 11f * grip * seconds);
@@ -187,29 +170,7 @@ namespace AIIndustry.Gameplay
             if (lost <= 0.002f) return;
             float before = Mathf.Abs(_speed), after = Mathf.Max(0f, before - lost / seconds);
             _speed = Mathf.Sign(_speed) * after;
-            if (before - after > 2.5f) Bumped?.Invoke(before - after);
-        }
-
-        /// <summary>Écarte le véhicule des murs, des arbres et des autres véhicules.</summary>
-        private Vector3 PushOut(Vector3 position, Quaternion rotation)
-        {
-            BoxCollider box = Box;
-            for (int turn = 0; turn < 3; turn++)
-            {
-                int count = Physics.OverlapBoxNonAlloc(position + rotation * box.center, box.size / 2f, s_touching, rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-                bool moved = false;
-                for (int i = 0; i < count; i++)
-                {
-                    Collider other = s_touching[i];
-                    if (other == box || !Physics.ComputePenetration(box, position, rotation, other, other.transform.position, other.transform.rotation, out Vector3 away, out float depth)) continue;
-                    away.y = 0f;
-                    if (away.sqrMagnitude < 0.1f) continue; // un sol, pas un mur
-                    position += away.normalized * (depth + 0.002f);
-                    moved = true;
-                }
-                if (!moved) break;
-            }
-            return position;
+            if (before - after > 2.5f) Bump(before - after);
         }
 
         private void LateUpdate()

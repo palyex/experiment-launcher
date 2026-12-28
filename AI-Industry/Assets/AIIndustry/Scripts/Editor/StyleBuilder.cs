@@ -144,7 +144,7 @@ namespace AIIndustry.Editor
             Take(StyleTarget.Computer, desk, name => name == "Socle_Clavier" || name == "Souris");
             Take(StyleTarget.Chair, corner.Find("Chaise"), name => name == "Assise" || name == "Dossier");
             Take(StyleTarget.Walls, interior, name => name.StartsWith("Mur_"));
-            Take(StyleTarget.Floor, interior, name => name == "Sol");
+            Take(StyleTarget.Floor, interior, name => name == "Sol" || name == "Sol_Etage");
             Take(StyleTarget.Facade, building, name => name.StartsWith("Facade_"));
             Take(StyleTarget.Door, corner.Find("Porte"), name => name == "Battant");
             foreach (Renderer item in building.GetComponentsInChildren<Renderer>(true))
@@ -228,7 +228,7 @@ namespace AIIndustry.Editor
             float x = floor.extents.x - 0.45f, z = floor.extents.z - 0.45f, far = Mathf.Max(5.6f, front.size.x * 0.72f);
             Transform atDesk = Place("Bureau", On(new Vector3(-0.35f, 1.5f, -1.55f)), On(new Vector3(0.08f, 0.88f, 0.1f)));
             Transform atChair = Place("Chaise", On(new Vector3(-0.75f, 1.45f, -1.75f)), On(new Vector3(-0.1f, 0.6f, -0.45f)));
-            Transform inRoom = Place("Piece", new Vector3(-x, 1.75f, -z), new Vector3(x * 0.35f, 0.75f, z * 0.6f));
+            Transform inRoom = Place("Piece", new Vector3(root.GetComponentInChildren<UpperFloorView>(true) != null ? -x * 0.7f : -x, 1.75f, -z), new Vector3(x * 0.35f, 0.75f, z * 0.6f));
             Transform outside = Place("Facade", new Vector3(front.center.x + front.size.x * 0.3f, 1.7f, front.min.z - far), new Vector3(front.center.x - front.size.x * 0.06f, 1.75f, front.min.z));
             Transform door = Place("Porte", new Vector3(front.max.x - 0.2f, 1.6f, front.min.z - 3.4f), new Vector3(front.max.x - 1.5f, 1.3f, front.min.z));
             var preview = new GameObject("Camera_Apercu");

@@ -160,7 +160,13 @@ namespace AIIndustry.Tests
             Assert.AreEqual(RejectionReason.NotEnoughMoney, Do(new MoveCommand()));
             Assert.AreEqual(RejectionReason.PremisesMissing, _alice.CheckUnlocked(ProductCatalog.All.First(product => product.RequiredPremises == Premises.Garage)));
             NewGame();
-            for (int i = 0; i < 3; i++) Ok(new MoveCommand());
+            Ok(new MoveCommand());
+            Assert.AreEqual(RejectionReason.AiTooSmall, Do(new MoveCommand()), "L'entrepôt demande une IA déjà avancée.");
+            Start(new PlayerSave { moneyCents = 200000000, experience = 200000, premises = (int)Premises.Garage, lab = new LabSave { hasModel = true, model = new ModelSave { name = "Nova", version = 10 } } });
+            Ok(new MoveCommand());
+            Assert.AreEqual(RejectionReason.AiTooSmall, Do(new MoveCommand()));
+            Start(new PlayerSave { moneyCents = 200000000, experience = 200000, premises = (int)Premises.Warehouse, lab = new LabSave { hasModel = true, model = new ModelSave { name = "Nova", version = 16 } } });
+            Ok(new MoveCommand());
             Assert.AreEqual(Premises.DataCenter, _alice.Progress.Premises);
             Assert.AreEqual(RejectionReason.LargestPremises, Do(new MoveCommand()));
             foreach (ProductDefinition product in ProductCatalog.All) Assert.AreEqual(RejectionReason.None, _alice.CheckUnlocked(product), product.Id);

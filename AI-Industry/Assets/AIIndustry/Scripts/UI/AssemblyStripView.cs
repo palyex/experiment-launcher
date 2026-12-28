@@ -79,7 +79,7 @@ namespace AIIndustry.UI
                 cell.EnableInClassList("montage__case--facultative", !isIn && isOptional);
             }
             foreach (KeyValuePair<ComponentCategory, VisualElement> cell in _cells) cell.Value.EnableInClassList("montage__case--suivante", cell.Key == next);
-            _title.text = next == null ? build.NextCable != null ? "Branchez les câbles de l'alimentation" : "Tout est en place" : $"{done} sur {needed}, ensuite {HardwareTexts.WithArticle(next.Value)}";
+            _title.text = next == null ? build.NextCable != null ? "Branchez les câbles de l'alimentation" : "Tout est en place" : $"{done} sur {needed}, ensuite {HardwareTexts.WithArticle(next.Value, build.IsServer)}";
 
             int gained = build.Compute - _compute;
             _compute = build.Compute;

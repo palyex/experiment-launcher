@@ -206,7 +206,7 @@ namespace AIIndustry.Tests
         }
 
         private static object Sample(Type type) =>
-            type == typeof(string) ? "abc" : type == typeof(string[]) ? new[] { "a", "b" } : type == typeof(int) ? 12 : type == typeof(Placement) ? new Placement(1, 0, -1, 90)
+            type == typeof(string) ? "abc" : type == typeof(string[]) ? new[] { "a", "b" } : type == typeof(int) ? 12 : type == typeof(bool) ? true : type == typeof(Placement) ? new Placement(1, 0, -1, 90)
             : type == typeof(PlayerId) ? new PlayerId(3) : type == typeof(Money) ? Money.FromEuros(5) : type.IsEnum ? Enum.GetValues(type).GetValue(1)
             : Nullable.GetUnderlyingType(type) != null ? Enum.GetValues(Nullable.GetUnderlyingType(type)).GetValue(1) : throw new NotSupportedException(type.Name);
 

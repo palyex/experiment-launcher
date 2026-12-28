@@ -137,11 +137,11 @@ namespace AIIndustry.Editor
             Material facade = FacadeOf(plan);
             foreach (float side in new[] { 1f, -1f })
                 Box(house, side > 0f ? "Facade_Est" : "Facade_Ouest", new Vector3(skin, height, depth + skin * 2f), new Vector3(side * (halfX + skin / 2f), midY, middle), facade, 0f, true, true);
-            PiercedWall(house, "Facade_Nord", back + skin / 2f, skin, halfX, bottom, top, facade, plan.Back);
-            PiercedWall(house, "Facade_Sud", front - skin / 2f, skin, halfX, bottom, top, facade, plan.Front);
+            PiercedWall(house, "Facade_Nord", back + skin / 2f, skin, halfX, bottom, top, plan.Storey, facade, plan.Back);
+            PiercedWall(house, "Facade_Sud", front - skin / 2f, skin, halfX, bottom, top, plan.Storey, facade, plan.Front);
             // Une dalle ferme le bâtiment à la lumière ; la vraie toiture se pose dessus.
             Box(house, "Dalle", new Vector3(halfX * 2f, 0.12f, depth), new Vector3(0f, top - 0.06f, middle), _roof, 0f, true);
-            Model(plan.Style == FacadeStyle.Plaster ? "chez-soi" : plan.Style == FacadeStyle.Brick ? "toit-garage" : plan.Style == FacadeStyle.Steel ? "toit-entrepot" : "toit-centre", house, Vector3.zero);
+            Model(plan.Style == FacadeStyle.Plaster ? "chez-soi" : plan.Style == FacadeStyle.Brick ? "toit-garage" : plan.Style == FacadeStyle.Steel ? "toit-entrepot" : "toit-centre", house, new Vector3(0f, plan.Storey > 0f ? plan.Height - (plan.Style == FacadeStyle.Steel ? 4.2f : 3.6f) : 0f, 0f)); // toits dessinés pour des bâtiments sans étage
             Shelter(plan, new Vector3(-halfX - 0.3f, -1f, front - 0.3f), new Vector3(halfX + 0.3f, top + 0.1f, back + 0.3f));
             if (plan.Style == FacadeStyle.Plaster)
             {

@@ -24,11 +24,12 @@ namespace AIIndustry.Core
     /// </summary>
     public static class AiCatalog
     {
-        // Les durées visées vont d'une minute à une trentaine, avec un PC adapté à la version.
-        private static readonly int[] Memories = { 2, 2, 2, 4, 6, 8, 12, 16, 16, 24, 32, 48, 96, 96, 128, 192, 256, 384, 512, 768 };
+        // Les durées visées vont d'une minute à une trentaine, avec un PC adapté à la version. À partir de la 21, il faut des serveurs.
+        private static readonly int[] Memories = { 2, 2, 2, 4, 6, 8, 12, 16, 16, 24, 32, 48, 96, 96, 128, 192, 256, 384, 512, 768, 1200, 2000, 3400, 5600, 9000, 14000 };
         private static readonly double[] Works =
         {
-            60, 150, 450, 1500, 3200, 5600, 11500, 22000, 30000, 52000, 100000, 260000, 700000, 900000, 1500000, 2200000, 3600000, 6000000, 9500000, 15000000
+            60, 150, 450, 1500, 3200, 5600, 11500, 22000, 30000, 52000, 100000, 260000, 700000, 900000, 1500000, 2200000, 3600000, 6000000, 9500000, 15000000,
+            28000000, 52000000, 95000000, 170000000, 300000000, 520000000
         };
 
         /// <summary>Part du revenu d'entraînement gagnée quand l'IA sert ses utilisateurs sans apprendre.</summary>

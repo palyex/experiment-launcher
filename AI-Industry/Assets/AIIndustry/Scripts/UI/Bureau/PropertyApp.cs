@@ -90,7 +90,8 @@ namespace AIIndustry.UI
             Figure("Surface", $"{space.Area}\u00A0m²");
             Figure("Prises", $"{sockets}, jusqu'à {sockets + space.Layout.MaxExtraSockets}");
             Figure("Puissance", $"jusqu'à {EnergyTexts.Watts(site.Capacities[site.Capacities.Count - 1])}");
-            Figure("Climatiseurs", site.AirConditioners.ToString());
+            if (site.RequiredVersion > 0) Figure("Il faut une IA", $"version {site.RequiredVersion}");
+            else Figure("Climatiseurs", site.AirConditioners.ToString());
 
             ProductDefinition[] unlocked = ProductCatalog.All.Where(product => product.RequiredPremises == _shown).OrderByDescending(product => product.Price.Cents).ToArray();
             bool hasNews = _shown != Premises.Bedroom && unlocked.Length > 0;
@@ -155,8 +156,8 @@ namespace AIIndustry.UI
             switch (premises)
             {
                 case Premises.Garage: return "Un vrai atelier, avec un portail, un établi et des étagères. De la place pour aligner vos premiers PC.";
-                case Premises.Warehouse: return "Un grand volume sous une charpente en acier. Il chauffe lentement et accueille une rangée entière de machines.";
-                case Premises.DataCenter: return "Dalles techniques, chemins de câbles et façade vitrée. Le lieu fait pour les plus gros PC du jeu.";
+                case Premises.Warehouse: return "Deux niveaux sous une charpente en acier : les serveurs et leur quai en bas, vos PC à l'étage. Un chariot élévateur est fourni.";
+                case Premises.DataCenter: return "Une rangée de huit serveurs, un étage pour vos PC et une façade vitrée. Le lieu fait pour les plus grandes IA.";
                 default: return "Là où tout commence : un lit, un bureau, un vieil ordinateur et trop peu de prises.";
             }
         }

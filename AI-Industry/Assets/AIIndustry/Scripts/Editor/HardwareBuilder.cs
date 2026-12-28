@@ -38,8 +38,9 @@ namespace AIIndustry.Editor
         /// <summary>Prefab du carton de livraison.</summary>
         public CartonView Carton { get; }
 
-        /// <summary>Prefab d'un PC à monter.</summary>
+        /// <summary>Prefabs d'un PC et d'un serveur à monter.</summary>
         private MachineView Machine { get; }
+        private MachineView Server { get; }
 
         public HardwareBuilder(ArtLibrary art, ProductBuilder products, ProductModelLibrary models) : base(art)
         {
@@ -50,23 +51,24 @@ namespace AIIndustry.Editor
             _reachable = art.Emissive("Prise_A_Portee", new Color32(84, 236, 150, 255), 2.4f);
             _tooFar = art.Emissive("Prise_Trop_Loin", new Color32(255, 78, 58, 255), 2.4f);
             Carton = BuildCarton();
-            Machine = BuildMachine();
+            Machine = BuildMachine("PC", false);
+            Server = BuildMachine("Serveur", true);
         }
 
         // ---------- PC du joueur ----------
 
         /// <summary>Endroit où apparaissent les PC du joueur, copies du prefab.</summary>
-        public void BuildMachines(GameObject parent) => parent.AddComponent<MachinesView>().Set("displayName", "PC").Set("prefab", Machine);
+        public void BuildMachines(GameObject parent) => parent.AddComponent<MachinesView>().Set("displayName", "PC").Set("prefab", Machine).Set("serverPrefab", Server);
 
-        private MachineView BuildMachine()
+        private MachineView BuildMachine(string name, bool isServer)
         {
-            var machine = new GameObject("PC");
+            var machine = new GameObject(name);
             GameObject place = Group(machine, "Place"), chassis = Group(place, "Chassis");
             GameObject screw = BuildScrew(chassis);
             var slots = new Dictionary<ComponentCategory, PartSlot>();
             foreach ((ComponentCategory part, ComponentCategory? support) in Mounts)
             {
-                PartSlot slot = Group(chassis, "Place_" + part).AddComponent<PartSlot>().Set("models", _models).Set("category", part).Set("screw", screw).Set("hologram", _hologram);
+                PartSlot slot = Group(chassis, "Place_" + part).AddComponent<PartSlot>().Set("models", _models).Set("category", part).Set("screw", screw).Set("hologram", _hologram).Set("isServer", isServer);
                 if (support != null) slot.Set("support", slots[support.Value]);
                 slots.Add(part, slot);
             }
@@ -78,16 +80,16 @@ namespace AIIndustry.Editor
                 PowerCable(chassis, "Cable_Carte_Graphique", 8, Vector3.right, new Vector3(0.038f, 0.011f, 0.014f))
             };
 
-            MachineView view = machine.AddComponent<MachineView>().Set("displayName", "votre PC")
+            MachineView view = machine.AddComponent<MachineView>().Set("displayName", "votre PC").Set("isServer", isServer)
                 .Set("place", place.transform).Set("chassis", chassis.transform)
-                .Set("slots", slots.Values.ToArray()).Set("cables", cables).Set("assemblyCamera", BuildCamera(place)).Set("sparkle", BuildSparkle(machine))
+                .Set("slots", slots.Values.ToArray()).Set("cables", cables).Set("assemblyCamera", BuildCamera(place, isServer)).Set("sparkle", BuildSparkle(machine))
                 .Set("powerCord", WallCord(machine, "Cordon_Secteur", "fiche-appareil", "fiche-secteur", 0.0038f)).Set("powerSleeve", _products.Material("CableNoir"))
                 .Set("networkCord", WallCord(machine, "Cordon_Internet", "fiche-reseau", "fiche-reseau", 0.0029f)).Set("networkSleeve", _products.Material("CableBleu"))
-                .Set("fan", Loop(chassis, "Souffle", "BoucleVentilateur", 0.11f, 2.5f, 0.5f, 0.5f, 5f));
+                .Set("fan", Loop(chassis, "Souffle", "BoucleVentilateur", isServer ? 0.13f : 0.11f, 2.5f, 0.5f, 0.5f, isServer ? 6f : 5f));
             SetSleeves(view, ("", "Noir"), ("cables-blancs", "Blanc"), ("cables-corail", "Corail"), ("cables-bleus", "Bleu"), ("cables-or", "Or"), ("cables-noirs", "Noir"), ("cables-violets", "Violet"), ("cables-menthe", "Menthe"), ("cables-roses", "Rose"),
                 ("cordon-corail-3", "CableCorail"), ("cordon-blanc-5", "CableBlanc"), ("reseau-blanc-5", "CableBlanc"), ("reseau-violet-10", "CableViolet"),
                 ("cordon-violet-8", "CableViolet"), ("reseau-corail-5", "CableCorail"), ("reseau-blanc-20", "CableBlanc"));
-            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(machine, ArtLibrary.Root + "/Prefabs/PC.prefab");
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(machine, ArtLibrary.Root + $"/Prefabs/{name}.prefab");
             Object.DestroyImmediate(machine);
             return prefab.GetComponent<MachineView>();
         }
@@ -112,14 +114,16 @@ namespace AIIndustry.Editor
         }
 
         /// <summary>Box internet ou répétiteur, au mur. Ses huit ports sont dessous, un par PC.</summary>
-        public void BuildInternetBox(GameObject box, string id)
+        /// <param name="drop">Hauteur au-dessus de la plinthe : la fibre y descend tout droit. 0 : elle part le long du mur.</param>
+        public void BuildInternetBox(GameObject box, string id, float drop = 0f)
         {
             Part(box, "Coque", Soft("Box_Coque", new Vector3(0.23f, 0.17f, 0.04f), 0.018f), new Vector3(0f, 0f, -0.024f), _products.Material("Blanc"));
             Part(box, "Bandeau", Blocks("Box_Bandeau", 0.001f, new Block(new Vector3(0.19f, 0.003f, 0.002f), new Vector3(0f, -0.045f, -0.0445f))), Vector3.zero, _products.Material("Gris"));
             Material on = _art.Emissive("Box_Voyant", new Color32(110, 190, 255, 255), 2.6f);
             for (int i = 0; i < 4; i++) Box(box, "Voyant_" + (i + 1), new Vector3(0.008f, 0.003f, 0.002f), new Vector3(-0.082f + i * 0.018f, -0.058f, -0.0445f), on, 0f);
             Part(box, "Port", Blocks("Box_Port", 0.001f, Enumerable.Range(0, Ports).Select(i => new Block(new Vector3(0.0145f, 0.006f, 0.016f), new Vector3((i - (Ports - 1) / 2f) * PortGap, -0.085f, -0.024f))).ToArray()), Vector3.zero, _black);
-            CablePart(box, "Fibre", 0.0022f, _white, new Vector3(-0.1f, -0.08f, -0.012f), new Vector3(-0.1f, -0.2f, -0.006f), new Vector3(-0.1f, -0.54f, -0.006f), new Vector3(0.08f, -0.555f, -0.016f), new Vector3(0.55f, -0.555f, -0.016f));
+            if (drop > 0f) CablePart(box, "Fibre", 0.0022f, _white, new Vector3(-0.1f, -0.08f, -0.012f), new Vector3(-0.1f, -0.2f, -0.006f), new Vector3(-0.1f, -drop, -0.006f));
+            else CablePart(box, "Fibre", 0.0022f, _white, new Vector3(-0.1f, -0.08f, -0.012f), new Vector3(-0.1f, -0.2f, -0.006f), new Vector3(-0.1f, -0.54f, -0.006f), new Vector3(0.08f, -0.555f, -0.016f), new Vector3(0.55f, -0.555f, -0.016f));
             GameObject plug = Group(box, "Point_Fiche", new Vector3(-(Ports - 1) / 2f * PortGap, -0.0885f, -0.024f));
             plug.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             Collider(box, new Vector3(0.26f, 0.24f, 0.06f), new Vector3(0f, -0.02f, -0.024f));
@@ -259,10 +263,10 @@ namespace AIIndustry.Editor
         }
 
         /// <summary>Vue rapprochée du PC. Il est décalé vers la gauche : sa fiche occupe la droite de l'écran.</summary>
-        private static AssemblyCamera BuildCamera(GameObject place)
+        private static AssemblyCamera BuildCamera(GameObject place, bool isServer)
         {
-            GameObject viewPoint = Group(place, "Vue_Rapprochee", new Vector3(0.16f, 1.12f, -0.62f));
-            viewPoint.transform.localRotation = Quaternion.LookRotation(new Vector3(0.16f, 0.12f, 0.02f) - viewPoint.transform.localPosition, Vector3.up);
+            GameObject viewPoint = Group(place, "Vue_Rapprochee", isServer ? new Vector3(0.75f, 1.35f, -2.75f) : new Vector3(0.16f, 1.12f, -0.62f));
+            viewPoint.transform.localRotation = Quaternion.LookRotation((isServer ? new Vector3(0.55f, 0.98f, 0f) : new Vector3(0.16f, 0.12f, 0.02f)) - viewPoint.transform.localPosition, Vector3.up);
             GameObject holder = Group(place, "Camera_Fiche");
             var camera = holder.AddComponent<Camera>();
             camera.nearClipPlane = 0.04f;
@@ -278,9 +282,9 @@ namespace AIIndustry.Editor
             lamp.type = LightType.Spot;
             lamp.spotAngle = 80f;
             lamp.innerSpotAngle = 30f;
-            lamp.range = 3f;
+            lamp.range = isServer ? 6f : 3f;
             lamp.color = new Color(1f, 0.97f, 0.92f);
-            lamp.intensity = 1.35f;
+            lamp.intensity = isServer ? 5f : 1.35f;
             lamp.shadows = LightShadows.Soft;
             lamp.shadowNearPlane = 0.1f;
             holder.SetActive(false);

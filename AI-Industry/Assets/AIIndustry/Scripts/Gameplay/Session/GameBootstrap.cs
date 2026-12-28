@@ -176,6 +176,7 @@ namespace AIIndustry.Gameplay
             if (shared != null) friends.Initialize(shared, gateway, vehicles);
             space.Bind(localPlayer, gateway, notifications, screens, player.HeldItem.CarryPoint);
             player.InitializeLocal(gateway, preferences, space, soundPlayer, notifications);
+            if (space.Forklift != null) space.Forklift.Give(player.Driver);
 
             Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null, vehicles, studio, shop, petShop);
             Entry = new OnlineEntry(this);

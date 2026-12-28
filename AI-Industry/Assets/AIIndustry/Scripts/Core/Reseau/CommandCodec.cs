@@ -116,6 +116,8 @@ namespace AIIndustry.Core
             Add<OpenCrateCommand>((_, __) => { }, _ => new OpenCrateCommand());
             Add((writer, command) => writer.Write(command.Code), reader => new UseCodeCommand(Text(reader)));
             Add((writer, command) => writer.Write(command.PetId), reader => new CallPetCommand(Text(reader)));
+            Add((writer, command) => writer.Write(command.ComputerId), reader => new LiftServerCommand(reader.ReadInt32()));
+            Add((writer, command) => writer.Write(command.Ride), reader => new RideForkliftCommand(reader.ReadBoolean()));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>
