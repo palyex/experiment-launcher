@@ -84,6 +84,13 @@ namespace AIIndustry.Core
             Received?.Invoke(gift);
         }
 
+        internal void Reset()
+        {
+            SecondsToCrate = BoostSeconds = 0;
+            HasStatue = false;
+            _used.Clear();
+        }
+
         internal BonusSave CreateSave() => new BonusSave { crateSeconds = SecondsToCrate, boostSeconds = BoostSeconds, statue = HasStatue, codes = _used.ToList(), random = _random };
 
         internal void Restore(BonusSave save)

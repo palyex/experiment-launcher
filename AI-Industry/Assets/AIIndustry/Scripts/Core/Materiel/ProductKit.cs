@@ -56,7 +56,9 @@ namespace AIIndustry.Core
             ProductIds.Select(id => ProductCatalog.TryGet(id, out ProductDefinition product) ? product : null).Where(product => product != null);
 
         public Money Price => Products.Aggregate(Money.Zero, (total, product) => total + product.Price);
+        public int AiMemory => ComputerBuild.AiMemoryOf(Products.FirstOrDefault(product => product.Category == ComponentCategory.GraphicsCard), Products.FirstOrDefault(product => product.Category == ComponentCategory.Memory));
         public int RequiredLevel => Products.Max(product => product.RequiredLevel);
         public Premises RequiredPremises => Products.Max(product => product.RequiredPremises);
+        public Region RequiredRegion => Products.Max(product => product.RequiredRegion);
     }
 }

@@ -13,7 +13,7 @@ namespace AIIndustry.Core
         Premises Premises { get; }
     }
 
-    /// <summary>Niveau d'un joueur : il débloque du matériel. L'expérience ne diminue jamais.</summary>
+    /// <summary>Niveau d'un joueur : il débloque du matériel. L'expérience ne diminue jamais, sauf en changeant de région.</summary>
     public sealed class PlayerProgress : IReadOnlyPlayerProgress
     {
         public const int MaxLevel = 50;
@@ -34,6 +34,12 @@ namespace AIIndustry.Core
             int before = Level;
             Restore(Experience + amount);
             Changed?.Invoke(Level > before);
+        }
+
+        internal void Reset()
+        {
+            Experience = 0;
+            Level = 1;
         }
 
         internal void Restore(long experience)

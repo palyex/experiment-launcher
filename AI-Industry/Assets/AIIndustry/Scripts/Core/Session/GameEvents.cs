@@ -66,8 +66,9 @@ namespace AIIndustry.Core
 
     public readonly struct ClientsChanged
     {
-        public ClientsChanged(PlayerId owner, ClientChange change, ClientDefinition client, Money reward)
+        public ClientsChanged(PlayerId owner, ClientChange change, ClientDefinition client, Money reward, CustomerDefinition customer = null)
         {
+            Customer = customer;
             Owner = owner;
             Change = change;
             Client = client;
@@ -79,6 +80,9 @@ namespace AIIndustry.Core
 
         /// <summary>Client du contrat, ou null si seules les demandes ont changé.</summary>
         public ClientDefinition Client { get; }
+
+        /// <summary>Habitant qui attend un PC, ou null.</summary>
+        public CustomerDefinition Customer { get; }
         public Money Reward { get; }
     }
 

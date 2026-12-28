@@ -96,7 +96,16 @@ namespace AIIndustry.Core
         WrongMachineKind,
         DockFull,
         GroundFloorOnly,
-        AiTooSmall
+        AiTooSmall,
+
+        // Régions et livraisons
+        RegionMissing,
+        LastRegion,
+        NoVehicleOut,
+        VehicleFull,
+        VehicleLoaded,
+        /// <summary>Le PC n'a pas la puissance ou la mémoire demandée.</summary>
+        OrderTooWeak
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

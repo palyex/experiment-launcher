@@ -1,0 +1,51 @@
+using System.Collections.Generic;
+
+namespace AIIndustry.Core
+{
+    /// <summary>Cartes du jeu.</summary>
+    public enum Region
+    {
+        Town = 0,
+        Mountain
+    }
+
+    public sealed class RegionDefinition
+    {
+        public Region Region { get; internal set; }
+
+        /// <summary>Local où l'on arrive.</summary>
+        public Premises FirstPremises { get; internal set; }
+
+        /// <summary>Local qu'il faut occuper pour partir vers cette région.</summary>
+        public Premises RequiredPremises { get; internal set; }
+
+        /// <summary>Version que l'IA doit avoir atteinte pour y partir.</summary>
+        public int RequiredVersion { get; internal set; }
+
+        /// <summary>Multiplie ce que rapporte l'IA, pour toujours.</summary>
+        public double IncomeFactor { get; internal set; }
+
+        /// <summary>Vrai si le froid refroidit les machines : ni ventilateur, ni climatiseur.</summary>
+        public bool IsCold { get; internal set; }
+
+        /// <summary>Vrai si l'on y commande des PC à livrer.</summary>
+        public bool HasOrders { get; internal set; }
+    }
+
+    /// <summary>Régions, dans l'ordre où l'on y part. Partir est une renaissance : on n'emporte que son argent, ses véhicules, son avatar et ses animaux.</summary>
+    public static class RegionCatalog
+    {
+        private static readonly RegionDefinition[] Definitions =
+        {
+            new RegionDefinition { Region = Region.Town, FirstPremises = Premises.Bedroom, IncomeFactor = 1 },
+            new RegionDefinition { Region = Region.Mountain, FirstPremises = Premises.SmallChalet, RequiredPremises = Premises.DataCenter, RequiredVersion = 18, IncomeFactor = 1.5, IsCold = true, HasOrders = true }
+        };
+
+        public static IReadOnlyList<RegionDefinition> All => Definitions;
+        public static RegionDefinition Get(Region region) => Definitions[(int)region];
+        public static RegionDefinition Of(Premises premises) => Get(PremisesCatalog.Get(premises).Region);
+
+        /// <summary>Région suivante, ou null.</summary>
+        public static RegionDefinition Next(Region region) => (int)region + 1 < Definitions.Length ? Definitions[(int)region + 1] : null;
+    }
+}

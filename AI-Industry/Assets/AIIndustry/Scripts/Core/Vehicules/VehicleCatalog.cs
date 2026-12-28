@@ -11,7 +11,7 @@ namespace AIIndustry.Core
 
     public sealed class VehicleDefinition
     {
-        internal VehicleDefinition(string id, string name, string pitch, int euros, int requiredLevel, float topSpeed, float acceleration, float grip, string paint)
+        internal VehicleDefinition(string id, string name, string pitch, int euros, int requiredLevel, float topSpeed, float acceleration, float grip, string paint, int cargo, float snowGrip, Region region = Region.Town)
         {
             Id = id;
             Name = name;
@@ -22,6 +22,9 @@ namespace AIIndustry.Core
             Acceleration = acceleration;
             Grip = grip;
             OriginalPaint = paint;
+            Cargo = cargo;
+            SnowGrip = snowGrip;
+            RequiredRegion = region;
         }
 
         public string Id { get; }
@@ -39,6 +42,13 @@ namespace AIIndustry.Core
         /// <summary>Tenue de route : vitesse à laquelle il tourne et freine, 1 pour la citadine.</summary>
         public float Grip { get; }
         public string OriginalPaint { get; }
+
+        /// <summary>Nombre de PC qu'il transporte.</summary>
+        public int Cargo { get; }
+
+        /// <summary>Part de sa tenue de route qui lui reste sur la neige.</summary>
+        public float SnowGrip { get; }
+        public Region RequiredRegion { get; }
     }
 
     public sealed class VehicleOption
@@ -69,9 +79,11 @@ namespace AIIndustry.Core
 
         public static IReadOnlyList<VehicleDefinition> All { get; } = new[]
         {
-            new VehicleDefinition("quad", "Quad", "Petit prix, il se faufile partout.", 900, 3, 52, 6.5f, 1.25f, "peinture-orange"),
-            new VehicleDefinition("voiture", "Citadine", "Rapide et confortable, la bonne à tout faire.", 2800, 5, 78, 6f, 1f, "peinture-bleue"),
-            new VehicleDefinition("camion", "Petit camion", "Lourd et imposant. Personne ne vous manquera.", 9500, 8, 66, 4.2f, 0.75f, "peinture-blanche")
+            new VehicleDefinition("quad", "Quad", "Petit prix, il se faufile partout.", 900, 3, 52, 6.5f, 1.25f, "peinture-orange", 1, 0.75f),
+            new VehicleDefinition("voiture", "Citadine", "Rapide et confortable, la bonne à tout faire.", 2800, 5, 78, 6f, 1f, "peinture-bleue", 2, 0.5f),
+            new VehicleDefinition("camion", "Petit camion", "Lourd et imposant. Personne ne vous manquera.", 9500, 8, 66, 4.2f, 0.75f, "peinture-blanche", 4, 0.6f),
+            new VehicleDefinition("montagne", "Tout-terrain", "Quatre roues motrices et une benne. La neige ne l'arrête pas.", 38000, 4, 92, 7f, 1.05f, "peinture-rouge", 3, 0.95f, Region.Mountain),
+            new VehicleDefinition("chenillette", "Chenillette", "Des chenilles, une grande soute : six PC d'un coup, par tous les temps.", 165000, 12, 60, 5.5f, 1f, "peinture-orange", 6, 1.1f, Region.Mountain)
         };
 
         public static IReadOnlyList<VehicleOption> Options { get; } = new[]
@@ -90,6 +102,9 @@ namespace AIIndustry.Core
             new VehicleOption("neon-violet", VehicleSlot.Glow, "Néon violet", 650), new VehicleOption("neon-vert", VehicleSlot.Glow, "Néon vert", 650),
             new VehicleOption("neon-rouge", VehicleSlot.Glow, "Néon rouge", 650)
         };
+
+        /// <summary>Le plus grand chargement possible.</summary>
+        public static int LargestCargo => All.Max(item => item.Cargo);
 
         public static VehicleDefinition Find(string id) => All.FirstOrDefault(item => item.Id == id);
         public static VehicleOption FindOption(string id) => Options.FirstOrDefault(item => item.Id == id);

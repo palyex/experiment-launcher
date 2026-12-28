@@ -70,5 +70,8 @@ namespace AIIndustry.Core
 
         /// <summary>Local à posséder pour l'acheter.</summary>
         public Premises RequiredPremises { get; internal set; } = Premises.Bedroom;
+
+        /// <summary>Région où l'on commence à le vendre.</summary>
+        public Region RequiredRegion { get; internal set; }
     }
 }

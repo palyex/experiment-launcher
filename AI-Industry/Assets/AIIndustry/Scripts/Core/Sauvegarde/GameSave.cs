@@ -27,6 +27,28 @@ namespace AIIndustry.Core
         public GarageSave garage = new GarageSave();
         public BonusSave bonus = new BonusSave();
         public PetsSave pets = new PetsSave();
+        public OrdersSave orders = new OrdersSave();
+    }
+
+    /// <summary>PC à livrer. « random » vaut 0 dans les parties d'avant la version 0.14.0.</summary>
+    [Serializable]
+    public sealed class OrdersSave
+    {
+        public long random;
+        public double refill;
+        public int delivered;
+        public List<OrderSave> orders = new List<OrderSave>();
+    }
+
+    [Serializable]
+    public sealed class OrderSave
+    {
+        public string customer;
+        public int compute;
+        public int memory;
+        public long rewardCents;
+        public bool accepted;
+        public double secondsLeft;
     }
 
     [Serializable]
@@ -149,6 +171,8 @@ namespace AIIndustry.Core
         public int cables;
         public bool running;
         public bool carried;
+        /// <summary>Vrai s'il est dans le véhicule.</summary>
+        public bool loaded;
         public PlacementSave at = new PlacementSave();
         public string powerSocket;
         public string networkSocket;

@@ -13,6 +13,7 @@ namespace AIIndustry.Core
         IReadOnlyAiLab Lab { get; }
         IReadOnlyPlayerEnergy Energy { get; }
         IReadOnlyPlayerClients Clients { get; }
+        IReadOnlyPlayerOrders Orders { get; }
         IReadOnlyPlayerStyle Style { get; }
         IReadOnlyPlayerAvatar Avatar { get; }
         IReadOnlyPlayerGarage Garage { get; }
@@ -30,6 +31,9 @@ namespace AIIndustry.Core
 
         /// <summary>Dit si le joueur peut acheter le local suivant.</summary>
         CommandResult CanMove();
+
+        /// <summary>Dit si le joueur peut partir vers la région suivante.</summary>
+        CommandResult CanChangeRegion();
     }
 
     /// <summary>Toutes les données d'un joueur. Chaque joueur a le sien : rien n'est partagé.</summary>
@@ -53,11 +57,12 @@ namespace AIIndustry.Core
             Space = new PlayerSpace(site.Devices);
             Progress = new PlayerProgress { Premises = site.Premises };
             Hardware = new PlayerHardware(Wallet, CheckUnlocked, site.Layout, () => Energy.ExtraSockets);
-            Lab = new AiLab(Wallet, Progress, () => ExactCompute, () => AiMemory, () => Clients.TrainingShare * Bonus.TrainingFactor);
+            Lab = new AiLab(Wallet, Progress, () => ExactCompute, () => AiMemory, () => Clients.TrainingShare * Bonus.TrainingFactor, () => RegionCatalog.Of(Progress.Premises).IncomeFactor);
+            Orders = new PlayerOrders(Wallet, Progress, Hardware, CheckUnlocked, (uint)id.GetHashCode() * 5087u + 362436069u);
             Clients = new PlayerClients(Wallet, Progress, () => Lab.Model, () => ExactCompute, (uint)id.GetHashCode() * 7919u + 2463534242u);
             Style = new PlayerStyle(Wallet, Progress);
             Avatar = new PlayerAvatar(Wallet, Progress);
-            Garage = new PlayerGarage(Wallet, Progress);
+            Garage = new PlayerGarage(Wallet, Progress, () => Hardware.LoadedCount);
             Pets = new PlayerPets(Wallet, Progress);
             Bonus = new PlayerBonus(Wallet, Progress, Avatar, () => Lab.IsTraining, (uint)id.GetHashCode() * 6271u + 88675123u);
             Energy = new PlayerEnergy(Wallet, Space, Hardware, Progress, site.Layout, () => Lab.IsWorking);
@@ -75,6 +80,7 @@ namespace AIIndustry.Core
         public AiLab Lab { get; }
         public PlayerEnergy Energy { get; }
         public PlayerClients Clients { get; }
+        public PlayerOrders Orders { get; }
         public PlayerStyle Style { get; }
         public PlayerAvatar Avatar { get; }
         public PlayerGarage Garage { get; }
@@ -91,6 +97,7 @@ namespace AIIndustry.Core
         IReadOnlyAiLab IReadOnlyPlayerProfile.Lab => Lab;
         IReadOnlyPlayerEnergy IReadOnlyPlayerProfile.Energy => Energy;
         IReadOnlyPlayerClients IReadOnlyPlayerProfile.Clients => Clients;
+        IReadOnlyPlayerOrders IReadOnlyPlayerProfile.Orders => Orders;
         IReadOnlyPlayerStyle IReadOnlyPlayerProfile.Style => Style;
         IReadOnlyPlayerAvatar IReadOnlyPlayerProfile.Avatar => Avatar;
         IReadOnlyPlayerPets IReadOnlyPlayerProfile.Pets => Pets;
@@ -102,7 +109,8 @@ namespace AIIndustry.Core
         private bool IsPersonalComputerRunning => Space.TryGetDevice(PersonalComputerId, out DeviceState state) && state.IsRunning;
 
         public RejectionReason CheckUnlocked(ProductDefinition product) =>
-            product.RequiredPremises > Progress.Premises ? RejectionReason.PremisesMissing
+            product.RequiredRegion > PremisesCatalog.Get(Progress.Premises).Region ? RejectionReason.RegionMissing
+            : !PremisesCatalog.Reaches(Progress.Premises, product.RequiredPremises) ? RejectionReason.PremisesMissing
             : product.RequiredLevel > Progress.Level ? RejectionReason.LevelTooLow : RejectionReason.None;
 
         internal void Advance(double seconds)
@@ -115,6 +123,7 @@ namespace AIIndustry.Core
                 Energy.Advance(step);
                 Lab.Advance(step);
                 Clients.Advance(step);
+                Orders.Advance(step);
                 Bonus.Advance(step);
             }
         }
@@ -165,6 +174,36 @@ namespace AIIndustry.Core
             return result;
         }
 
+        public CommandResult CanChangeRegion()
+        {
+            RegionDefinition next = RegionCatalog.Next(PremisesCatalog.Get(Progress.Premises).Region);
+            if (next == null || FindSite(next.FirstPremises) == null) return CommandResult.Rejected(RejectionReason.LastRegion);
+            if (Progress.Premises != next.RequiredPremises) return CommandResult.Rejected(RejectionReason.PremisesMissing);
+            return (Lab.Model?.Version ?? 0) < next.RequiredVersion ? CommandResult.Rejected(RejectionReason.AiTooSmall) : CommandResult.Accepted;
+        }
+
+        /// <summary>Renaissance : le joueur garde son argent, ses véhicules, son avatar et ses animaux. Tout le reste repart de zéro.</summary>
+        internal CommandResult ChangeRegion()
+        {
+            CommandResult result = CanChangeRegion();
+            if (!result.IsAccepted) return result;
+            PremisesSite site = FindSite(RegionCatalog.Next(PremisesCatalog.Get(Progress.Premises).Region).FirstPremises);
+            Progress.Reset();
+            Progress.Premises = site.Premises;
+            Lab.Reset();
+            Clients.Reset();
+            Orders.Reset();
+            Style.Reset();
+            Bonus.Reset();
+            Space.Load(site.Devices);
+            Energy.Reset(site.Layout);
+            Hardware.Reset(site.Layout);
+            Moved?.Invoke(site.Premises);
+            return result;
+        }
+
+        internal CommandResult LoadComputer() => Garage.Out == null ? CommandResult.Rejected(RejectionReason.NoVehicleOut) : Hardware.LoadCarried(Garage.Out.Definition.Cargo);
+
         private PremisesSite FindSite(Premises premises) => _sites.FirstOrDefault(site => site.Premises == premises);
 
         public PlayerSave CreateSave() => new PlayerSave
@@ -177,6 +216,7 @@ namespace AIIndustry.Core
             energy = Energy.CreateSave(),
             premises = (int)Progress.Premises,
             clients = Clients.CreateSave(),
+            orders = Orders.CreateSave(),
             style = Style.CreateSave(),
             avatar = Avatar.CreateSave(),
             garage = Garage.CreateSave(),
@@ -193,6 +233,7 @@ namespace AIIndustry.Core
             Hardware.Restore(save.hardware);
             Lab.Restore(save.lab);
             Clients.Restore(save.clients);
+            Orders.Restore(save.orders);
             Style.Restore(save.style);
             Avatar.Restore(save.avatar);
             Garage.Restore(save.garage);

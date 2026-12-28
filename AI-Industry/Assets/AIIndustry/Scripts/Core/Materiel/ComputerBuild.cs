@@ -119,7 +119,8 @@ namespace AIIndustry.Core
             }
         }
 
-        public int AiMemory => System.Math.Max(Part(ComponentCategory.GraphicsCard)?.Product.Gigabytes ?? 0, (Part(ComponentCategory.Memory)?.Product.Gigabytes ?? 0) / 2);
+        public int AiMemory => AiMemoryOf(Part(ComponentCategory.GraphicsCard)?.Product, Part(ComponentCategory.Memory)?.Product);
+        internal static int AiMemoryOf(ProductDefinition graphics, ProductDefinition memory) => System.Math.Max(graphics?.Gigabytes ?? 0, (memory?.Gigabytes ?? 0) / 2);
 
         public CommandResult CanInstall(ProductDefinition product)
         {

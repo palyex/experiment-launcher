@@ -102,7 +102,7 @@ namespace AIIndustry.Core
             _isTraining = isTraining;
             _progress = progress;
             _layout = layout;
-            RoomTemperature = EnergyCatalog.OutsideTemperature;
+            RoomTemperature = Site.OutsideTemperature;
         }
 
         public event Action<EnergyChange> Changed;
@@ -228,12 +228,19 @@ namespace AIIndustry.Core
             Plan = ExtraSockets = 0;
             Job = ElectricianJob.None;
             JobSecondsLeft = _overload = 0;
-            RoomTemperature = EnergyCatalog.OutsideTemperature;
+            RoomTemperature = Site.OutsideTemperature;
             foreach (Computer computer in _hardware.All)
             {
-                computer.Temperature = EnergyCatalog.OutsideTemperature;
+                computer.Temperature = Site.OutsideTemperature;
                 computer.IsSlowed = false;
             }
+        }
+
+        /// <summary>Nouveau départ dans une autre région : la dernière facture reste derrière.</summary>
+        internal void Reset(SpaceLayout layout)
+        {
+            MoveTo(layout);
+            _dueCents = _sinceBill = 0;
         }
 
         private void AdvanceBreaker(double seconds)
@@ -263,7 +270,7 @@ namespace AIIndustry.Core
             double degrees = Math.Max(0, heat) * Site.DegreesPerWatt;
             if (IsOpen(EnergyCatalog.DoorId) || IsOpen(EnergyCatalog.GateId)) degrees *= EnergyCatalog.DoorFactor;
             if (IsRunning(Equipment.Fan)) degrees *= EnergyCatalog.FanFactor;
-            RoomTemperature = Approach(RoomTemperature, EnergyCatalog.OutsideTemperature + degrees, seconds / EnergyCatalog.RoomSeconds);
+            RoomTemperature = Approach(RoomTemperature, Site.OutsideTemperature + degrees, seconds / EnergyCatalog.RoomSeconds);
             for (int i = _hardware.All.Count - 1; i >= 0; i--) AdvanceHeat(_hardware.All[i], seconds);
         }
 
@@ -328,7 +335,7 @@ namespace AIIndustry.Core
             bool isPossible = save.job == (int)ElectricianJob.Power && Plan + 1 < Site.Capacities.Count || save.job == (int)ElectricianJob.Socket && ExtraSockets < MaxExtraSockets;
             Job = isPossible ? (ElectricianJob)save.job : ElectricianJob.None;
             JobSecondsLeft = isPossible ? Clamp(save.jobSeconds, 0, EnergyCatalog.ElectricianSeconds) : 0;
-            RoomTemperature = Clamp(save.room, EnergyCatalog.OutsideTemperature, EnergyCatalog.StopTemperature);
+            RoomTemperature = Clamp(save.room, Site.OutsideTemperature, EnergyCatalog.StopTemperature);
             _dueCents = Clamp(save.dueCents, 0, 1e9);
             _sinceBill = Clamp(save.sinceBill, 0, EnergyCatalog.BillSeconds);
         }

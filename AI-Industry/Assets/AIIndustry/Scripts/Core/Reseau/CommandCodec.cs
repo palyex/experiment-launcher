@@ -118,6 +118,12 @@ namespace AIIndustry.Core
             Add((writer, command) => writer.Write(command.PetId), reader => new CallPetCommand(Text(reader)));
             Add((writer, command) => writer.Write(command.ComputerId), reader => new LiftServerCommand(reader.ReadInt32()));
             Add((writer, command) => writer.Write(command.Ride), reader => new RideForkliftCommand(reader.ReadBoolean()));
+            Add<ChangeRegionCommand>((_, __) => { }, _ => new ChangeRegionCommand());
+            Add((writer, command) => writer.Write(command.CustomerId), reader => new AcceptOrderCommand(Text(reader)));
+            Add((writer, command) => writer.Write(command.CustomerId), reader => new AbandonOrderCommand(Text(reader)));
+            Add((writer, command) => writer.Write(command.CustomerId), reader => new DeliverOrderCommand(Text(reader)));
+            Add<LoadComputerCommand>((_, __) => { }, _ => new LoadComputerCommand());
+            Add((writer, command) => writer.Write(command.ComputerId), reader => new UnloadComputerCommand(reader.ReadInt32()));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>

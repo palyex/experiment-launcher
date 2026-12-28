@@ -60,6 +60,7 @@ namespace AIIndustry.Core
             profile.Progress.Changed += levelUp => ProgressChanged?.Invoke(new ProgressChanged(id, levelUp));
             profile.Moved += premises => PremisesChanged?.Invoke(new PremisesChanged(id, premises));
             profile.Clients.Changed += (change, client, reward) => ClientsChanged?.Invoke(new ClientsChanged(id, change, client, reward));
+            profile.Orders.Changed += (change, customer, reward) => ClientsChanged?.Invoke(new ClientsChanged(id, change, null, reward, customer));
             profile.Style.Changed += target => StyleChanged?.Invoke(new StyleChanged(id, target));
             profile.Avatar.Changed += () => LookChanged?.Invoke(new LookChanged(id, LookPart.Avatar));
             profile.Garage.Changed += () => LookChanged?.Invoke(new LookChanged(id, LookPart.Vehicle));

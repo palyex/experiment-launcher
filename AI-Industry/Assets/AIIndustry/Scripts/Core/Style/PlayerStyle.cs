@@ -68,6 +68,12 @@ namespace AIIndustry.Core
             return CommandResult.Accepted;
         }
 
+        internal void Reset()
+        {
+            _owned.Clear();
+            _current.Clear();
+        }
+
         internal StyleSave CreateSave() => new StyleSave { owned = _owned.Select(style => style.Id).ToList(), current = _current.Values.Select(style => style.Id).ToList() };
 
         internal void Restore(StyleSave save)

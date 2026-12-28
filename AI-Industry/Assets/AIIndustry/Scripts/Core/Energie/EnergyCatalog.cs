@@ -44,7 +44,7 @@ namespace AIIndustry.Core
         /// <summary>Part de sa puissance maximale qu'un PC consomme quand il ne calcule pas.</summary>
         public const double IdleLoad = 0.35;
 
-        public const double OutsideTemperature = 21;
+        public const double OutsideTemperature = 21, ColdTemperature = 6;
         public const double DoorFactor = 0.75, FanFactor = 0.65;
         public const double RoomSeconds = 45, ComputerSeconds = 10;
 

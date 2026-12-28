@@ -12,7 +12,13 @@ namespace AIIndustry.Core
         Delivered,
         /// <summary>Le délai est passé : le client est parti sans payer.</summary>
         Late,
-        Abandoned
+        Abandoned,
+        /// <summary>Les commandes de PC ont changé.</summary>
+        OrdersChanged,
+        OrderAccepted,
+        OrderDelivered,
+        OrderLate,
+        OrderAbandoned
     }
 
     /// <summary>Travail proposé par un client, ou en cours.</summary>
@@ -197,6 +203,14 @@ namespace AIIndustry.Core
             _random ^= _random >> 17;
             _random ^= _random << 5;
             return _random / (uint.MaxValue + 1.0);
+        }
+
+        internal void Reset()
+        {
+            _offers.Clear();
+            _current = null;
+            _workDone = _refill = SecondsLeft = 0;
+            Trust = Delivered = 0;
         }
 
         internal ClientsSave CreateSave() => new ClientsSave

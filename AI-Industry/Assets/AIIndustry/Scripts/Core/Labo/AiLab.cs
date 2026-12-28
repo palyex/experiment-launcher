@@ -64,6 +64,7 @@ namespace AIIndustry.Core
         private readonly Func<double> _compute;
         private readonly Func<int> _memory;
         private readonly Func<double> _share;
+        private readonly Func<double> _incomeFactor;
         private AiModel _model;
         private double _workDone;
         private double _dueCents;
@@ -71,8 +72,9 @@ namespace AIIndustry.Core
         private double _sincePay;
 
         /// <param name="share">Part de la puissance laissée à l'entraînement : un contrat en prend une partie.</param>
-        public AiLab(Wallet wallet, PlayerProgress progress, Func<double> compute, Func<int> memory, Func<double> share)
+        public AiLab(Wallet wallet, PlayerProgress progress, Func<double> compute, Func<int> memory, Func<double> share, Func<double> incomeFactor = null)
         {
+            _incomeFactor = incomeFactor ?? (() => 1);
             _wallet = wallet;
             _progress = progress;
             _compute = compute;
@@ -95,7 +97,7 @@ namespace AIIndustry.Core
 
         /// <summary>Une machine dont la mémoire ne suffit plus (carte retirée en cours de route) met l'entraînement en pause.</summary>
         private double Speed => _memory() < AiCatalog.Memory(NextVersion) ? 0 : _compute() * _share() * AiCatalog.Speed(Data);
-        private double FullIncome => AiCatalog.TrainingIncome(_compute(), AiCatalog.Quality(_model?.Version ?? 1));
+        private double FullIncome => AiCatalog.TrainingIncome(_compute(), AiCatalog.Quality(_model?.Version ?? 1)) * _incomeFactor();
         private double ExactIncome => !IsWorking ? 0 : IsTraining && Speed > 0 ? FullIncome : _model.Version > 0 ? FullIncome * AiCatalog.ServingShare : 0;
 
         public CommandResult Create(string name, AiKind kind)
@@ -192,6 +194,13 @@ namespace AIIndustry.Core
             if (experience <= 0) return;
             _dueExperience -= experience;
             _progress.Add(experience);
+        }
+
+        internal void Reset()
+        {
+            _model = null;
+            IsTraining = IsReadyToTest = false;
+            _workDone = _dueCents = _dueExperience = 0;
         }
 
         internal LabSave CreateSave() => new LabSave

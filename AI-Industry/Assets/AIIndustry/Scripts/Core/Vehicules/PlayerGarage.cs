@@ -86,10 +86,13 @@ namespace AIIndustry.Core
         private readonly Wallet _wallet;
         private readonly PlayerProgress _progress;
         private readonly List<Vehicle> _vehicles = new List<Vehicle>();
+        private readonly Func<int> _loaded;
         private Vehicle _out;
 
-        public PlayerGarage(Wallet wallet, PlayerProgress progress)
+        /// <param name="loaded">Nombre de PC dans le véhicule sorti.</param>
+        public PlayerGarage(Wallet wallet, PlayerProgress progress, Func<int> loaded = null)
         {
+            _loaded = loaded ?? (() => 0);
             _wallet = wallet;
             _progress = progress;
         }
@@ -107,6 +110,7 @@ namespace AIIndustry.Core
         {
             if (vehicle == null) return CommandResult.Rejected(RejectionReason.UnknownProduct);
             if (Own(vehicle.Id) != null) return CommandResult.Rejected(RejectionReason.AlreadyOwned);
+            if (vehicle.RequiredRegion > RegionCatalog.Of(_progress.Premises).Region) return CommandResult.Rejected(RejectionReason.RegionMissing);
             if (vehicle.RequiredLevel > _progress.Level) return CommandResult.Rejected(RejectionReason.LevelTooLow);
             return CanPay(vehicle.Price);
         }
@@ -128,7 +132,9 @@ namespace AIIndustry.Core
             if (result.IsAccepted) result = _wallet.Debit(definition.Price, TransactionReason.Vehicle);
             if (!result.IsAccepted) return result;
             _vehicles.Add(new Vehicle(definition));
-            return Call(id);
+            if (Call(id).IsAccepted) return result;
+            Changed?.Invoke(); // trop petit pour le chargement en cours : il attend au garage
+            return result;
         }
 
         /// <summary>Amène un véhicule sur le parking, à la place de celui qui est sorti.</summary>
@@ -136,6 +142,7 @@ namespace AIIndustry.Core
         {
             Vehicle vehicle = Own(id);
             if (vehicle == null) return CommandResult.Rejected(RejectionReason.UnknownVehicle);
+            if (_loaded() > vehicle.Definition.Cargo) return CommandResult.Rejected(RejectionReason.VehicleLoaded); // sinon le chargement passe de l'un à l'autre
             _out = vehicle;
             Calls++;
             Changed?.Invoke();
@@ -145,6 +152,7 @@ namespace AIIndustry.Core
         internal CommandResult Store()
         {
             if (_out == null) return CommandResult.Rejected(RejectionReason.UnknownVehicle);
+            if (_loaded() > 0) return CommandResult.Rejected(RejectionReason.VehicleLoaded);
             _out = null;
             Changed?.Invoke();
             return CommandResult.Accepted;
