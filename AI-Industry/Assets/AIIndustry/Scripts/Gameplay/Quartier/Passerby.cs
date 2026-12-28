@@ -69,7 +69,8 @@ namespace AIIndustry.Gameplay
             if (_paths.IsWinter) WrapUp();
             avatar.Dress(slot => _clothes[slot]);
             SetHighlightRenderers(avatar.GetComponentsInChildren<Renderer>().Where(item => item.gameObject.activeInHierarchy && item.transform != avatar.Skull).ToArray());
-            _node = _random.Next(_paths.Corners.Length);
+            do _node = _random.Next(_paths.Corners.Length);
+            while (_paths.From(_node).Count == 0); // un coin sans chemin ne mène nulle part
             Choose();
             if (_crossing >= 0) Choose();
             _place = _length * (_crossing >= 0 ? 0f : (float)_random.NextDouble());
