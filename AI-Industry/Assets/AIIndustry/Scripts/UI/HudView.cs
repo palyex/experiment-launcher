@@ -224,7 +224,8 @@ namespace AIIndustry.UI
                 : hands == HandsContent.CableEnd ? $"{HardwareTexts.Name(hardware.EndCord)}, encore {_game.Space.Machines.Find(hardware.EndComputer.Id).LengthLeft:0.0}\u00A0m"
                 : hands == HandsContent.EmptyBoxes ? empty == 1 ? "1 carton plié" : $"{empty} cartons pliés"
                 : hardware.CarriedCount == 1 ? "1 carton" : $"{hardware.CarriedCount} cartons";
-            string state = content + place + (hands == HandsContent.CableEnd && _target != null && _target.IsAvailable);
+            bool isStrip = hands == HandsContent.Part && hardware.Held.Product.Category == ComponentCategory.PowerStrip, findsWall = _game.Player.Placement.FindsWallSocket;
+            string state = content + place + (isStrip && findsWall) + (hands == HandsContent.CableEnd && _target != null && _target.IsAvailable);
             if (state == _handsState) return;
             _handsState = state;
             _handsText.text = content;
@@ -232,13 +233,14 @@ namespace AIIndustry.UI
             PlayerInputReader input = _game.Player.Input;
             if (hands == HandsContent.CableEnd)
             {
-                _handsKeys.Text(hardware.EndCord == ComponentCategory.PowerCord ? "Visez une prise murale" : "Visez la box internet", "en-main__consigne");
+                _handsKeys.Text(hardware.EndCord == ComponentCategory.PowerCord ? "Visez une prise ou une multiprise" : "Visez la box internet", "en-main__consigne");
                 if (_target == null || !_target.IsAvailable) Key(input.InteractKeyName, "lâcher");
                 return;
             }
             switch (place)
             {
                 case PlacementState.Valid:
+                    if (isStrip) _handsKeys.Text(findsWall ? "Se branche au mur" : "Aucune prise libre assez près", findsWall ? "en-main__consigne" : "en-main__alerte");
                     Key(input.InteractKeyName, "poser ici");
                     Key(input.TurnKeyName, "tourner");
                     break;

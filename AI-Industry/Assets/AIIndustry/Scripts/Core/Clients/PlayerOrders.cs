@@ -99,6 +99,14 @@ namespace AIIndustry.Core
             return CommandResult.Accepted;
         }
 
+        /// <summary>Retire une commande pour la confier à l'atelier. Null si elle n'existe pas.</summary>
+        internal IReadOnlyPcOrder Take(string customerId)
+        {
+            Order order = Get(customerId);
+            if (order != null) Remove(order, ClientChange.OrdersChanged);
+            return order;
+        }
+
         /// <summary>Remet au client le PC que le joueur a dans les bras.</summary>
         internal CommandResult Deliver(string customerId)
         {

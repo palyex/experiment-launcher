@@ -274,7 +274,8 @@ namespace AIIndustry.UI
                 case ComponentCategory.Storage: return "hard-drive";
                 case ComponentCategory.PowerSupply: return "zap";
                 case ComponentCategory.GraphicsCard: return "gpu";
-                case ComponentCategory.PowerCord: return "plug";
+                case ComponentCategory.PowerCord:
+                case ComponentCategory.PowerStrip: return "plug";
                 case ComponentCategory.NetworkCable: return "ethernet-port";
                 default: return "cable";
             }

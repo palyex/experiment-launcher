@@ -29,6 +29,55 @@ namespace AIIndustry.Core
         public PetsSave pets = new PetsSave();
         public OrdersSave orders = new OrdersSave();
         public MarketSave market = new MarketSave();
+        public StaffSave staff = new StaffSave();
+        public ShowcasesSave showcases = new ShowcasesSave();
+    }
+
+    /// <summary>Vitrines du menuisier. Vide dans les parties d'avant la version 0.18.0.</summary>
+    [Serializable]
+    public sealed class ShowcasesSave
+    {
+        public List<ShowcaseSave> installed = new List<ShowcaseSave>();
+        /// <summary>Vitrine en cours de pose : une seule, ou aucune.</summary>
+        public List<ShowcaseSave> job = new List<ShowcaseSave>();
+        public double jobSeconds;
+    }
+
+    [Serializable]
+    public sealed class ShowcaseSave
+    {
+        public string id;
+        public int finish, light, back;
+    }
+
+    /// <summary>Équipe et atelier. Vide dans les parties d'avant la version 0.18.0.</summary>
+    [Serializable]
+    public sealed class StaffSave
+    {
+        public bool takesOrders;
+        public int sold;
+        public long profitCents;
+        public List<EmployeeSave> team = new List<EmployeeSave>();
+        public List<JobSave> jobs = new List<JobSave>();
+    }
+
+    [Serializable]
+    public sealed class EmployeeSave
+    {
+        public string id;
+        public int done;
+    }
+
+    [Serializable]
+    public sealed class JobSave
+    {
+        public string customer;
+        public int stage;
+        public string employee = "";
+        public string builder = "";
+        public double secondsLeft;
+        public int compute;
+        public long rewardCents;
     }
 
     /// <summary>Annonces d'occasion. « random » vaut 0 dans les parties d'avant la version 0.16.0.</summary>
@@ -223,6 +272,9 @@ namespace AIIndustry.Core
         public double secondsLeft;
         /// <summary>Rang du PC où la pièce est montée.</summary>
         public int computer;
+        /// <summary>Multiprise posée : son numéro, et sa prise murale.</summary>
+        public int strip;
+        public string wall;
         public PlacementSave at = new PlacementSave();
     }
 

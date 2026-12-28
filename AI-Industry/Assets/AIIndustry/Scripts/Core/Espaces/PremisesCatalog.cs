@@ -33,6 +33,9 @@ namespace AIIndustry.Core
         /// <summary>Vrai si l'on y monte des serveurs : quai au rez-de-chaussée, chariot élévateur, et étage pour les PC.</summary>
         public bool HasServers { get; internal set; }
 
+        /// <summary>Vrai s'il a un atelier où une équipe monte des PC.</summary>
+        public bool HasWorkshop { get; internal set; }
+
         /// <summary>Puissance de chaque installation électrique, en watts. La première est fournie.</summary>
         public IReadOnlyList<int> Capacities { get; internal set; }
         public IReadOnlyList<Money> PlanPrices { get; internal set; }
@@ -94,7 +97,7 @@ namespace AIIndustry.Core
             },
             new PremisesDefinition
             {
-                Premises = Premises.Observatory, Region = Region.Mountain, Tier = 3, Price = Money.FromEuros(50000000), RequiredVersion = 20, HasServers = true, Capacities = new[] { 60000, 120000, 220000 }, PlanPrices = Euros(0, 2500000, 7000000), SocketPrice = Money.FromEuros(250000), DegreesPerWatt = 0.00005, AirConditioners = -1
+                Premises = Premises.Observatory, Region = Region.Mountain, Tier = 3, Price = Money.FromEuros(50000000), RequiredVersion = 20, HasServers = true, HasWorkshop = true, Capacities = new[] { 60000, 120000, 220000 }, PlanPrices = Euros(0, 2500000, 7000000), SocketPrice = Money.FromEuros(250000), DegreesPerWatt = 0.00005, AirConditioners = -1
             }
         };
 

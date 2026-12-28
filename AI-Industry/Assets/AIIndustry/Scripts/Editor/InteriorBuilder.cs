@@ -19,7 +19,7 @@ namespace AIIndustry.Editor
         protected const float Wall = BuildingPlan.Wall;
 
         protected readonly HardwareBuilder _hardware;
-        private readonly OutsideBuilder _outside;
+        protected readonly OutsideBuilder _outside;
         protected readonly ProductBuilder _products;
         private readonly BuildingPlan _plan;
         private readonly List<Object> _computerSpots = new List<Object>(), _serverSpots = new List<Object>(), _docks = new List<Object>();
@@ -32,6 +32,11 @@ namespace AIIndustry.Editor
             _outside = outside;
             _plan = plan;
         }
+
+        /// <summary>Vitrines à prévoir à chaque niveau : d'abord là où l'on vit.</summary>
+        private (float Floor, int Count)[] ShowcaseCounts => Premises == Premises.Bedroom ? new[] { (0f, 1) }
+            : _plan.Storeys.Length == 0 ? new[] { (0f, Premises == Premises.LargeChalet ? 3 : 2) }
+            : _plan.Storeys.Reverse().Select(floor => (floor, _plan.Storeys.Length > 1 ? 2 : 3)).Append((0f, 1)).ToArray();
 
         protected float HalfX => _plan.HalfX;
         protected float HalfZ => _plan.HalfZ;
@@ -51,21 +56,34 @@ namespace AIIndustry.Editor
             _breaker = BuildPowerPanel(Group(corner, "Tableau_Electrique", new Vector3(0.42f, 1.5f, -CornerZ), 180f)); // tout le reste en dépend
             BuildDoor(Group(corner, "Porte", new Vector3(-0.9f, 0f, -CornerZ), 180f));
             BuildWardrobe(Group(corner, "Armoire", new Vector3(1.66f, 0f, -1.59f), 180f));
-            BuildDesk(Group(corner, "Bureau", new Vector3(1.79f, 0f, 0.1f), 90f));
-            BuildChair(Group(corner, "Chaise", new Vector3(1.12f, 0f, 0.3f), 68f));
-            BuildDeskPower(corner);
+            _hardware.BuildInternetBox(Group(corner, "Box_Internet", new Vector3(0.42f, 0.62f, -CornerZ), 180f), "box-internet");
+            // S'il y a un étage, la chambre et le PC principal sont en haut, juste au-dessus de l'entrée.
+            bool isUpstairs = _plan.HomeFloor > 0f;
+            GameObject home = isUpstairs ? Group(interior, "Coin_Chambre", corner.transform.localPosition + Vector3.up * _plan.HomeFloor) : corner;
+            BuildDesk(Group(home, "Bureau", new Vector3(1.79f, 0f, 0.1f), 90f));
+            BuildChair(Group(home, "Chaise", new Vector3(1.12f, 0f, 0.3f), 68f));
+            BuildDeskPower(home);
+            if (Premises != Premises.Bedroom) Place("deco-cadres-2", home, new Vector3(CornerX, 1.78f, 0.12f), 90f);
+            if (Premises >= Premises.Warehouse && Premises != Premises.SmallChalet) Place("deco-porte-manteau", corner, new Vector3(-1.9f, 1.72f, -CornerZ), 180f);
+            if (isUpstairs)
+            {
+                BuildBedroom(home);
+                BuildEntrance(corner);
+            }
             if (_plan.Gate is Opening gate) BuildGate(Group(interior, "Portail", new Vector3(gate.Center, 0f, -HalfZ), 180f), gate);
             Furnish(interior, corner);
+            // En dernier : le menuisier ne propose que les murs restés libres.
+            new ShowcaseBuilder(_art, _products, _outside.Avatar).Build(interior, _plan, ShowcaseCounts);
             BuildReflections(interior);
             _outside.BuildPlot(root, occupied, vacant, _plan);
             _hardware.BuildMachines(Group(occupied, "PC_Du_Joueur"));
             _hardware.BuildRoomItems(Group(occupied, "Objets_Poses"));
 
-            GameObject spawn = Group(corner, "Point_Depart", new Vector3(-0.75f, 0.02f, -1.2f), 58f);
+            GameObject spawn = isUpstairs ? Group(home, "Point_Depart", new Vector3(0.1f, 0.02f, 1f), 128f) : Group(corner, "Point_Depart", new Vector3(-0.75f, 0.02f, -1.2f), 58f);
             Finish(root);
 
             PlayerSpaceView space = root.AddComponent<PlayerSpaceView>().Set("premises", Premises).Set("displayName", _plan.Name).Set("spawnPoint", spawn.transform).Set("parkingSpot", OutsideBuilder.BuildParking(root, _plan))
-                .Set("interiorSize", new Vector3(HalfX * 2f, Height, HalfZ * 2f)).Set("computerSpots", _computerSpots.ToArray()).Set("serverSpots", _serverSpots.ToArray()).Set("docks", _docks.ToArray()).Set("occupied", occupied).Set("vacant", vacant);
+                .Set("interiorSize", new Vector3(HalfX * 2f, Height, HalfZ * 2f)).Set("computerSpots", _computerSpots.ToArray()).Set("serverSpots", _serverSpots.ToArray()).Set("docks", _docks.ToArray()).Set("occupied", occupied).Set("vacant", vacant).Set("topFloor", _plan.TopStorey);
             _outside.Entrust(space);
             return space;
         }
@@ -80,8 +98,8 @@ namespace AIIndustry.Editor
             Box(parent, "Plafond", new Vector3(outerX, 0.1f, outerZ), new Vector3(0f, Height + 0.05f, 0f), ceiling, 0f, true);
             Box(parent, "Mur_Est", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(HalfX + Wall / 2f, Height / 2f, 0f), walls, 0f, true, true);
             Box(parent, "Mur_Ouest", new Vector3(Wall, Height, HalfZ * 2f), new Vector3(-HalfX - Wall / 2f, Height / 2f, 0f), west, 0f, true, true);
-            PiercedWall(parent, "Mur_Nord", HalfZ + Wall / 2f, Wall, HalfX + Wall, 0f, Height, _plan.Storey, walls, _plan.Back);
-            PiercedWall(parent, "Mur_Sud", -HalfZ - Wall / 2f, Wall, HalfX + Wall, 0f, Height, _plan.Storey, walls, _plan.Front);
+            PiercedWall(parent, "Mur_Nord", HalfZ + Wall / 2f, Wall, HalfX + Wall, 0f, Height, _plan.Storeys, walls, _plan.Back);
+            PiercedWall(parent, "Mur_Sud", -HalfZ - Wall / 2f, Wall, HalfX + Wall, 0f, Height, _plan.Storeys, walls, _plan.Front);
         }
 
         /// <summary>Plinthe tout autour, interrompue devant la porte et le portail.</summary>
@@ -185,7 +203,7 @@ namespace AIIndustry.Editor
         {
             _hardware.MakeSocket(WallSocket(parent, "Prise_" + id, position, yaw), "prise-" + id, extraRank);
             if (extraRank > 0) return;
-            GameObject place = Group(parent, "Place_PC_" + id, new Vector3(position.x, position.y > _plan.Storey ? _plan.Storey : 0f, position.z) - Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * spot, yaw);
+            GameObject place = Group(parent, "Place_PC_" + id, new Vector3(position.x, _plan.Storeys.LastOrDefault(floor => floor < position.y), position.z) - Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * spot, yaw);
             _computerSpots.Add(place.transform);
         }
 
@@ -264,7 +282,7 @@ namespace AIIndustry.Editor
             for (int i = 0; i < places.Length; i++)
             {
                 GameObject lamp = Group(parent, "Tubes_" + (i + 1), places[i]);
-                float drop = (places[i].y < _plan.Storey ? _plan.Storey - 0.2f : Height) - places[i].y;
+                float drop = _plan.CeilingOver(places[i].y) - places[i].y;
                 Part(lamp, "Coque", body, Vector3.zero, _white);
                 if (drop > 0.2f) Part(lamp, "Chaines", Blocks($"Tube_Chaines_{length:0.0}_{drop:0.00}", 0f, new Block(new Vector3(0.008f, drop, 0.008f), new Vector3(length * 0.38f, drop / 2f + 0.05f, 0f)), new Block(new Vector3(0.008f, drop, 0.008f), new Vector3(-length * 0.38f, drop / 2f + 0.05f, 0f))), Vector3.zero, _metal);
                 GameObject glow = Part(lamp, "Tube", tube, Vector3.zero, off);
@@ -344,6 +362,66 @@ namespace AIIndustry.Editor
             Transform item = _products.Place(id, parent).transform;
             item.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
             return item;
+        }
+
+        /// <summary>Un meuble que l'on contourne ; dos vers +Z avant rotation.</summary>
+        protected void Furniture(string id, GameObject parent, Vector3 position, float yaw, Vector3 size)
+        {
+            GameObject item = _products.Place(id, parent).gameObject;
+            item.transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            Collider(item, size, new Vector3(0f, size.y / 2f, 0f));
+        }
+
+        protected void Sofa(GameObject room, Vector3 position, float yaw) => Furniture("deco-banquette", room, position, yaw, new Vector3(1.76f, 0.85f, 0.86f));
+        protected void Armchair(GameObject room, Vector3 position, float yaw) => Furniture("deco-fauteuil", room, position, yaw, new Vector3(0.9f, 0.9f, 0.8f));
+        protected void TrunkTable(GameObject room, Vector3 position, float yaw = 0f) => Furniture("deco-table-tronc", room, position, yaw, new Vector3(0.68f, 0.42f, 0.68f));
+        protected void Dresser(GameObject room, Vector3 position, float yaw) => Furniture("deco-vaisselier", room, position, yaw, new Vector3(1.3f, 2f, 0.46f));
+
+        protected void DoubleBed(GameObject room, Vector3 position, float yaw) => Furniture("deco-lit-double", room, position, yaw, new Vector3(1.76f, 0.62f, 2.1f));
+        protected void Nightstand(GameObject room, Vector3 position, float yaw) => Furniture("deco-chevet", room, position, yaw, new Vector3(0.48f, 0.52f, 0.42f));
+        protected void Bookcase(GameObject room, Vector3 position, float yaw) => Furniture("deco-bibliotheque", room, position, yaw, new Vector3(1.1f, 2f, 0.3f));
+        protected void Television(GameObject room, Vector3 position, float yaw) => Furniture("deco-meuble-tele", room, position, yaw, new Vector3(1.7f, 0.5f, 0.42f));
+        protected void Kitchen(GameObject room, Vector3 position, float yaw) => Furniture("deco-cuisine", room, position, yaw, new Vector3(2.1f, 1.85f, 0.62f));
+        protected void DiningTable(GameObject room, Vector3 position, float yaw = 0f) => Furniture("deco-table-repas", room, position, yaw, new Vector3(0.84f, 0.76f, 0.84f));
+        protected void FloorLamp(GameObject room, Vector3 position, float yaw = 0f) => Furniture("deco-lampadaire", room, position, yaw, new Vector3(0.36f, 1.6f, 0.36f));
+        protected void Monstera(GameObject room, Vector3 position, float yaw = 0f) => Furniture("deco-grande-plante", room, position, yaw, new Vector3(0.36f, 0.9f, 0.36f));
+        protected void Pouf(GameObject room, Vector3 position, float yaw = 0f) => Furniture("deco-pouf", room, position, yaw, new Vector3(0.48f, 0.4f, 0.48f));
+
+        /// <summary>Chambre de l'étage, autour du bureau : lit contre la façade, chevet, lampe et tableaux.</summary>
+        private void BuildBedroom(GameObject home)
+        {
+            GameObject room = Group(home, "Chambre_A_Coucher");
+            BuildRug(room, "Tapis_Chambre_" + _plan.FileName, new Vector3(-0.98f, 0f, -0.1f), new Vector2(2.1f, 1.7f), new Color32(206, 196, 176, 255));
+            DoubleBed(room, new Vector3(-0.98f, 0f, -0.86f), 180f);
+            Nightstand(room, new Vector3(0.2f, 0f, -CornerZ + 0.23f), 180f);
+            FloorLamp(room, new Vector3(1.92f, 0f, -CornerZ + 0.27f), 20f);
+        }
+
+        /// <summary>Entrée des grands logements : cuisine contre le mur est, petite table et patères près de la porte.</summary>
+        private void BuildEntrance(GameObject corner)
+        {
+            GameObject entrance = Group(corner, "Entree");
+            Kitchen(entrance, new Vector3(CornerX - 0.32f, 0f, 0.02f), 90f);
+            DiningTable(entrance, new Vector3(0.1f, 0f, 0.95f), 90f);
+        }
+
+        /// <summary>Coin salon : télévision dos à un mur ou au garde-corps, canapé en face.</summary>
+        /// <param name="yaw">Direction de ce qu'il y a derrière la télévision.</param>
+        protected void BuildLounge(GameObject room, Vector3 television, float yaw, Color32 rug)
+        {
+            GameObject lounge = Group(room, "Salon", television, yaw);
+            Television(lounge, Vector3.zero, 0f);
+            BuildRug(lounge, "Tapis_Salon_" + _plan.FileName, new Vector3(0f, 0f, -1.75f), new Vector2(2.4f, 1.9f), rug);
+            Sofa(lounge, new Vector3(0f, 0f, -2.55f), 180f);
+            TrunkTable(lounge, new Vector3(0.1f, 0f, -1.5f), 25f);
+            Pouf(lounge, new Vector3(1.15f, 0f, -1.5f), 12f);
+        }
+
+        /// <summary>Peau de mouton ou tapis de laine, sans collision.</summary>
+        protected void BuildRug(GameObject parent, string name, Vector3 center, Vector2 size, Color32 color)
+        {
+            Box(parent, name, new Vector3(size.x, 0.014f, size.y), center + Vector3.up * 0.007f, _art.Lit(name, color, 0.03f, normalMap: "Tissu_Normales", normalScale: 1f, tiling: 5f), 0.006f);
+            Box(parent, name + "_Bande", new Vector3(size.x - 0.24f, 0.003f, size.y - 0.24f), center + Vector3.up * 0.0155f, _art.Lit(name + "_Bande", new Color32((byte)(color.r * 0.72f), (byte)(color.g * 0.66f), (byte)(color.b * 0.66f), 255), 0.03f), 0f);
         }
 
         private void BuildWardrobe(GameObject parent)
@@ -506,7 +584,6 @@ namespace AIIndustry.Editor
         {
             GameObject group = Group(corner, "Electricite");
             WallSocket(group, "Prise_Bureau", new Vector3(CornerX, 0.28f, -1.02f), 90f);
-            _hardware.BuildInternetBox(Group(group, "Box_Internet", new Vector3(0.42f, 0.62f, -CornerZ), 180f), "box-internet");
 
             // Multiprise au sol, entre le bureau et l'armoire
             GameObject strip = Group(group, "Multiprise", new Vector3(1.86f, 0f, -0.96f), 90f);

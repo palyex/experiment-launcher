@@ -71,6 +71,7 @@ namespace AIIndustry.UI
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
                 Aisle(aisles, category.ToString(), ComputerSheetView.CategoryIcon(category), HardwareTexts.Name(category), () => ShowAisle(category));
 
+            Aisle(aisles, ComponentCategory.PowerStrip.ToString(), ComputerSheetView.CategoryIcon(ComponentCategory.PowerStrip), "Multiprises", () => ShowAisle(ComponentCategory.PowerStrip));
             Aisle(aisles, ServerAisle, "server", "Serveurs", ShowServers);
 
             _page = columns.Scroll("boutique__page").Named("boutique-page");
@@ -212,7 +213,7 @@ namespace AIIndustry.UI
             VisualElement filters = title.Box("filtres");
             AddFilter(filters, Filter.All, "Tout");
             AddFilter(filters, Filter.Unlocked, "Débloqués");
-            if (Profile.Hardware.CurrentFor(false) != null) AddFilter(filters, Filter.Compatible, "Pour mon PC");
+            if (category != ComponentCategory.PowerStrip && Profile.Hardware.CurrentFor(false) != null) AddFilter(filters, Filter.Compatible, "Pour mon PC");
             if (shown.Length == 0) _page.Text("Rien ne correspond pour l'instant. Choisissez « Tout » pour voir ce qui vous attend.", "boutique__vide");
             ShowGrid(shown);
         }
@@ -290,13 +291,18 @@ namespace AIIndustry.UI
             VisualElement verdict = texts.Box("produit__verdict");
             verdict.EnableInClassList("produit__verdict--alerte", locked != null || conflict != null);
             verdict.Icon(locked != null ? "lock" : conflict != null ? "triangle-alert" : "check", "produit__verdict-ico");
-            verdict.Text(locked != null ? $"{locked} demandé" : conflict ?? (product.IsServer ? "Compatible avec votre serveur" : "Compatible avec votre PC"), "produit__verdict-texte").Named("produit-verdict");
+            verdict.Text(locked != null ? $"{locked} demandé" : conflict ?? (product.Category == ComponentCategory.PowerStrip ? "Se branche à une prise murale" : product.IsServer ? "Compatible avec votre serveur" : "Compatible avec votre PC"), "produit__verdict-texte").Named("produit-verdict");
             if (locked == null) texts.IconButton("shopping-cart", "Ajouter au panier", "bouton bouton--boutique bouton--grand", () => Add(product)).Named("produit-ajouter");
         }
 
         private static IEnumerable<(string, string)> Details(ProductDefinition product)
         {
             if (ComputerBuild.IsCord(product.Category)) yield return ("Longueur", $"{product.LengthMm / 1000}\u00A0m");
+            if (product.Category == ComponentCategory.PowerStrip)
+            {
+                yield return ("Prises", product.Outlets.ToString());
+                yield return ("Câble", $"{product.LengthMm / 1000}\u00A0m");
+            }
             if (product.Compute > 0) yield return ("Puissance de calcul", HardwareTexts.Compute(product.Compute));
             if (product.Socket != null) yield return ("Support", product.Socket);
             if (product.MemoryType != null) yield return ("Mémoire", product.MemoryType);

@@ -31,6 +31,8 @@ namespace AIIndustry.UI
             game.Gateway.ClientsChanged += OnClientsChanged;
             game.Gateway.MarketChanged += OnMarketChanged;
             game.Gateway.MoneyChanged += OnMoneyChanged;
+            game.Gateway.StaffChanged += OnStaffChanged;
+            game.Gateway.ShowcaseChanged += OnShowcaseChanged;
             game.Gateway.BonusReceived += OnBonusReceived;
             _shared = Multiplayer.Current;
             if (_shared == null) return;
@@ -50,6 +52,8 @@ namespace AIIndustry.UI
             _game.Gateway.ClientsChanged -= OnClientsChanged;
             _game.Gateway.MarketChanged -= OnMarketChanged;
             _game.Gateway.MoneyChanged -= OnMoneyChanged;
+            _game.Gateway.StaffChanged -= OnStaffChanged;
+            _game.Gateway.ShowcaseChanged -= OnShowcaseChanged;
             _game.Gateway.BonusReceived -= OnBonusReceived;
             if (_shared == null) return;
             _shared.PlayersChanged -= OnPlayersChanged;
@@ -83,6 +87,21 @@ namespace AIIndustry.UI
             else Show($"Vous avez offert {-amount}.", "gift", "");
         }
 
+        private void OnStaffChanged(StaffChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            if (change.Change == StaffChange.Hired) Show($"{change.Employee.Name} rejoint votre équipe.", "users", "notification--succes");
+            else if (change.Change == StaffChange.Dismissed) Show($"{change.Employee.Name} quitte votre équipe.", "user-x", "");
+            else if (change.Change == StaffChange.Sold) Show($"{change.Employee.Name} a livré {change.Customer.Name}. Il vous reste {change.Amount}.", "package-check", "notification--succes");
+        }
+
+        private void OnShowcaseChanged(ShowcaseChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            if (change.Change == ShowcaseChange.CarpenterCalled) Show("Émile, le menuisier, est en route.", "truck", "");
+            else if (change.Change == ShowcaseChange.Installed) Show("Votre vitrine est posée. Ouvrez-la avec un PC dans les bras pour l'exposer.", "sparkles", "notification--succes");
+        }
+
         private void OnPosted(string message) => Show(message, "info", "");
         private void OnRejected(RejectionReason reason) => Show(RejectionTexts.For(reason), "triangle-alert", "notification--refus");
 
@@ -99,6 +118,8 @@ namespace AIIndustry.UI
                 case HardwareChange.Loaded: Show("Chargé dans le coffre.", "package-check", ""); break;
                 case HardwareChange.BoxesThrown: Show("Cartons recyclés.", "trash-2", "notification--succes"); break;
                 case HardwareChange.Unplugged: Show("Le câble est trop court : il est sorti de sa prise.", "plug", "notification--refus"); break;
+                case HardwareChange.StripPlugged: Show($"Multiprise branchée : {change.Item.Product.Outlets} PC peuvent s'y brancher.", "plug", "notification--succes"); break;
+                case HardwareChange.StripUnplugged: Show($"Cette multiprise n'a pas de courant : posez-la à moins de {change.Item.Product.LengthMm / 1000} m d'une prise murale libre.", "plug", "notification--refus"); break;
                 case HardwareChange.Started: Show("C'est parti, la machine démarre.", "power", "notification--succes"); break;
             }
         }

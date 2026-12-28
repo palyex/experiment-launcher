@@ -12,7 +12,7 @@ namespace AIIndustry.Tests
     /// <summary>Le bureau de l'ordinateur et ses applications.</summary>
     public class DesktopTests : GameSceneTest
     {
-        private static readonly string[] Apps = { "boutique", "atelier", "clients", "energie", "immobilier", "style", "terminal", "moniteur", "banque", "guide", "reglages", "carte", "region" };
+        private static readonly string[] Apps = { "boutique", "atelier", "clients", "energie", "immobilier", "style", "terminal", "moniteur", "banque", "guide", "reglages", "carte", "region", "menuisier", "equipe" };
 
         private void OpenDesktop()
         {

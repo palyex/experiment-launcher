@@ -39,6 +39,10 @@ namespace AIIndustry.Editor
                     property.arraySize = numbers.Length;
                     for (int i = 0; i < numbers.Length; i++) property.GetArrayElementAtIndex(i).intValue = numbers[i];
                     break;
+                case float[] measures:
+                    property.arraySize = measures.Length;
+                    for (int i = 0; i < measures.Length; i++) property.GetArrayElementAtIndex(i).floatValue = measures[i];
+                    break;
                 case UnityEngine.Rect rect: property.rectValue = rect; break;
                 case Object reference: property.objectReferenceValue = reference; break;
                 default: throw new ArgumentException($"Type non géré pour « {field} ».");

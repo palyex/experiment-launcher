@@ -18,6 +18,8 @@ namespace AIIndustry.Core
         event Action<PremisesChanged> PremisesChanged;
         event Action<ClientsChanged> ClientsChanged;
         event Action<MarketChanged> MarketChanged;
+        event Action<StaffChanged> StaffChanged;
+        event Action<ShowcaseChanged> ShowcaseChanged;
         event Action<StyleChanged> StyleChanged;
         event Action<LookChanged> LookChanged;
         event Action<BonusReceived> BonusReceived;

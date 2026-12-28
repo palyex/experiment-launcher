@@ -9,10 +9,14 @@ namespace AIIndustry.Gameplay
     public sealed class RoomItemsView : HardwareInteractable
     {
         [SerializeField] private RoomItemView prefab;
+        [SerializeField] private PowerStripView strip;
         [SerializeField] private LayerMask surfaces = ~(1 << 2);
 
         // Un même objet change de clé quand il change d'état : un carton ouvert n'est plus le même objet.
         private readonly Dictionary<(int Id, ItemPlace Place), RoomItemView> _views = new Dictionary<(int, ItemPlace), RoomItemView>();
+
+        private readonly Dictionary<int, PowerStripView> _strips = new Dictionary<int, PowerStripView>();
+        private bool _isReady;
 
         public override bool IsAvailable => false;
         public override string ActionText => "";
@@ -20,9 +24,10 @@ namespace AIIndustry.Gameplay
 
         public override void Refresh()
         {
+            ShowStrips();
             var wanted = new HashSet<(int, ItemPlace)>();
             bool changed = false;
-            foreach (IReadOnlyHardwareItem item in Hardware.Items.Where(item => item.Place == ItemPlace.Boxed || item.Place == ItemPlace.Loose))
+            foreach (IReadOnlyHardwareItem item in Hardware.Items.Where(item => item.Place == ItemPlace.Boxed || item.Place == ItemPlace.Loose && item.StripId == null))
                 changed |= Keep(wanted, (item.Id, item.Place), item, null);
             foreach (IReadOnlyEmptyBox box in Hardware.EmptyBoxes.Where(box => !box.IsCarried))
                 changed |= Keep(wanted, (box.Id, ItemPlace.InTransit), null, box);
@@ -36,6 +41,29 @@ namespace AIIndustry.Gameplay
             if (!changed) return;
             Physics.SyncTransforms();
             foreach (RoomItemView view in _views.Values.OrderBy(view => view.transform.position.y)) view.Settle(surfaces);
+        }
+
+        private void ShowStrips()
+        {
+            foreach (int gone in _strips.Keys.Where(id => !Hardware.Items.Any(item => item.Id == id && item.StripId != null)).ToArray())
+            {
+                _strips[gone].gameObject.SetActive(false);
+                Destroy(_strips[gone].gameObject);
+                _strips.Remove(gone);
+            }
+            foreach (IReadOnlyHardwareItem item in Hardware.Items.Where(item => item.StripId != null))
+            {
+                if (_strips.TryGetValue(item.Id, out PowerStripView known))
+                {
+                    known.Refresh();
+                    continue;
+                }
+                PowerStripView view = Instantiate(strip, transform, false);
+                view.gameObject.SetActive(true);
+                _strips.Add(item.Id, view);
+                view.Show(Context, item, _isReady);
+            }
+            _isReady = true;
         }
 
         private bool Keep(HashSet<(int, ItemPlace)> wanted, (int, ItemPlace) key, IReadOnlyHardwareItem item, IReadOnlyEmptyBox box)

@@ -13,7 +13,7 @@ namespace AIIndustry.Gameplay
         private CharacterController _controller;
         private PlayerInputReader _input;
         private Vector3 _horizontalVelocity;
-        private float _verticalSpeed;
+        private float _verticalSpeed, _floorSpeed;
 
         public void Initialize(PlayerInputReader input) => _input = input;
 
@@ -25,6 +25,13 @@ namespace AIIndustry.Gameplay
             _controller.enabled = true;
             _horizontalVelocity = Vector3.zero;
             _verticalSpeed = 0f;
+        }
+
+        /// <summary>Le plancher d'un ascenseur monte ou descend sous ses pieds.</summary>
+        public void Lift(float rise)
+        {
+            if (rise > 0f) _controller.Move(Vector3.up * rise);
+            else _floorSpeed = rise / Mathf.Max(0.001f, Time.deltaTime) - 1f; // collé au plancher qui descend, sans sautiller
         }
 
         private void Awake() => _controller = GetComponent<CharacterController>();
@@ -43,7 +50,8 @@ namespace AIIndustry.Gameplay
             float acceleration = grounded ? config.GroundAcceleration : config.AirAcceleration;
             _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, wanted, acceleration * Time.deltaTime);
 
-            if (grounded && _verticalSpeed < 0f) _verticalSpeed = GroundStickSpeed;
+            if (grounded && _verticalSpeed < 0f) _verticalSpeed = Mathf.Min(GroundStickSpeed, _floorSpeed);
+            _floorSpeed = 0f;
             if (grounded && controlled && _input.JumpPressed)
                 _verticalSpeed = Mathf.Sqrt(2f * config.Gravity * config.JumpHeight);
             _verticalSpeed -= config.Gravity * Time.deltaTime;

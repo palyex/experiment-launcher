@@ -81,6 +81,7 @@ namespace AIIndustry.Gameplay
                 case ComponentCategory.Cooler: return new Vector3(0.2f, 0.18f, 0.18f);
                 case ComponentCategory.Processor: return new Vector3(0.14f, 0.12f, 0.12f);
                 case ComponentCategory.Memory: return new Vector3(0.2f, 0.07f, 0.13f);
+                case ComponentCategory.PowerStrip: return new Vector3(0.56f, 0.09f, 0.14f);
                 case ComponentCategory.Storage: return new Vector3(0.15f, 0.07f, 0.12f);
                 default: return new Vector3(0.22f, 0.1f, 0.18f);
             }

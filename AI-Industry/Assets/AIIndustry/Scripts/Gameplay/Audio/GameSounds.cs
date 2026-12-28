@@ -25,7 +25,10 @@ namespace AIIndustry.Gameplay
             game.Gateway.MarketChanged += OnMarketChanged;
             game.Gateway.StyleChanged += OnStyleChanged;
             game.Gateway.BonusReceived += OnBonusReceived;
+            game.Gateway.StaffChanged += OnStaffChanged;
+            game.Gateway.ShowcaseChanged += OnShowcaseChanged;
             game.Space.Machines.SoundEmitted += OnMachineSound;
+            game.Space.SoundEmitted += OnSpaceSound;
             game.Screens.Requested += OnScreenRequested;
         }
 
@@ -43,6 +46,9 @@ namespace AIIndustry.Gameplay
             _game.Gateway.MarketChanged -= OnMarketChanged;
             _game.Gateway.StyleChanged -= OnStyleChanged;
             _game.Gateway.BonusReceived -= OnBonusReceived;
+            _game.Gateway.StaffChanged -= OnStaffChanged;
+            _game.Gateway.ShowcaseChanged -= OnShowcaseChanged;
+            _game.Space.SoundEmitted -= OnSpaceSound;
             if (_game.Space.Machines != null) _game.Space.Machines.SoundEmitted -= OnMachineSound;
             _game.Screens.Requested -= OnScreenRequested;
         }
@@ -71,6 +77,8 @@ namespace AIIndustry.Gameplay
                 case HardwareChange.BoxesThrown: _player.Play(SoundId.Jeter); break;
                 case HardwareChange.ComputerLifted: _player.Play(SoundId.Prendre); break;
                 case HardwareChange.Placed: _player.Play(SoundId.Ranger); break;
+                case HardwareChange.StripPlugged: _player.Play(SoundId.Fiche); break;
+                case HardwareChange.StripUnplugged: _player.Play(SoundId.Ranger); break;
                 case HardwareChange.ComputerPlaced: _player.Play(SoundId.Boitier); break;
                 case HardwareChange.CableTaken: _player.Play(SoundId.Prendre); break;
                 case HardwareChange.CableDropped: _player.Play(SoundId.Prendre); break;
@@ -122,6 +130,21 @@ namespace AIIndustry.Gameplay
             else if (change.Change == MarketChange.OfferReceived || change.Change == MarketChange.OfferRaised) _player.Play(SoundId.Livraison);
             else if (change.Change == MarketChange.Listed) _player.Play(SoundId.Achat);
             else if (change.Change == MarketChange.BuyerLeft || change.Change == MarketChange.ListingLost) _player.Play(SoundId.Refus);
+        }
+
+        private void OnSpaceSound(SoundId sound, Vector3 position) => _player.PlayAt(sound, position);
+
+        private void OnStaffChanged(StaffChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            if (change.Change == StaffChange.Hired) _player.Play(SoundId.Achat);
+            else if (change.Change == StaffChange.Sold) _player.Play(SoundId.Reussite);
+        }
+
+        private void OnShowcaseChanged(ShowcaseChanged change)
+        {
+            if (change.Owner != _game.Gateway.LocalPlayer) return;
+            _player.Play(change.Change == ShowcaseChange.CarpenterCalled ? SoundId.Achat : change.Change == ShowcaseChange.Installed ? SoundId.Reussite : SoundId.Interrupteur);
         }
 
         private void OnStyleChanged(StyleChanged change)

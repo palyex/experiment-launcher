@@ -15,7 +15,9 @@ namespace AIIndustry.Core
         /// <summary>Câble d'alimentation, du PC à une prise murale.</summary>
         PowerCord,
         /// <summary>Câble internet, du PC à la box.</summary>
-        NetworkCable
+        NetworkCable,
+        /// <summary>Multiprise : elle se pose au sol, se branche au mur et sert plusieurs PC. Ne se monte pas dans un PC.</summary>
+        PowerStrip
     }
 
     /// <summary>Taille d'une carte mère : une grande ne rentre pas dans un boîtier compact.</summary>
@@ -64,6 +66,9 @@ namespace AIIndustry.Core
 
         /// <summary>Puissance de calcul pour l'IA : ce qu'une seconde de travail fait avancer.</summary>
         public int Compute { get; internal set; }
+
+        /// <summary>Multiprise : nombre de prises.</summary>
+        public int Outlets { get; internal set; }
 
         /// <summary>Pièce de serveur : elle ne va que dans une baie, et une baie n'accepte qu'elles.</summary>
         public bool IsServer { get; internal set; }

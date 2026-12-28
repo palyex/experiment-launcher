@@ -34,6 +34,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Light[] nightLights = System.Array.Empty<Light>();
         [Tooltip("Emprise des toits, dans le repère de cet objet : il n'y pleut pas.")]
         [SerializeField] private Bounds[] roofs = System.Array.Empty<Bounds>();
+        [Tooltip("Hauteur du second étage, plein et desservi par l'ascenseur. 0 s'il n'y en a pas.")]
+        [SerializeField] private float topFloor;
 
         /// <summary>Distance entre le milieu d'un terrain et le mur de façade.</summary>
         public const float FrontWall = -1.9f;
@@ -63,13 +65,30 @@ namespace AIIndustry.Gameplay
         }
 
         /// <summary>Surface au sol en mètres carrés, étage compris.</summary>
-        public int Area => Mathf.RoundToInt(interiorSize.x * interiorSize.z + (Layout.Upper is UpperFloor upper ? interiorSize.x * (interiorSize.z / 2f - (float)upper.Edge) : 0f));
+        public int Area => Mathf.RoundToInt(interiorSize.x * interiorSize.z + (Layout.Upper is UpperFloor upper ? interiorSize.x * (interiorSize.z / 2f - (float)upper.Edge) + RoomArea(upper) : 0f) + (Layout.Top != null ? interiorSize.x * interiorSize.z : 0f));
+
+        private float RoomArea(UpperFloor upper) => Mathf.Max(0f, interiorSize.x / 2f - (float)upper.RoomX) * ((float)upper.Edge + interiorSize.z / 2f);
 
         /// <summary>PC montés par le joueur, posés où il veut.</summary>
         public MachinesView Machines { get; private set; }
 
         /// <summary>Coffre du véhicule sorti par le propriétaire, ou null.</summary>
         public VehicleTrunk Trunk { get; set; }
+
+        /// <summary>Ascenseur, ou null.</summary>
+        public ElevatorView Elevator => _elevator != null ? _elevator : _elevator = GetComponentInChildren<ElevatorView>(true);
+        private ElevatorView _elevator;
+
+        /// <summary>Bruit du mobilier : ascenseur, portes des vitrines.</summary>
+        public event System.Action<SoundId, Vector3> SoundEmitted;
+
+        public void EmitSound(SoundId sound, Vector3 position) => SoundEmitted?.Invoke(sound, position);
+
+        /// <summary>Vitrines, posées ou non.</summary>
+        public IReadOnlyList<ShowcaseView> Showcases { get; private set; } = System.Array.Empty<ShowcaseView>();
+
+        /// <summary>Atelier et son équipe, ou null.</summary>
+        public WorkshopView Workshop { get; private set; }
 
         /// <summary>Chariot élévateur, ou null si ce local n'en a pas.</summary>
         public ForkliftView Forklift { get; private set; }
@@ -110,9 +129,11 @@ namespace AIIndustry.Gameplay
 
         private SpaceLayout CreateLayout()
         {
-            SocketDefinition[] sockets = GetComponentsInChildren<SocketView>(true).Select(socket => socket.CreateDefinition(transform)).ToArray();
+            SocketDefinition[] sockets = GetComponentsInChildren<SocketView>(true).Where(socket => !(socket is PowerStripView)).Select(socket => socket.CreateDefinition(transform)).ToArray();
             UpperFloorView upper = GetComponentInChildren<UpperFloorView>(true);
-            return Layout = new SpaceLayout(interiorSize.x, interiorSize.z, sockets, Placements(computerSpots), upper != null ? upper.CreateDefinition() : null, Placements(serverSpots), Placements(docks));
+            return Layout = new SpaceLayout(interiorSize.x, interiorSize.z, sockets, Placements(computerSpots), upper != null ? upper.CreateDefinition() : null, Placements(serverSpots), Placements(docks),
+                topFloor > 0f ? UpperFloor.Full(topFloor) : null, Elevator != null ? Elevator.CreateDefinition(transform) : null,
+                GetComponentsInChildren<ShowcaseView>(true).Select(showcase => showcase.CreateDefinition(this)).ToArray());
         }
 
         private Placement[] Placements(Transform[] spots) => spots.Select(spot => ToPlacement(spot.position, spot.eulerAngles.y)).ToArray();
@@ -159,6 +180,11 @@ namespace AIIndustry.Gameplay
             foreach (EnergyView item in GetComponentsInChildren<EnergyView>(true)) item.Bind(context);
             StatueView statue = GetComponentInChildren<StatueView>(true);
             if (statue != null) statue.Bind(context);
+            Workshop = GetComponentInChildren<WorkshopView>(true);
+            if (Workshop != null) Workshop.Bind(context);
+            Showcases = GetComponentsInChildren<ShowcaseView>(true);
+            foreach (ShowcaseView showcase in Showcases) showcase.Bind(context);
+            if (Elevator != null) Elevator.SoundEmitted += EmitSound;
             Style = GetComponent<StyleView>();
             Style.Bind(context);
             Preview = GetComponentInChildren<StylePreview>(true);
@@ -177,6 +203,7 @@ namespace AIIndustry.Gameplay
                 _gateway.HardwareChanged -= OnHardwareChanged;
                 _gateway.EnergyChanged -= OnEnergyChanged;
             }
+            if (_elevator != null) _elevator.SoundEmitted -= EmitSound;
             _gateway = null;
             _devices.Clear();
         }

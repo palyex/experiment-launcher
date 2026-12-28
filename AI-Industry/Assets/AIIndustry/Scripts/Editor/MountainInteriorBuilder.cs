@@ -59,13 +59,6 @@ namespace AIIndustry.Editor
             Part(hearth, "Bougie_2", candle, new Vector3(-0.52f, 1.14f, front - 0.02f), _white).transform.localScale = new Vector3(1f, 0.65f, 1f);
         }
 
-        /// <summary>Peau de mouton ou tapis de laine, sans collision.</summary>
-        protected void BuildRug(GameObject parent, string name, Vector3 center, Vector2 size, Color32 color)
-        {
-            Box(parent, name, new Vector3(size.x, 0.014f, size.y), center + Vector3.up * 0.007f, _art.Lit(name, color, 0.03f, normalMap: "Tissu_Normales", normalScale: 1f, tiling: 5f), 0.006f);
-            Box(parent, name + "_Bande", new Vector3(size.x - 0.24f, 0.003f, size.y - 0.24f), center + Vector3.up * 0.0155f, _art.Lit(name + "_Bande", new Color32((byte)(color.r * 0.72f), (byte)(color.g * 0.66f), (byte)(color.b * 0.66f), 255), 0.03f), 0f);
-        }
-
         /// <summary>Paire de skis et bâtons croisés au mur (+Z local).</summary>
         protected void BuildSkis(GameObject wall)
         {
@@ -118,19 +111,6 @@ namespace AIIndustry.Editor
             DeviceView device = LightSwitch(corner, lights.ToArray());
             foreach (GameObject glass in bulbs) Glow(glass, device, "Ampoule_Allumee", new Color32(255, 214, 150, 255), 3.4f, off);
         }
-
-        /// <summary>Un meuble que l'on contourne ; dos vers +Z avant rotation.</summary>
-        private void Furniture(string id, GameObject parent, Vector3 position, float yaw, Vector3 size)
-        {
-            GameObject item = _products.Place(id, parent).gameObject;
-            item.transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-            Collider(item, size, new Vector3(0f, size.y / 2f, 0f));
-        }
-
-        protected void Sofa(GameObject room, Vector3 position, float yaw) => Furniture("deco-banquette", room, position, yaw, new Vector3(1.76f, 0.85f, 0.86f));
-        protected void Armchair(GameObject room, Vector3 position, float yaw) => Furniture("deco-fauteuil", room, position, yaw, new Vector3(0.9f, 0.9f, 0.8f));
-        protected void TrunkTable(GameObject room, Vector3 position, float yaw = 0f) => Furniture("deco-table-tronc", room, position, yaw, new Vector3(0.68f, 0.42f, 0.68f));
-        protected void Dresser(GameObject room, Vector3 position, float yaw) => Furniture("deco-vaisselier", room, position, yaw, new Vector3(1.3f, 2f, 0.46f));
 
         /// <summary>Pendule à coucou, contre un mur (+Z local).</summary>
         protected void CuckooClock(GameObject room, Vector3 position, float yaw) =>

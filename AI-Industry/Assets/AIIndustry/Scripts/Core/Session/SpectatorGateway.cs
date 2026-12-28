@@ -18,6 +18,8 @@ namespace AIIndustry.Core
         public event Action<PremisesChanged> PremisesChanged { add => _gateway.PremisesChanged += value; remove => _gateway.PremisesChanged -= value; }
         public event Action<ClientsChanged> ClientsChanged { add => _gateway.ClientsChanged += value; remove => _gateway.ClientsChanged -= value; }
         public event Action<MarketChanged> MarketChanged { add => _gateway.MarketChanged += value; remove => _gateway.MarketChanged -= value; }
+        public event Action<ShowcaseChanged> ShowcaseChanged { add => _gateway.ShowcaseChanged += value; remove => _gateway.ShowcaseChanged -= value; }
+        public event Action<StaffChanged> StaffChanged { add => _gateway.StaffChanged += value; remove => _gateway.StaffChanged -= value; }
         public event Action<StyleChanged> StyleChanged { add => _gateway.StyleChanged += value; remove => _gateway.StyleChanged -= value; }
         public event Action<BonusReceived> BonusReceived { add => _gateway.BonusReceived += value; remove => _gateway.BonusReceived -= value; }
         public event Action<LookChanged> LookChanged { add => _gateway.LookChanged += value; remove => _gateway.LookChanged -= value; }

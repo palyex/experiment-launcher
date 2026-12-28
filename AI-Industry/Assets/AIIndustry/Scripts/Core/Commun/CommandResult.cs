@@ -108,7 +108,25 @@ namespace AIIndustry.Core
         OrderTooWeak,
 
         // Vente d'occasion
-        TooManyListings
+        TooManyListings,
+
+        // Atelier et équipe
+        NoWorkshop,
+        UnknownEmployee,
+        TeamFull,
+        EmployeeBusy,
+        /// <summary>Il faut un monteur et un livreur.</summary>
+        TeamIncomplete,
+
+        // Vitrines
+        UnknownShowcase,
+        CarpenterBusy,
+
+        // Multiprises
+        /// <summary>Un PC est branché dessus : on ne la déplace pas.</summary>
+        StripInUse,
+        /// <summary>Une multiprise se pose, elle ne se monte pas dans un PC.</summary>
+        StripIsNotAPart
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

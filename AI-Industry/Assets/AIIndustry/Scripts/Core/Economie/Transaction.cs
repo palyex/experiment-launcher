@@ -32,7 +32,11 @@ namespace AIIndustry.Core
         /// <summary>Adoption d'un animal.</summary>
         Pet = 16,
         /// <summary>PC vendu d'occasion.</summary>
-        SecondHand = 17
+        SecondHand = 17,
+        /// <summary>Embauche.</summary>
+        Staff = 18,
+        /// <summary>Vitrines posées par le menuisier.</summary>
+        Carpenter = 19
     }
 
     /// <summary>Un mouvement d'argent, avec le solde qui en résulte.</summary>

@@ -36,6 +36,12 @@ namespace AIIndustry.Core
 
         /// <summary>Endroit où il est posé dans le local, s'il l'est.</summary>
         Placement Placement { get; }
+
+        /// <summary>Multiprise posée : nom de ses prises, ou null.</summary>
+        string StripId { get; }
+
+        /// <summary>Multiprise posée : prise murale où elle est branchée, ou null si elle n'a pas de courant.</summary>
+        string WallSocket { get; }
     }
 
     /// <summary>Un composant possédé par un joueur. Il existe toujours à un seul endroit.</summary>
@@ -54,6 +60,8 @@ namespace AIIndustry.Core
         public int ParcelSlot { get; internal set; }
         public double SecondsLeft { get; internal set; }
         public Placement Placement { get; internal set; }
+        public string StripId { get; internal set; }
+        public string WallSocket { get; internal set; }
     }
 
     public interface IReadOnlyEmptyBox

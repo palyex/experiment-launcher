@@ -15,6 +15,8 @@ namespace AIIndustry.Core
         IReadOnlyPlayerClients Clients { get; }
         IReadOnlyPlayerOrders Orders { get; }
         IReadOnlyPlayerMarket Market { get; }
+        IReadOnlyPlayerStaff Staff { get; }
+        IReadOnlyPlayerShowcases Showcases { get; }
         IReadOnlyPlayerStyle Style { get; }
         IReadOnlyPlayerAvatar Avatar { get; }
         IReadOnlyPlayerGarage Garage { get; }
@@ -60,8 +62,10 @@ namespace AIIndustry.Core
             Hardware = new PlayerHardware(Wallet, CheckUnlocked, site.Layout, () => Energy.ExtraSockets, Progress.Local);
             Lab = new AiLab(Wallet, Progress, () => ExactCompute, () => AiMemory, () => Clients.TrainingShare * Bonus.TrainingFactor, () => RegionCatalog.Of(Progress.Premises).IncomeFactor);
             Orders = new PlayerOrders(Wallet, Progress, Hardware, CheckUnlocked, (uint)id.GetHashCode() * 5087u + 362436069u);
+            Staff = new PlayerStaff(Wallet, Progress, Orders);
             Clients = new PlayerClients(Wallet, Progress, () => Lab.Model, () => ExactCompute, (uint)id.GetHashCode() * 7919u + 2463534242u);
             Market = new PlayerMarket(Wallet, Hardware, Progress.Local, (uint)id.GetHashCode() * 4391u + 521288629u);
+            Showcases = new PlayerShowcases(Wallet, Progress, site.Layout);
             Style = new PlayerStyle(Wallet, Progress);
             Avatar = new PlayerAvatar(Wallet, Progress);
             Garage = new PlayerGarage(Wallet, Progress, () => Hardware.LoadedSpace);
@@ -84,6 +88,8 @@ namespace AIIndustry.Core
         public PlayerClients Clients { get; }
         public PlayerOrders Orders { get; }
         public PlayerMarket Market { get; }
+        public PlayerStaff Staff { get; }
+        public PlayerShowcases Showcases { get; }
         public PlayerStyle Style { get; }
         public PlayerAvatar Avatar { get; }
         public PlayerGarage Garage { get; }
@@ -102,6 +108,8 @@ namespace AIIndustry.Core
         IReadOnlyPlayerClients IReadOnlyPlayerProfile.Clients => Clients;
         IReadOnlyPlayerOrders IReadOnlyPlayerProfile.Orders => Orders;
         IReadOnlyPlayerMarket IReadOnlyPlayerProfile.Market => Market;
+        IReadOnlyPlayerStaff IReadOnlyPlayerProfile.Staff => Staff;
+        IReadOnlyPlayerShowcases IReadOnlyPlayerProfile.Showcases => Showcases;
         IReadOnlyPlayerStyle IReadOnlyPlayerProfile.Style => Style;
         IReadOnlyPlayerAvatar IReadOnlyPlayerProfile.Avatar => Avatar;
         IReadOnlyPlayerPets IReadOnlyPlayerProfile.Pets => Pets;
@@ -128,6 +136,8 @@ namespace AIIndustry.Core
                 Lab.Advance(step);
                 Clients.Advance(step);
                 Orders.Advance(step);
+                Staff.Advance(step);
+                Showcases.Advance(step);
                 Market.Advance(step);
                 Bonus.Advance(step);
             }
@@ -175,6 +185,7 @@ namespace AIIndustry.Core
             Space.Load(site.Devices);
             Energy.MoveTo(site.Layout); // avant le matériel : les prises ajoutées ne suivent pas
             Hardware.MoveTo(site.Layout);
+            Showcases.MoveTo(site.Layout);
             Moved?.Invoke(next.Premises);
             return result;
         }
@@ -202,12 +213,14 @@ namespace AIIndustry.Core
             Lab.Reset();
             Clients.Reset();
             Orders.Reset();
+            Staff.Reset();
             Market.Reset();
             Style.Reset();
             Bonus.Reset();
             Space.Load(site.Devices);
             Energy.Reset(site.Layout);
             Hardware.Reset(site.Layout);
+            Showcases.MoveTo(site.Layout);
             Moved?.Invoke(site.Premises);
             return result;
         }
@@ -229,6 +242,8 @@ namespace AIIndustry.Core
             clients = Clients.CreateSave(),
             orders = Orders.CreateSave(),
             market = Market.CreateSave(),
+            staff = Staff.CreateSave(),
+            showcases = Showcases.CreateSave(),
             style = Style.CreateSave(),
             avatar = Avatar.CreateSave(),
             garage = Garage.CreateSave(),
@@ -246,6 +261,8 @@ namespace AIIndustry.Core
             Lab.Restore(save.lab);
             Clients.Restore(save.clients);
             Orders.Restore(save.orders);
+            Staff.Restore(save.staff);
+            Showcases.Restore(save.showcases);
             Market.Restore(save.market); // après le matériel : une annonce montre un PC
             Style.Restore(save.style);
             Avatar.Restore(save.avatar);

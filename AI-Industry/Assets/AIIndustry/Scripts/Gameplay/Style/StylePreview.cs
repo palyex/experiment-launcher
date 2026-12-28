@@ -20,15 +20,17 @@ namespace AIIndustry.Gameplay
         public Transform Place(StyleTarget target) => places[(int)target];
 
         /// <summary>Allume la caméra et renvoie son image.</summary>
-        public RenderTexture Show(StyleTarget target)
+        public RenderTexture Show(StyleTarget target) => Show(Place(target).position, Place(target).rotation);
+
+        /// <summary>Filme depuis n'importe quel endroit du local.</summary>
+        public RenderTexture Show(Vector3 position, Quaternion rotation)
         {
             if (_image == null)
             {
                 _camera = GetComponent<Camera>();
                 _camera.targetTexture = _image = new RenderTexture(Width, Height, 24, RenderTextureFormat.Default) { name = "Apercu_Style", antiAliasing = 4 };
             }
-            Transform place = Place(target);
-            transform.SetPositionAndRotation(place.position, place.rotation);
+            transform.SetPositionAndRotation(position, rotation);
             _camera.enabled = true;
             return _image;
         }

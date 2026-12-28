@@ -38,6 +38,20 @@ namespace AIIndustry.Editor
         public float HalfX, HalfZ, Height;
         /// <summary>Hauteur du sol de l'étage, ou 0. Sépare aussi les ouvertures du bas et du haut d'un même mur.</summary>
         public float Storey;
+        /// <summary>Hauteur du sol du second étage, ou 0.</summary>
+        public float TopStorey;
+        /// <summary>À l'est de ce X, l'étage continue jusqu'à la façade. 0 s'il n'y a pas d'étage.</summary>
+        public float RoomX;
+        /// <summary>Étage de la chambre et du bureau : le plus haut.</summary>
+        public float HomeFloor => TopStorey > 0f ? TopStorey : Storey;
+        /// <summary>Sols des étages, du plus bas au plus haut.</summary>
+        public float[] Storeys => TopStorey > 0f ? new[] { Storey, TopStorey } : Storey > 0f ? new[] { Storey } : System.Array.Empty<float>();
+        /// <summary>Hauteur du plafond au-dessus de ce point.</summary>
+        public float CeilingOver(float y)
+        {
+            foreach (float floor in Storeys) if (y < floor) return floor - 0.2f;
+            return Height;
+        }
         public Vector3 Plot;
         public float Yaw;
         public FacadeStyle Style;

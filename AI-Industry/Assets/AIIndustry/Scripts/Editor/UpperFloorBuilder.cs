@@ -17,6 +17,12 @@ namespace AIIndustry.Editor
         {
             public string Name;
             public float HalfX, HalfZ, Height, Edge, StairsX, StairsStart, StairsEnd;
+
+            /// <summary>À l'est de ce X, le plancher continue jusqu'à la façade.</summary>
+            public float RoomX;
+
+            /// <summary>Trou de l'ascenseur contre le mur est : X de son côté ouest, puis ses deux Z. Null s'il n'y en a pas.</summary>
+            public (float West, float South, float North)? Shaft;
             public Material Floor, Steel, Tread, Rail;
             public SoundId Footstep;
 
@@ -34,7 +40,7 @@ namespace AIIndustry.Editor
         public void Build(GameObject parent, Shape shape)
         {
             GameObject group = Group(parent, "Etage");
-            group.AddComponent<UpperFloorView>().Set("height", shape.Height).Set("edge", shape.Edge).Set("stairsX", shape.StairsX).Set("stairsStart", shape.StairsStart).Set("stairsEnd", shape.StairsEnd);
+            group.AddComponent<UpperFloorView>().Set("height", shape.Height).Set("edge", shape.Edge).Set("stairsX", shape.StairsX).Set("stairsStart", shape.StairsStart).Set("stairsEnd", shape.StairsEnd).Set("roomX", shape.RoomX);
             BuildFloor(group, shape);
             BuildStairs(Group(group, "Escalier"), shape);
             BuildGuards(Group(group, "Garde_Corps"), shape);
@@ -43,8 +49,8 @@ namespace AIIndustry.Editor
         private void BuildFloor(GameObject parent, Shape s)
         {
             float middle = s.Height - Slab / 2f;
-            var main = new Vector3(s.HalfX - s.StairsX, Slab, s.HalfZ - s.Edge);
-            Surface(Box(parent, "Sol_Etage", main, new Vector3((s.HalfX + s.StairsX) / 2f, middle, (s.HalfZ + s.Edge) / 2f), s.Floor, 0f, true), s.Footstep);
+            Plate(Group(parent, "Mezzanine"), s, s.StairsX, s.HalfX, s.Edge, s.HalfZ, s.Height);
+            Plate(Group(parent, "Chambre"), s, s.RoomX, s.HalfX, -s.HalfZ, s.Edge, s.Height);
             var landing = new Vector3(s.StairsX + s.HalfX, Slab, s.HalfZ - s.StairsEnd);
             GameObject west = Group(parent, "Palier");
             Surface(Box(west, "Sol_Etage", landing, new Vector3((s.StairsX - s.HalfX) / 2f, middle, (s.HalfZ + s.StairsEnd) / 2f), s.Floor, 0f, true), s.Footstep);
@@ -62,10 +68,33 @@ namespace AIIndustry.Editor
                 steel.Add(new Block(new Vector3(0.26f, 0.016f, 0.26f), new Vector3(x, 0.008f, s.Edge + 0.09f)));
             }
             Beam(steel, new Vector3((s.HalfX + s.StairsX) / 2f, top - 0.09f, s.Edge + 0.09f), s.HalfX - s.StairsX, true);
-            steel.Add(new Block(new Vector3(s.HalfX - s.StairsX, Slab + 0.02f, 0.014f), new Vector3((s.HalfX + s.StairsX) / 2f, middle, s.Edge - 0.007f)));
+            steel.Add(new Block(new Vector3(s.RoomX - s.StairsX, Slab + 0.02f, 0.014f), new Vector3((s.RoomX + s.StairsX) / 2f, middle, s.Edge - 0.007f)));
+            steel.Add(new Block(new Vector3(0.014f, Slab + 0.02f, s.Edge + s.HalfZ), new Vector3(s.RoomX - 0.007f, middle, (s.Edge - s.HalfZ) / 2f)));
+            Beam(steel, new Vector3(s.RoomX + 0.07f, top - 0.09f, (s.Edge - s.HalfZ) / 2f), s.Edge + s.HalfZ, false);
             steel.Add(new Block(new Vector3(0.014f, Slab + 0.02f, s.StairsEnd - s.Edge), new Vector3(s.StairsX - 0.007f, middle, (s.StairsEnd + s.Edge) / 2f)));
             GameObject frame = Part(parent, "Poutres", Blocks(s.Name + "_Etage_Poutres", 0f, steel.ToArray()), Vector3.zero, s.Steel);
             foreach (float x in s.Posts) Collider(frame, new Vector3(0.16f, top, 0.16f), new Vector3(x, top / 2f, s.Edge + 0.09f));
+        }
+
+        /// <summary>Second étage, plein, percé seulement par l'ascenseur.</summary>
+        public void BuildTop(GameObject parent, Shape shape, float height) => Plate(Group(parent, "Second_Etage"), shape, -shape.HalfX, shape.HalfX, -shape.HalfZ, shape.HalfZ, height);
+
+        /// <summary>Plancher rectangulaire, découpé autour de l'ascenseur s'il le touche.</summary>
+        private void Plate(GameObject parent, Shape s, float west, float east, float south, float north, float height)
+        {
+            void Tile(string name, float x0, float x1, float z0, float z1)
+            {
+                if (x1 - x0 < 0.001f || z1 - z0 < 0.001f) return;
+                Surface(Box(Group(parent, name), "Sol_Etage", new Vector3(x1 - x0, Slab, z1 - z0), new Vector3((x0 + x1) / 2f, height - Slab / 2f, (z0 + z1) / 2f), s.Floor, 0f, true), s.Footstep);
+            }
+            if (!(s.Shaft is (float hole, float from, float to)) || to <= south || from >= north)
+            {
+                Tile("Plein", west, east, south, north);
+                return;
+            }
+            Tile("Ouest", west, hole, south, north);
+            Tile("Sud", hole, east, south, from);
+            Tile("Nord", hole, east, to, north);
         }
 
         private static void Beam(List<Block> steel, Vector3 center, float length, bool alongX)
@@ -134,7 +163,8 @@ namespace AIIndustry.Editor
         private void BuildGuards(GameObject parent, Shape s)
         {
             float z = s.Edge + 0.04f, x = s.StairsX + 0.04f;
-            Guard(parent, s, "Bord", new Vector3(s.StairsX, s.Height, z), new Vector3(s.HalfX, s.Height, z));
+            Guard(parent, s, "Bord", new Vector3(s.StairsX, s.Height, z), new Vector3(s.RoomX, s.Height, z));
+            Guard(parent, s, "Chambre", new Vector3(s.RoomX + 0.04f, s.Height, -s.HalfZ), new Vector3(s.RoomX + 0.04f, s.Height, s.Edge));
             Guard(parent, s, "Tremie", new Vector3(x, s.Height, s.Edge), new Vector3(x, s.Height, s.StairsEnd));
         }
 

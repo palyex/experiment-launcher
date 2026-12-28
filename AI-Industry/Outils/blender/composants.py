@@ -44,7 +44,7 @@ MATERIAUX = {
     "Ecorce": ((255, 255, 255), 0.0, 0.95, 0), "Planches": ((255, 255, 255), 0.0, 0.85, 0), "PlanchesBlanches": ((236, 234, 226), 0.0, 0.7, 0), "Vitre": ((40, 52, 62), 0.0, 0.06, 0), "VitreSoir": ((44, 54, 62), 0.0, 0.06, 0), "Rideau": ((214, 206, 192), 0.0, 0.9, 0),
     "Huisserie": ((238, 238, 236), 0.0, 0.4, 0), "HuisserieSombre": ((46, 50, 56), 0.0, 0.4, 0), "VoletBleu": ((74, 106, 132), 0.0, 0.55, 0), "VoletVert": ((82, 108, 88), 0.0, 0.55, 0), "VoletRouge": ((138, 58, 48), 0.0, 0.55, 0), "PorteBois": ((132, 84, 50), 0.0, 0.5, 0), "Zinc": ((142, 150, 158), 0.8, 0.45, 0),
     "Fonte": ((58, 60, 62), 0.6, 0.6, 0), "MatPublic": ((44, 52, 54), 0.4, 0.45, 0), "Lanterne": ((255, 226, 176), 0.0, 0.4, 0), "PanneauBleu": ((26, 60, 138), 0.0, 0.4, 0),
-    "AutoBlanche": ((232, 234, 236), 0.0, 0.14, 0), "AutoBleue": ((38, 74, 128), 0.35, 0.16, 0), "AutoRouge": ((156, 32, 30), 0.25, 0.16, 0), "AutoGrise": ((126, 134, 142), 0.7, 0.22, 0), "AutoOrange": ((232, 148, 56), 0.0, 0.2, 0), "AutoJaune": ((250, 214, 74), 0.0, 0.2, 0), "Pneu": ((20, 21, 23), 0.0, 0.9, 0), "PhareFourgon": ((250, 246, 236), 0.0, 0.1, 0), "Phare": ((250, 246, 236), 0.0, 0.1, 0), "FeuRouge": ((150, 20, 20), 0.0, 0.12, 0),
+    "AutoBlanche": ((232, 234, 236), 0.0, 0.14, 0), "AutoBleue": ((38, 74, 128), 0.35, 0.16, 0), "AutoVerte": ((34, 78, 58), 0.3, 0.16, 0), "AutoCreme": ((236, 222, 190), 0.0, 0.2, 0), "AutoRouge": ((156, 32, 30), 0.25, 0.16, 0), "AutoGrise": ((126, 134, 142), 0.7, 0.22, 0), "AutoOrange": ((232, 148, 56), 0.0, 0.2, 0), "AutoJaune": ((250, 214, 74), 0.0, 0.2, 0), "Pneu": ((20, 21, 23), 0.0, 0.9, 0), "PhareFourgon": ((250, 246, 236), 0.0, 0.1, 0), "Phare": ((250, 246, 236), 0.0, 0.1, 0), "FeuRouge": ((150, 20, 20), 0.0, 0.12, 0),
     # Personnage des amis. « PullAmi » prend dans Unity la couleur du joueur.
     "PullAmi": ((44, 88, 200), 0.0, 0.5, 0), "Oeil": ((24, 20, 20), 0.0, 0.7, 0),
     # Véhicules et vêtements des joueurs : ces matériaux prennent dans Unity la couleur choisie.
@@ -1152,6 +1152,62 @@ def reseau(m, metres, couleur="CableBleu"):
     fiche_reseau(m, (0.104, 0.034, -0.0062), couleur=couleur); fiche_reseau(m, (0.104, -0.03, -0.0062), couleur=couleur)
 
 
+def module_prise(m, mat, x, y, z, cote=0.044, h=0.011, r=0.0196, incline=0.0):
+    """Prise française d'une multiprise : bloc carré au puits rond, broche de terre et volets. Regarde vers -Z ; z est sa base."""
+    n = 72; bm = bmesh.new(); co, si = math.cos(incline), math.sin(incline)
+    def rang(rayon, prof, carre):
+        q = []
+        for i in range(n):
+            a = 2 * math.pi * (i + 0.5) / n; c, s = math.cos(a), math.sin(a)
+            k = rayon / (abs(c) ** 7 + abs(s) ** 7) ** (1 / 7) if carre else rayon   # carré aux coins ronds
+            q.append(bm.verts.new((x + c * k, z - prof, y + s * k)))
+        return q
+    c = cote / 2
+    rangs = [rang(c, 0, True), rang(c, h - 0.0016, True), rang(c - 0.0005, h - 0.0005, True), rang(c - 0.0016, h, True), rang(r + 0.0012, h, False), rang(r + 0.0004, h - 0.0004, False), rang(r, h - 0.0014, False), rang(r - 0.0006, 0.0006, False)]
+    for p, q in zip(rangs, rangs[1:]):
+        for i in range(n): bm.faces.new((p[i], p[(i + 1) % n], q[(i + 1) % n], q[i]))
+    m._objet(bm, mat); m.cyl(mat, (x, y, z - 0.0004), r, 0.0008, "z", 48)
+    for t in (-1, 1):
+        u, v = 0.0095 * t * co, 0.0095 * t * si
+        m.anneau("Gris", (x + u, y + v, z - 0.0009), 0.0024, 0.0033, 0.0008, "z", 24); m.cyl("Puce", (x + u, y + v, z - 0.0009), 0.0024, 0.0004, "z", 20)
+    m.cyl("Alu", (x - 0.0098 * si, y + 0.0098 * co, z - 0.0062), 0.0023, 0.0125, "z", 20, biseau=0.0008)
+
+
+def multiprise(m, prises, corps="Blanc", bloc="Blanc", interrupteur="LedRouge", accent=None, usb=0, incline=0.0, jauge=False):
+    """Multiprise couchée, prises vers -Z. Le câble sort à gauche ; « Prise1 » est du côté de l'interrupteur."""
+    pas, tete = 0.0475, 0.056 + (0.034 if usb else 0) + (0.03 if jauge else 0); bout = 0.014
+    longueur = tete + prises * pas + bout; large, haut = 0.058, 0.026; x0 = -longueur / 2; metal = corps in ("AluBrosse", "Alu")
+    m.boite(corps, (0, 0, -haut / 2 - 0.003), (longueur, large, haut), 0.003 if metal else 0.0075, 4)
+    if metal:
+        for t in (-1, 1): m.boite("NoirMetal", (t * (longueur / 2 - 0.004), 0, -haut / 2 - 0.0032), (0.0095, large + 0.0016, haut + 0.0018), 0.002, 3)
+        for y in (-0.0245, 0.0245): m.boite("Gris", (0, y, -haut - 0.0031), (longueur - 0.022, 0.0012, 0.0004), 0)
+    for x in (-1, 1):
+        for y in (-1, 1): m.cyl("Caoutchouc", (x * (longueur / 2 - 0.02), y * 0.019, -0.0015), 0.006, 0.003, "z", 24, biseau=0.0006)
+    if accent: m.boite(accent, (x0 + tete - 0.006, 0, -haut - 0.0032), (0.0022, large - 0.012, 0.0008), 0.0003)
+    face = -haut - 0.003
+    # interrupteur à bascule, éclairé
+    xi = x0 + 0.029
+    m.boite("Puce", (xi, 0, face - 0.0006), (0.0225, 0.033, 0.0022), 0.0016, 3)
+    m.boite("NoirMetal" if metal else "Gris", (xi, 0.0068, face - 0.0024), (0.0175, 0.014, 0.004), 0.0012, 3, rot=Matrix.Rotation(math.radians(7), 3, "X"))
+    m.boite(interrupteur, (xi, -0.0068, face - 0.0018), (0.0175, 0.0138, 0.003), 0.0012, 3, rot=Matrix.Rotation(math.radians(7), 3, "X"))
+    m.boite("Etiquette", (xi, 0.0068, face - 0.0047), (0.0012, 0.006, 0.0002), 0, rot=Matrix.Rotation(math.radians(7), 3, "X"))
+    x = xi + 0.031
+    for i in range(usb):
+        y = (i - (usb - 1) / 2) * 0.017
+        m.boite("Alu", (x, y, face - 0.0004), (0.0145, 0.0072, 0.0014), 0.0006); m.boite("Puce", (x, y, face - 0.0011), (0.0125, 0.0052, 0.0004), 0.0002); m.boite("Blanc" if i else "Bleu", (x, y + 0.001, face - 0.0013), (0.0105, 0.0016, 0.0005), 0.0002)
+    if usb: x += 0.03
+    if jauge:   # protection contre la foudre : cinq témoins
+        m.boite("Puce", (x, 0, face - 0.0005), (0.0165, 0.036, 0.0016), 0.0012, 3)
+        for i in range(5): m.boite("LedCyan" if i < 4 else "LedBlanche", (x, -0.0125 + i * 0.00625, face - 0.0014), (0.0092, 0.0024, 0.0006), 0.0003)
+    for i in range(prises):
+        px = x0 + tete + pas * (i + 0.5); module_prise(m, bloc, px, 0, face + 0.0004, incline=incline); m.points[f"Prise{i + 1}"] = (px, 0, face - 0.0006)
+    # sortie du câble, côtelée
+    gaine = "CableNoir" if corps != "Blanc" else "CableBlanc"
+    m.cyl(gaine, (x0 - 0.004, 0, -0.0145), 0.0078, 0.016, "x", 28, biseau=0.0012)
+    for i in range(6): m.anneau(gaine, (x0 - 0.0145 - i * 0.0042, 0, -0.0145), 0.0032, 0.0066 - i * 0.0004, 0.0027, "x", 24)
+    m.points["Cable"] = (x0 - 0.036, 0, -0.0145)
+
+
 # Fiches seules, au bout des câbles branchés : l'origine est la face qui entre dans la prise, tournée vers +X.
 def bout_secteur(m): fiche_secteur(m, (-0.008, 0, 0))
 def bout_appareil(m): fiche_appareil(m, (-0.006, 0, 0))
@@ -1327,6 +1383,9 @@ COMPOSANTS = {
     "alimentation-2800": (alimentation, F(watts=2800, coque="Nuit", acc="Polaire", prises=6, fond="Nuit", encre="Etiquette")),
     "graphique-56": (carte_graphique, F(nom="56 GLACIER", L=0.335, ep=0.064, P=0.134, n=3, coque="Blanc", acc="Glace", rang=2, led="LedCyan", style="glacier")), "graphique-pro-256": (carte_graphique, F(nom="PRO 256", L=0.325, ep=0.062, P=0.13, n=2, coque="Nuit", acc="Or", rang=2, led="LedVerte", style="aurore")),
     "cables-sapin": (cables, F(couleur="Sapin")), "cables-aurore": (cables, F(couleur="Polaire")),
+    # Multiprises (0.18)
+    "multiprise-4": (multiprise, F(prises=4)), "multiprise-6": (multiprise, F(prises=6, corps="NoirMetal", bloc="Noir", interrupteur="LedAmbre", accent="Corail", usb=2, incline=math.radians(45))),
+    "multiprise-8": (multiprise, F(prises=8, corps="AluBrosse", bloc="Noir", interrupteur="LedCyan", usb=2, jauge=True)),
     "fiche-secteur": (bout_secteur, F()), "fiche-appareil": (bout_appareil, F()), "fiche-reseau": (bout_reseau, F()),
     "ventilateur": (ventilateur_pied, F()), "climatiseur": (climatiseur, F()), "tableau": (tableau, F()),
 }
@@ -1369,7 +1428,7 @@ def exporter(nom):
 # ---------- Photos ----------
 
 VUES = {boitier: (0.62, -1.0, 0.34), carte_mere: (0.3, -1.0, 0.3), processeur: (0.34, -1.0, 0.42), refroidisseur: (0.75, -1.0, 0.5), watercooling: (-0.35, -1.0, -0.22), memoire: (0.9, -0.55, 0.32),
-        stockage: (0.35, -1.0, 0.45), alimentation: (0.55, -1.0, 0.55), carte_graphique: (0.4, -0.75, -0.62), cables: (0.2, -1.0, 0.5), cordon: (0.25, -1.0, 0.62), reseau: (0.25, -1.0, 0.62), ventilateur_pied: (0.45, -1.0, 0.16), climatiseur: (0.4, -1.0, -0.12),
+        stockage: (0.35, -1.0, 0.45), alimentation: (0.55, -1.0, 0.55), carte_graphique: (0.4, -0.75, -0.62), cables: (0.2, -1.0, 0.5), multiprise: (0.32, -1.0, 0.72), cordon: (0.25, -1.0, 0.62), reseau: (0.25, -1.0, 0.62), ventilateur_pied: (0.45, -1.0, 0.16), climatiseur: (0.4, -1.0, -0.12),
         **{n: (1.0, -0.9, 0.26) for n in ("boitier-chalet", "boitier-glacier", "boitier-aurore")}}   # de face : leur façade fait tout
 
 

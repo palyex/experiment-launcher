@@ -29,6 +29,8 @@ namespace AIIndustry.Gameplay
             _gateway.WeatherChanged += OnWeatherChanged;
             _gateway.ClientsChanged += OnClientsChanged;
             _gateway.MarketChanged += OnMarketChanged;
+            _gateway.StaffChanged += OnStaffChanged;
+            _gateway.ShowcaseChanged += OnShowcaseChanged;
             _gateway.StyleChanged += OnStyleChanged;
             _gateway.LookChanged += OnLookChanged;
         }
@@ -65,6 +67,8 @@ namespace AIIndustry.Gameplay
         private void OnWeatherChanged(Weather weather) => Schedule();
         private void OnClientsChanged(ClientsChanged change) => Schedule();
         private void OnMarketChanged(MarketChanged change) => Schedule();
+        private void OnStaffChanged(StaffChanged change) => Schedule();
+        private void OnShowcaseChanged(ShowcaseChanged change) => Schedule();
         private void OnStyleChanged(StyleChanged change) => Schedule();
         private void OnLookChanged(LookChanged change) => Schedule();
 
@@ -95,6 +99,8 @@ namespace AIIndustry.Gameplay
             _gateway.WeatherChanged -= OnWeatherChanged;
             _gateway.ClientsChanged -= OnClientsChanged;
             _gateway.MarketChanged -= OnMarketChanged;
+            _gateway.StaffChanged -= OnStaffChanged;
+            _gateway.ShowcaseChanged -= OnShowcaseChanged;
             _gateway.StyleChanged -= OnStyleChanged;
             _gateway.LookChanged -= OnLookChanged;
             _gateway = null;

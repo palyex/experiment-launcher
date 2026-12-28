@@ -33,6 +33,7 @@ namespace AIIndustry.Editor
 
         private readonly ProductBuilder _products;
         private readonly ProductModelLibrary _models;
+        public ProductModelLibrary Models => _models;
         private readonly CoolerScreen _screen;
         private readonly Material _steel, _hologram, _reachable, _tooFar;
 
@@ -42,6 +43,9 @@ namespace AIIndustry.Editor
         /// <summary>Prefabs d'un PC et d'un serveur à monter.</summary>
         private MachineView Machine { get; }
         private MachineView Server { get; }
+
+        /// <summary>Prefab d'une multiprise posée.</summary>
+        private PowerStripView Strip { get; }
 
         public HardwareBuilder(ArtLibrary art, ProductBuilder products, ProductModelLibrary models) : base(art)
         {
@@ -55,6 +59,7 @@ namespace AIIndustry.Editor
             _screen = BuildScreen();
             Machine = BuildMachine("PC", false);
             Server = BuildMachine("Serveur", true);
+            Strip = BuildStrip();
         }
 
         // ---------- PC du joueur ----------
@@ -153,7 +158,30 @@ namespace AIIndustry.Editor
             RoomItemView item = root.AddComponent<RoomItemView>().Set("displayName", "Objet posé").Set("models", _models).Set("carton", PlaceCarton(root)).Set("body", root.AddComponent<BoxCollider>());
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(item.gameObject, ArtLibrary.Root + "/Prefabs/ObjetPose.prefab");
             Object.DestroyImmediate(root);
-            parent.AddComponent<RoomItemsView>().Set("displayName", "Objets posés").Set("prefab", prefab.GetComponent<RoomItemView>());
+            parent.AddComponent<RoomItemsView>().Set("displayName", "Objets posés").Set("prefab", prefab.GetComponent<RoomItemView>()).Set("strip", Strip);
+        }
+
+        /// <summary>Prefab d'une multiprise posée : son modèle arrive avec le produit, seuls le câble et le repère sont communs.</summary>
+        private PowerStripView BuildStrip()
+        {
+            var root = new GameObject("Multiprise_Posee");
+            GameObject marker = Group(root, "Repere", new Vector3(0f, 0.075f, 0f));
+            Renderer ring = Part(marker, "Anneau", Lathe("Repere_Multiprise", 48, new Vector2(0.062f, 0f), new Vector2(0.062f, 0.004f), new Vector2(0.069f, 0.004f), new Vector2(0.069f, 0f)), Vector3.zero, _reachable).GetComponent<Renderer>();
+            marker.SetActive(true);
+            ring.gameObject.SetActive(false);
+            PowerStripView view = root.AddComponent<PowerStripView>().Set("displayName", "Multiprise").Set("kind", SocketKind.Power).Set("plugPoint", root.transform)
+                .Set("marker", ring).Set("reachable", _reachable).Set("tooFar", _tooFar).Set("models", _models).Set("body", root.AddComponent<BoxCollider>())
+                .Set("cord", WallCord(root, "Cable_Mural", "fiche-appareil", "fiche-secteur", 0.0042f)).Set("darkSleeve", _products.Material("CableNoir")).Set("lightSleeve", _products.Material("CableBlanc"));
+            foreach (Renderer part in root.transform.Find("Cable_Mural").GetComponentsInChildren<Renderer>(true)) part.enabled &= !IsChildOf(part.transform, "fiche-appareil"); // de ce côté, le câble sort de la coque
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, ArtLibrary.Root + "/Prefabs/MultiprisePosee.prefab");
+            Object.DestroyImmediate(root);
+            return prefab.GetComponent<PowerStripView>();
+        }
+
+        private static bool IsChildOf(Transform item, string name)
+        {
+            for (Transform step = item; step != null; step = step.parent) if (step.name.StartsWith(name)) return true;
+            return false;
         }
 
         public CartonView PlaceCarton(GameObject parent) => ((GameObject)PrefabUtility.InstantiatePrefab(Carton.gameObject, parent.transform)).GetComponent<CartonView>();

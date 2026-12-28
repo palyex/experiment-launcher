@@ -60,7 +60,9 @@ namespace AIIndustry.UI
                 case RejectionReason.AiTooSmall: return "Votre IA n'est pas encore assez avancée pour ce local.";
 
                 case RejectionReason.LevelTooLow: return "Votre niveau est trop bas pour ce matériel.";
-                case RejectionReason.TooManyComputers: return "Il n'y a plus de place pour un PC de plus ici. Il vous faut un local plus grand.";
+                case RejectionReason.TooManyComputers: return "Toutes les prises de ce local ont déjà leur PC. Posez une multiprise, ou prenez un local plus grand.";
+                case RejectionReason.StripInUse: return "Un PC est encore branché sur cette multiprise. Débranchez-le d'abord.";
+                case RejectionReason.StripIsNotAPart: return "Une multiprise se pose par terre, près d'une prise murale.";
                 case RejectionReason.LargestPremises: return "Vous avez déjà le plus grand local.";
                 case RejectionReason.ElectricianBusy: return "L'électricien termine d'abord ses travaux en cours.";
                 case RejectionReason.NoRoomForSocket: return "Toutes les prises possibles sont déjà posées.";
@@ -90,6 +92,13 @@ namespace AIIndustry.UI
                 case RejectionReason.TooManyListings: return "Vous avez déjà six annonces en ligne. Retirez-en une ou vendez un PC.";
                 case RejectionReason.OrderTooWeak: return "Ce PC n'est pas assez puissant pour cette commande.";
                 case RejectionReason.AlreadyOwned: return "Vous l'avez déjà.";
+                case RejectionReason.UnknownEmployee: return "Cette personne ne travaille pas ici.";
+                case RejectionReason.NoWorkshop: return "Il faut un atelier : l'observatoire en a un.";
+                case RejectionReason.TeamFull: return "Il n'y a plus de poste libre dans l'atelier.";
+                case RejectionReason.TeamIncomplete: return "Il faut au moins un monteur et un livreur.";
+                case RejectionReason.EmployeeBusy: return "Laissez-lui d'abord finir ce PC.";
+                case RejectionReason.UnknownShowcase: return "Aucune vitrine ne peut se poser ici.";
+                case RejectionReason.CarpenterBusy: return "Émile finit d'abord la vitrine en cours.";
                 default: return "Action impossible.";
             }
         }

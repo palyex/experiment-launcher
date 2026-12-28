@@ -50,7 +50,11 @@ namespace AIIndustry.Core
         /// <summary>PC remis à un client.</summary>
         ComputerSold,
         /// <summary>Nouvel affichage sur l'écran d'un watercooling. Sans objet.</summary>
-        ScreenChanged
+        ScreenChanged,
+        /// <summary>Multiprise posée et branchée au mur.</summary>
+        StripPlugged,
+        /// <summary>Multiprise posée trop loin d'une prise murale libre.</summary>
+        StripUnplugged
     }
 
     /// <summary>Ce que le joueur tient : une seule sorte de chose à la fois.</summary>
@@ -126,6 +130,12 @@ namespace AIIndustry.Core
         bool IsFree(SocketDefinition socket);
 
         /// <summary>Prise libre la plus proche que ce câble peut atteindre depuis ce PC, ou null.</summary>
+        /// <summary>Prises du local, puis celles des multiprises posées.</summary>
+        IEnumerable<SocketDefinition> Sockets { get; }
+        SocketDefinition FindSocket(string socketId);
+
+        /// <summary>Prise murale où cette multiprise se brancherait, posée ici. Null si aucune n'est libre à portée.</summary>
+        SocketDefinition WallSocketFor(ProductDefinition strip, Placement at);
         SocketDefinition SocketFor(IReadOnlyComputer computer, ProductDefinition cord, string wanted = null);
     }
 
@@ -183,7 +193,7 @@ namespace AIIndustry.Core
             ?? _computers.LastOrDefault(computer => computer.Build.IsServer == isServer);
         public bool IsOnForklift { get; private set; }
         public int ServersComing => _items.Count(item => IsRack(item.Product) && item.Place == ItemPlace.InTransit);
-        public int MaxComputers => Math.Max(1, _layout.Sockets.Count(socket => socket.Kind == SocketKind.Power));
+        public int MaxComputers => Math.Max(1, _layout.Sockets.Count(socket => socket.Kind == SocketKind.Power) + Strips.Where(strip => strip.WallSocket != null).Sum(strip => strip.Product.Outlets - 1));
         internal IReadOnlyList<Computer> All => _computers;
         private int PlacedCount => _computers.Count(computer => !computer.IsLoaded);
         public int LoadedSpace => _computers.Count(computer => computer.IsLoaded) * VehicleCatalog.BoxesPerComputer + _items.Count(IsLoaded);
@@ -207,10 +217,53 @@ namespace AIIndustry.Core
         public IReadOnlyComputer FindComputer(int computerId) => Get(computerId);
 
         public bool IsFree(SocketDefinition socket) => _layout.IsInstalled(socket, _extraSockets())
-            && (socket.Kind == SocketKind.Network || !_computers.Exists(computer => computer.Build.PluggedInto(ComponentCategory.PowerCord) == socket.Id));
+            && (socket.Kind == SocketKind.Network || UsedOutlets(socket.Id) < socket.Outlets && (FindStrip(socket.Id) is not HardwareItem strip || strip.WallSocket != null));
+
+        // ---------- Multiprises ----------
+
+        private const string StripPrefix = "multiprise-posee-";
+        private const double StripHeight = 0.05;
+
+        private IEnumerable<HardwareItem> Strips => _items.Where(item => item.StripId != null);
+        private HardwareItem FindStrip(string socketId) => _items.Find(item => item.StripId != null && item.StripId == socketId);
+        private int UsedOutlets(string socketId) => _computers.Count(computer => computer.Build.PluggedInto(ComponentCategory.PowerCord) == socketId) + Strips.Count(strip => strip.WallSocket == socketId);
+
+        public IEnumerable<SocketDefinition> Sockets => _layout.Sockets.Concat(Strips.Select(strip =>
+            new SocketDefinition(strip.StripId, SocketKind.Power, strip.Placement.X, strip.Placement.Y + StripHeight, strip.Placement.Z, 0, strip.Product.Outlets)));
+
+        public SocketDefinition FindSocket(string socketId) => Sockets.FirstOrDefault(socket => socket.Id == socketId);
+
+        // Seulement les prises du mur : on ne branche jamais une multiprise sur une autre.
+        public SocketDefinition WallSocketFor(ProductDefinition strip, Placement at) => _layout.Reach(SocketKind.Power, at, strip.LengthMm, IsFree);
+
+        private CommandResult PlaceStrip(HardwareItem strip, Placement placement)
+        {
+            strip.Place = ItemPlace.Loose;
+            strip.Placement = placement;
+            strip.WallSocket = WallSocketFor(strip.Product, placement)?.Id;
+            strip.StripId = StripPrefix + FreeStripNumber();
+            return Done(strip.WallSocket != null ? HardwareChange.StripPlugged : HardwareChange.StripUnplugged, strip);
+        }
+
+        private int FreeStripNumber()
+        {
+            int number = 1;
+            while (FindStrip(StripPrefix + number) != null) number++;
+            return number;
+        }
+
+        private static void Lift(HardwareItem strip) => strip.StripId = strip.WallSocket = null;
+
+        /// <summary>Remet une multiprise à sa place. Si sa prise murale n'est plus libre, elle en prend une autre à portée.</summary>
+        private void RestoreStrip(HardwareItem item, ItemSave save)
+        {
+            string id = StripPrefix + save.strip;
+            item.WallSocket = (_layout.Reach(SocketKind.Power, item.Placement, item.Product.LengthMm, IsFree, save.wall ?? "") ?? WallSocketFor(item.Product, item.Placement))?.Id;
+            item.StripId = save.strip > 0 && FindStrip(id) == null ? id : StripPrefix + FreeStripNumber();
+        }
 
         public SocketDefinition SocketFor(IReadOnlyComputer computer, ProductDefinition cord, string wanted = null) =>
-            _layout.Reach(cord.Category == ComponentCategory.PowerCord ? SocketKind.Power : SocketKind.Network, computer.Placement, cord.LengthMm, IsFree, wanted);
+            _layout.Reach(cord.Category == ComponentCategory.PowerCord ? SocketKind.Power : SocketKind.Network, computer.Placement, cord.LengthMm, IsFree, wanted, Sockets);
 
         /// <summary>Commande tout un panier, ou rien : un achat refusé ne laisse jamais une commande à moitié passée.</summary>
         public CommandResult Order(IReadOnlyList<string> productIds)
@@ -299,6 +352,7 @@ namespace AIIndustry.Core
                     return Done(HardwareChange.Placed, null);
             }
             HardwareItem held = HeldItem;
+            if (held.Product.Category == ComponentCategory.PowerStrip) return PlaceStrip(held, placement);
             if (held.Product.Category != ComponentCategory.Case) return Put(held, ItemPlace.Loose, placement);
             if (PlacedCount >= MaxComputers) return Rejected(RejectionReason.TooManyComputers);
             AddComputer(placement).Build.Install(held);
@@ -332,6 +386,8 @@ namespace AIIndustry.Core
                     if (IsRack(item.Product)) // du dépôt, elle revient par le quai
                         return PlacedCount >= MaxComputers ? Rejected(RejectionReason.TooManyComputers) : TryDock(item) ? Done(HardwareChange.ServerDelivered, item) : Rejected(RejectionReason.DockFull);
                     if (hands != HandsContent.Empty) return Rejected(RejectionReason.HandsFull);
+                    if (item.StripId != null && UsedOutlets(item.StripId) > 0) return Rejected(RejectionReason.StripInUse);
+                    Lift(item);
                     item.Place = ItemPlace.Held;
                     return Done(HardwareChange.Taken, item);
                 default: return Rejected(RejectionReason.UnknownItem);
@@ -409,8 +465,9 @@ namespace AIIndustry.Core
         public CommandResult PlugEnd(string socketId)
         {
             if (_endComputer == null) return Rejected(RejectionReason.HandsEmpty);
-            SocketDefinition wanted = _layout.Sockets.FirstOrDefault(socket => socket.Id == socketId);
+            SocketDefinition wanted = FindSocket(socketId);
             if (wanted != null && (wanted.Kind == SocketKind.Power) != (EndCord == ComponentCategory.PowerCord)) return Rejected(RejectionReason.WrongCable);
+            if (wanted != null && FindStrip(wanted.Id) is HardwareItem strip && strip.WallSocket == null) return Rejected(RejectionReason.NoPower);
             if (wanted != null && !IsFree(wanted)) return Rejected(RejectionReason.SocketTaken);
             SocketDefinition found = SocketFor(_endComputer, _endComputer.Build.Installed(EndCord).Product, socketId);
             if (found == null) return Rejected(RejectionReason.NoSocketInReach);
@@ -441,7 +498,7 @@ namespace AIIndustry.Core
             {
                 string socketId = computer.Build.PluggedInto(cord);
                 if (socketId == null) continue;
-                SocketDefinition socket = _layout.Sockets.FirstOrDefault(candidate => candidate.Id == socketId);
+                SocketDefinition socket = FindSocket(socketId);
                 if (socket != null && _layout.Storey(socket.Y) == _layout.Storey(computer.Placement.Y) && SpaceLayout.Distance(socket, computer.Placement) <= computer.Build.Installed(cord).Product.LengthMm / 1000.0) continue;
                 Unplug(computer, cord);
             }
@@ -660,7 +717,11 @@ namespace AIIndustry.Core
             _endComputer = null;
             CarriedDevice = null;
             foreach (HardwareItem item in _items)
-                if (item.Place == ItemPlace.Held || item.Place == ItemPlace.Boxed || item.Place == ItemPlace.Loose || item.Place == ItemPlace.Carried || item.Place == ItemPlace.Parcel) item.Place = ItemPlace.Stored;
+                if (item.Place == ItemPlace.Held || item.Place == ItemPlace.Boxed || item.Place == ItemPlace.Loose || item.Place == ItemPlace.Carried || item.Place == ItemPlace.Parcel)
+                {
+                    item.Place = ItemPlace.Stored;
+                    Lift(item);
+                }
             int servers = 0, others = 0;
             foreach (Computer computer in _computers)
             {
@@ -689,6 +750,7 @@ namespace AIIndustry.Core
                 save.items.Add(new ItemSave
                 {
                     product = item.Product.Id, place = (int)item.Place, slot = item.ParcelSlot, secondsLeft = item.SecondsLeft, at = Save(item.Placement),
+                    strip = item.StripId != null ? int.Parse(item.StripId.Substring(StripPrefix.Length), System.Globalization.CultureInfo.InvariantCulture) : 0, wall = item.WallSocket,
                     computer = Math.Max(0, _computers.FindIndex(computer => computer.Build.Installed(item.Product.Category) == item))
                 });
             foreach (Computer computer in _computers)
@@ -731,6 +793,7 @@ namespace AIIndustry.Core
                 item.ParcelSlot = slot;
                 item.Placement = Read(entry.at);
                 item.SecondsLeft = place == ItemPlace.InTransit ? Math.Max(0, Math.Min(DeliverySeconds, entry.secondsLeft)) : 0;
+                if (place == ItemPlace.Loose && product.Category == ComponentCategory.PowerStrip) RestoreStrip(item, entry);
                 if (place == ItemPlace.Installed) installed.Add((item, entry.computer));
             }
             for (int i = 0; i < computers.Count; i++)

@@ -31,7 +31,7 @@ namespace AIIndustry.Core
     /// <summary>Endroit où l'on branche un câble : prise murale ou box internet.</summary>
     public sealed class SocketDefinition
     {
-        public SocketDefinition(string id, SocketKind kind, double x, double y, double z, int extraRank = 0)
+        public SocketDefinition(string id, SocketKind kind, double x, double y, double z, int extraRank = 0, int outlets = 1)
         {
             Id = id;
             Kind = kind;
@@ -39,10 +39,14 @@ namespace AIIndustry.Core
             Y = y;
             Z = z;
             ExtraRank = extraRank;
+            Outlets = outlets;
         }
 
         /// <summary>0 : déjà là en arrivant. Sinon, la première que l'électricien ajoutera porte le numéro 1, la suivante 2...</summary>
         public int ExtraRank { get; }
+
+        /// <summary>Nombre de PC qu'elle peut alimenter : un pour une prise murale, plusieurs pour une multiprise.</summary>
+        public int Outlets { get; }
         public string Id { get; }
         public SocketKind Kind { get; }
         public double X { get; }
@@ -67,12 +71,17 @@ namespace AIIndustry.Core
         /// <param name="computerSpots">Où les déménageurs posent les PC.</param>
         /// <param name="serverSpots">Où ils posent les serveurs.</param>
         /// <param name="docks">Quai : où arrivent les baies commandées. Vide si ce local n'en reçoit pas.</param>
-        public SpaceLayout(double width, double depth, IReadOnlyList<SocketDefinition> sockets, IReadOnlyList<Placement> computerSpots = null, UpperFloor upper = null, IReadOnlyList<Placement> serverSpots = null, IReadOnlyList<Placement> docks = null)
+        /// <param name="showcases">Murs où le menuisier peut poser une vitrine.</param>
+        /// <param name="top">Second étage, ou null.</param>
+        public SpaceLayout(double width, double depth, IReadOnlyList<SocketDefinition> sockets, IReadOnlyList<Placement> computerSpots = null, UpperFloor upper = null, IReadOnlyList<Placement> serverSpots = null, IReadOnlyList<Placement> docks = null, UpperFloor top = null, LiftShaft lift = null, IReadOnlyList<ShowcaseSpot> showcases = null)
         {
             _computerSpots = computerSpots ?? Array.Empty<Placement>();
             _serverSpots = serverSpots ?? Array.Empty<Placement>();
             Docks = docks ?? Array.Empty<Placement>();
+            Showcases = showcases ?? Array.Empty<ShowcaseSpot>();
             Upper = upper;
+            Top = top;
+            Lift = lift;
             _halfX = width / 2;
             _halfZ = depth / 2;
             Sockets = sockets;
@@ -84,14 +93,25 @@ namespace AIIndustry.Core
         public IReadOnlyList<SocketDefinition> Sockets { get; }
         public IReadOnlyList<Placement> Docks { get; }
 
+        /// <summary>Murs où le menuisier peut poser une vitrine.</summary>
+        public IReadOnlyList<ShowcaseSpot> Showcases { get; }
+
         /// <summary>Étage, ou null.</summary>
         public UpperFloor Upper { get; }
 
-        /// <summary>0 au rez-de-chaussée, 1 à l'étage.</summary>
-        public int Storey(double y) => Upper?.Storey(y) ?? 0;
+        /// <summary>Second étage, ou null.</summary>
+        public UpperFloor Top { get; }
+
+        /// <summary>Ascenseur, ou null.</summary>
+        public LiftShaft Lift { get; }
+
+        /// <summary>0 au rez-de-chaussée, 1 à l'étage, 2 au second.</summary>
+        public int Storey(double y) => Top != null && y > Top.Height - 0.5 ? 2 : Upper != null && y > Upper.Height - 0.5 ? 1 : 0;
 
         /// <summary>Hauteur du sol sur lequel on se trouve.</summary>
-        public double FloorAt(double y) => Storey(y) > 0 ? Upper.Height : 0;
+        public double FloorAt(double y) => FloorOf(Storey(y))?.Height ?? 0;
+
+        private UpperFloor FloorOf(int storey) => storey == 2 ? Top : storey == 1 ? Upper : null;
 
         /// <summary>Nombre de prises que l'électricien peut ajouter dans ce local.</summary>
         public int MaxExtraSockets
@@ -118,16 +138,19 @@ namespace AIIndustry.Core
         // Écrit pour que « pas un nombre » soit refusé aussi.
         public bool Contains(Placement place) =>
             Math.Abs(place.X) <= _halfX && Math.Abs(place.Z) <= _halfZ && place.Y - FloorAt(place.Y) >= -0.05 && place.Y - FloorAt(place.Y) <= MaxHeight && Math.Abs(place.Yaw) <= 100000
-            && (Upper == null || Upper.HasFloor(place.X, place.Z, Storey(place.Y)));
+            && HasFloor(place) && (Lift == null || !Lift.Covers(place.X, place.Z));
+
+        private bool HasFloor(Placement place) => FloorOf(Storey(place.Y)) is UpperFloor floor ? floor.HasFloor(place.X, place.Z) : Upper == null || !Upper.IsStairs(place.X, place.Z);
 
         /// <summary>Prise utilisable la plus proche qu'un câble de cette longueur peut atteindre, ou null.</summary>
         /// <param name="isUsable">Dit si une prise est installée et libre, ou null pour les accepter toutes.</param>
         /// <param name="wanted">Prise choisie par le joueur, ou null pour la plus proche.</param>
-        public SocketDefinition Reach(SocketKind kind, Placement from, int lengthMm, Func<SocketDefinition, bool> isUsable = null, string wanted = null)
+        /// <param name="sockets">Prises parmi lesquelles chercher, ou null pour celles du local.</param>
+        public SocketDefinition Reach(SocketKind kind, Placement from, int lengthMm, Func<SocketDefinition, bool> isUsable = null, string wanted = null, IEnumerable<SocketDefinition> sockets = null)
         {
             SocketDefinition best = null;
             double bestDistance = lengthMm / 1000.0;
-            foreach (SocketDefinition socket in Sockets)
+            foreach (SocketDefinition socket in sockets ?? Sockets)
             {
                 if (socket.Kind != kind || wanted != null && socket.Id != wanted || isUsable != null && !isUsable(socket)) continue;
                 if (Storey(socket.Y) != Storey(from.Y)) continue; // un câble ne traverse pas le plancher

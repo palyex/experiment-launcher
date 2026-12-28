@@ -706,3 +706,70 @@
 .bureau__rappel { max-width: 620px; margin: 10px 0 0 14px; font-size: 20px; color: rgba(255, 255, 255, 0.86); white-space: normal; text-shadow: 0 1px 8px rgba(10, 14, 32, 0.6); }
 .bureau__avis { position: absolute; left: 0; right: 0; bottom: 34px; margin: 0 auto; max-width: 860px; padding: 16px 28px; font-size: 22px; -unity-text-align: middle-center; white-space: normal; color: white; background-color: rgb(30, 34, 48); border-radius: 14px; opacity: 0; translate: 0 14px; transition: opacity 0.18s, translate 0.18s; }
 .bureau__avis--visible { opacity: 1; translate: 0 0; }
+
+/* Menuisier : la vitrine se compose sur le vrai mur */
+.mur { flex-direction: row; align-items: center; justify-content: flex-start; height: 62px; margin: 0 0 6px 0; padding: 0 12px; border-radius: 14px; border-width: 0; background-color: rgba(0, 0, 0, 0); }
+.mur:hover { background-color: rgb(229, 234, 246); }
+.mur--actif, .mur--actif:hover { background-color: rgb(243, 228, 208); }
+.mur__ico { width: 20px; height: 20px; margin-right: 12px; flex-shrink: 0; -unity-background-image-tint-color: rgb(142, 88, 40); }
+.mur__textes { flex-shrink: 1; align-items: flex-start; }
+.mur__nom { font-size: 15px; color: var(--texte); white-space: normal; -unity-text-align: upper-left; -unity-font: var(--police-forte); }
+.mur__detail { font-size: 13px; color: var(--texte-doux); }
+.menuisier__apercu { height: 496px; }
+.menuisier__choix { flex-grow: 1; justify-content: center; padding: 4px 28px 0 32px; }
+.menuisier__rangee { flex-direction: row; align-items: center; height: 60px; }
+.menuisier__tete { width: 168px; }
+.menuisier__titre { font-size: 16px; -unity-font: var(--police-forte); }
+.menuisier__valeur { font-size: 13px; color: var(--texte-doux); }
+.teinte { width: 50px; height: 50px; margin: 0 10px 0 0; padding: 4px; border-radius: 25px; border-width: 3px; border-color: rgba(0, 0, 0, 0); background-color: rgba(0, 0, 0, 0); align-items: stretch; }
+.teinte:hover { border-color: rgb(233, 222, 206); }
+.teinte--choisie, .teinte--choisie:hover { border-color: rgb(176, 112, 52); }
+.teinte__couleur { flex-grow: 1; border-radius: 18px; border-width: 1px; border-color: rgba(20, 28, 54, 0.18); align-items: center; justify-content: center; }
+.teinte__ico { width: 19px; height: 19px; -unity-background-image-tint-color: white; }
+.menuisier__chantier { flex-grow: 1; }
+.menuisier__avancee { font-size: 17px; -unity-font: var(--police-forte); }
+.menuisier__jauge { height: 10px; margin-top: 9px; border-radius: 5px; }
+.menuisier__jauge > .jauge__plein { border-radius: 5px; background-color: rgb(196, 126, 58); }
+
+/* Équipe : l'atelier en direct, puis les personnes */
+.equipe { flex-grow: 1; padding: 22px 26px 22px 26px; }
+.equipe__vide-ico { -unity-background-image-tint-color: rgb(94, 78, 214); }
+.equipe__haut { flex-direction: row; height: 344px; flex-shrink: 0; }
+.equipe__direct { width: 600px; flex-shrink: 0; border-radius: 22px; overflow: hidden; background-color: var(--encre); background-size: cover; background-position: center; }
+.equipe__cote { flex-grow: 1; flex-shrink: 1; margin-left: 24px; }
+.equipe__bilan { flex-direction: row; align-items: center; justify-content: space-between; }
+.equipe__chiffre { flex-shrink: 1; }
+.equipe__somme { font-size: 32px; letter-spacing: -0.9px; -unity-font: var(--police-forte); }
+.equipe__legende { font-size: 14px; color: var(--texte-doux); }
+.equipe__auto { flex-shrink: 0; background-color: var(--brume); color: var(--texte); }
+.equipe__auto--actif, .equipe__auto--actif:hover { background-color: rgb(20, 120, 86); color: white; }
+.equipe__travaux { flex-grow: 1; margin-top: 12px; }
+.equipe__conseil { font-size: 15px; white-space: normal; color: var(--texte-doux); }
+.travail { flex-shrink: 0; padding: 4px 0 8px 0; }
+.travail__ligne { flex-direction: row; flex-shrink: 0; justify-content: space-between; }
+.travail__nom, .travail__prix { font-size: 15px; -unity-font: var(--police-forte); }
+.travail__etape { flex-shrink: 0; font-size: 13px; color: var(--texte-doux); }
+.travail__jauge { flex-shrink: 0; height: 6px; margin-top: 4px; border-radius: 3px; }
+.travail__jauge > .jauge__plein { border-radius: 3px; background-color: rgb(94, 78, 214); }
+.equipe__listes { flex-grow: 1; flex-direction: row; margin-top: 20px; }
+.equipe__groupe { flex-grow: 1; }
+.equipe__entete { flex-direction: row; align-items: baseline; margin-bottom: 10px; }
+.equipe__titre { font-size: 20px; letter-spacing: -0.3px; -unity-font: var(--police-forte); }
+.equipe__postes { margin-left: 10px; font-size: 14px; color: var(--texte-doux); }
+.equipe__cartes { flex-grow: 1; flex-direction: row; }
+.personne { width: 156px; flex-grow: 1; margin-right: 10px; padding: 14px 13px 13px 13px; border-radius: 18px; background-color: var(--brume); }
+.personne--recrutee { background-color: rgb(232, 229, 252); }
+.personne__tete { flex-direction: row; align-items: center; }
+.personne__initiale { width: 40px; height: 40px; margin-right: 10px; border-radius: 20px; font-size: 19px; color: white; background-color: rgb(94, 78, 214); -unity-text-align: middle-center; -unity-font: var(--police-forte); }
+.personne__initiale--livreur { background-color: rgb(232, 112, 34); }
+.personne__nom { font-size: 18px; -unity-font: var(--police-forte); }
+.personne__devise { height: 66px; margin-top: 10px; font-size: 14px; white-space: normal; color: rgb(66, 75, 98); }
+.personne__ligne { margin-top: 8px; }
+.personne__libelle { font-size: 12px; color: var(--texte-doux); }
+.personne__valeur { font-size: 13px; -unity-font: var(--police-forte); }
+.personne__jauge { height: 7px; margin-top: 4px; border-radius: 4px; }
+.personne__jauge > .jauge__plein { border-radius: 4px; background-color: rgb(94, 78, 214); }
+.personne__pied { margin-top: auto; align-items: stretch; }
+.personne__prix { font-size: 19px; letter-spacing: -0.4px; -unity-font: var(--police-forte); }
+.personne__fait { font-size: 14px; }
+.personne__pied > .bouton { margin-top: 6px; }

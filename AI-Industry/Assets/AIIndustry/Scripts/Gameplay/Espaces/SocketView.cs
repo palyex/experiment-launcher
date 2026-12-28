@@ -9,7 +9,7 @@ namespace AIIndustry.Gameplay
     /// peut y relier un PC, en rouge s'il est trop court ou si elle est déjà prise. Une prise ajoutée par
     /// l'électricien reste cachée jusqu'à la fin des travaux.
     /// </summary>
-    public sealed class SocketView : HardwareInteractable
+    public class SocketView : HardwareInteractable
     {
         [Tooltip("Identifiant unique dans ce local.")]
         [SerializeField] private string socketId = "";
@@ -28,16 +28,16 @@ namespace AIIndustry.Gameplay
 
         private SocketDefinition _definition;
 
-        public string SocketId => socketId;
+        public string SocketId { get => socketId; protected set => socketId = value; }
         public Transform PlugPoint => plugPoint;
 
         private ComponentCategory Cord => kind == SocketKind.Power ? ComponentCategory.PowerCord : ComponentCategory.NetworkCable;
 
         /// <summary>Le joueur tient par le bout un câble qui va dans ce genre de prise.</summary>
-        private bool IsWanted => Hardware.Hands == HandsContent.CableEnd && Hardware.EndCord == Cord;
+        protected bool IsWanted => Hardware.Hands == HandsContent.CableEnd && Hardware.EndCord == Cord;
 
         /// <summary>Le joueur tient un câble neuf, pas encore fixé à un PC.</summary>
-        private bool IsTooEarly => Hardware.Held?.Product.Category == Cord;
+        protected bool IsTooEarly => Hardware.Held?.Product.Category == Cord;
 
         private IReadOnlyComputer Plugged => Hardware.Computers.LastOrDefault(computer => !computer.IsCarried && computer.Build.PluggedInto(Cord) == socketId);
 
@@ -53,14 +53,22 @@ namespace AIIndustry.Gameplay
         }
 
         /// <summary>Où entre la fiche du PC de ce rang. L'avant sort de la prise.</summary>
-        public Pose PlugPose(int rank) => new Pose(plugPoint.position + plugPoint.right * (rank % ports * portGap), Quaternion.LookRotation(-plugPoint.forward, plugPoint.up));
+        public virtual Pose PlugPose(int rank) => new Pose(plugPoint.position + plugPoint.right * (rank % ports * portGap), Quaternion.LookRotation(-plugPoint.forward, plugPoint.up));
 
         public override void Refresh()
         {
             _definition ??= Context.Space.Layout.Sockets.First(socket => socket.Id == socketId);
             gameObject.SetActive(Context.Space.Layout.IsInstalled(_definition, Context.Profile.Energy.ExtraSockets));
-            marker.gameObject.SetActive(IsWanted);
-            if (IsWanted) marker.sharedMaterial = Hardware.SocketFor(Hardware.EndComputer, Hardware.EndComputer.Build.Installed(Cord).Product, socketId) != null ? reachable : tooFar;
+            ShowMarker(IsWanted, IsWanted && IsInReach);
+        }
+
+        /// <summary>Le câble tenu peut relier son PC à cette prise.</summary>
+        protected bool IsInReach => Hardware.SocketFor(Hardware.EndComputer, Hardware.EndComputer.Build.Installed(Cord).Product, socketId) != null;
+
+        protected void ShowMarker(bool isShown, bool isGood)
+        {
+            marker.gameObject.SetActive(isShown);
+            marker.sharedMaterial = isGood ? reachable : tooFar;
         }
 
         public override void Interact(IGameGateway gateway)

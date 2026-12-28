@@ -154,6 +154,10 @@ namespace AIIndustry.Core
             new ProductDefinition { Id = "reseau-corail-5", Name = "Ether corail 5 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(16), LengthMm = 5000 },
             new ProductDefinition { Id = "reseau-blanc-20", Name = "Ether blanc 20 m", Category = ComponentCategory.NetworkCable, Price = Money.FromEuros(44), LengthMm = 20000 },
 
+            new ProductDefinition { Id = "multiprise-4", Name = "Quarto 4 prises", Category = ComponentCategory.PowerStrip, Price = Money.FromEuros(16), Outlets = 4, LengthMm = 2000 },
+            new ProductDefinition { Id = "multiprise-6", Name = "Sexto 6 prises", Category = ComponentCategory.PowerStrip, Price = Money.FromEuros(39), Outlets = 6, LengthMm = 3000, RequiredLevel = 3 },
+            new ProductDefinition { Id = "multiprise-8", Name = "Octo Alu 8 prises", Category = ComponentCategory.PowerStrip, Price = Money.FromEuros(120), Outlets = 8, LengthMm = 5000, RequiredLevel = 6 },
+
             // Vendus à la montagne seulement.
             new ProductDefinition { Id = "boitier-chalet", Name = "Kolm Chalet", Category = ComponentCategory.Case, Price = Money.FromEuros(260), Format = BoardFormat.Standard, LengthMm = 350, RequiredLevel = 3, RequiredRegion = Region.Mountain },
             new ProductDefinition { Id = "boitier-glacier", Name = "Kolm Glacier", Category = ComponentCategory.Case, Price = Money.FromEuros(980), Format = BoardFormat.Standard, LengthMm = 350, RequiredLevel = 8, RequiredPremises = Premises.Garage, RequiredRegion = Region.Mountain },

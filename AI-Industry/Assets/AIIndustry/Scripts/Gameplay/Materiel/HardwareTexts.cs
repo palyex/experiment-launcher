@@ -21,6 +21,7 @@ namespace AIIndustry.Gameplay
                 case ComponentCategory.Cables: return "Gaines de câbles";
                 case ComponentCategory.PowerCord: return "Câble d'alimentation";
                 case ComponentCategory.NetworkCable: return "Câble internet";
+                case ComponentCategory.PowerStrip: return "Multiprise";
                 default: return category.ToString();
             }
         }
@@ -33,6 +34,7 @@ namespace AIIndustry.Gameplay
             {
                 case ComponentCategory.Motherboard:
                 case ComponentCategory.Memory:
+                case ComponentCategory.PowerStrip:
                 case ComponentCategory.GraphicsCard: return "la " + name;
                 case ComponentCategory.PowerSupply: return "l'" + name;
                 case ComponentCategory.Cables: return "les " + name;
@@ -146,7 +148,8 @@ namespace AIIndustry.Gameplay
                     parts.Add($"{product.WattsUsed} W");
                     parts.Add($"longueur {product.LengthMm} mm");
                     break;
-                case ComponentCategory.PowerCord: parts.Add($"{product.LengthMm / 1000} m, du PC à une prise murale"); break;
+                case ComponentCategory.PowerCord: parts.Add($"{product.LengthMm / 1000} m, du PC à une prise ou à une multiprise"); break;
+                case ComponentCategory.PowerStrip: parts.Add($"{product.Outlets} PC sur une seule prise murale"); parts.Add($"câble de {product.LengthMm / 1000} m"); break;
                 case ComponentCategory.NetworkCable: parts.Add($"{product.LengthMm / 1000} m, du PC à la box internet"); break;
                 case ComponentCategory.Cables: parts.Add("Habille les câbles de l'alimentation"); break;
             }

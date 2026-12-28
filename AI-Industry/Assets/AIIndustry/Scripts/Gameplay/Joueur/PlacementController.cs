@@ -45,6 +45,9 @@ namespace AIIndustry.Gameplay
 
         public PlacementState State { get; private set; }
 
+        /// <summary>Multiprise tenue : vrai si, posée là où l'on vise, elle trouve une prise murale libre.</summary>
+        public bool FindsWallSocket { get; private set; }
+
         public void Initialize(PlayerInputReader input, IGameGateway gateway, PlayerSpaceView space, PlayerInteractor interactor)
         {
             _input = input;
@@ -130,7 +133,9 @@ namespace AIIndustry.Gameplay
                 if (State == PlacementState.Valid || State == PlacementState.Blocked)
                 {
                     _preview.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-                    Paint(State == PlacementState.Valid ? free : blocked);
+                    IReadOnlyHardwareItem held = _profile.Hardware.Held;
+                    FindsWallSocket = held == null || held.Product.Category != ComponentCategory.PowerStrip || _profile.Hardware.WallSocketFor(held.Product, _space.ToPlacement(position, yaw)) != null;
+                    Paint(State == PlacementState.Valid && FindsWallSocket ? free : blocked);
                 }
                 // La touche qui vient de prendre un objet ne doit pas le reposer aussitôt.
                 if (State == PlacementState.Valid && _input.InteractPressed && Time.frameCount > _changedFrame) _gateway.Send(new PlaceHeldCommand(_space.ToPlacement(position, yaw)));

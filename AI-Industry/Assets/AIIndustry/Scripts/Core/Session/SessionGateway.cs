@@ -20,6 +20,8 @@ namespace AIIndustry.Core
             _session.PremisesChanged += OnPremises;
             _session.ClientsChanged += OnClients;
             _session.MarketChanged += OnMarket;
+            _session.StaffChanged += OnStaff;
+            _session.ShowcaseChanged += OnShowcase;
             _session.StyleChanged += OnStyle;
             _session.LookChanged += OnLook;
             _session.BonusReceived += OnBonus;
@@ -35,6 +37,8 @@ namespace AIIndustry.Core
         public event Action<PremisesChanged> PremisesChanged;
         public event Action<ClientsChanged> ClientsChanged;
         public event Action<MarketChanged> MarketChanged;
+        public event Action<StaffChanged> StaffChanged;
+        public event Action<ShowcaseChanged> ShowcaseChanged;
         public event Action<StyleChanged> StyleChanged;
         public event Action<LookChanged> LookChanged;
         public event Action<BonusReceived> BonusReceived;
@@ -69,6 +73,8 @@ namespace AIIndustry.Core
             _session.PremisesChanged -= OnPremises;
             _session.ClientsChanged -= OnClients;
             _session.MarketChanged -= OnMarket;
+            _session.StaffChanged -= OnStaff;
+            _session.ShowcaseChanged -= OnShowcase;
             _session.StyleChanged -= OnStyle;
             _session.LookChanged -= OnLook;
             _session.BonusReceived -= OnBonus;
@@ -84,6 +90,8 @@ namespace AIIndustry.Core
         private void OnPremises(PremisesChanged change) => PremisesChanged?.Invoke(change);
         private void OnClients(ClientsChanged change) => ClientsChanged?.Invoke(change);
         private void OnMarket(MarketChanged change) => MarketChanged?.Invoke(change);
+        private void OnShowcase(ShowcaseChanged change) => ShowcaseChanged?.Invoke(change);
+        private void OnStaff(StaffChanged change) => StaffChanged?.Invoke(change);
         private void OnStyle(StyleChanged change) => StyleChanged?.Invoke(change);
         private void OnBonus(BonusReceived received) => BonusReceived?.Invoke(received);
         private void OnLook(LookChanged change) => LookChanged?.Invoke(change);

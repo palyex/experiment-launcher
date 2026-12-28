@@ -131,7 +131,7 @@ namespace AIIndustry.Editor
         public void Equip(PlayerSpaceView space)
         {
             var surfaces = new List<StyleView.Surface>();
-            Transform root = space.transform, interior = root.Find("Habite/Interieur"), corner = interior.Find("Coin_Bureau"), desk = corner.Find("Bureau"), building = root.Find("Batiment");
+            Transform root = space.transform, interior = root.Find("Habite/Interieur"), corner = interior.Find("Coin_Bureau"), desk = (interior.Find("Coin_Chambre") ?? corner).Find("Bureau"), building = root.Find("Batiment");
             void Take(StyleTarget target, Transform parent, Func<string, bool> isWanted)
             {
                 int before = surfaces.Count;
@@ -142,7 +142,7 @@ namespace AIIndustry.Editor
             Take(StyleTarget.Computer, desk.Find("Ordinateur"), name => name == "Boitier" || name == "Facade" || name == "Bouton_Marche");
             Take(StyleTarget.Computer, desk.Find("Ecran"), name => name == "Pied" || name == "Coque");
             Take(StyleTarget.Computer, desk, name => name == "Socle_Clavier" || name == "Souris");
-            Take(StyleTarget.Chair, corner.Find("Chaise"), name => name == "Assise" || name == "Dossier");
+            Take(StyleTarget.Chair, desk.parent.Find("Chaise"), name => name == "Assise" || name == "Dossier");
             Take(StyleTarget.Walls, interior, name => name.StartsWith("Mur_"));
             Take(StyleTarget.Floor, interior, name => name == "Sol" || name == "Sol_Etage");
             Take(StyleTarget.Facade, building, name => name.StartsWith("Facade_"));

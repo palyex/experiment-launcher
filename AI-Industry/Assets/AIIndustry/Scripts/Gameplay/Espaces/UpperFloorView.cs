@@ -17,6 +17,9 @@ namespace AIIndustry.Gameplay
         [Tooltip("Z de sa dernière marche, en haut.")]
         [SerializeField] private float stairsEnd = 1.2f;
 
-        public UpperFloor CreateDefinition() => new UpperFloor(height, edge, stairsX, stairsStart, stairsEnd);
+        [Tooltip("À l'est de ce X, le plancher va jusqu'à la façade : la chambre. Très grand s'il n'y en a pas.")]
+        [SerializeField] private float roomX = 1000f;
+
+        public UpperFloor CreateDefinition() => new UpperFloor(height, edge, stairsX, stairsStart, stairsEnd, roomX);
     }
 }

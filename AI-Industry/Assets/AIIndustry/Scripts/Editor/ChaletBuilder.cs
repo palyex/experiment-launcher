@@ -39,6 +39,8 @@ namespace AIIndustry.Editor
             Armchair(room, new Vector3(-1.45f, 0f, -2.05f), 146f);
             TrunkTable(room, new Vector3(-1.05f, 0f, -0.95f), 30f);
             CuckooClock(room, new Vector3(-HalfX, 1.95f, 0.95f), -90f);
+            FloorLamp(room, new Vector3(-2.3f, 0f, -2.68f), 40f);
+            Monstera(room, new Vector3(-2.88f, 0f, 2.68f));
         }
     }
 
@@ -84,6 +86,10 @@ namespace AIIndustry.Editor
             TrunkTable(room, new Vector3(-1.95f, 0f, -0.9f), 60f);
             Dresser(room, new Vector3(0.05f, 0f, -HalfZ + 0.24f), 180f);
             CuckooClock(room, new Vector3(-HalfX, 2.1f, 0.55f), -90f);
+            FloorLamp(room, new Vector3(-0.5f, 0f, 0.35f), 40f);
+            Monstera(room, new Vector3(-4.25f, 0f, 3.75f));
+            Pouf(room, new Vector3(-1.75f, 0f, 0.1f), 30f);
+            DiningTable(room, new Vector3(1.5f, 0f, 1f), 35f);
         }
     }
 }

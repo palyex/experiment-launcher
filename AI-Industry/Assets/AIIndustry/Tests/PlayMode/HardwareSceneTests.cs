@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -465,6 +466,51 @@ namespace AIIndustry.Tests
             CollectionAssert.Contains(Notifications, "Le câble est trop court : il est sorti de sa prise.");
             yield return Frames(90);
             AssertAboveFloor(power, "débranché");
+        }
+
+        [UnityTest]
+        public IEnumerator Une_multiprise_se_pose_se_branche_au_mur_et_recoit_le_PC()
+        {
+            Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.Append("cordon-5").Append("reseau-5").Append("multiprise-4").ToArray());
+            yield return ReopenGame();
+            BuildFromStorage();
+            yield return Frames(60);
+            SocketView wall = Game.Space.Socket(Computer.PluggedInto(ComponentCategory.PowerCord));
+            Game.Gateway.Send(new TakeCableEndCommand(Profile.Hardware.Computers[0].Id, ComponentCategory.PowerCord));
+            Game.Gateway.Send(new DropCableEndCommand());
+            IReadOnlyHardwareItem item = Profile.Hardware.Items.First(part => part.Product.Id == "multiprise-4");
+            Game.Gateway.Send(new TakeItemCommand(item.Id));
+            Vector3 beside = wall.PlugPoint.position - wall.PlugPoint.forward * 0.45f;
+            beside.y = Game.Space.FloorUnder(beside);
+            Game.Gateway.Send(new PlaceHeldCommand(Game.Space.ToPlacement(beside, wall.PlugPoint.eulerAngles.y + 180f)));
+            Assert.AreEqual(SoundId.Fiche, Game.Sounds.LastPlayed);
+            yield return Frames(120);
+
+            var strip = Object.FindFirstObjectByType<PowerStripView>();
+            Assert.IsNotNull(strip);
+            Assert.AreEqual(wall.SocketId, item.WallSocket);
+            Assert.IsTrue(strip.IsPowered);
+            Assert.That(strip.Size.y, Is.InRange(0.03f, 0.06f), "Elle est couchée, prises vers le haut.");
+            IReadOnlyList<Vector3> cable = strip.Cord.Points;
+            Assert.Less(Vector3.Distance(cable[cable.Count - 1], wall.PlugPoint.position), 0.03f, "Son câble arrive à la prise murale.");
+            Assert.Less(Vector3.Distance(cable[0], strip.transform.position), 0.3f);
+            AssertAboveFloor(strip.Cord, "multiprise");
+
+            // Le PC s'y branche en visant la multiprise.
+            Game.Gateway.Send(new TakeCableEndCommand(Profile.Hardware.Computers[0].Id, ComponentCategory.PowerCord));
+            yield return StandAndLookAt(beside - wall.PlugPoint.forward * 0.8f, strip.transform.position + Vector3.up * 0.03f);
+            Assert.AreSame(strip, Game.Player.Interactor.Target);
+            Assert.AreEqual("Brancher", Text("invite-action"));
+            yield return Tap(Keys.eKey);
+            Assert.AreEqual(strip.SocketId, Computer.PluggedInto(ComponentCategory.PowerCord));
+            yield return Frames(90);
+            CordView power = Machine.Cord(ComponentCategory.PowerCord);
+            Vector3 end = power.Points[power.Points.Count - 1];
+            Assert.That(end.y - strip.transform.position.y, Is.InRange(0.02f, 0.09f), "La fiche entre par le dessus.");
+            Assert.AreEqual("Débrancher", strip.ActionText);
+
+            Game.Gateway.Send(new TakeItemCommand(item.Id));
+            Assert.IsNotNull(item.StripId, "Encore utilisée, elle ne se prend pas.");
         }
 
         [UnityTest]

@@ -140,6 +140,24 @@ namespace AIIndustry.Core
                 writer.Write((int)command.Face);
                 writer.Write((int)command.Tint);
             }, reader => new SetScreenCommand(reader.ReadInt32(), Choice<ScreenFace>(reader), Choice<ScreenTint>(reader)));
+            Add((writer, command) => writer.Write(command.EmployeeId), reader => new HireCommand(Text(reader)));
+            Add((writer, command) => writer.Write(command.EmployeeId), reader => new DismissCommand(Text(reader)));
+            Add((writer, command) => writer.Write(command.CustomerId), reader => new EntrustOrderCommand(Text(reader)));
+            Add((writer, command) => writer.Write(command.TakesOrders), reader => new SetWorkshopAutoCommand(reader.ReadBoolean()));
+            Add((writer, command) =>
+            {
+                writer.Write(command.SpotId);
+                writer.Write((int)command.Finish);
+                writer.Write((int)command.Light);
+                writer.Write((int)command.Back);
+            }, reader => new OrderShowcaseCommand(Text(reader), Choice<ShowcaseFinish>(reader), Choice<ShowcaseLight>(reader), Choice<ShowcaseBack>(reader)));
+            Add((writer, command) =>
+            {
+                writer.Write(command.SpotId);
+                writer.Write((int)command.Finish);
+                writer.Write((int)command.Light);
+                writer.Write((int)command.Back);
+            }, reader => new CustomizeShowcaseCommand(Text(reader), Choice<ShowcaseFinish>(reader), Choice<ShowcaseLight>(reader), Choice<ShowcaseBack>(reader)));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>

@@ -43,7 +43,7 @@ namespace AIIndustry.Editor
         protected static void Finish(GameObject root)
         {
             foreach (Renderer item in root.GetComponentsInChildren<Renderer>())
-                if (item.GetComponentInParent<Interactable>() == null)
+                if (item.GetComponentInParent<Interactable>() == null && item.GetComponentInParent<ElevatorView>() == null)
                     GameObjectUtility.SetStaticEditorFlags(item.gameObject, StaticEditorFlags.BatchingStatic);
         }
 
@@ -83,16 +83,14 @@ namespace AIIndustry.Editor
             return box;
         }
 
-        /// <summary>La même chose sur deux niveaux : une fenêtre de l'étage peut être au-dessus d'une porte.</summary>
-        protected void PiercedWall(GameObject parent, string name, float z, float thickness, float halfLength, float bottom, float top, float storey, Material material, IReadOnlyList<Opening> openings)
+        /// <summary>La même chose sur plusieurs niveaux : une fenêtre de l'étage peut être au-dessus d'une porte.</summary>
+        protected void PiercedWall(GameObject parent, string name, float z, float thickness, float halfLength, float bottom, float top, float[] storeys, Material material, IReadOnlyList<Opening> openings)
         {
-            if (storey <= bottom)
+            for (int i = 0; i <= storeys.Length; i++)
             {
-                PiercedWall(parent, name, z, thickness, halfLength, bottom, top, material, openings);
-                return;
+                float from = i == 0 ? bottom : storeys[i - 1], to = i == storeys.Length ? top : storeys[i];
+                PiercedWall(parent, i == 0 ? name : i == 1 ? name + "_Etage" : name + "_Etage_" + i, z, thickness, halfLength, from, to, material, openings.Where(item => (i == 0 || item.Bottom >= from) && (i == storeys.Length || item.Bottom < to)));
             }
-            PiercedWall(parent, name, z, thickness, halfLength, bottom, storey, material, openings.Where(item => item.Bottom < storey));
-            PiercedWall(parent, name + "_Etage", z, thickness, halfLength, storey, top, material, openings.Where(item => item.Bottom >= storey));
         }
 
         /// <summary>Mur est-ouest percé d'ouvertures. Le même découpage sert au mur intérieur et à la façade.</summary>

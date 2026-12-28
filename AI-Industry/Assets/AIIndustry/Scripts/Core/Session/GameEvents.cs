@@ -86,6 +86,44 @@ namespace AIIndustry.Core
         public Money Reward { get; }
     }
 
+    public readonly struct ShowcaseChanged
+    {
+        public ShowcaseChanged(PlayerId owner, ShowcaseChange change, IReadOnlyShowcase showcase)
+        {
+            Owner = owner;
+            Change = change;
+            Showcase = showcase;
+        }
+
+        public PlayerId Owner { get; }
+        public ShowcaseChange Change { get; }
+        public IReadOnlyShowcase Showcase { get; }
+    }
+
+    public readonly struct StaffChanged
+    {
+        public StaffChanged(PlayerId owner, StaffChange change, EmployeeDefinition employee, CustomerDefinition customer, Money amount)
+        {
+            Owner = owner;
+            Change = change;
+            Employee = employee;
+            Customer = customer;
+            Amount = amount;
+        }
+
+        public PlayerId Owner { get; }
+        public StaffChange Change { get; }
+
+        /// <summary>Employé concerné, ou null.</summary>
+        public EmployeeDefinition Employee { get; }
+
+        /// <summary>Client concerné, ou null.</summary>
+        public CustomerDefinition Customer { get; }
+
+        /// <summary>Ce que la vente rapporte au joueur, ou zéro.</summary>
+        public Money Amount { get; }
+    }
+
     public readonly struct MarketChanged
     {
         public MarketChanged(PlayerId owner, MarketChange change, int buyer, Money amount)

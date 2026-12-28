@@ -76,6 +76,8 @@ namespace AIIndustry.UI
                 case TransactionReason.Style: return "Décoration";
                 case TransactionReason.Gift: return "Cadeau entre amis";
                 case TransactionReason.Premises: return "Achat d'un local";
+                case TransactionReason.Staff: return "Équipe de l'atelier";
+                case TransactionReason.Carpenter: return "Menuisier";
                 default: return "Outil de test";
             }
         }

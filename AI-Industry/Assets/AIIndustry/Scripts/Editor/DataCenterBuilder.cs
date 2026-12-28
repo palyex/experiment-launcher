@@ -10,11 +10,11 @@ namespace AIIndustry.Editor
     internal sealed class DataCenterBuilder : InteriorBuilder
     {
         private static readonly Opening[] Front = { new Opening(-2f, 7f, 0.12f, 2.9f), new Opening(-2f, 7f, 3.3f, 5.7f), new Opening(4.1f, 3.2f, 3.3f, 5.7f) };
-        private const float Storey = 3.1f, Edge = -1.4f, StairsX = -5.3f, StairsStart = -3.6f, StairsEnd = 0.6f;
+        private const float RoomX = 1.6f, Storey = 3.1f, Edge = -1.4f, StairsX = -5.3f, StairsStart = -3.6f, StairsEnd = 0.6f;
 
         public DataCenterBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside) : base(art, products, hardware, outside, new BuildingPlan
         {
-            Premises = Premises.DataCenter, Name = "Centre de données", FileName = "CentreDeDonnees", HalfX = 6.3f, HalfZ = 5f, Height = 6.2f, Storey = Storey, Plot = new Vector3(0f, 0f, -26.8f), Yaw = 180f, Style = FacadeStyle.Glass,
+            Premises = Premises.DataCenter, Name = "Centre de données", FileName = "CentreDeDonnees", HalfX = 6.3f, HalfZ = 5f, Height = 6.2f, Storey = Storey, RoomX = RoomX, Plot = new Vector3(0f, 0f, -26.8f), Yaw = 180f, Style = FacadeStyle.Glass,
             FrontWindows = Front
         }) { }
 
@@ -31,7 +31,7 @@ namespace AIIndustry.Editor
 
             new UpperFloorBuilder(_art).Build(room, new UpperFloorBuilder.Shape
             {
-                Name = "Centre", HalfX = HalfX, HalfZ = HalfZ, Height = Storey, Edge = Edge, StairsX = StairsX, StairsStart = StairsStart, StairsEnd = StairsEnd, Posts = new[] { -5.18f, -1.4f, 2.4f, 6.16f }, Footstep = SoundId.PasDur,
+                Name = "Centre", HalfX = HalfX, HalfZ = HalfZ, Height = Storey, RoomX = RoomX, Edge = Edge, StairsX = StairsX, StairsStart = StairsStart, StairsEnd = StairsEnd, Posts = new[] { -5.18f, -1.4f, 2.4f, 6.16f }, Footstep = SoundId.PasDur,
                 Floor = tiles, Steel = _art.Lit("Poutre_Centre", new Color32(38, 44, 56, 255), 0.45f, 0.5f), Tread = _art.Lit("Marche_Centre", new Color32(176, 182, 192, 255), 0.5f, 0.6f), Rail = _art.Lit("Outil_Chrome", new Color32(190, 194, 198, 255), 0.7f, 0.9f),
                 Glass = _art.Transparent("Garde_Corps_Verre", new Color(0.62f, 0.82f, 1f, 0.14f), 0.95f, true)
             });
@@ -58,8 +58,10 @@ namespace AIIndustry.Editor
 
             const float high = 6.1f, low = 2.66f;
             CeilingTubes(room, corner, 2.2f, 5.2f, 9f, new Color(0.86f, 0.93f, 1f), new Vector3(-3.2f, high, -2.8f), new Vector3(3.4f, high, -2.8f), new Vector3(-3.4f, high, 2f), new Vector3(3.4f, high, 2f), new Vector3(0f, high, 2f),
-                new Vector3(-3.4f, low, 1.9f), new Vector3(0f, low, 1.9f), new Vector3(3.6f, low, 1.9f));
+                new Vector3(-3.4f, low, 1.9f), new Vector3(0f, low, 1.9f), new Vector3(3.6f, low, 1.9f), new Vector3(3.9f, low, -3f));
             BuildFan(room, new Vector3(3f, Storey, 0.8f), -150f, 1.4f);
+            BuildLounge(room, new Vector3(-3.4f, Storey, Edge + 0.35f), 180f, new Color32(48, 62, 92, 255));
+            Monstera(room, new Vector3(-2.1f, Storey, Edge + 0.38f));
             BuildAirConditioner(room, Equipment.AirConditioner, new Vector3(-3.3f, 5.5f, HalfZ), 0f, 1.7f);
             BuildAirConditioner(room, Equipment.SecondAirConditioner, new Vector3(3.1f, 5.5f, HalfZ), 0f, 1.7f);
             BuildAirConditioner(room, Equipment.ThirdAirConditioner, new Vector3(HalfX, 5.5f, 0.6f), 90f, 1.7f);
@@ -92,7 +94,7 @@ namespace AIIndustry.Editor
                 lines.Add(new Block(new Vector3(HalfX * 2f, 0.025f, depth), new Vector3(0f, y, HalfZ - depth / 2f)));
                 foreach (float side in new[] { 1f, -1f }) lines.Add(new Block(new Vector3(depth, 0.025f, HalfZ * 2f), new Vector3(side * (HalfX - depth / 2f), y, 0f)));
             }
-            lines.Add(new Block(new Vector3(HalfX - StairsX, 0.03f, 0.012f), new Vector3((HalfX + StairsX) / 2f, Storey - 0.1f, Edge - 0.02f))); // le bord de l'étage
+            lines.Add(new Block(new Vector3(RoomX - StairsX, 0.03f, 0.012f), new Vector3((RoomX + StairsX) / 2f, Storey - 0.1f, Edge - 0.02f))); // le bord de l'étage
             Part(parent, "Lignes", Blocks("Centre_Lignes", 0f, lines.ToArray()), Vector3.zero, blue).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var seams = new List<Block>();
             for (float x = -HalfX + 1.2f; x < HalfX; x += 1.2f) seams.Add(new Block(new Vector3(0.008f, Height - 0.4f, 0.004f), new Vector3(x, Height / 2f - 0.1f, HalfZ - 0.002f)));

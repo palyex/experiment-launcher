@@ -35,6 +35,9 @@ namespace AIIndustry.Editor
 
         private readonly AvatarView _avatar;
 
+        /// <summary>Prefab d'un personnage habillable.</summary>
+        public AvatarView Avatar => _avatar;
+
         public OutsideBuilder(ArtLibrary art, HardwareBuilder hardware, ProductBuilder products, AvatarView avatar) : base(art)
         {
             _avatar = avatar;
@@ -95,6 +98,7 @@ namespace AIIndustry.Editor
             BuildTrash(Group(services, "Bac_A_Cartons", new Vector3(0.62f + plan.Shift, Ground + 0.005f, -2.52f)));
             BuildVan<DeliveryVan>(Group(services, "Camionnette"), "Camionnette de livraison", "fourgon", 1.2f + plan.Shift);
             BuildVan<ElectricianVan>(Group(services, "Camionnette_Electricien"), "Camionnette de l'électricien", "fourgon-electricien", 6.6f + plan.Shift);
+            BuildVan<CarpenterVan>(Group(services, "Camionnette_Menuisier"), "Camionnette du menuisier", "fourgon-menuisier", 12f + plan.Shift);
         }
 
         /// <summary>Socle et statue du joueur, cachés tant qu'il ne l'a pas gagnée.</summary>
@@ -157,13 +161,13 @@ namespace AIIndustry.Editor
             Material facade = FacadeOf(plan);
             foreach (float side in new[] { 1f, -1f })
                 Box(house, side > 0f ? "Facade_Est" : "Facade_Ouest", new Vector3(skin, height, depth + skin * 2f), new Vector3(side * (halfX + skin / 2f), midY, middle), facade, 0f, true, true);
-            PiercedWall(house, "Facade_Nord", back + skin / 2f, skin, halfX, bottom, top, plan.Storey, facade, plan.Back);
-            PiercedWall(house, "Facade_Sud", front - skin / 2f, skin, halfX, bottom, top, plan.Storey, facade, plan.Front);
+            PiercedWall(house, "Facade_Nord", back + skin / 2f, skin, halfX, bottom, top, plan.Storeys, facade, plan.Back);
+            PiercedWall(house, "Facade_Sud", front - skin / 2f, skin, halfX, bottom, top, plan.Storeys, facade, plan.Front);
             // Une dalle ferme le bâtiment à la lumière ; la vraie toiture se pose dessus.
             Box(house, "Dalle", new Vector3(halfX * 2f, 0.12f, depth), new Vector3(0f, top - 0.06f, middle), _roof, 0f, true);
-string roof = RoofOf(plan.Style);
+            string roof = RoofOf(plan.Style);
             bool isShifted = plan.Storey > 0f && !plan.IsSnowy; // les toits de la ville sont dessinés pour des bâtiments sans étage
-            Model(roof, house, new Vector3(0f, isShifted ? plan.Height - (plan.Style == FacadeStyle.Steel ? 4.2f : 3.6f) : 0f, 0f));
+            Model(roof, house, new Vector3(0f, isShifted ? plan.Height - (plan.Style == FacadeStyle.Steel ? 4.2f : 3.6f) : plan.TopStorey > 0f ? plan.TopStorey - plan.Storey : 0f, 0f)); // ceux de la montagne, pour un seul étage
             Shelter(plan, new Vector3(-halfX - 0.3f, -1f, front - 0.3f), new Vector3(halfX + 0.3f, top + 0.1f, back + 0.3f));
             if (plan.Style == FacadeStyle.Plaster)
             {

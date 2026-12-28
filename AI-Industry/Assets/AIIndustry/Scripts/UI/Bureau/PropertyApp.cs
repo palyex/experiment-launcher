@@ -164,7 +164,7 @@ namespace AIIndustry.UI
                 case Premises.SmallChalet: return "Un poêle, trois murs de mélèze et une fenêtre sur toute la vallée. Tout recommence ici, au chaud.";
                 case Premises.LargeChalet: return "Une grande cheminée de pierre, une charpente apparente et de la place pour une vraie rangée de PC.";
                 case Premises.Refuge: return "Le quai et les serveurs en bas, vos PC à l'étage. Le chariot élévateur connaît déjà le chemin.";
-                case Premises.Observatory: return "Une coupole étoilée au-dessus de huit serveurs. Le toit du monde, pour la plus grande des IA.";
+                case Premises.Observatory: return "Trois étages et un ascenseur : huit serveurs en bas, un atelier et son équipe au premier, votre chambre sous une coupole étoilée.";
                 default: return "Là où tout commence : un lit, un bureau, un vieil ordinateur et trop peu de prises.";
             }
         }

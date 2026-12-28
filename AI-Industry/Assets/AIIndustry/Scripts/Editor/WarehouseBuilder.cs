@@ -11,11 +11,11 @@ namespace AIIndustry.Editor
     {
         private static readonly Opening[] Windows = { new Opening(-3.6f, 2.6f, 5f, 6f), new Opening(0f, 2.6f, 5f, 6f), new Opening(3.6f, 2.6f, 5f, 6f) };
         private static readonly Opening[] Front = { new Opening(-2f, 4f, 4.3f, 5.7f), new Opening(3.2f, 2.6f, 4.3f, 5.7f) };
-        private const float Storey = 3.3f;
+        private const float Storey = 3.3f, RoomX = 1.3f;
 
         public WarehouseBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside) : base(art, products, hardware, outside, new BuildingPlan
         {
-            Premises = Premises.Warehouse, Name = "Entrepôt", FileName = "Entrepot", HalfX = 5.5f, HalfZ = 4.5f, Height = 6.6f, Storey = Storey, Plot = new Vector3(-14f, 0f, 0f), Style = FacadeStyle.Steel,
+            Premises = Premises.Warehouse, Name = "Entrepôt", FileName = "Entrepot", HalfX = 5.5f, HalfZ = 4.5f, Height = 6.6f, Storey = Storey, RoomX = RoomX, Plot = new Vector3(-14f, 0f, 0f), Style = FacadeStyle.Steel,
             Gate = new Opening(-2f, 4f, 0f, 3.2f), FrontWindows = Front, Back = Windows
         }) { }
 
@@ -33,7 +33,7 @@ namespace AIIndustry.Editor
 
             new UpperFloorBuilder(_art).Build(room, new UpperFloorBuilder.Shape
             {
-                Name = "Entrepot", HalfX = HalfX, HalfZ = HalfZ, Height = Storey, Edge = -1f, StairsX = -4.5f, StairsStart = -3.2f, StairsEnd = 1.2f, Posts = new[] { -4.38f, -1.05f, 2.28f, 5.38f }, Footstep = SoundId.PasBois,
+                Name = "Entrepot", HalfX = HalfX, HalfZ = HalfZ, Height = Storey, RoomX = RoomX, Edge = -1f, StairsX = -4.5f, StairsStart = -3.2f, StairsEnd = 1.2f, Posts = new[] { -4.38f, -1.05f, 2.28f, 5.38f }, Footstep = SoundId.PasBois,
                 Floor = _art.Lit("Plancher_Mezzanine", new Color32(214, 178, 136, 255), 0.25f, texture: "Bois", tiling: 0.55f), Steel = beam, Tread = _metal, Rail = _art.Lit("Rambarde_Jaune", new Color32(240, 186, 44, 255), 0.45f, 0.1f)
             });
 
@@ -59,8 +59,10 @@ namespace AIIndustry.Editor
 
             const float high = 5.7f, low = 2.72f;
             CeilingTubes(room, corner, 1.8f, 6.5f, 9.5f, new Color(0.95f, 0.97f, 1f), new Vector3(-2.6f, high, -2.4f), new Vector3(2.8f, high, -2.4f), new Vector3(-2.8f, high, 1.8f), new Vector3(2.8f, high, 1.8f),
-                new Vector3(-2.8f, low, 2.2f), new Vector3(0.6f, low, 2.2f), new Vector3(3.8f, low, 2.2f));
+                new Vector3(-2.8f, low, 2.2f), new Vector3(0.6f, low, 2.2f), new Vector3(3.8f, low, 2.2f), new Vector3(3.2f, low, -2.7f));
             BuildFan(room, new Vector3(1.6f, Storey, 0.6f), -150f, 1.35f);
+            BuildLounge(room, new Vector3(-1.4f, Storey, -0.65f), 180f, new Color32(62, 86, 104, 255));
+            Monstera(room, new Vector3(-0.05f, Storey, -0.62f));
             BuildAirConditioner(room, Equipment.AirConditioner, new Vector3(HalfX, 5.6f, 1.8f), 90f, 1.5f);
             BuildAirConditioner(room, Equipment.SecondAirConditioner, new Vector3(-HalfX, 5.6f, 2.2f), -90f, 1.5f);
             BuildAirConditioner(room, Equipment.ThirdAirConditioner, new Vector3(HalfX, 5.6f, 0f), 90f, 1.5f);

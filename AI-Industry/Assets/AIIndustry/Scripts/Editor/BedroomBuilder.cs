@@ -39,6 +39,7 @@ namespace AIIndustry.Editor
             BuildFan(room, new Vector3(0.28f, 0f, 1.38f), -40f, 1f);
             BuildAirConditioner(room, Equipment.AirConditioner, new Vector3(HalfX, 2.16f, 1.28f), 90f, 1f);
             BuildDaylight(Group(room, "Jour"));
+            Pouf(room, new Vector3(0.95f, 0f, 1.45f), 15f);
         }
 
         // ---------- Structure ----------
@@ -141,10 +142,10 @@ namespace AIIndustry.Editor
             Place("deco-casque", shelf, new Vector3(0.17f, top, 0f), -20f);
             Place("deco-plante", shelf, new Vector3(0.43f, top, 0.005f), 0f);
 
-            // Aux murs : la guitare et les photos au nord, la planche à l'ouest, le panneau à outils à l'est.
+            // Aux murs : la guitare et les photos au nord, la planche au sud, le panneau à outils à l'est.
             Place("deco-guitare", parent, new Vector3(-0.86f, 1.97f, HalfZ), 0f);
             Place("deco-guirlande", parent, new Vector3(-1.66f, 1.72f, HalfZ), 0f).localScale = Vector3.one * 0.85f;
-            Place("deco-planche", parent, new Vector3(-HalfX, 1.38f, -0.72f), -90f);
+            Place("deco-planche", parent, new Vector3(-1.72f, 1.42f, -HalfZ), 180f);
             Place("deco-outils", parent, new Vector3(HalfX, 1.42f, 1.2f), 90f);
 
             GameObject bag = Place("deco-sac", parent, new Vector3(0.78f, 0f, -HalfZ + 0.015f), 172f).gameObject;

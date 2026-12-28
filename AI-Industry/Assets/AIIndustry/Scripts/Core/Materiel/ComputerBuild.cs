@@ -124,6 +124,7 @@ namespace AIIndustry.Core
 
         public CommandResult CanInstall(ProductDefinition product)
         {
+            if (product.Category == ComponentCategory.PowerStrip) return Rejected(RejectionReason.StripIsNotAPart);
             if (IsRunning) return Rejected(RejectionReason.ComputerRunning);
             if (Has(product.Category)) return Rejected(RejectionReason.SlotTaken);
             if (product.Category != ComponentCategory.Case && !Has(ComponentCategory.Case)) return Rejected(RejectionReason.MissingCase);
@@ -150,6 +151,7 @@ namespace AIIndustry.Core
 
         public RejectionReason CheckFit(ProductDefinition product)
         {
+            if (product.Category == ComponentCategory.PowerStrip) return RejectionReason.None;
             ProductDefinition Other(ComponentCategory category) => product.Category == category ? product : Part(category)?.Product;
             ProductDefinition box = Other(ComponentCategory.Case), board = Other(ComponentCategory.Motherboard);
             ProductDefinition card = Other(ComponentCategory.GraphicsCard);

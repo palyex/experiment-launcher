@@ -17,6 +17,8 @@ namespace AIIndustry.Editor
     internal sealed class ProductBuilder
     {
         private const string Models = ArtLibrary.Root + "/Art/Composants", Prefabs = ArtLibrary.Root + "/Prefabs/Produits";
+        /// <summary>Part de surface que chaque matière doit garder dans une version allégée.</summary>
+        private const float KeptSurface = 0.85f;
 
         [Serializable] private sealed class Palette { public Entry[] materiaux; }
         [Serializable] private sealed class Entry { public string nom, image; public byte r, v, b; public float metal, lisse, emission, pas; }
@@ -41,6 +43,7 @@ namespace AIIndustry.Editor
                     : image != "" ? art.Lit(name, color, entry.lisse, entry.metal, image, image + "_Normales", 1f, entry.pas / 10f)
                     : Array.IndexOf(NightNames, entry.nom) >= 0 ? art.NightGlow(name, color, entry.lisse)
                     : entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
+                    : entry.nom == "Vitrine_Verre" ? art.Transparent(name, new Color32(196, 216, 228, 16), 0.97f, true)
                     : entry.nom == "Verre" ? art.Transparent(name, new Color32(120, 140, 156, 46), 0.94f, true)
                     : entry.nom == "VerreAuto" ? art.Transparent(name, new Color32(20, 28, 36, 150), 0.96f, true)
                     : entry.nom == "VerrePhare" ? art.Transparent(name, new Color32(206, 220, 232, 34), 0.95f, true)
@@ -136,7 +139,46 @@ namespace AIIndustry.Editor
                 importer.generateMeshLods = lods;
                 importer.SaveAndReimport();
             }
+            if (lods) LimitMeshLods(importer, path);
             return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        }
+
+        /// <summary>
+        /// En allégeant un modèle, Unity peut effacer des morceaux entiers (tôle d'un serveur, plateau d'une table) : l'objet devient transparent de loin.
+        /// On ne garde que les niveaux où chaque matière conserve sa surface. Le résultat est noté avec l'empreinte du fichier, pour ne mesurer qu'une fois.
+        /// </summary>
+        private static void LimitMeshLods(ModelImporter importer, string path)
+        {
+            string mark = "lod " + Hash128.Compute(File.ReadAllBytes(path));
+            if (importer.userData == mark) return;
+            if (importer.maximumMeshLod != -1)
+            {
+                importer.maximumMeshLod = -1;
+                importer.SaveAndReimport();
+            }
+            Mesh[] meshes = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().ToArray();
+            int level = 0;
+            while (level + 1 < meshes.Max(mesh => mesh.lodCount) && meshes.All(mesh => KeepsSurface(mesh, level + 1))) level++;
+            importer.maximumMeshLod = level;
+            importer.userData = mark;
+            importer.SaveAndReimport();
+        }
+
+        private static bool KeepsSurface(Mesh mesh, int level)
+        {
+            if (level >= mesh.lodCount) return true;
+            Vector3[] vertices = mesh.vertices;
+            for (int part = 0; part < mesh.subMeshCount; part++)
+                if (Surface(vertices, mesh.GetIndices(part, level, true)) < Surface(vertices, mesh.GetIndices(part, 0, true)) * KeptSurface) return false;
+            return true;
+        }
+
+        private static float Surface(Vector3[] vertices, int[] indices)
+        {
+            float total = 0f;
+            for (int i = 0; i + 2 < indices.Length; i += 3)
+                total += Vector3.Cross(vertices[indices[i + 1]] - vertices[indices[i]], vertices[indices[i + 2]] - vertices[indices[i]]).magnitude;
+            return total;
         }
     }
 }

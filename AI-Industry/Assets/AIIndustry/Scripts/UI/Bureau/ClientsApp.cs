@@ -225,6 +225,9 @@ namespace AIIndustry.UI
             time.Text(order.IsAccepted ? "À livrer avant" : "Demande valable", "client__libelle");
             _times.Add((time.Text("", "client__valeur"), order));
             if (order.IsAccepted) ShowBest(card, order);
+            // Une fois confiée, la commande quitte cette liste : elle se suit dans l'application Équipe.
+            if (Profile.Staff.CanEntrust(id).IsAccepted)
+                card.IconButton("users", "Confier à l'atelier", "commande__adresse", () => Context.Send(new EntrustOrderCommand(id))).Named($"commande-confier-{id}");
             VisualElement foot = card.Box("client__pied");
             foot.Text(order.Reward.ToString(), "client__prix");
             if (!order.IsAccepted) foot.Button("Accepter", "bouton bouton--principal", () => Context.Send(new AcceptOrderCommand(id))).Named($"commande-accepter-{id}");
