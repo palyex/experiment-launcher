@@ -134,6 +134,12 @@ namespace AIIndustry.Core
             Add((writer, command) => writer.Write(command.OfferId), reader => new AcceptOfferCommand(reader.ReadInt32()));
             Add((writer, command) => writer.Write(command.OfferId), reader => new DeclineOfferCommand(reader.ReadInt32()));
             Add((writer, command) => writer.Write(command.OfferId), reader => new NegotiateOfferCommand(reader.ReadInt32()));
+            Add((writer, command) =>
+            {
+                writer.Write(command.ComputerId);
+                writer.Write((int)command.Face);
+                writer.Write((int)command.Tint);
+            }, reader => new SetScreenCommand(reader.ReadInt32(), Choice<ScreenFace>(reader), Choice<ScreenTint>(reader)));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>

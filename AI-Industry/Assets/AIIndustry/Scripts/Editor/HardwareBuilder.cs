@@ -33,6 +33,7 @@ namespace AIIndustry.Editor
 
         private readonly ProductBuilder _products;
         private readonly ProductModelLibrary _models;
+        private readonly CoolerScreen _screen;
         private readonly Material _steel, _hologram, _reachable, _tooFar;
 
         /// <summary>Prefab du carton de livraison.</summary>
@@ -51,6 +52,7 @@ namespace AIIndustry.Editor
             _reachable = art.Emissive("Prise_A_Portee", new Color32(84, 236, 150, 255), 2.4f);
             _tooFar = art.Emissive("Prise_Trop_Loin", new Color32(255, 78, 58, 255), 2.4f);
             Carton = BuildCarton();
+            _screen = BuildScreen();
             Machine = BuildMachine("PC", false);
             Server = BuildMachine("Serveur", true);
         }
@@ -82,7 +84,7 @@ namespace AIIndustry.Editor
             };
 
             MachineView view = machine.AddComponent<MachineView>().Set("displayName", "votre PC").Set("isServer", isServer)
-                .Set("place", place.transform).Set("film", BuildFilm(chassis)).Set("chassis", chassis.transform)
+                .Set("place", place.transform).Set("film", BuildFilm(chassis)).Set("coolerScreen", _screen).Set("chassis", chassis.transform)
                 .Set("slots", slots.Values.ToArray()).Set("cables", cables).Set("assemblyCamera", BuildCamera(place, isServer)).Set("sparkle", BuildSparkle(machine))
                 .Set("powerCord", WallCord(machine, "Cordon_Secteur", "fiche-appareil", "fiche-secteur", 0.0038f)).Set("powerSleeve", _products.Material("CableNoir"))
                 .Set("networkCord", WallCord(machine, "Cordon_Internet", "fiche-reseau", "fiche-reseau", 0.0029f)).Set("networkSleeve", _products.Material("CableBleu"))
@@ -230,6 +232,58 @@ namespace AIIndustry.Editor
             foreach (Collider item in holder.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(item);
             holder.SetActive(false);
             return tools;
+        }
+
+        /// <summary>Prefab de l'écran d'une pompe : un disque juste devant la vitre du modèle, à l'intérieur de son anneau lumineux.</summary>
+        private CoolerScreen BuildScreen()
+        {
+            var root = new GameObject("Ecran_Watercooling");
+            root.transform.localPosition = new Vector3(0f, 0f, -0.0417f);
+            root.AddComponent<MeshFilter>().sharedMesh = Disc("Ecran_Pompe", 0.0252f, 48);
+            var renderer = root.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _art.Unlit("Ecran_Pompe", Color.black);
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            GameObject panel = Group(root, "Affichage");
+            panel.SetActive(false);
+            root.AddComponent<CoolerScreen>().Set("document", panel.AddComponent<UnityEngine.UIElements.UIDocument>()).Set("settings", ProjectBuilder.BuildPanelSettings())
+                .Set("font", AssetDatabase.LoadAssetAtPath<Font>(ArtLibrary.Root + "/UI/Polices/Manrope_700Bold.ttf"));
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, ArtLibrary.Root + "/Prefabs/Ecran_Watercooling.prefab");
+            Object.DestroyImmediate(root);
+            return prefab.GetComponent<CoolerScreen>();
+        }
+
+        /// <summary>Studio des pièces, loin sous la rue : personne n'y va, seule sa caméra le voit.</summary>
+        public PartStudio BuildStudio()
+        {
+            var root = new GameObject("Studio_Pieces");
+            root.transform.position = new Vector3(40f, -60f, 0f);
+            Material wall = _art.Lit("Studio_Pieces_Fond", new Color32(20, 26, 46, 255), 0.1f);
+            const float half = 4f;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Box(root, "Mur_X_" + side, new Vector3(0.1f, half * 2f, half * 2f), new Vector3(side * half, 0f, 0f), wall, 0f);
+                Box(root, "Mur_Y_" + side, new Vector3(half * 2f, 0.1f, half * 2f), new Vector3(0f, side * half, 0f), wall, 0f);
+                Box(root, "Mur_Z_" + side, new Vector3(half * 2f, half * 2f, 0.1f), new Vector3(0f, 0f, side * half), wall, 0f);
+            }
+            foreach ((Vector3 from, Color color, float power) in new[] { (new Vector3(-1.6f, 2f, -2.2f), new Color(1f, 0.95f, 0.88f), 62f), (new Vector3(2.2f, 0.7f, -1.8f), new Color(0.78f, 0.87f, 1f), 34f), (new Vector3(0.6f, 1.8f, 2.4f), new Color(0.62f, 0.78f, 1f), 58f) })
+            {
+                Light light = Group(root, "Projecteur", from).AddComponent<Light>();
+                light.transform.LookAt(root.transform.position);
+                light.type = LightType.Spot;
+                light.spotAngle = 60f;
+                light.innerSpotAngle = 30f;
+                light.range = 7f;
+                light.intensity = power;
+                light.color = color;
+                light.shadows = LightShadows.None;
+            }
+            var camera = Group(root, "Camera").AddComponent<Camera>();
+            camera.enabled = false;
+            camera.fieldOfView = 26f;
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+            PartStudio studio = root.AddComponent<PartStudio>().Set("library", _models).Set("view", camera).Set("turntable", Group(root, "Plateau").transform).Set("screen", _screen);
+            root.SetActive(false);
+            return studio;
         }
 
         private ProtectiveFilm BuildFilm(GameObject chassis)

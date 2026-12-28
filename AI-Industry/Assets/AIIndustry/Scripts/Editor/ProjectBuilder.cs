@@ -105,7 +105,7 @@ namespace AIIndustry.Editor
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("regions", new Object[] { townView, mountainView }).Set("pets", pets).Set("towns", new Object[] { town, village }).Set("titleCamera", BuildTitleCamera());
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("partStudio", hardware.BuildStudio()).Set("regions", new Object[] { townView, mountainView }).Set("pets", pets).Set("towns", new Object[] { town, village }).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
@@ -359,7 +359,7 @@ namespace AIIndustry.Editor
             return images;
         }
 
-        private static PanelSettings BuildPanelSettings()
+        internal static PanelSettings BuildPanelSettings()
         {
             PanelSettings settings = LoadOrCreate<PanelSettings>("UI/ReglagesInterface.asset");
             settings.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(Root + "/UI/Theme.tss");

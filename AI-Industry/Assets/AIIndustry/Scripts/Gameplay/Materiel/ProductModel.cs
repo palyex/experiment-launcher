@@ -48,6 +48,9 @@ namespace AIIndustry.Gameplay
 
         public string ProductId => productId;
 
+        /// <summary>Vrai quand le panneau est posé, ou s'il n'y en a pas.</summary>
+        public bool IsShut => panel == null || _panelOpen <= 0f;
+
         /// <summary>Encombrement, dans le repère du modèle.</summary>
         public Bounds Bounds => new Bounds(boundsCenter, boundsSize);
 

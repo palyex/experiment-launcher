@@ -48,7 +48,9 @@ namespace AIIndustry.Core
         Loaded,
         Unloaded,
         /// <summary>PC remis à un client.</summary>
-        ComputerSold
+        ComputerSold,
+        /// <summary>Nouvel affichage sur l'écran d'un watercooling. Sans objet.</summary>
+        ScreenChanged
     }
 
     /// <summary>Ce que le joueur tient : une seule sorte de chose à la fois.</summary>
@@ -462,6 +464,15 @@ namespace AIIndustry.Core
         }
 
         /// <summary>Soulève un PC, même allumé : ses câbles restent branchés et le suivent.</summary>
+        internal CommandResult SetScreen(int computerId, ScreenFace face, ScreenTint tint)
+        {
+            if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
+            if (computer.Build.Installed(ComponentCategory.Cooler)?.Product.HasScreen != true || !Enum.IsDefined(typeof(ScreenFace), face) || !Enum.IsDefined(typeof(ScreenTint), tint)) return Rejected(RejectionReason.MissingCooler);
+            computer.ScreenFace = face;
+            computer.ScreenTint = tint;
+            return Done(HardwareChange.ScreenChanged, null);
+        }
+
         public CommandResult LiftComputer(int computerId)
         {
             if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
@@ -683,7 +694,8 @@ namespace AIIndustry.Core
                 save.computers.Add(new ComputerSave
                 {
                     cables = ComputerBuild.AllCables.Count(computer.Build.IsConnected), running = computer.Build.IsRunning, carried = computer.IsCarried, loaded = computer.IsLoaded, at = Save(computer.Placement),
-                    powerSocket = computer.Build.PluggedInto(ComponentCategory.PowerCord), networkSocket = computer.Build.PluggedInto(ComponentCategory.NetworkCable), temperature = computer.Temperature
+                    powerSocket = computer.Build.PluggedInto(ComponentCategory.PowerCord), networkSocket = computer.Build.PluggedInto(ComponentCategory.NetworkCable), temperature = computer.Temperature,
+                    screen = (int)computer.ScreenFace, screenTint = (int)computer.ScreenTint
                 });
             foreach (KeyValuePair<string, Placement> device in _devicePlacements) save.devices.Add(new DevicePlaceSave { id = device.Key, at = Save(device.Value) });
             save.hasBuilt = HasBuiltComputer;
@@ -754,6 +766,8 @@ namespace AIIndustry.Core
                 at = _layout.ComputerSpot(_computers.Count(other => !other.Build.IsServer)); // d'avant l'étage : il suit sa prise, montée d'un niveau
             Computer computer = AddComputer(at);
             computer.Temperature = EnergyCatalog.Clamp(save.temperature, EnergyCatalog.ColdTemperature, EnergyCatalog.StopTemperature);
+            if (Enum.IsDefined(typeof(ScreenFace), save.screen)) computer.ScreenFace = (ScreenFace)save.screen;
+            if (Enum.IsDefined(typeof(ScreenTint), save.screenTint)) computer.ScreenTint = (ScreenTint)save.screenTint;
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
                 foreach (HardwareItem part in parts.Where(part => part.Product.Category == category)) computer.Build.Install(part);
             if (isFromBench)

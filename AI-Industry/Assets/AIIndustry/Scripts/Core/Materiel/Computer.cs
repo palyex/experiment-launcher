@@ -17,6 +17,10 @@ namespace AIIndustry.Core
 
         /// <summary>1 à pleine vitesse, moins s'il est trop chaud.</summary>
         double Speed { get; }
+
+        /// <summary>Réglage de l'écran du watercooling. Il reste au PC si l'on change de refroidisseur.</summary>
+        ScreenFace ScreenFace { get; }
+        ScreenTint ScreenTint { get; }
     }
 
     /// <summary>Un PC du joueur : son montage, sa place dans le local et sa température.</summary>
@@ -36,6 +40,8 @@ namespace AIIndustry.Core
         public bool IsLoaded { get; internal set; }
         public double Temperature { get; internal set; } = EnergyCatalog.OutsideTemperature;
         public double Speed => EnergyCatalog.SpeedAt(Temperature);
+        public ScreenFace ScreenFace { get; internal set; }
+        public ScreenTint ScreenTint { get; internal set; }
 
         /// <summary>Vrai entre l'annonce « trop chaud » et le retour à la normale.</summary>
         internal bool IsSlowed { get; set; }

@@ -32,6 +32,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Transform place;
         [Tooltip("Film que l'on décolle du panneau quand un PC est terminé.")]
         [SerializeField] private ProtectiveFilm film;
+        [Tooltip("Écran d'une pompe de watercooling, copié sur les refroidisseurs qui en ont un.")]
+        [SerializeField] private CoolerScreen coolerScreen;
         [Tooltip("Tourne pour se coucher ou se relever. Porte les pièces.")]
         [SerializeField] private Transform chassis;
         [Tooltip("Dans l'ordre du montage : une pièce qui en porte d'autres vient avant elles.")]
@@ -70,6 +72,9 @@ namespace AIIndustry.Gameplay
 
         public AssemblyCamera Camera => assemblyCamera;
         public ProtectiveFilm Film => film;
+
+        /// <summary>Écran du watercooling monté, ou null.</summary>
+        public CoolerScreen Screen { get; private set; }
 
         /// <summary>Vrai quand tout l'intérieur est monté : le panneau est refermé et la machine debout.</summary>
         public bool IsClosed { get; private set; }
@@ -177,6 +182,7 @@ namespace AIIndustry.Gameplay
                 slot.Preview(part == null && held != null && held.Category == slot.Category && Computer.CanInstall(held).IsAccepted ? held : null);
                 if (slot.Model != null) slot.Model.SetRunning(Computer.IsRunning, _ready ? 0.5f + i * LightStep : 0f);
             }
+            ShowScreen();
             WatchPanel();
             UpdateClosed(!_ready);
             if (!_ready) Stand(_upright = isServer || IsClosed ? 1f : 0f);
@@ -255,6 +261,15 @@ namespace AIIndustry.Gameplay
             Emit(SoundId.Termine, chassis.position);
         }
 
+        /// <summary>L'écran est accroché au modèle du watercooling : il s'en va avec lui. Il s'allume aussi quand on examine le PC.</summary>
+        private void ShowScreen()
+        {
+            PartSlot cooler = Slot(ComponentCategory.Cooler);
+            if (cooler.Model == null || Screen != null && Screen.transform.parent == cooler.Model.transform || Computer.Installed(ComponentCategory.Cooler)?.Product.HasScreen != true) return;
+            Screen = Instantiate(coolerScreen, cooler.Model.transform, false);
+            Screen.Bind(Data, Context.Profile, Context.Gateway.World, () => Computer.IsRunning || assemblyCamera.IsOpen);
+        }
+
         private void WatchPanel()
         {
             ProductModel box = Slot(ComponentCategory.Case).Model;
@@ -283,7 +298,7 @@ namespace AIIndustry.Gameplay
             if (_glide < 1f) Glide();
             if (assemblyCamera.IsOpen) assemblyCamera.Follow(slots.FirstOrDefault(slot => slot.IsMoving && slot.Category != ComponentCategory.Case)?.transform);
             // On attend la dernière vis et le dernier câble avant de relever la machine.
-            bool wait = IsClosed && _upright <= 0f && (film.IsPeeling || slots.Any(slot => slot.IsMoving) || cables.Any(cable => cable.IsMoving));
+            bool wait = IsClosed && _upright <= 0f && (film.IsPeeling || !Slot(ComponentCategory.Case).Model.IsShut || slots.Any(slot => slot.IsMoving) || cables.Any(cable => cable.IsMoving));
             if (!wait) _upright = Mathf.MoveTowards(_upright, isServer || IsClosed ? 1f : 0f, Time.deltaTime / StandSeconds);
             if (Mathf.Approximately(_upright, _shownUpright)) return;
             Stand(_upright);

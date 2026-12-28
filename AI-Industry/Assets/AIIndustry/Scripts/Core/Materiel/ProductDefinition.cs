@@ -56,6 +56,9 @@ namespace AIIndustry.Core
         /// <summary>Mémoire ou stockage, en Go.</summary>
         public int Gigabytes { get; internal set; }
 
+        /// <summary>Watercooling dont la pompe porte un écran.</summary>
+        public bool HasScreen { get; internal set; }
+
         /// <summary>Processeur capable d'afficher une image sans carte graphique.</summary>
         public bool HasGraphics { get; internal set; }
 

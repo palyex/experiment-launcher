@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using AIIndustry.Core;
 using AIIndustry.Gameplay;
+using AIIndustry.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -68,7 +69,7 @@ namespace AIIndustry.Tests
         protected void FindGame()
         {
             Game = Object.FindFirstObjectByType<GameBootstrap>().Game;
-            Root = Object.FindFirstObjectByType<UIDocument>().rootVisualElement;
+            Root = Object.FindFirstObjectByType<GameUI>().GetComponent<UIDocument>().rootVisualElement;
         }
 
         [UnityTearDown]

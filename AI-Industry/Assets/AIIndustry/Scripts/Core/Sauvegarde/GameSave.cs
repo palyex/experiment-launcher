@@ -209,6 +209,9 @@ namespace AIIndustry.Core
         public string powerSocket;
         public string networkSocket;
         public double temperature;
+        /// <summary>Affichage et couleur de l'écran du watercooling.</summary>
+        public int screen;
+        public int screenTint;
     }
 
     [Serializable]

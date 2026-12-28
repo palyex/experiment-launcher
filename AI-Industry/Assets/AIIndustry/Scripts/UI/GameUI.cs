@@ -71,7 +71,7 @@ namespace AIIndustry.UI
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
             _storage = new StorageScreenView(root, game, profile, art, CloseMenu);
             _trunk = new TrunkView(root, game.Gateway, profile, art, CloseMenu);
-            _sheet = new ComputerSheetView(root, game, profile, CloseMenu);
+            _sheet = new ComputerSheetView(root, game, profile, art, CloseMenu);
             _wardrobe = new WardrobeView(root, game, profile, art, CloseMenu);
             _petShop = new PetShopView(root, game, profile, art, CloseMenu);
             _driving = new DrivingView(root, game);

@@ -287,6 +287,20 @@ namespace AIIndustry.Editor
             return builder.ToMesh(name);
         }
 
+        /// <summary>Disque vertical tourné vers -Z, l'image entière dessus.</summary>
+        public static Mesh Disc(string name, float radius, int sides)
+        {
+            var builder = new Builder();
+            builder.Add(Vector3.zero, Vector3.back, Vector2.one * 0.5f);
+            for (int i = 0; i <= sides; i++)
+            {
+                var at = new Vector2(Mathf.Cos(i * Mathf.PI * 2f / sides), Mathf.Sin(i * Mathf.PI * 2f / sides));
+                builder.Add(at * radius, Vector3.back, at * 0.5f + Vector2.one * 0.5f);
+            }
+            for (int i = 1; i <= sides; i++) builder.Triangle(0, i, i + 1);
+            return builder.ToMesh(name);
+        }
+
         /// <summary>Rideau ondulé, suspendu sous l'origine.</summary>
         public static Mesh Curtain(string name, float width, float height, int folds, float depth)
         {

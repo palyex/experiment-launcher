@@ -98,6 +98,15 @@ namespace AIIndustry.Editor
             return material;
         }
 
+        /// <summary>Surface qui brille d'elle-même, sans ombre : un écran.</summary>
+        public Material Unlit(string name, Color color)
+        {
+            if (_materials.TryGetValue(name, out Material known)) return known;
+            Material material = LoadOrCreate(name, "Universal Render Pipeline/Unlit");
+            material.SetColor("_BaseColor", color);
+            return material;
+        }
+
         /// <summary>Papier vu des deux côtés, teinté par chaque particule.</summary>
         public Material Paper(string name)
         {

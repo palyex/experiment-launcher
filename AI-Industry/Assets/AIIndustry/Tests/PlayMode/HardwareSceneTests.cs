@@ -178,7 +178,7 @@ namespace AIIndustry.Tests
             }
             Assert.IsEmpty(Computer.FindFaults());
             yield return Until(() => Machine.IsClosed, "Complet, il se referme.");
-            yield return Frames(70);
+            yield return Until(() => Machine.Slot(ComponentCategory.Case).transform.up.y > 0.999f, "Son film décollé, il se relève.");
             yield return UseObject(Machine, NearSpot);
             Assert.IsTrue(Computer.IsRunning);
             Assert.Greater(Machine.Slot(ComponentCategory.Case).transform.up.y, 0.99f, "Terminé, il est debout.");
@@ -243,7 +243,10 @@ namespace AIIndustry.Tests
             yield return Frames(200);
             Game.Space.Machines.Active = Machine;
             Game.Screens.Open(GameScreen.ComputerSheet);
+            Click(Root.Q<Button>("fiche-Memory"));
             Assert.IsNotNull(Root.Q("retirer-Memory"));
+            Click(Root.Q<Button>("fiche-Case"));
+            Assert.IsNull(Root.Q("retirer-Memory"));
             Assert.IsNull(Root.Q("retirer-Case"), "Le boîtier est le PC : on ne l'enlève pas de lui-même.");
             Assert.AreEqual(DisplayStyle.None, Root.Q("fiche-ranger").resolvedStyle.display, "On ne range pas un PC monté.");
             Click(Root.Q<Button>("fiche-fermer"));
@@ -267,11 +270,56 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator La_fiche_montre_chaque_piece_en_3D_et_regle_lecran_du_watercooling()
+        {
+            string[] parts = ProductKit.All[0].ProductIds.Where(id => Product(id).Category != ComponentCategory.Cooler).Append("watercooling-240-neige").ToArray();
+            Give(ItemPlace.Stored, parts);
+            yield return ReopenGame();
+            BuildFromStorage();
+            yield return Frames(200);
+            Assert.IsNotNull(Machine.Screen);
+            Assert.IsFalse(Machine.Screen.IsLit, "Éteint, son écran est noir.");
+            Game.Space.Machines.Active = Machine;
+            Game.Screens.Open(GameScreen.ComputerSheet);
+            yield return Frames(20);
+            Assert.AreEqual("watercooling-240-neige", Game.PartStudio.ProductId);
+            Assert.IsTrue(Machine.Screen.IsLit);
+            Assert.AreEqual($"{Pc.Temperature:0}°", Machine.Screen.Value);
+            Click(Root.Q<Button>("ecran-Compute"));
+            Click(Root.Q<Button>("teinte-Pink"));
+            Assert.AreEqual(ScreenFace.Compute, Pc.ScreenFace);
+            Assert.AreEqual(ScreenTint.Pink, Pc.ScreenTint);
+            Assert.AreEqual("Écran : puissance", Text("fiche-ecran-nom"));
+            yield return Frames(20);
+            Assert.AreEqual(Computer.Compute.ToString(), Machine.Screen.Value);
+            foreach (ScreenFace face in System.Enum.GetValues(typeof(ScreenFace)))
+            {
+                Click(Root.Q<Button>("ecran-" + face));
+                yield return Frames(10);
+            }
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+            {
+                Click(Root.Q<Button>("fiche-" + category));
+                yield return Frames(2);
+                Assert.AreEqual(Computer.Installed(category)?.Product.Id, Game.PartStudio.ProductId, category.ToString());
+            }
+            Assert.AreEqual(DisplayStyle.None, Root.Q("fiche-ecran").resolvedStyle.display);
+            Click(Root.Q<Button>("fiche-fermer"));
+            Assert.IsNull(Game.PartStudio.ProductId, "Le studio s'éteint avec la fiche.");
+        }
+
+        [UnityTest]
         public IEnumerator Le_montage_montre_la_pate_le_tournevis_et_le_film()
         {
             Give(ItemPlace.Stored, ProductKit.All[0].ProductIds.ToArray());
             yield return ReopenGame();
             bool sawFilm = false;
+            void WatchFilm()
+            {
+                if (!Machine.Film.IsPeeling) return;
+                sawFilm = true;
+                Assert.Less(Machine.Slot(ComponentCategory.Case).transform.up.y, 0.5f, "Le PC attend, couché.");
+            }
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
             {
                 IReadOnlyHardwareItem item = Profile.Hardware.Items.FirstOrDefault(candidate => candidate.Product.Category == category);
@@ -290,7 +338,7 @@ namespace AIIndustry.Tests
                 {
                     sawPaste |= slot.Tools != null && slot.Tools.HasPaste;
                     sawDriver |= slot.Tools != null && slot.Tools.IsScrewing;
-                    sawFilm |= Machine.Film.IsPeeling;
+                    WatchFilm();
                     return !Machine.IsMoving;
                 }, $"{category} se pose.");
                 Assert.AreEqual(category == ComponentCategory.Cooler, sawPaste, $"Pâte thermique, {category}");
@@ -298,8 +346,7 @@ namespace AIIndustry.Tests
                 Assert.IsTrue(slot.Tools == null || !slot.Tools.IsScrewing && !slot.Tools.HasPaste, "Les outils sont rangés.");
             }
             for (int i = 0; i < 3; i++) if (Computer.NextCable != null) Send(new ConnectCableCommand(Pc.Id));
-            yield return Until(() => sawFilm |= Machine.Film.IsPeeling, "On décolle le film du panneau neuf.");
-            Assert.Less(Machine.Slot(ComponentCategory.Case).transform.up.y, 0.5f, "Le PC attend, couché.");
+            yield return Until(() => { WatchFilm(); return sawFilm; }, "On décolle le film du panneau neuf.");
             yield return Until(() => Machine.Slot(ComponentCategory.Case).transform.up.y > 0.99f, "Puis il se relève.");
             Assert.IsFalse(Machine.Film.isActiveAndEnabled);
         }
@@ -348,6 +395,7 @@ namespace AIIndustry.Tests
             yield return Tap(Keys.eKey);
             Assert.IsTrue(Has("fiche-pc", "fiche-pc--visible"));
             Assert.AreEqual("En marche", Text("fiche-etat"));
+            Click(Root.Q<Button>("fiche-Memory"));
             Assert.IsNull(Root.Q("retirer-Memory"), "On ne démonte pas un PC allumé.");
             Click(Root.Q<Button>("fiche-demarrer"));
             Assert.AreEqual("Prêt à démarrer", Text("fiche-etat"));
