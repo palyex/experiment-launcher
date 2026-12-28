@@ -45,6 +45,7 @@ Ils ont été raccourcis, nettoyés et mis au même niveau. Le refus est fabriqu
 | briefcase locks.wav | xyzr_kx | https://freesound.org/people/xyzr_kx/sounds/156649/ |
 | Car Honking | MicktheMicGuy | https://freesound.org/people/MicktheMicGuy/sounds/434878/ |
 | Collision | qubodup | https://freesound.org/people/qubodup/sounds/332058/ |
+| Footsteps_Mountain_Boots_Snow_Walk_Mono.wav | Nox_Sound | https://freesound.org/people/Nox_Sound/sounds/613849/ |
 
 Les sons du montage (`Barrette`, `Processeur`, `CarteMere`, `CarteGraphique`, `Ventirad`, `Alimentation`, `Boitier`, `Fiche`, `Panneau`, `Visser`, `Demarrage`) superposent plusieurs de ces enregistrements à un coup grave fabriqué. `Carillon` et `Termine` sont des créations originales. Tous sortent de `Outils/monter_sons.py`.
 

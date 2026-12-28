@@ -103,6 +103,10 @@ namespace AIIndustry.Tests
             }
         }
 
+        /// <summary>Le maillage d'origine : celui de la scène est fondu avec le reste du décor.</summary>
+        private static Vector3[] RoadPoints(string lane) =>
+            Directory.GetFiles("Assets/AIIndustry/Art/Maillages", "Decor_*.asset").SelectMany(UnityEditor.AssetDatabase.LoadAllAssetsAtPath).OfType<Mesh>().First(mesh => mesh.name == "Montagne_" + lane).vertices;
+
         [UnityTest]
         public IEnumerator La_route_descend_sans_obstacle_jusqu_au_village()
         {
@@ -112,10 +116,11 @@ namespace AIIndustry.Tests
             Assert.Greater(lanes.Length, 3);
             Physics.SyncTransforms();
             Vector3? last = null;
+            int start = 0;
             float top = float.MinValue, bottom = float.MaxValue;
             foreach (Transform lane in lanes)
             {
-                Vector3[] points = lane.GetComponent<MeshFilter>().sharedMesh.vertices;
+                Vector3[] points = RoadPoints(lane.name);
                 for (int row = 0; row + 3 < points.Length; row += 4)
                 {
                     Vector3 center = lane.TransformPoint((points[row] + points[row + 3]) / 2f);
@@ -124,6 +129,9 @@ namespace AIIndustry.Tests
                     Assert.IsTrue(Physics.Raycast(center + Vector3.up * 2f, Vector3.down, out RaycastHit ground, 4f, ~(1 << 2)), $"Pas de sol en {center}");
                     Assert.Less(Mathf.Abs(ground.point.y - center.y), 0.35f, $"Le sol n'est pas à la hauteur de la route en {center}.");
                     Vector3 here = center + Vector3.up * 1.4f;
+                    Vector3 across = (points[row + 3] - points[row]).normalized;
+                    foreach (Vector3 side in new[] { across, -across })
+                        if (start++ > 12) Assert.IsTrue(Physics.Raycast(here, lane.TransformDirection(side), 14f, 1 << 2), $"Rien ne retient le joueur au bord de la route en {here}.");
                     if (last.HasValue && (here - last.Value).sqrMagnitude > 0.01f && Physics.SphereCast(last.Value, 1f, (here - last.Value).normalized, out RaycastHit wall, (here - last.Value).magnitude, ~(1 << 2), QueryTriggerInteraction.Ignore))
                         Assert.Fail($"{wall.collider.name} barre la route en {here}.");
                     last = here;

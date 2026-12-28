@@ -219,7 +219,8 @@ namespace AIIndustry.Gameplay
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
             Ready?.Invoke(Game);
-            if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Any(computer => computer.Build.NextPlug != null) ? "Bienvenue chez vous. Certains câbles sont trop courts pour ce local : rebranchez vos PC, puis démarrez-les."
+            if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Count == 0 ? $"Bienvenue {(here == Region.Mountain ? "à la montagne" : "chez vous")}. Tout est à reconstruire : commandez votre premier PC dans la boutique."
+                : profile.Hardware.Computers.Any(computer => computer.Build.NextPlug != null) ? "Bienvenue chez vous. Certains câbles sont trop courts pour ce local : rebranchez vos PC, puis démarrez-les."
                 : "Bienvenue chez vous. Vos PC sont déjà branchés, il reste à les démarrer.");
             s_hasJustMoved = false;
         }

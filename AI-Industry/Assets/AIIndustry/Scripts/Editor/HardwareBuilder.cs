@@ -250,7 +250,79 @@ namespace AIIndustry.Editor
             renderer.mesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Light glow = PointLight(holder, "Lueur", new Vector3(0f, 0f, 0.12f), new Color(1f, 0.86f, 0.62f), 0f, 0.9f, false);
-            return holder.AddComponent<AssemblySparkle>().Set("sparks", sparks).Set("glow", glow);
+            return holder.AddComponent<AssemblySparkle>().Set("sparks", sparks).Set("glow", glow).Set("confetti", BuildConfetti(holder)).Set("rings", BuildRings(holder));
+        }
+
+        /// <summary>Anneaux plats de 1 m de rayon, agrandis par AssemblySparkle.</summary>
+        private Object[] BuildRings(GameObject holder)
+        {
+            Mesh ring = _art.Save(Lathe("Onde_Montage", 72, new Vector2(0.86f, 0f), new Vector2(0.95f, 0f), new Vector2(1f, 0f)));
+            Material light = _art.Transparent("Onde_Montage", new Color(1f, 0.83f, 0.5f, 0.75f), 0f, false);
+            light.SetFloat("_Cull", 0f);
+            var rings = new Object[4];
+            for (int i = 0; i < rings.Length; i++)
+            {
+                GameObject root = Group(holder, "Onde_" + (i + 1));
+                root.AddComponent<MeshFilter>().sharedMesh = ring;
+                var renderer = root.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = light;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rings[i] = renderer;
+            }
+            return rings;
+        }
+
+        /// <summary>Confettis de papier : ils montent, tournent et retombent doucement.</summary>
+        private ParticleSystem BuildConfetti(GameObject parent)
+        {
+            GameObject holder = Group(parent, "Confettis");
+            var paper = holder.AddComponent<ParticleSystem>();
+            paper.Stop();
+            ParticleSystem.MainModule main = paper.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.maxParticles = 260;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.6f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 3.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.016f, 0.03f);
+            main.startRotation3D = true;
+            main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = 0.32f;
+            var colors = new Gradient
+            {
+                mode = GradientMode.Fixed,
+                colorKeys = new[]
+                {
+                    new GradientColorKey(new Color(1f, 0.78f, 0.28f), 0.2f), new GradientColorKey(new Color(0.36f, 0.72f, 1f), 0.4f), new GradientColorKey(new Color(0.98f, 0.44f, 0.42f), 0.6f),
+                    new GradientColorKey(new Color(0.42f, 0.88f, 0.62f), 0.8f), new GradientColorKey(Color.white, 1f)
+                },
+                alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) }
+            };
+            main.startColor = new ParticleSystem.MinMaxGradient(colors) { mode = ParticleSystemGradientMode.RandomColor };
+            ParticleSystem.EmissionModule emission = paper.emission;
+            emission.enabled = false;
+            ParticleSystem.ShapeModule shape = paper.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 38f;
+            shape.radius = 0.12f;
+            ParticleSystem.LimitVelocityOverLifetimeModule air = paper.limitVelocityOverLifetime;
+            air.enabled = true;
+            air.drag = 1.7f;
+            ParticleSystem.RotationOverLifetimeModule spin = paper.rotationOverLifetime;
+            spin.enabled = true;
+            spin.separateAxes = true;
+            spin.x = spin.y = spin.z = new ParticleSystem.MinMaxCurve(-7f, 7f);
+            ParticleSystem.SizeOverLifetimeModule size = paper.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.05f, 1f), new Keyframe(0.85f, 1f), new Keyframe(1f, 0f)));
+            var renderer = holder.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = _art.Paper("Confettis");
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.alignment = ParticleSystemRenderSpace.World;
+            renderer.mesh = _art.Save(Picture("Confetti", 1f, 0.6f));
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return paper;
         }
 
         private PowerCable PowerCable(GameObject machine, string name, int strands, Vector3 spread, Vector3 plug)

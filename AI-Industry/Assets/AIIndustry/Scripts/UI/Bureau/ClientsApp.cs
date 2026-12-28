@@ -215,7 +215,7 @@ namespace AIIndustry.UI
             VisualElement head = card.Box("client__tete");
             head.Box("client__pastille commande__pastille").Icon(ClientText.IconOf(order.Customer), "client__ico");
             head.Text(order.Customer.Name, "client__nom");
-            card.Text($"« {order.Customer.Wish} »", "client__tache");
+            card.Text($"«\u00A0{order.Customer.Wish}\u00A0»", "client__tache");
             Button address = card.IconButton("map-pin", order.Customer.Address, "commande__adresse", () => Context.ShowOnMap(id)).Named($"commande-carte-{id}");
             address.tooltip = "Voir sur la carte";
             Figure(card, "Puissance", HardwareTexts.Compute(order.Compute), false);

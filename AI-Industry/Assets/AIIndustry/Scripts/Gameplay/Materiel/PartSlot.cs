@@ -38,6 +38,7 @@ namespace AIIndustry.Gameplay
         private PartGesture _gesture;
         private int _stepsDone;
         private int _tightened;
+        private int _seated;
         private ProductModel _preview;
         private GameObject _flash;
         private float _flashTime;
@@ -57,6 +58,9 @@ namespace AIIndustry.Gameplay
         /// <summary>La pièce touche. Donne la force du choc, de 0 à 1, et si elle est maintenant en place.</summary>
         public event Action<PartSlot, float, bool> Touched;
 
+        /// <summary>Une vis arrive au bout de son trou.</summary>
+        public event Action<PartSlot, Vector3> Tightened;
+
         /// <summary>Main d'où viennent les pièces et où elles repartent.</summary>
         public void SetHand(Transform hand) => _hand = hand;
 
@@ -72,7 +76,7 @@ namespace AIIndustry.Gameplay
             bool flies = animate && support != null;
             _time = Model != null && animate ? flies ? 0f : FlySeconds : float.MaxValue;
             _stepsDone = animate ? 1 : Gesture.Steps.Length;
-            _tightened = 0;
+            _tightened = _seated = 0;
             if (Model == null) return;
             for (int i = 1; Model.Point("Vis" + i) is Transform hole; i++)
             {
@@ -171,6 +175,11 @@ namespace AIIndustry.Gameplay
                 float turn = Mathf.Clamp01((elapsed - i * ScrewDelay) / ScrewSeconds);
                 _screws[i].gameObject.SetActive(turn > 0f);
                 _screws[i].SetLocalPositionAndRotation(new Vector3(0f, 0f, -ScrewTravel * (1f - turn)), Quaternion.Euler(0f, 0f, turn * 1080f));
+                if (turn >= 1f && i >= _seated)
+                {
+                    _seated = i + 1;
+                    Tightened?.Invoke(this, _screws[i].position);
+                }
                 if (turn <= 0f || i < _tightened) continue;
                 _tightened = i + 1;
                 SoundEmitted?.Invoke(SoundId.Visser, _screws[i].position);

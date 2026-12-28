@@ -481,7 +481,9 @@ namespace AIIndustry.Editor
         {
             // Garde-fou autour du plateau, ouvert là où part la route
             const int sides = 96;
-            for (int i = 0; i < sides; i++)
+            var ends = new List<Vector3>();
+            bool wasOpen = false;
+            for (int i = 0; i <= sides; i++)
             {
                 Vector3 At(float turn, float away)
                 {
@@ -489,21 +491,28 @@ namespace AIIndustry.Editor
                     return new Vector3(Mathf.Cos(angle) * (62f + away), Ground, RoadCenter + Mathf.Sin(angle) * (31f + away));
                 }
                 Vector3 a = At(i, 2.4f), b = At(i + 1, 2.4f), middle = (a + b) / 2f;
-                if (_land.ToRoad(middle.x, middle.z, out _) < MountainTerrain.HalfRoad + 2.6f) continue;
+                bool isOpen = _land.ToRoad(middle.x, middle.z, out _) < MountainTerrain.HalfRoad + 2.6f;
+                if (i > 0 && isOpen != wasOpen) ends.Add(a);
+                wasOpen = isOpen;
+                if (isOpen || i == sides) continue;
                 Wall(limits, a, b, 6f);
                 float yaw = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg - 90f;
                 Model("glissiere", limits, middle, yaw, 1f, Vector3.Distance(a, b) / 4f);
             }
             // Le long de la route, des deux côtés
             IReadOnlyList<Vector3> road = _land.Road;
+            bool isJoined = false;
             for (int i = 0; i + 2 < road.Count; i += 2)
             {
                 if (MountainTerrain.FromPlateau(road[i].x, road[i].z) < 0.5f && i < 20) continue;
                 foreach (float side in new[] { 1f, -1f })
                 {
                     float away = side * (MountainTerrain.HalfRoad + 1.15f);
-                    Wall(limits, road[i] + Right(road, i) * away, road[i + 2] + Right(road, i + 2) * away, 5f);
+                    Vector3 start = road[i] + Right(road, i) * away;
+                    Wall(limits, start, road[i + 2] + Right(road, i + 2) * away, 5f);
+                    if (!isJoined) Wall(limits, ends.OrderBy(end => (end - start).sqrMagnitude).First(), start, 5f); // ferme l'angle entre le plateau et la route
                 }
+                isJoined = true;
             }
             // Autour du village
             Rect area = MountainTerrain.Village;

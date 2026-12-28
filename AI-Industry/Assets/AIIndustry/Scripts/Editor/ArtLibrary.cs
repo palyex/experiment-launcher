@@ -98,6 +98,17 @@ namespace AIIndustry.Editor
             return material;
         }
 
+        /// <summary>Papier vu des deux côtés, teinté par chaque particule.</summary>
+        public Material Paper(string name)
+        {
+            if (_materials.TryGetValue(name, out Material known)) return known;
+
+            Material material = LoadOrCreate(name, "Universal Render Pipeline/Particles/Unlit");
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Cull", (float)CullMode.Off);
+            return material;
+        }
+
         /// <summary>Matériau éteint, que SkyView éclaire à la tombée de la nuit.</summary>
         public Material NightGlow(string name, Color32 color, float smoothness)
         {

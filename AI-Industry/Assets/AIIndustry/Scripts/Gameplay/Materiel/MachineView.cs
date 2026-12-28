@@ -61,6 +61,7 @@ namespace AIIndustry.Gameplay
         private bool _ready;
         private bool _cordsReady;
         private bool _wasFinished;
+        private bool _wasRunning;
         private float _kick;
         private float _kickForce;
         private ProductModel _box;
@@ -179,6 +180,8 @@ namespace AIIndustry.Gameplay
             else if (_shownUpright < 0f) Stand(_upright = isServer ? 1f : 0f);
             for (int i = 0; i < cables.Length; i++) ShowCable((CableKind)i, cables[i]);
             fan.SetActive(Computer.IsRunning);
+            if (_ready && Computer.IsRunning && !_wasRunning) sparkle.PowerOn(place.position);
+            _wasRunning = Computer.IsRunning;
             if (Slot(ComponentCategory.Case).Model is ProductModel box) SetHighlightRenderers(box.GetComponentsInChildren<Renderer>(true));
             _ready = true;
         }
@@ -189,16 +192,22 @@ namespace AIIndustry.Gameplay
             {
                 slot.SoundEmitted += Emit;
                 slot.Touched += OnTouched;
+                slot.Tightened += (part, position) =>
+                {
+                    sparkle.Tick(position, -part.transform.forward);
+                    assemblyCamera.Punch(0.25f);
+                };
             }
             foreach (PowerCable cable in cables) cable.Plugged += position =>
             {
                 Shake(0.3f);
-                sparkle.Burst(position, Vector3.up, 0.3f);
+                assemblyCamera.Punch(0.4f);
+                Burst(position, 0.3f);
                 Emit(SoundId.Fiche, position);
             };
             foreach (CordView cord in new[] { powerCord, networkCord }) cord.Plugged += position =>
             {
-                sparkle.Burst(position, Vector3.up, 0.3f);
+                sparkle.Burst(position, position, Vector3.up, 0.3f);
                 Emit(SoundId.Fiche, position);
             };
         }
@@ -210,10 +219,20 @@ namespace AIIndustry.Gameplay
         {
             Shake(strength);
             if (slot.Category == ComponentCategory.Case) return;
-            sparkle.Burst(slot.transform.position, Vector3.up, strength);
+            Burst(slot.Model.transform.TransformPoint(slot.Model.Bounds.center), strength);
+            assemblyCamera.Punch(strength);
             if (!isInPlace) return;
             int rank = slots.Count(other => other.Model != null) - 2; // sans le boîtier, à partir de zéro
             SoundEmitted?.Invoke(SoundId.Carillon, slot.transform.position, Mathf.Pow(2f, Notes[Mathf.Clamp(rank, 0, Notes.Length - 1)] / 12f));
+        }
+
+        /// <summary>Éclats sur la pièce, et onde au ras du côté ouvert du boîtier : on la voit même au fond d'une grande tour.</summary>
+        private void Burst(Vector3 position, float strength)
+        {
+            ProductModel box = Slot(ComponentCategory.Case).Model;
+            Vector3 local = chassis.InverseTransformPoint(position);
+            if (box != null) local.z = box.Bounds.min.z;
+            sparkle.Burst(position - chassis.forward * 0.02f, chassis.TransformPoint(local), -chassis.forward, strength);
         }
 
         private void Shake(float strength)
@@ -229,7 +248,7 @@ namespace AIIndustry.Gameplay
             _wasFinished = true;
             PartSlot box = Slot(ComponentCategory.Case);
             box.Glow();
-            sparkle.Burst(chassis.TransformPoint(box.Model.Bounds.center), Vector3.up, 3f);
+            sparkle.Celebrate(chassis.TransformPoint(box.Model.Bounds.center), place.position);
             Emit(SoundId.Termine, chassis.position);
         }
 
@@ -256,6 +275,7 @@ namespace AIIndustry.Gameplay
                 Stand(_upright);
             }
             if (_glide < 1f) Glide();
+            if (assemblyCamera.IsOpen) assemblyCamera.Follow(slots.FirstOrDefault(slot => slot.IsMoving && slot.Category != ComponentCategory.Case)?.transform);
             // On attend la dernière vis et le dernier câble avant de relever la machine.
             bool wait = IsClosed && _upright <= 0f && (slots.Any(slot => slot.IsMoving) || cables.Any(cable => cable.IsMoving));
             if (!wait) _upright = Mathf.MoveTowards(_upright, isServer || IsClosed ? 1f : 0f, Time.deltaTime / StandSeconds);

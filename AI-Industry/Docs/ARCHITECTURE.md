@@ -77,6 +77,7 @@ Le code est découpé en modules (« assembly definitions »). Une dépendance i
 | Véhicules, avatar, magasin, bonus | **0.11.0, fait** | Argent, niveau |
 | Animaux, garde-robe élargie | **0.12.0, fait** | Argent, avatar |
 | Locaux à étage, serveurs, chariot élévateur | **0.13.0, fait** | Locaux, montage, IA |
+| Régions, commandes de PC, coffres, carte | **0.14.0, fait** | Locaux, véhicules, clients |
 | Paysage, ciels HDRI, lumière volumétrique, circulation et passants | **0.11.0, fait** | Aucune |
 
 ## 4. Feuille de route
@@ -94,6 +95,7 @@ Les phases du début ont été remplacées par des versions jouables, publiées 
 | **0.11** | Jeu en ligne par Epic, rue commune, véhicules, magasin de vêtements, bonus, circulation, ciels HDRI, montagnes, lumière volumétrique | Publiée |
 | **0.12** | Animalerie de 28 animaux, garde-robe de neuf rayons | Publiée |
 | **0.13** | Entrepôt et centre de données à étage, plus longs à débloquer ; serveurs montés pièce par pièce, chariot élévateur | Publiée |
+| **0.14** | La montagne : changer de région en gardant argent, véhicules, avatar et animaux ; quatre logements, village, PC à livrer, applications Carte et Région | Publiée |
 | **0.14** | Carte plus grande et application Carte ; application Région pour repartir à la montagne enneigée (les PC s'y refroidissent seuls) ; PC à construire et à livrer aux clients, nouveaux véhicules et composants | À venir |
 | **Ensuite** | Composants encore plus détaillés, routeur et multiprises | À venir |
 

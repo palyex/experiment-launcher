@@ -1,3 +1,4 @@
+using System.Linq;
 using AIIndustry.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -13,6 +14,7 @@ namespace AIIndustry.UI
         private readonly VisualElement _skyIcon;
         private readonly Card _ai;
         private readonly Card _client;
+        private readonly Card _orders;
 
         public DesktopWidgets(VisualElement desk, DesktopContext context)
         {
@@ -26,6 +28,7 @@ namespace AIIndustry.UI
             _sky = line.Text("", "resume__ciel-texte");
             _ai = new Card(column, "resume-ia", "sparkles", () => context.OpenApp("atelier"));
             _client = new Card(column, "resume-client", "handshake", () => context.OpenApp("clients"));
+            _orders = new Card(column, "resume-commandes", "package-check", () => context.OpenApp("clients"));
         }
 
         public void Tick()
@@ -47,17 +50,30 @@ namespace AIIndustry.UI
             int offers = clients.Offers.Count;
             if (clients.Current != null) _client.Show(ClientText.For(clients.Current.Client).Name, double.IsInfinity(clients.SecondsToFinish) ? "En pause : aucun PC allumé" : $"{clients.Current.Reward} dans {Ui.Duration(clients.SecondsToFinish)}", clients.Progress);
             else _client.Show(offers == 0 ? "Aucune demande" : offers == 1 ? "1 client attend" : $"{offers} clients attendent", (lab.Model?.Version ?? 0) < 1 ? "Les clients viennent avec la version 1" : offers == 0 ? "De nouvelles arrivent bientôt" : "Choisissez un contrat", -1);
+            ShowOrders(profile);
+        }
+
+        /// <summary>Les PC à livrer, dans les régions où l'on en commande.</summary>
+        private void ShowOrders(IReadOnlyPlayerProfile profile)
+        {
+            bool hasOrders = RegionCatalog.Of(profile.Progress.Premises).HasOrders;
+            _orders.Show(hasOrders);
+            if (!hasOrders) return;
+            int accepted = profile.Orders.All.Count(order => order.IsAccepted), offers = profile.Orders.All.Count - accepted;
+            if (accepted > 0) _orders.Show(accepted == 1 ? "1 PC à livrer" : $"{accepted} PC à livrer", $"Le plus pressé : {Ui.Duration(profile.Orders.All.Where(order => order.IsAccepted).Min(order => order.SecondsLeft))}", -1);
+            else _orders.Show(offers == 0 ? "Aucun PC demandé" : offers == 1 ? "1 PC demandé" : $"{offers} PC demandés", offers == 0 ? "De nouvelles commandes arrivent bientôt" : "Acceptez une commande", -1);
         }
 
         private sealed class Card
         {
+            private readonly Button _card;
             private readonly Label _title;
             private readonly Label _detail;
             private readonly VisualElement _fill;
 
             public Card(VisualElement parent, string name, string icon, System.Action open)
             {
-                Button card = parent.Button("", "resume__carte", open).Named(name);
+                Button card = _card = parent.Button("", "resume__carte", open).Named(name);
                 card.Icon(icon, "resume__ico");
                 VisualElement texts = card.Box("resume__textes");
                 texts.pickingMode = PickingMode.Ignore;
@@ -65,6 +81,8 @@ namespace AIIndustry.UI
                 _detail = texts.Text("", "resume__detail");
                 _fill = texts.Gauge("resume__jauge");
             }
+
+            public void Show(bool isVisible) => _card.Show(isVisible);
 
             /// <param name="progress">De 0 à 1, ou négatif pour cacher la barre.</param>
             public void Show(string title, string detail, double progress)

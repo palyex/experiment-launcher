@@ -199,16 +199,16 @@ namespace AIIndustry.UI
         private void Upgrade(VehiclePart part, string name, string detail, string icon)
         {
             int level = Owned?.Level(part) ?? 0;
-            VisualElement card = _choices.Box("amelioration");
-            card.Icon(icon, "amelioration__ico");
-            VisualElement texts = card.Box("amelioration__textes");
-            texts.Text(name, "amelioration__nom");
-            texts.Text(detail, "amelioration__detail");
-            VisualElement steps = texts.Box("amelioration__crans");
-            for (int i = 0; i < VehicleCatalog.MaxUpgrade; i++) steps.Box("amelioration__cran").EnableInClassList("amelioration__cran--pose", i < level);
+            VisualElement card = _choices.Box("evolution");
+            card.Icon(icon, "evolution__ico");
+            VisualElement texts = card.Box("evolution__textes");
+            texts.Text(name, "evolution__nom");
+            texts.Text(detail, "evolution__detail");
+            VisualElement steps = texts.Box("evolution__crans");
+            for (int i = 0; i < VehicleCatalog.MaxUpgrade; i++) steps.Box("evolution__cran").EnableInClassList("evolution__cran--pose", i < level);
             if (level >= VehicleCatalog.MaxUpgrade)
             {
-                card.Text("Au maximum", "amelioration__fin");
+                card.Text("Au maximum", "evolution__fin");
                 return;
             }
             Button buy = card.Button(VehicleCatalog.UpgradePrice(_vehicle, level + 1).ToString(), "bouton garage__acheter", () => Context.Send(new UpgradeVehicleCommand(_vehicle.Id, part))).Named("ameliorer-" + part);

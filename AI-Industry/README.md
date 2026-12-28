@@ -2,10 +2,11 @@
 
 Simulateur 3D de construction informatique et de développement d'IA. Unity 6.3 LTS (`6000.3.10f1`), C#, URP.
 
-**État : version 0.13.1. Menu Échap, réglages et affichage en jeu refaits. Entrepôt et centre de données à étage, serveurs à monter pièce par pièce et chariot élévateur. Prochaine étape : la région de la montagne enneigée, avec sa carte et ses PC à livrer aux clients.**
+**État : version 0.14.0. La montagne enneigée : nouvelle région, quatre logements, applications Carte et Région, PC à livrer aux clients, coffres des véhicules et montage amélioré.**
 
 ![Un PC haut de gamme en marche](Docs/captures/titan.jpg)
 
+- [Guide de la version 0.14.0](Docs/PHASE-14.md) : la montagne, la carte et les PC à livrer
 - [Guide de la version 0.13.0](Docs/PHASE-13.md) : serveurs, étage et chariot élévateur
 - [Guide de la version 0.12.0](Docs/PHASE-12.md) : animalerie et garde-robe
 - [Guide de la version 0.11.0](Docs/PHASE-11.md) : jouer en ligne, véhicules, magasin, bonus, paysage et lumière
