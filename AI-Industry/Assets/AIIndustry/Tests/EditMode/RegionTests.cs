@@ -140,9 +140,9 @@ namespace AIIndustry.Tests
             Assert.IsEmpty(_alice.Orders.All, "Personne ne commande de PC en ville.");
 
             PlayerSave save = Rich(Premises.Observatory, 20);
-            AddComputer(save, "couronne");
+            AddComputer(save, "aurore");
             AddComputer(save, "recup");
-            AddComputer(save, "couronne", complete: false);
+            AddComputer(save, "aurore", complete: false);
             Start(save);
             Ok(new BuyVehicleCommand("voiture"));
             _session.Advance(600);

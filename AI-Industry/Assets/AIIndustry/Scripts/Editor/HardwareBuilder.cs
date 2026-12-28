@@ -86,7 +86,7 @@ namespace AIIndustry.Editor
                 .Set("powerCord", WallCord(machine, "Cordon_Secteur", "fiche-appareil", "fiche-secteur", 0.0038f)).Set("powerSleeve", _products.Material("CableNoir"))
                 .Set("networkCord", WallCord(machine, "Cordon_Internet", "fiche-reseau", "fiche-reseau", 0.0029f)).Set("networkSleeve", _products.Material("CableBleu"))
                 .Set("fan", Loop(chassis, "Souffle", "BoucleVentilateur", isServer ? 0.13f : 0.11f, 2.5f, 0.5f, 0.5f, isServer ? 6f : 5f));
-            SetSleeves(view, ("", "Noir"), ("cables-blancs", "Blanc"), ("cables-corail", "Corail"), ("cables-bleus", "Bleu"), ("cables-or", "Or"), ("cables-noirs", "Noir"), ("cables-violets", "Violet"), ("cables-menthe", "Menthe"), ("cables-roses", "Rose"),
+            SetSleeves(view, ("", "Noir"), ("cables-blancs", "Blanc"), ("cables-corail", "Corail"), ("cables-bleus", "Bleu"), ("cables-or", "Or"), ("cables-noirs", "Noir"), ("cables-violets", "Violet"), ("cables-menthe", "Menthe"), ("cables-roses", "Rose"), ("cables-sapin", "Sapin"), ("cables-aurore", "Polaire"),
                 ("cordon-corail-3", "CableCorail"), ("cordon-blanc-5", "CableBlanc"), ("reseau-blanc-5", "CableBlanc"), ("reseau-violet-10", "CableViolet"),
                 ("cordon-violet-8", "CableViolet"), ("reseau-corail-5", "CableCorail"), ("reseau-blanc-20", "CableBlanc"));
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(machine, ArtLibrary.Root + $"/Prefabs/{name}.prefab");

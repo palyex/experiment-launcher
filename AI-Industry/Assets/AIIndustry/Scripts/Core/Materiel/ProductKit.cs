@@ -44,7 +44,13 @@ namespace AIIndustry.Core
             new ProductKit("baie", "Kit Baie", "Un serveur de calcul pour l'entrepôt.",
                 "boitier-baie", "alimentation-1600", "carte-mere-c6-apex", "processeur-pro-64", "watercooling-pro", "memoire-ddr5-192", "stockage-8000", "graphique-pro-128"),
             new ProductKit("couronne", "Kit Couronne", "Ce qui se fait de mieux.",
-                "boitier-couronne", "alimentation-2000", "carte-mere-c6-apex", "processeur-pro-96", "watercooling-pro", "memoire-ddr5-256", "stockage-16000", "graphique-pro-192", "cables-or")
+                "boitier-couronne", "alimentation-2000", "carte-mere-c6-apex", "processeur-pro-96", "watercooling-pro", "memoire-ddr5-256", "stockage-16000", "graphique-pro-192", "cables-or"),
+            new ProductKit("chalet", "Kit Chalet", "Du bois, du laiton, et de quoi satisfaire tout le village.",
+                "boitier-chalet", "alimentation-1000", "carte-mere-b5-ultra", "processeur-16", "refroidisseur-xl", "memoire-ddr5-64", "stockage-2000", "graphique-24", "cables-sapin"),
+            new ProductKit("glacier", "Kit Glacier", "Taillé dans la glace, avec une aurore sur la carte graphique.",
+                "boitier-glacier", "alimentation-1200", "carte-mere-b5-boreale", "processeur-28", "watercooling-glacier", "memoire-ddr5-128-givre", "stockage-6000", "graphique-56", "cables-sapin"),
+            new ProductKit("aurore", "Kit Aurore", "Ce que la montagne fait de plus beau.",
+                "boitier-aurore", "alimentation-2800", "carte-mere-c6-sommet", "processeur-pro-128", "watercooling-sommet", "memoire-ddr5-512", "stockage-32000", "graphique-pro-256", "cables-aurore")
         };
 
         public string Id { get; }

@@ -82,6 +82,12 @@ namespace AIIndustry.UI
                 case RejectionReason.UnknownCode: return "Ce code n'existe pas. Vérifiez les lettres.";
                 case RejectionReason.CodeAlreadyUsed: return "Vous avez déjà utilisé ce code.";
                 case RejectionReason.UnknownVehicle: return "Vous n'avez pas ce véhicule.";
+                case RejectionReason.RegionMissing: return "Ce matériel se vend seulement à la montagne.";
+                case RejectionReason.LastRegion: return "Vous habitez déjà la montagne.";
+                case RejectionReason.NoVehicleOut: return "Sortez d'abord un véhicule de votre parking.";
+                case RejectionReason.VehicleFull: return "Le coffre est plein. Il vous faut un véhicule plus grand.";
+                case RejectionReason.VehicleLoaded: return "Videz d'abord le coffre de votre véhicule.";
+                case RejectionReason.OrderTooWeak: return "Ce PC n'est pas assez puissant pour cette commande.";
                 case RejectionReason.AlreadyOwned: return "Vous l'avez déjà.";
                 default: return "Action impossible.";
             }

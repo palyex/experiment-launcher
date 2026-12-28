@@ -169,7 +169,7 @@ namespace AIIndustry.Tests
             Ok(new MoveCommand());
             Assert.AreEqual(Premises.DataCenter, _alice.Progress.Premises);
             Assert.AreEqual(RejectionReason.LargestPremises, Do(new MoveCommand()));
-            foreach (ProductDefinition product in ProductCatalog.All) Assert.AreEqual(RejectionReason.None, _alice.CheckUnlocked(product), product.Id);
+            foreach (ProductDefinition product in ProductCatalog.All.Where(product => product.RequiredRegion == Region.Town)) Assert.AreEqual(RejectionReason.None, _alice.CheckUnlocked(product), product.Id);
             Start(new PlayerSave { premises = 42 });
             Assert.AreEqual(Premises.Bedroom, _alice.Progress.Premises, "Un local inconnu ramène à la chambre.");
         }
