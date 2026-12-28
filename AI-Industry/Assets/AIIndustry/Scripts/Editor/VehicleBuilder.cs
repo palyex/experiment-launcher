@@ -24,7 +24,7 @@ namespace AIIndustry.Editor
         private static readonly (string, Vector3)[] s_doors = { ("PorteG", new Vector3(0f, 118f, 0f)), ("PorteD", new Vector3(0f, -118f, 0f)) };
         private static readonly Dictionary<string, Trunk> s_trunks = new Dictionary<string, Trunk>
         {
-            ["quad"] = new Trunk(new Vector3(0f, 0.935f, -0.72f), new Vector3(0.8f, 1f, 0.62f), true),
+            ["quad"] = new Trunk(new Vector3(0f, 0.845f, -0.8f), new Vector3(0.62f, 1f, 0.46f), true),
             ["voiture"] = new Trunk(new Vector3(0f, 0.518f, -1.4f), new Vector3(1.1f, 0.62f, 0.78f), false, ("Hayon", new Vector3(78f, 0f, 0f))),
             ["camion"] = new Trunk(new Vector3(0f, 0.795f, -1.6f), new Vector3(1.86f, 1.85f, 1.9f), false, s_doors),
             ["montagne"] = new Trunk(new Vector3(0f, 0.778f, -1.46f), new Vector3(1.36f, 1.1f, 1.34f), true, ("Hayon", new Vector3(-88f, 0f, 0f))),

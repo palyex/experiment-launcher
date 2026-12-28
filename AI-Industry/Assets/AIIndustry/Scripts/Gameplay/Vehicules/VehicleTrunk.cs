@@ -229,7 +229,7 @@ namespace AIIndustry.Gameplay
                 {
                     float x = columns == 0 ? 0f : -spanX + spanX * 2f * i / columns, z = rows == 0 ? 0f : -spanZ + spanZ * 2f * j / rows;
                     float y = SupportAt(x, z, room, null, float.MaxValue, out bool isStable);
-                    float score = aim is Vector3 at ? new Vector2(at.x - x, at.z - z).sqrMagnitude + Mathf.Abs(y - Mathf.Max(0f, at.y)) * 0.4f : y * 6f - z + Mathf.Abs(x + spanX) * 0.3f;
+                    float score = aim is Vector3 at ? new Vector2(at.x - x, at.z - z).sqrMagnitude + Mathf.Abs(y - Mathf.Max(0f, at.y)) * 0.4f : y * 6f - z + Mathf.Abs(size.x < 0.7f ? x : x + spanX) * 0.3f; // sur un petit porte-bagages, au milieu
                     if (!isStable) score += 20f;
                     if (y + room.y > size.y + 0.02f) score += 50f + y * 10f; // tout ce qui est permis doit entrer, même serré
                     if (score >= bestScore) continue;

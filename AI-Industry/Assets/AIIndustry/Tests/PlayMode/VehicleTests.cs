@@ -160,13 +160,15 @@ namespace AIIndustry.Tests
                 var driver = Mine.Seat.GetComponentInChildren<AvatarView>();
                 Assert.IsNotNull(driver);
                 Assert.AreEqual(Vector3.zero, driver.Skull.localScale, "On ne voit pas l'intérieur de sa tête.");
+                Assert.AreEqual(0f, Mine.Steering, 0.5f, "Les roues sont droites au départ : " + id);
                 Quaternion straight = Mine.Grips[0].parent.localRotation;
                 Press(Keys.wKey);
                 Press(Keys.dKey);
                 yield return Frames(80);
                 Release(Keys.dKey);
+                yield return null;
                 Release(Keys.wKey);
-                Assert.Greater(Quaternion.Angle(straight, Mine.Grips[0].parent.localRotation), 8f, "Le volant tourne : " + id);
+                Assert.Greater(Quaternion.Angle(straight, Mine.Grips[0].parent.localRotation), 8f, $"Le volant tourne : {id}, roues {Mine.Steering:0.0}°, {Mine.Speed:0.0} m/s, en {Mine.transform.position}, conduit {Game.Player.Driver.IsDriving}");
                 foreach (Transform grip in Mine.Grips) Assert.Less(Vector3.Distance(grip.position, Mine.Seat.position), 1.6f);
                 Dashboard board = Mine.GetComponentInChildren<Dashboard>();
                 Assert.IsTrue(board.IsLit);

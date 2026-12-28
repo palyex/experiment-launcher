@@ -162,7 +162,7 @@ def chenillette(m):
     A = Coque(nez, plat, .2, 180); bm = A.maillage([i / 180 for i in range(180)], [0, .05, .12, .22, .35, .5, .65, .78, .88, .95, 1], 5); pose = Pose(bm); corps = m._objet(bm, P, []); trous = []
     def loger(b, h, prof, nu=22, nv=6): g = pose.nappe("z+", (b, h), nu, nv); trous.append(poche(m, "Noir", g, prof)); return g
     phares = {s: loger(lerp((s * .46, .98), (s * .84, .99)), lerp((s * .44, 1.13), (s * .84, 1.16)), .08) for s in (-1, 1)}; calandre = loger(lerp((-.36, .96), (.36, .96)), lerp((-.38, 1.16), (.38, 1.16)), .06); I.creux(m, trous, (0, 1.2, 1.2), (1.74, .56, 1.5)); creuser(corps, trous, True); m.formes.append(corps)
-    H = Coque(bulle, dome, .2, 128); vitres = [(H.u_de(.5, 0, .8, (.08, .25)), H.u_de(.5, 0, -.8, (.25, .42)), .05, .86)]
+    H = Coque(bulle, dome, .2, 128); vitres = [(H.u_de(.5, 0, .8, (.08, .25)), H.u_de(.5, 0, -.8, (.4, .49)), .05, .86)]
     for s, z in ((1, (-.2, .2)), (-1, (.3, .7))): vitres.append((*sorted((H.u_de(.4, 2, 1.86, z), H.u_de(.4, 2, .75, z))), .06, .84))
     habitacle(m, H, vitres, [0, .04, .15, .3, .45, .6, .75, .9, .93, .96, .98, 1], centre=(1.8, 1.2))
     # ---- Optiques et calandre ----

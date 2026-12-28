@@ -87,7 +87,8 @@ namespace AIIndustry.Tests
                         else if (!Ground(at, out float ground) || Mathf.Abs(ground - at.y) > (crossing >= 0 ? 0.16f : 0.12f)) wrong.Add($"{a}-{b} en {at} : sol à {ground - at.y:0.00} m");
                     }
             }
-            Assert.IsEmpty(wrong, $"{wrong.Count} endroits :\n" + string.Join("\n", wrong.Take(30)));
+            string[] kinds = wrong.GroupBy(text => text.Substring(0, text.IndexOf(' ')) + text.Substring(text.LastIndexOf(':'))).Select(group => $"{group.First()} ({group.Count()} fois)").ToArray();
+            Assert.IsEmpty(kinds, $"{wrong.Count} endroits :\n" + string.Join("\n", kinds.Take(30)));
         }
 
         [UnityTest]
