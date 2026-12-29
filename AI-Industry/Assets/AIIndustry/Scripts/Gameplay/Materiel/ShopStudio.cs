@@ -153,10 +153,13 @@ namespace AIIndustry.Gameplay
         private ProductModel AddPart(Shot shot, ProductDefinition product)
         {
             ProductModel model = library.Create(product, shot.Table);
-            model.transform.SetLocalPositionAndRotation(-model.Bounds.center, Quaternion.identity);
+            // une carte graphique se présente debout, ventilateurs vers nous
+            Quaternion stand = product.Category == ComponentCategory.GraphicsCard ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.identity;
+            Vector3 size = stand * model.Bounds.size;
+            model.transform.SetLocalPositionAndRotation(-(stand * model.Bounds.center), stand);
             model.SetClosed(true, false);
             Wake(model);
-            (shot.Model, shot.Size, shot.Sways) = (model.gameObject, model.Bounds.size, product.Category == ComponentCategory.Case);
+            (shot.Model, shot.Size, shot.Sways) = (model.gameObject, new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)), product.Category == ComponentCategory.Case);
             return model;
         }
 

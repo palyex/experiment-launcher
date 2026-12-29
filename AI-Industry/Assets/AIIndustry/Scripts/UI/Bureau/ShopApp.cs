@@ -153,7 +153,7 @@ namespace AIIndustry.UI
         // ---------- Rayons ----------
 
         private void Aisle(VisualElement parent, ComponentCategory category) =>
-            Aisle(parent, category.ToString(), ComputerSheetView.CategoryIcon(category), category == ComponentCategory.PowerStrip ? "Multiprises" : HardwareTexts.Name(category), () => ShowAisle(category));
+            Aisle(parent, category.ToString(), ComputerSheetView.CategoryIcon(category), category == ComponentCategory.PowerStrip ? "Multiprises" : category == ComponentCategory.PowerCord ? "Câble secteur" : HardwareTexts.Name(category), () => ShowAisle(category));
 
         private void Aisle(VisualElement parent, string id, string icon, string name, Action show)
         {
@@ -395,7 +395,7 @@ int memory = kit.Products.Where(product => product.Category == ComponentCategory
         private void ShowCharms()
         {
             _page.Clear();
-            PageTitle("Charms", "Prenez-en un en main et visez un PC pour l'accrocher. Il se balance quand vous portez la machine.");
+            PageTitle("Charms", "Prenez-en un en main et visez un PC pour l'accrocher. Il se balance quand vous portez la machine.").AddToClassList("boutique__titre-page--seul");
             _shelves.Show(_page, Charms(), true);
         }
 
@@ -448,7 +448,7 @@ int memory = kit.Products.Where(product => product.Category == ComponentCategory
                 string about = $"{product.Name} {HardwareTexts.Name(product.Category, product.IsServer)} {HardwareTexts.Specs(product)} {(product.IsServer ? "serveur" : product.IsMini ? "mini" : "")}";
                 return words.All(word => Contains(about, word));
             }).OrderBy(product => _advisor.LockText(product) != null).ToArray();
-            PageTitle($"« {_search.value.Trim()} »", found.Length == 0 ? "Aucune pièce trouvée. Essayez un nom, comme Nivor, ou un support, comme A4." : found.Length == 1 ? "1 pièce" : $"{found.Length} pièces");
+            PageTitle($"« {_search.value.Trim()} »", found.Length == 0 ? "Aucune pièce trouvée. Essayez un nom, comme Nivor, ou un support, comme A4." : found.Length == 1 ? "1 pièce" : $"{found.Length} pièces").AddToClassList("boutique__titre-page--seul");
             if (found.Length > 0) _shelves.Show(_page, found);
         }
 
