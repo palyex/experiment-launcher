@@ -66,7 +66,20 @@ namespace AIIndustry.Core
             new CustomerDefinition("plongee", "Le club de plongée", "5, île des Coraux", "Cartographier le récif.", Region.Islands, "île des Coraux"),
             new CustomerDefinition("surf", "Nalu, champion de surf", "6, île de la Vague", "Prévoir la vague parfaite.", Region.Islands, "île de la Vague", true),
             new CustomerDefinition("pilotis", "Hôtel des Pilotis", "7, atoll des Pilotis", "Accueillir les voyageurs du monde entier.", Region.Islands, "atoll des Pilotis"),
-            new CustomerDefinition("volcan", "L'observatoire du volcan", "8, île du Volcan", "Écouter gronder la montagne.", Region.Islands, "île du Volcan")
+            new CustomerDefinition("volcan", "L'observatoire du volcan", "8, île du Volcan", "Écouter gronder la montagne.", Region.Islands, "île du Volcan"),
+
+            new CustomerDefinition("ramen", "Ramen Kuma", "1, rue des Lanternes", "Garder vingt bouillons à la bonne température.", Region.Japan),
+            new CustomerDefinition("arcade", "Salle d'arcade Pikopiko", "2, rue des Lanternes", "Faire tourner quarante bornes à la fois.", Region.Japan),
+            new CustomerDefinition("manga", "L'atelier de manga", "3, rue des Lanternes", "Encrer mes planches avant l'aube.", Region.Japan),
+            new CustomerDefinition("the", "La maison de thé", "4, allée des Cerisiers", "Prévoir la floraison, au jour près.", Region.Japan),
+            new CustomerDefinition("temple", "Le temple du Renard", "5, allée des Cerisiers", "Compter les vœux du Nouvel An.", Region.Japan),
+            new CustomerDefinition("dojo", "Le dojo de maître Oda", "6, allée des Cerisiers", "Revoir chaque mouvement au ralenti.", Region.Japan),
+            new CustomerDefinition("gare", "La gare d'Asagiri", "7, avenue de la Gare", "Que chaque train parte à la seconde.", Region.Japan),
+            new CustomerDefinition("konbini", "Konbini 24", "8, avenue de la Gare", "Ne jamais manquer d'onigiris.", Region.Japan),
+            new CustomerDefinition("robots", "Le laboratoire des robots", "9, avenue de la Gare", "Apprendre à marcher à notre robot.", Region.Japan),
+            new CustomerDefinition("bains", "Les bains de la Source", "10, chemin du Torii", "Tenir l'eau à quarante et un degrés.", Region.Japan),
+            new CustomerDefinition("jardin", "Le jardin des Carpes", "11, chemin du Torii", "Reconnaître chaque carpe par son nom.", Region.Japan),
+            new CustomerDefinition("musique", "Studio Koto", "12, chemin du Torii", "Mêler le koto et la musique électronique.", Region.Japan)
         };
 
         /// <summary>Temps du premier démarrage chez le client : son IA s'installe sous ses yeux.</summary>

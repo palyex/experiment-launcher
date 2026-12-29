@@ -56,7 +56,13 @@ namespace AIIndustry.UI
                 Line(left, "house", "Votre local et sa décoration");
             }
             VisualElement life = Column("Là-bas");
-            if (shown.HasSea)
+            if (shown.IsCompany)
+            {
+                Line(life, "users", "Une entreprise : monteurs, livreurs, commerciaux et ingénieurs");
+                Line(life, "warehouse", "Des bâtiments gigantesques, avec leur atelier dès le premier");
+                Line(life, "sun", "Un climat doux, mais tant de machines chauffent : prévoyez l'air frais");
+            }
+            else if (shown.HasSea)
             {
                 Line(life, "ship", "Des bateaux, pour livrer d'île en île");
                 Line(life, "package", "Les mini PC : tout petits, très puissants, très chers");
@@ -92,7 +98,7 @@ namespace AIIndustry.UI
             RegionDefinition next = Next;
             if (next == null)
             {
-                _foot.Text("Vous vivez ici, au bout du voyage. Pour vous promener en ville, prenez le ferry du port.", "region__situation").Named("region-situation");
+                _foot.Text("Vous vivez ici, au bout du voyage. Pour vous promener ailleurs, ouvrez la Carte.", "region__situation").Named("region-situation");
                 return;
             }
             if (_isConfirming)
@@ -107,7 +113,7 @@ namespace AIIndustry.UI
             Condition(conditions, next.RequiredPremises == Premises.Observatory ? "Habiter l'observatoire" : $"Habiter le {HardwareTexts.Name(next.RequiredPremises).ToLowerInvariant()}", Profile.Progress.Premises == next.RequiredPremises, null);
             Condition(conditions, $"Une IA en version {next.RequiredVersion}", version >= next.RequiredVersion, version > 0 ? $"la vôtre : {version}" : null);
             Money missing = next.Price - Profile.Wallet.Balance;
-            Condition(conditions, $"{next.Price} pour le terrain et {(next.HasSea ? "la petite villa" : "le petit chalet")}", !missing.IsPositive, missing.IsPositive ? $"il manque {missing}" : null);
+            Condition(conditions, $"{next.Price} pour le terrain et {(next.IsCompany ? "la grande maison" : next.HasSea ? "la petite villa" : "le petit chalet")}", !missing.IsPositive, missing.IsPositive ? $"il manque {missing}" : null);
             _foot.IconButton(RegionTexts.Icon(next.Region), "Partir " + RegionTexts.To(next.Region), "bouton bouton--principal bouton--grand region__partir", () => Confirm(true)).Named("region-partir").SetEnabled(Profile.CanChangeRegion().IsAccepted);
         }
 

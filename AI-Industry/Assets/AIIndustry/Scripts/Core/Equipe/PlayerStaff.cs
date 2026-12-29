@@ -65,6 +65,10 @@ namespace AIIndustry.Core
         bool TakesOrders { get; }
         int Sold { get; }
 
+        /// <summary>Ce que les commerciaux ajoutent au prix des ventes, et les ingénieurs à ce que rapporte l'IA, en pour cent.</summary>
+        int SalesBoost { get; }
+        int AiBoost { get; }
+
         /// <summary>Bénéfice de l'atelier depuis le début : ventes, moins pièces et parts de l'équipe.</summary>
         Money Profit { get; }
         IReadOnlyWorkshopJob JobOf(string employeeId);
@@ -116,7 +120,15 @@ namespace AIIndustry.Core
         /// <summary>Employé concerné, ou null, puis client, ou null, puis bénéfice de la vente.</summary>
         public event Action<StaffChange, EmployeeDefinition, CustomerDefinition, Money> Changed;
 
-        public bool HasWorkshop => PremisesCatalog.Get(_progress.Premises).HasWorkshop;
+        private PremisesDefinition Home => PremisesCatalog.Get(_progress.Premises);
+        public bool HasWorkshop => Home.HasWorkshop;
+        public int SalesBoost => Boost(StaffRole.Seller);
+        public int AiBoost => Boost(StaffRole.Engineer);
+
+        /// <summary>Commerciaux au travail, et leur rapidité à trouver des clients.</summary>
+        internal int Sellers => HasWorkshop ? _team.Count(item => item.Definition.Role == StaffRole.Seller) : 0;
+        internal double SellerSpeed => HasWorkshop ? _team.Where(item => item.Definition.Role == StaffRole.Seller).Sum(item => item.Definition.Speed) : 0;
+        private int Boost(StaffRole role) => HasWorkshop ? _team.Where(item => item.Definition.Role == role).Sum(item => item.Definition.Boost) : 0;
         public IReadOnlyList<IReadOnlyEmployee> Team => _team;
         public IReadOnlyList<IReadOnlyWorkshopJob> Jobs => _jobs;
         public bool TakesOrders { get; private set; }
@@ -128,10 +140,10 @@ namespace AIIndustry.Core
         public CommandResult CanHire(string employeeId)
         {
             EmployeeDefinition wanted = StaffCatalog.Find(employeeId);
-            if (wanted == null) return Rejected(RejectionReason.UnknownEmployee);
+            if (wanted == null || !StaffCatalog.For(Home).Contains(wanted)) return Rejected(RejectionReason.UnknownEmployee);
             if (!HasWorkshop) return Rejected(RejectionReason.NoWorkshop);
             if (_team.Exists(item => item.Definition == wanted)) return Rejected(RejectionReason.AlreadyOwned);
-            if (_team.Count(item => item.Definition.Role == wanted.Role) >= StaffCatalog.Max(wanted.Role)) return Rejected(RejectionReason.TeamFull);
+            if (_team.Count(item => item.Definition.Role == wanted.Role) >= StaffCatalog.Max(wanted.Role, Home)) return Rejected(RejectionReason.TeamFull);
             return wanted.HirePrice > _wallet.Balance ? Rejected(RejectionReason.NotEnoughMoney) : CommandResult.Accepted;
         }
 
@@ -247,13 +259,16 @@ namespace AIIndustry.Core
                 return;
             }
             _jobs.Remove(job);
-            Money paid = Money.FromCents(job.Reward.Cents * (100 - employee.Share - (job.Builder?.Share ?? 0)) / 100);
+            Money paid = Money.FromCents(job.Reward.Cents * (100 + SalesBoost - SellerShare - employee.Share - (job.Builder?.Share ?? 0)) / 100);
             _wallet.Credit(paid, TransactionReason.Contract);
             Sold++;
             Profit += paid;
             _progress.Add(_progress.ExperienceFor(job.Reward) / 2); // la moitié : le joueur apprend plus en montant lui-même
             Changed?.Invoke(StaffChange.Sold, employee, job.Customer, paid);
         }
+
+        /// <summary>Les commerciaux touchent leur part de chaque vente.</summary>
+        private int SellerShare => _team.Where(item => item.Definition.Role == StaffRole.Seller).Sum(item => item.Definition.Share);
 
         private static double Duration(JobStage stage, EmployeeDefinition employee) => (stage == JobStage.Building ? StaffCatalog.BuildSeconds : StaffCatalog.DeliverySeconds) / employee.Speed;
         private bool Has(StaffRole role) => _team.Exists(item => item.Definition.Role == role);
@@ -282,7 +297,7 @@ namespace AIIndustry.Core
             foreach (EmployeeSave entry in save.team ?? new List<EmployeeSave>())
             {
                 EmployeeDefinition definition = StaffCatalog.Find(entry?.id);
-                if (definition == null || _team.Exists(item => item.Definition == definition) || _team.Count(item => item.Definition.Role == definition.Role) >= StaffCatalog.Max(definition.Role)) continue;
+                if (definition == null || !StaffCatalog.For(Home).Contains(definition) || _team.Exists(item => item.Definition == definition) || _team.Count(item => item.Definition.Role == definition.Role) >= StaffCatalog.Max(definition.Role, Home)) continue;
                 _team.Add(new Employee { Definition = definition, Done = Math.Max(0, entry.done) });
             }
             foreach (JobSave entry in save.jobs ?? new List<JobSave>())

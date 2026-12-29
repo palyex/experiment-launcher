@@ -169,6 +169,10 @@ namespace AIIndustry.UI
                 case Premises.LargeVilla: return "Un séjour haut de deux étages, une piscine à débordement et, en haut, l'aquarium, la suite et son grand balcon.";
                 case Premises.Marina: return "Les serveurs et leur quai en bas, vos PC à l'étage, et une place au ponton pour le plus gros des bateaux.";
                 case Premises.LagoonPalace: return "Trois étages et un ascenseur : huit serveurs en bas, un atelier et son équipe au premier, votre chambre face à l'océan.";
+                case Premises.GreatHouse: return "Une demeure de bois sombre grande comme trois villas : vos PC autour du jardin sec, l'atelier de l'entreprise, et votre chambre en haut.";
+                case Premises.CastleOffice: return "Un vrai château aux toits recourbés. Six postes d'atelier et de livraison, deux ingénieurs, et une salle où aligner vos tours.";
+                case Premises.RobotFactory: return "Une nef d'acier et de verre : les serveurs et leur quai en bas, une longue ligne de montage, et les bureaux au-dessus.";
+                case Premises.SkyTower: return "Le siège de votre empire, au pied d'une tour de quarante étages. Une équipe de vingt et une personnes, et la ville entière sous vos fenêtres.";
                 default: return "Là où tout commence : un lit, un bureau, un vieil ordinateur et trop peu de prises.";
             }
         }

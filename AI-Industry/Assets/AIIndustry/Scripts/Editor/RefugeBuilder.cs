@@ -158,7 +158,7 @@ namespace AIIndustry.Editor
             FloorLamp(room, new Vector3(-5.1f, Top, -4.6f), 40f);
             Monstera(room, new Vector3(-6.15f, Top, 5.05f));
             Monstera(room, new Vector3(6.15f, Top, 5.05f), 70f);
-            new WorkshopBuilder(_art, _products, _hardware.Models, _outside.Avatar).Build(room, Storey, RoomX, HalfX, HalfZ, Edge, new Vector3(LiftX, Storey, LiftZ));
+            new WorkshopBuilder(_art, _products, _hardware.Models, _outside.Avatar).Build(room, PremisesCatalog.Get(Premises), Storey, RoomX, HalfX, HalfZ, Edge, new Vector3(LiftX, Storey, LiftZ));
             BuildDome(Group(room, "Coupole", new Vector3(DomeX, 0f, DomeZ)));
         }
 

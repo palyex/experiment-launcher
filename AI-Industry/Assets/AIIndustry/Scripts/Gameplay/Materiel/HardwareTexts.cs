@@ -119,6 +119,10 @@ namespace AIIndustry.Gameplay
                 case Premises.LargeVilla: return "Grande villa";
                 case Premises.Marina: return "Marina";
                 case Premises.LagoonPalace: return "Palais du lagon";
+                case Premises.GreatHouse: return "Grande maison";
+                case Premises.CastleOffice: return "Château des machines";
+                case Premises.RobotFactory: return "Usine Hikari";
+                case Premises.SkyTower: return "Tour Asagiri";
                 default: return "Chambre";
             }
         }

@@ -58,7 +58,7 @@ namespace AIIndustry.Tests
             Start(Rich(Premises.DataCenter, 10));
             Assert.AreEqual(RejectionReason.AiTooSmall, Do(new ChangeRegionCommand()));
             Assert.AreEqual(RejectionReason.LargestPremises, _alice.CanMove().Reason, "La montagne ne s'achète pas.");
-            Start(Rich(Premises.LagoonPalace, 40));
+            Start(Rich(Premises.SkyTower, 40));
             Assert.AreEqual(RejectionReason.LastRegion, Do(new ChangeRegionCommand()));
         }
 

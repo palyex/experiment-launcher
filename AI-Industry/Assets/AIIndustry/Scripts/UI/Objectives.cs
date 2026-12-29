@@ -50,7 +50,7 @@ namespace AIIndustry.UI
                 new Objective("Jetez vos cartons vides", "Pliez-les, prenez-en plusieurs, et portez-les au bac devant chez vous.", built && hardware.EmptyBoxes.Count == 0),
                 new Objective("Livrez votre premier contrat", "Des clients vous attendent dans l'application Clients. Gardez vos PC allumés jusqu'à la livraison.", profile.Clients.Delivered > 0)
             };
-            return start.Concat(home.Region == Region.Islands ? InIslands(profile, home) : home.Region == Region.Mountain ? InMountain(profile, home) : InTown(profile, home)).ToArray();
+            return start.Concat(home.Region == Region.Japan ? InJapan(profile, home) : home.Region == Region.Islands ? InIslands(profile, home) : home.Region == Region.Mountain ? InMountain(profile, home) : InTown(profile, home)).ToArray();
         }
 
         private static IEnumerable<Objective> InTown(IReadOnlyPlayerProfile profile, PremisesDefinition home)
@@ -101,6 +101,7 @@ namespace AIIndustry.UI
             IReadOnlyPlayerHardware hardware = profile.Hardware;
             IReadOnlyPlayerOrders orders = profile.Orders;
             PremisesDefinition large = PremisesCatalog.Get(Premises.LargeVilla), marina = PremisesCatalog.Get(Premises.Marina), palace = PremisesCatalog.Get(Premises.LagoonPalace);
+            RegionDefinition japan = RegionCatalog.Get(Region.Japan);
             bool sells = orders.Delivered > 0;
             return new[]
             {
@@ -114,7 +115,28 @@ namespace AIIndustry.UI
                 new Objective("Obtenez 4,5 étoiles", "Douze avis au moins. Un PC intact et livré vite vaut toujours cinq étoiles.", orders.Reviews >= 12 && orders.Rating >= 4.5),
                 new Objective("Emménagez à la marina", $"Il faut {marina.Price} et une IA en version {marina.RequiredVersion}. Serveurs en bas, PC à l'étage.", home.Tier >= marina.Tier),
                 new Objective("Démarrez un serveur", "Il se monte pièce par pièce, comme un PC, puis se branche au mur du fond.", hardware.Computers.Any(item => item.Build.IsServer && item.Build.IsRunning)),
-                new Objective("Ouvrez le palais du lagon", $"Il faut {palace.Price} et une IA en version {palace.RequiredVersion}.", home.Tier >= palace.Tier)
+                new Objective("Ouvrez le palais du lagon", $"Il faut {palace.Price} et une IA en version {palace.RequiredVersion}.", home.Tier >= palace.Tier),
+                new Objective("Partez au Japon", $"Application Région : il faut {japan.Price} et une IA en version {japan.RequiredVersion}. Une entreprise entière vous y attend.", false)
+            };
+        }
+
+        private static IEnumerable<Objective> InJapan(IReadOnlyPlayerProfile profile, PremisesDefinition home)
+        {
+            IReadOnlyPlayerStaff staff = profile.Staff;
+            PremisesDefinition castle = PremisesCatalog.Get(Premises.CastleOffice), factory = PremisesCatalog.Get(Premises.RobotFactory), tower = PremisesCatalog.Get(Premises.SkyTower);
+            int Count(StaffRole role) => staff.Team.Count(item => item.Definition.Role == role);
+            return new[]
+            {
+                new Objective("Livrez votre premier PC", "Application Clients, onglet PC à livrer : les commerçants d'Asagiri vous attendent.", profile.Orders.Delivered > 0 || staff.Sold > 0),
+                new Objective("Recrutez un monteur et un livreur", "Application Équipe : ils fabriquent et livrent les PC à votre place.", Count(StaffRole.Builder) > 0 && Count(StaffRole.Courier) > 0),
+                new Objective("Laissez l'équipe prendre les commandes", "Le bouton est en haut de l'application Équipe. L'entreprise tourne alors toute seule.", staff.TakesOrders),
+                new Objective("Embauchez un commercial", "Il amène plus de clients, et chaque vente rapporte davantage.", Count(StaffRole.Seller) > 0),
+                new Objective("Embauchez un ingénieur", "Il améliore votre IA : elle gagne plus chaque seconde.", Count(StaffRole.Engineer) > 0),
+                new Objective("Emménagez dans le château des machines", $"Il faut {castle.Price} et une IA en version {castle.RequiredVersion}.", home.Tier >= castle.Tier),
+                new Objective("Vendez vingt PC avec l'entreprise", "Plus l'équipe est grande et rapide, plus les ventes s'enchaînent.", staff.Sold >= 20),
+                new Objective("Ouvrez l'usine Hikari", $"Il faut {factory.Price} et une IA en version {factory.RequiredVersion}. Serveurs en bas, bureaux à l'étage.", home.Tier >= factory.Tier),
+                new Objective("Dirigez dix personnes", "Tous métiers confondus. Vos bureaux se remplissent.", staff.Team.Count >= 10),
+                new Objective("Installez-vous dans la tour Asagiri", $"Il faut {tower.Price} et une IA en version {tower.RequiredVersion}.", home.Tier >= tower.Tier)
             };
         }
 

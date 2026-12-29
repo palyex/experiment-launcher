@@ -258,7 +258,7 @@ namespace AIIndustry.Gameplay
             Game.Region.Airplane.Boarded += Board;
             Ready?.Invoke(Game);
             if (arrival.HasValue) Arrive(arrival.Value.Drives, here == home);
-            if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Count == 0 ? $"Bienvenue {(here == Region.Mountain ? "à la montagne" : here == Region.Islands ? "sous les tropiques" : "chez vous")}. Tout est à reconstruire : commandez votre premier PC dans la boutique."
+            if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Count == 0 ? $"Bienvenue {(here == Region.Mountain ? "à la montagne" : here == Region.Islands ? "sous les tropiques" : here == Region.Japan ? "au Japon" : "chez vous")}. Tout est à reconstruire : commandez votre premier PC dans la boutique."
                 : profile.Hardware.Computers.Any(computer => computer.Build.NextPlug != null) ? "Bienvenue chez vous. Certains câbles sont trop courts pour ce local : rebranchez vos PC, puis démarrez-les."
                 : "Bienvenue chez vous. Vos PC sont déjà branchés, il reste à les démarrer.");
             s_hasJustMoved = false;
@@ -355,6 +355,7 @@ namespace AIIndustry.Gameplay
             }
             Game.Notifications.Post(isBack ? "Vous voilà de retour dans votre région."
                 : Game.Region.Region == Region.Mountain ? "Vous visitez la montagne. Pour repartir, reprenez le tunnel ou ouvrez la Carte."
+                : Game.Region.Region == Region.Japan ? "Vous visitez le Japon. Pour repartir, reprenez l'avion ou ouvrez la Carte."
                 : Game.Region.Region == Region.Islands ? "Vous visitez les îles. Pour repartir, prenez le ferry du port ou ouvrez la Carte."
                 : "Vous visitez la ville. La montagne est au bout du tunnel est, les îles au bout du tunnel ouest.");
         }

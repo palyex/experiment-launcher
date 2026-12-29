@@ -49,7 +49,7 @@ namespace AIIndustry.Gameplay
             if (flights.Length > 1) Boarded?.Invoke(flights[1]);
         }
 
-        private static string Name(Region region) => region == Region.Mountain ? "la montagne" : region == Region.Islands ? "les îles" : "la ville";
+        private static string Name(Region region) => region == Region.Mountain ? "la montagne" : region == Region.Islands ? "les îles" : region == Region.Japan ? "le Japon" : "la ville";
 
         internal IEnumerator Fly(LocalGame game, Region region)
         {

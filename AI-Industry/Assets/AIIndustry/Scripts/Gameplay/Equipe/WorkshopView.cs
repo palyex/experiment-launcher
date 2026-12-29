@@ -23,6 +23,9 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Transform[] builderSpots = Array.Empty<Transform>();
         [Tooltip("Où attend chaque livreur.")]
         [SerializeField] private Transform[] courierSpots = Array.Empty<Transform>();
+        [Tooltip("Où se tient chacun dans les bureaux : les commerciaux d'abord, puis les ingénieurs.")]
+        [SerializeField] private Transform[] deskSpots = Array.Empty<Transform>();
+        [SerializeField] private int sellers;
         [Tooltip("Places des PC terminés sur l'étagère.")]
         [SerializeField] private Transform[] shelf = Array.Empty<Transform>();
         [Tooltip("Où l'on prend un PC sur l'étagère.")]
@@ -79,6 +82,8 @@ namespace AIIndustry.Gameplay
             IReadOnlyWorkshopJob job = Staff.JobOf(view.Definition.Id);
             bool isWaiting = Staff.Jobs.Any(item => item.NeedsMoney);
             string text = job != null ? $"C'est pour {job.Customer.Name}. J'en suis à {Mathf.FloorToInt((float)job.Progress * 100f)} %."
+                : view.Definition.Role == StaffRole.Seller ? $"Grâce à moi, chaque vente rapporte {view.Definition.Boost} % de plus."
+                : view.Definition.Role == StaffRole.Engineer ? $"J'améliore votre IA : elle rapporte {view.Definition.Boost} % de plus."
                 : view.Definition.Role == StaffRole.Builder && isWaiting ? "Il me faut les pièces, mais le compte est à sec."
                 : Staff.Jobs.Count == 0 ? "Rien à faire pour l'instant. Confiez-moi une commande dans l'application Équipe." : view.Definition.Motto;
             _context.Notifications.Post($"{view.Definition.Name} : « {text} »");
@@ -154,7 +159,8 @@ namespace AIIndustry.Gameplay
             else if (isThere) lift.Go(0);
         }
 
-        private Transform[] SpotsOf(StaffRole role) => role == StaffRole.Builder ? builderSpots : courierSpots;
+        private Transform[] SpotsOf(StaffRole role) => role == StaffRole.Builder ? builderSpots : role == StaffRole.Courier ? courierSpots
+            : role == StaffRole.Seller ? deskSpots.Take(sellers).ToArray() : deskSpots.Skip(sellers).ToArray();
 
         /// <summary>Kit dont la commande est issue, ou le plus proche en puissance.</summary>
         private static ProductKit KitFor(int compute) => ProductKit.All.OrderBy(kit => Mathf.Abs(OrderCatalog.Compute(kit) - compute)).First();
@@ -168,7 +174,8 @@ namespace AIIndustry.Gameplay
             {
                 IReadOnlyWorkshopJob job = Staff.JobOf(view.Definition.Id);
                 if (view.Definition.Role == StaffRole.Builder) Build(view, job, seconds);
-                else Deliver(view, job, seconds);
+                else if (view.Definition.Role == StaffRole.Courier) Deliver(view, job, seconds);
+                else Work(view, seconds);
             }
             int place = 0;
             foreach (IReadOnlyWorkshopJob job in Staff.Jobs)
@@ -190,6 +197,13 @@ namespace AIIndustry.Gameplay
             computer.gameObject.SetActive(true);
             computer.transform.SetPositionAndRotation(benches[place].position, benches[place].rotation);
             computer.Show((float)job.Progress, true);
+        }
+
+        /// <summary>Commercial ou ingénieur : il travaille debout, à son bureau.</summary>
+        private void Work(EmployeeView view, float seconds)
+        {
+            Transform desk = SpotsOf(view.Definition.Role)[_places[view.Definition.Id]];
+            view.Animate(view.WalkTo(desk.position, desk.rotation, seconds), false, seconds);
         }
 
         private void Deliver(EmployeeView view, IReadOnlyWorkshopJob job, float seconds)

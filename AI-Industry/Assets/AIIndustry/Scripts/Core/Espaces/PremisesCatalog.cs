@@ -16,7 +16,11 @@ namespace AIIndustry.Core
         SmallVilla,
         LargeVilla,
         Marina,
-        LagoonPalace
+        LagoonPalace,
+        GreatHouse,
+        CastleOffice,
+        RobotFactory,
+        SkyTower
     }
 
     /// <summary>Ce que vaut un local : son prix, son installation électrique et la façon dont il chauffe.</summary>
@@ -38,7 +42,13 @@ namespace AIIndustry.Core
         public bool HasServers { get; internal set; }
 
         /// <summary>Vrai s'il a un atelier où une équipe monte des PC.</summary>
-        public bool HasWorkshop { get; internal set; }
+        public bool HasWorkshop => Builders > 0;
+
+        /// <summary>Postes de chaque métier : autant d'établis, de crochets de clés et de bureaux.</summary>
+        public int Builders { get; internal set; }
+        public int Couriers { get; internal set; }
+        public int Sellers { get; internal set; }
+        public int Engineers { get; internal set; }
 
         /// <summary>Puissance de chaque installation électrique, en watts. La première est fournie.</summary>
         public IReadOnlyList<int> Capacities { get; internal set; }
@@ -101,7 +111,7 @@ namespace AIIndustry.Core
             },
             new PremisesDefinition
             {
-                Premises = Premises.Observatory, Region = Region.Mountain, Tier = 3, Price = Money.FromEuros(50000000), RequiredVersion = 20, HasServers = true, HasWorkshop = true, Capacities = new[] { 60000, 120000, 220000 }, PlanPrices = Euros(0, 2500000, 7000000), SocketPrice = Money.FromEuros(250000), DegreesPerWatt = 0.00005, AirConditioners = -1
+                Premises = Premises.Observatory, Region = Region.Mountain, Tier = 3, Price = Money.FromEuros(50000000), RequiredVersion = 20, HasServers = true, Builders = 3, Couriers = 2, Capacities = new[] { 60000, 120000, 220000 }, PlanPrices = Euros(0, 2500000, 7000000), SocketPrice = Money.FromEuros(250000), DegreesPerWatt = 0.00005, AirConditioners = -1
             },
             // Aux îles, il fait chaud : tout chauffe un peu plus vite qu'en ville, et la climatisation est meilleure.
             new PremisesDefinition
@@ -121,8 +131,33 @@ namespace AIIndustry.Core
             },
             new PremisesDefinition
             {
-                Premises = Premises.LagoonPalace, Region = Region.Islands, Tier = 3, Price = Money.FromEuros(2000000000), RequiredVersion = 22, HasServers = true, HasWorkshop = true, Capacities = new[] { 80000, 160000, 300000 }, PlanPrices = Euros(0, 150000000, 420000000), SocketPrice = Money.FromEuros(15000000), DegreesPerWatt = 0.0009,
+                Premises = Premises.LagoonPalace, Region = Region.Islands, Tier = 3, Price = Money.FromEuros(2000000000), RequiredVersion = 22, HasServers = true, Builders = 3, Couriers = 2, Capacities = new[] { 80000, 160000, 300000 }, PlanPrices = Euros(0, 150000000, 420000000), SocketPrice = Money.FromEuros(15000000), DegreesPerWatt = 0.0009,
                 FanPrice = Money.FromEuros(12000000), FanWatts = 700, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(90000000), AirConditionerWatts = 5200, AirConditionerCooling = 48000
+            },
+            // Au Japon, chaque bâtiment est immense : il abrite une entreprise, avec de plus en plus de postes.
+            new PremisesDefinition
+            {
+                Premises = Premises.GreatHouse, Region = Region.Japan, Tier = 0, Price = Money.FromEuros(100000000), RequiredVersion = 0, HasServers = false, Builders = 3, Couriers = 2, Sellers = 1, Engineers = 1,
+                Capacities = new[] { 12000, 24000, 40000 }, PlanPrices = Euros(0, 9000000, 26000000), SocketPrice = Money.FromEuros(1000000), DegreesPerWatt = 0.004,
+                FanPrice = Money.FromEuros(400000), FanWatts = 140, AirConditioners = 2, AirConditionerPrice = Money.FromEuros(3000000), AirConditionerWatts = 1200, AirConditionerCooling = 6000
+            },
+            new PremisesDefinition
+            {
+                Premises = Premises.CastleOffice, Region = Region.Japan, Tier = 1, Price = Money.FromEuros(500000000), RequiredVersion = 8, HasServers = false, Builders = 4, Couriers = 3, Sellers = 1, Engineers = 2,
+                Capacities = new[] { 30000, 60000, 100000 }, PlanPrices = Euros(0, 40000000, 110000000), SocketPrice = Money.FromEuros(5000000), DegreesPerWatt = 0.0018,
+                FanPrice = Money.FromEuros(2000000), FanWatts = 260, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(15000000), AirConditionerWatts = 2200, AirConditionerCooling = 14000
+            },
+            new PremisesDefinition
+            {
+                Premises = Premises.RobotFactory, Region = Region.Japan, Tier = 2, Price = Money.FromEuros(4000000000), RequiredVersion = 16, HasServers = true, Builders = 6, Couriers = 4, Sellers = 2, Engineers = 3,
+                Capacities = new[] { 90000, 180000, 320000 }, PlanPrices = Euros(0, 220000000, 600000000), SocketPrice = Money.FromEuros(28000000), DegreesPerWatt = 0.0007,
+                FanPrice = Money.FromEuros(18000000), FanWatts = 520, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(130000000), AirConditionerWatts = 5200, AirConditionerCooling = 46000
+            },
+            new PremisesDefinition
+            {
+                Premises = Premises.SkyTower, Region = Region.Japan, Tier = 3, Price = Money.FromEuros(18000000000), RequiredVersion = 24, HasServers = true, Builders = 8, Couriers = 6, Sellers = 3, Engineers = 4,
+                Capacities = new[] { 260000, 520000, 1000000 }, PlanPrices = Euros(0, 1200000000, 3400000000), SocketPrice = Money.FromEuros(110000000), DegreesPerWatt = 0.0003,
+                FanPrice = Money.FromEuros(90000000), FanWatts = 1200, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(700000000), AirConditionerWatts = 14000, AirConditionerCooling = 150000
             }
         };
 
@@ -141,7 +176,7 @@ namespace AIIndustry.Core
         /// <summary>Vrai si ce local est au moins aussi grand que « required », dans n'importe quelle région.</summary>
         public static bool Reaches(Premises premises, Premises required) => Get(premises).Tier >= Get(required).Tier;
 
-        private static Money[] Euros(params int[] prices) => System.Array.ConvertAll(prices, price => Money.FromEuros(price));
+        private static Money[] Euros(params long[] prices) => System.Array.ConvertAll(prices, price => Money.FromEuros(price));
     }
 
     /// <summary>Un local tel qu'il existe dans la partie : ses appareils, ses dimensions et ses prises.</summary>

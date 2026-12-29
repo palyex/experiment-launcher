@@ -147,7 +147,7 @@ namespace AIIndustry.Editor
             Monstera(room, new Vector3(-5.85f, Top, 4.65f));
             Monstera(room, new Vector3(5.85f, Top, 4.65f), 70f);
             SurfBoard(room, new Vector3(-HalfX + 0.02f, Top, 3.6f), -90f, new Color32(248, 196, 64, 255));
-            new WorkshopBuilder(_art, _products, _hardware.Models, _outside.Avatar).Build(room, Storey, RoomX, HalfX, HalfZ, Edge, new Vector3(LiftX, Storey, LiftZ));
+            new WorkshopBuilder(_art, _products, _hardware.Models, _outside.Avatar).Build(room, PremisesCatalog.Get(Premises), Storey, RoomX, HalfX, HalfZ, Edge, new Vector3(LiftX, Storey, LiftZ));
         }
     }
 }

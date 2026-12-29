@@ -98,7 +98,7 @@ namespace AIIndustry.Core
     /// </summary>
     public sealed class PlayerOrders : IReadOnlyPlayerOrders
     {
-        public const int MaxOrders = 6;
+        public const int MaxOrders = 9;
         private const int FirstOrders = 4;
         private const double RefillSeconds = 40, OfferSeconds = 900;
 
@@ -132,6 +132,8 @@ namespace AIIndustry.Core
         private readonly PlayerHardware _hardware;
         private readonly Func<ProductDefinition, RejectionReason> _checkUnlocked;
         private readonly List<Order> _orders = new List<Order>();
+        /// <summary>Commerciaux de l'entreprise, et leur rapidité : ils amènent plus de commandes, plus souvent.</summary>
+        internal Func<(int Count, double Speed)> Sellers = () => (0, 0);
         private double _refill;
         private uint _random;
 
@@ -155,7 +157,7 @@ namespace AIIndustry.Core
         public double Rating => Reviews == 0 ? 0 : _stars / Reviews;
         public int Tour { get; private set; }
         public double TourSecondsLeft { get; private set; }
-        public int Capacity => FirstOrders + (Reviews >= 4 && Rating >= 4 ? 1 : 0) + (Reviews >= 12 && Rating >= 4.5 ? 1 : 0);
+        public int Capacity => FirstOrders + (Reviews >= 4 && Rating >= 4 ? 1 : 0) + (Reviews >= 12 && Rating >= 4.5 ? 1 : 0) + Sellers().Count;
 
         private void Review(int stars)
         {
@@ -282,7 +284,7 @@ namespace AIIndustry.Core
             }
             _refill -= seconds;
             if (_refill > 0 || _orders.Count >= Capacity) return;
-            _refill = RefillSeconds;
+            _refill = RefillSeconds / (1 + 2 * Sellers().Speed);
             Add();
         }
 
