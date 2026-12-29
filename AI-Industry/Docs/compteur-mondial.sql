@@ -48,3 +48,6 @@ end $$;
 
 revoke all on function public.ai_industry_stock(text, text), public.ai_industry_claim(text, text) from public;
 grant execute on function public.ai_industry_stock(text, text), public.ai_industry_claim(text, text) to anon, authenticated;
+
+-- 0.22 : le PC de la chaîne Palyex.
+insert into public.ai_industry_items values ('palyex', 30);
