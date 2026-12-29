@@ -199,6 +199,11 @@ namespace AIIndustry.Tests
             Assert.Greater(Mine.Sheets.Damage, 0f);
             Assert.Greater(hit.Sheets.Damage, 0f);
             Assert.IsTrue(hit.transform.position.sqrMagnitude < 1e8f);
+            // Une fois arrêtée, elle repose sur ses roues : elle ne s'enfonce pas dans la route.
+            float road = hit.Route.Height(hit.Distance);
+            for (int i = 0; i < 100; i++) yield return null;
+            Assert.IsTrue(hit.IsKnocked);
+            Assert.Greater(hit.transform.position.y, road - 0.12f);
             Mine.Sheets.Repair();
             Assert.AreEqual(0f, Mine.Sheets.Damage);
         }

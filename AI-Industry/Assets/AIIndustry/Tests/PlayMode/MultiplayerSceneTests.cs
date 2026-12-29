@@ -195,6 +195,8 @@ namespace AIIndustry.Tests
             Assert.AreEqual(HandsContent.Empty, Profile.Hardware.Hands);
 
             // Il prend le volant de la voiture de Léa, elle monte à côté.
+            guest.Submit(new BoardVehicleCommand(me, 0)); // refusé : il a les bras chargés
+            guest.Submit(new LetGoCommand());
             guest.Submit(new BoardVehicleCommand(me, 0));
             yield return Until(() => Game.Gateway.Rides.SeatOf(sam).HasValue, "prendre le volant");
             Game.Gateway.Send(new BoardVehicleCommand(me, 1));

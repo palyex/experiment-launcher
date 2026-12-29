@@ -22,7 +22,7 @@ create function public.ai_industry_stock(p_item text, p_key text) returns jsonb
 language sql stable security definer set search_path to '' as $$
   select jsonb_build_object('copies', i.copies,
     'taken', (select count(*) from public.ai_industry_claims c where c.item = i.item),
-    'mine', (select number from public.ai_industry_claims c where c.item = i.item and c.owner = sha256(convert_to(p_key, 'UTF8'))))
+    'mine', coalesce((select number from public.ai_industry_claims c where c.item = i.item and c.owner = sha256(convert_to(p_key, 'UTF8'))), 0))
   from public.ai_industry_items i where i.item = p_item
 $$;
 

@@ -52,7 +52,7 @@ namespace AIIndustry.UI
             row.Add(_code);
             row.Button("Utiliser", "bouton bouton--principal bonus__valider", Use).Named("bonus-valider");
             _status = side.Text("", "bonus__reponse").Named("bonus-reponse");
-            side.Text("Les codes sont annoncés avec les nouveautés du jeu, dans VYRA. Chacun marche une fois.", "note");
+            side.Text("Les codes sont annoncés avec les nouveautés du jeu, dans VYRA.", "note");
             _used = side.Box("bonus__utilises");
             Context.Game.Gateway.BonusReceived += OnReceived;
             body.RegisterCallback<DetachFromPanelEvent>(_ => Context.Game.Gateway.BonusReceived -= OnReceived);

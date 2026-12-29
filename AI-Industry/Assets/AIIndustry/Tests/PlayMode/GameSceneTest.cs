@@ -47,6 +47,7 @@ namespace AIIndustry.Tests
             GameBootstrap.StartsAtTitle = false;
             TownLife.IsEnabled = HasTraffic;
             yield return OpenGame();
+            Game.Preferences.IsMouseInverted = false; // un essai interrompu peut avoir laissé ce réglage
         }
 
         /// <summary>Ferme puis rouvre le jeu, comme le ferait le joueur.</summary>

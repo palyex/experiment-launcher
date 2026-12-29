@@ -50,6 +50,12 @@ namespace AIIndustry.Gameplay
         {
             _town = town;
             _solid = GetComponent<Rigidbody>();
+            // Percutée, elle repose sur cette boîte : si celle-ci s'arrêtait au bas de caisse, les roues entreraient dans la route.
+            foreach (BoxCollider box in GetComponents<BoxCollider>())
+            {
+                float top = box.center.y + box.size.y / 2f;
+                (box.center, box.size) = (new Vector3(box.center.x, top / 2f, box.center.z), new Vector3(box.size.x, top, box.size.z));
+            }
         }
 
         /// <param name="velocity">Vitesse que lui donne le choc.</param>

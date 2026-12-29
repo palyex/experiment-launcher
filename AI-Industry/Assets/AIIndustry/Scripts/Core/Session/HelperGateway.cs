@@ -47,7 +47,8 @@ namespace AIIndustry.Core
 
         public void Send(IGameCommand command)
         {
-            if (ActForCommand.CanAsk(command)) _gateway.Send(new ActForCommand(_owner, command));
+            if (command is ToggleDeviceCommand) _gateway.Send(command); // une porte s'ouvre sans autorisation ; la partie refuse le reste
+            else if (ActForCommand.CanAsk(command)) _gateway.Send(new ActForCommand(_owner, command));
         }
     }
 }

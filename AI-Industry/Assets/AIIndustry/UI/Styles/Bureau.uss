@@ -91,7 +91,7 @@
 .rayon:hover { background-color: var(--brume); }
 .rayon > .bouton__ico { width: 20px; height: 20px; margin-right: 10px; -unity-background-image-tint-color: var(--texte-doux); }
 .rayon--actif { background-color: var(--voile-corail); color: var(--corail-fonce); -unity-font: var(--police-forte); }
-.rayon--actif:hover { background-color: rgb(255, 235, 228); }
+.rayon--actif:hover { background-color: var(--voile-corail); }
 .rayon--actif > .bouton__ico { -unity-background-image-tint-color: var(--corail-fonce); }
 .boutique__page { flex-grow: 1; flex-shrink: 1; padding: 20px 8px 20px 18px; }
 .boutique__section { margin-top: 26px; margin-bottom: 14px; font-size: 21px; -unity-font: var(--police-forte); letter-spacing: -0.3px; }
@@ -131,14 +131,14 @@
 
 .article { width: 230px; margin: 0 14px 22px 0; -unity-text-align: upper-left; align-items: stretch; justify-content: flex-start; }
 .article__cadre { height: 172px; border-radius: 17px; background-color: var(--brume); transition-property: background-color; transition-duration: 0.12s; }
-.article:hover > .article__cadre { background-color: rgb(229, 234, 246); }
+.article:hover > .article__cadre { background-color: var(--survol); }
 .article__photo { flex-grow: 1; margin: 12px; }
 .article__alerte { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: 12px; background-color: var(--voile-ambre); color: var(--ambre-texte); font-size: 12px; -unity-font: var(--police-forte); }
 .article__possede { position: absolute; left: 10px; bottom: 8px; padding: 3px 9px; border-radius: 9px; background-color: var(--voile-vert); color: var(--vert); font-size: 12px; -unity-font: var(--police-forte); }
 .article__nom { margin-top: 11px; font-size: 17px; -unity-font: var(--police-forte); }
 .article__fiche { min-height: 38px; font-size: 13px; color: var(--texte-doux); white-space: normal; }
 .article__pied { flex-direction: row; align-items: center; height: 40px; margin-top: 4px; }
-.article__calcul { position: absolute; right: 8px; bottom: 8px; padding: 3px 9px; border-radius: 9px; background-color: var(--carte); font-size: 14px; color: var(--bleu); -unity-font: var(--police-forte); }
+.article__calcul { position: absolute; right: 8px; bottom: 8px; padding: 3px 9px; border-radius: 9px; background-color: var(--voile-bleu); font-size: 14px; color: var(--bleu-fonce); -unity-font: var(--police-forte); }
 .article__pied > .rond, .article__pied > .verrou { margin-left: auto; }
 .article--verrouille .article__photo { opacity: 0.55; }
 
@@ -179,7 +179,7 @@
 .panier__nom { font-size: 14px; -unity-font: var(--police-forte); }
 .panier__prix { font-size: 14px; color: var(--texte-doux); }
 .panier__retirer { width: 28px; height: 28px; border-radius: 8px; align-items: center; justify-content: center; }
-.panier__retirer:hover { background-color: rgb(255, 226, 218); }
+.panier__retirer:hover { background-color: var(--voile-corail); }
 .panier__retirer > .bouton__ico { width: 14px; height: 14px; -unity-background-image-tint-color: var(--texte-doux); }
 .panier__pied { padding-top: 14px; border-top-width: 1px; border-top-color: var(--trait); }
 .panier__total { flex-direction: row; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; }
@@ -371,7 +371,7 @@
 .moniteur__pc { flex-shrink: 0; margin: 12px 0 6px 0; max-height: 226px; }
 .moniteur__pc > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { flex-direction: row; flex-wrap: wrap; }
 .pc { flex-direction: row; align-items: center; width: 160px; height: 66px; flex-shrink: 0; margin: 0 6px 6px 0; border-radius: 12px; border-width: 2px; border-color: rgba(0, 0, 0, 0); background-color: var(--carte); }
-.pc:hover { background-color: rgb(233, 238, 252); }
+.pc:hover { background-color: var(--survol); }
 .pc--choisi { border-color: var(--bleu); }
 .pc__photo { width: 46px; height: 50px; margin: 0 7px 0 4px; flex-shrink: 0; }
 .pc__textes { align-items: flex-start; }
@@ -478,7 +478,7 @@
 .perso__menu { width: 252px; flex-shrink: 0; padding: 12px 12px 0 18px; background-color: var(--brume); }
 .perso__groupe { margin: 16px 0 6px 12px; font-size: 13px; color: var(--texte-doux); }
 .perso__rayon { justify-content: flex-start; margin-right: 0; }
-.perso__rayon:hover { background-color: rgb(229, 234, 246); }
+.perso__rayon:hover { background-color: var(--survol); }
 .perso__rayon.rayon--actif { background-color: var(--voile-canard); color: var(--canard); }
 .perso__rayon.rayon--actif > .bouton__ico { -unity-background-image-tint-color: var(--canard); }
 .perso__page { flex-grow: 1; flex-shrink: 1; }
@@ -503,7 +503,7 @@
 .garage__modeles { position: absolute; left: 28px; top: 24px; flex-direction: row; }
 .garage__modele { flex-direction: row; align-items: center; height: 46px; margin-right: 10px; padding: 0 18px; border-radius: 23px; background-color: rgba(12, 15, 26, 0.72); color: rgb(214, 221, 240); }
 .garage__modele:hover { background-color: rgba(40, 47, 74, 0.94); }
-.garage__modele--actif, .garage__modele--actif:hover { background-color: white; color: var(--texte); }
+.garage__modele--actif, .garage__modele--actif:hover { background-color: white; color: rgb(24, 30, 48); }
 .garage__nom-modele { font-size: 16px; -unity-font: var(--police-forte); }
 .garage__etat { margin-left: 10px; font-size: 14px; opacity: 0.72; }
 .garage__fiche { position: absolute; left: 32px; bottom: 26px; width: 300px; }
@@ -636,7 +636,7 @@
 .commande { min-height: 390px; }
 .commande__pastille { background-color: rgb(236, 124, 28); }
 .commande__adresse { flex-direction: row; align-items: center; justify-content: flex-start; height: 34px; margin: 12px 0 8px -8px; padding: 0 10px 0 8px; border-radius: 10px; font-size: 14px; color: var(--bleu-fonce); -unity-font: var(--police-forte); align-self: flex-start; }
-.commande__adresse:hover { background-color: rgb(224, 231, 250); }
+.commande__adresse:hover { background-color: var(--survol); }
 .commande__adresse > .bouton__ico { width: 16px; height: 16px; margin-right: 6px; -unity-background-image-tint-color: var(--bleu); }
 .commande--acceptee { background-color: var(--encre); color: var(--clair); }
 .commande--acceptee > .client__tache, .commande--acceptee .client__libelle { color: rgb(190, 200, 226); }
@@ -662,8 +662,8 @@
 .occasion__vide-ico { -unity-background-image-tint-color: var(--emeraude); }
 
 .lot { flex-direction: row; align-items: center; height: 82px; margin: 0 12px 8px 0; padding: 0 14px 0 8px; border-radius: 16px; transition-property: background-color; transition-duration: 0.12s; }
-.lot:hover { background-color: rgba(255, 255, 255, 0.55); }
-.lot--choisi, .lot--choisi:hover { background-color: white; }
+.lot:hover { background-color: var(--survol); }
+.lot--choisi, .lot--choisi:hover { background-color: var(--carte); }
 .lot__photo { width: 58px; height: 64px; margin-right: 10px; flex-shrink: 0; }
 .lot__textes { flex-grow: 1; flex-shrink: 1; align-items: flex-start; }
 .lot__nom { font-size: 16px; color: var(--texte); -unity-font: var(--police-forte); }
@@ -689,7 +689,7 @@
 
 .tarifs { flex-direction: row; align-self: stretch; margin-bottom: 18px; }
 .tarif { flex-grow: 1; flex-basis: 0; height: 96px; margin-right: 10px; padding: 0 12px; align-items: flex-start; justify-content: center; border-radius: 16px; border-width: 2px; border-color: rgba(0, 0, 0, 0); background-color: var(--brume); transition-property: background-color; transition-duration: 0.12s; }
-.tarif:hover { background-color: rgb(230, 240, 238); }
+.tarif:hover { background-color: var(--survol); }
 .tarif--choisi, .tarif--choisi:hover { border-color: rgb(20, 116, 98); background-color: var(--voile-vert); }
 .tarif__nom { font-size: 14px; color: var(--texte); }
 .tarif__prix { font-size: 21px; letter-spacing: -0.5px; color: var(--texte); -unity-font: var(--police-forte); }
@@ -712,8 +712,8 @@
 
 /* Menuisier : la vitrine se compose sur le vrai mur */
 .mur { flex-direction: row; align-items: center; justify-content: flex-start; height: 62px; margin: 0 0 6px 0; padding: 0 12px; border-radius: 14px; border-width: 0; background-color: rgba(0, 0, 0, 0); }
-.mur:hover { background-color: rgb(229, 234, 246); }
-.mur--actif, .mur--actif:hover { background-color: rgb(243, 228, 208); }
+.mur:hover { background-color: var(--survol); }
+.mur--actif, .mur--actif:hover { background-color: var(--voile-bois); }
 .mur__ico { width: 20px; height: 20px; margin-right: 12px; flex-shrink: 0; -unity-background-image-tint-color: var(--bois); }
 .mur__textes { flex-shrink: 1; align-items: flex-start; }
 .mur__nom { font-size: 15px; color: var(--texte); white-space: normal; -unity-text-align: upper-left; -unity-font: var(--police-forte); }
@@ -727,7 +727,7 @@
 .teinte { width: 50px; height: 50px; margin: 0 10px 0 0; padding: 4px; border-radius: 25px; border-width: 3px; border-color: rgba(0, 0, 0, 0); background-color: rgba(0, 0, 0, 0); align-items: stretch; }
 .teinte:hover { border-color: rgb(233, 222, 206); }
 .teinte--choisie, .teinte--choisie:hover { border-color: rgb(176, 112, 52); }
-.teinte__couleur { flex-grow: 1; border-radius: 18px; border-width: 1px; border-color: rgba(20, 28, 54, 0.18); align-items: center; justify-content: center; }
+.teinte__couleur { flex-grow: 1; border-radius: 18px; border-width: 1px; border-color: var(--eteint); align-items: center; justify-content: center; }
 .teinte__ico { width: 19px; height: 19px; -unity-background-image-tint-color: white; }
 .menuisier__chantier { flex-grow: 1; }
 .menuisier__avancee { font-size: 17px; -unity-font: var(--police-forte); }
@@ -792,7 +792,6 @@
 .edition__photo { flex-grow: 1; height: 440px; margin-top: -30px; }
 .edition__compteur { flex-direction: row; flex-shrink: 0; margin: 22px 12px 0 0; }
 .edition__case { flex-grow: 1; height: 22px; margin-right: 4px; border-radius: 4px; background-color: rgb(226, 38, 48); }
-.edition__case:last-child { margin-right: 0; }
 .edition__case--prise { background-color: var(--creux); }
 .edition__case--mienne, .edition__case--mienne.edition__case--prise { background-color: rgb(255, 196, 84); }
 .edition__pied { flex-direction: row; flex-shrink: 0; align-items: center; justify-content: space-between; margin: 18px 12px 0 0; }
