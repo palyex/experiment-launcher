@@ -96,7 +96,8 @@ namespace AIIndustry.Editor
                 .Set("fan", Loop(chassis, "Souffle", "BoucleVentilateur", isServer ? 0.13f : 0.11f, 2.5f, 0.5f, 0.5f, isServer ? 6f : 5f));
             SetSleeves(view, ("", "Noir"), ("cables-jojo", "CableRouge"), ("cordon-jojo", "CableRouge"), ("reseau-jojo", "CableRouge"), ("cables-palyex", "CablePalyex"), ("cordon-palyex", "CablePalyex"), ("reseau-palyex", "CablePalyex"), ("cables-blancs", "Blanc"), ("cables-corail", "Corail"), ("cables-bleus", "Bleu"), ("cables-or", "Or"), ("cables-noirs", "Noir"), ("cables-violets", "Violet"), ("cables-menthe", "Menthe"), ("cables-roses", "Rose"), ("cables-sapin", "Sapin"), ("cables-aurore", "Polaire"),
                 ("cordon-corail-3", "CableCorail"), ("cordon-blanc-5", "CableBlanc"), ("reseau-blanc-5", "CableBlanc"), ("reseau-violet-10", "CableViolet"),
-                ("cordon-violet-8", "CableViolet"), ("reseau-corail-5", "CableCorail"), ("reseau-blanc-20", "CableBlanc"));
+                ("cordon-violet-8", "CableViolet"), ("reseau-corail-5", "CableCorail"), ("reseau-blanc-20", "CableBlanc"),
+                ("cables-lagon", "CableLagon"), ("cables-lave", "CableLave"), ("cordon-lagon-12", "CableLagon"), ("reseau-lagon-20", "CableLagon"));
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(machine, ArtLibrary.Root + $"/Prefabs/{name}.prefab");
             Object.DestroyImmediate(machine);
             return prefab.GetComponent<MachineView>();

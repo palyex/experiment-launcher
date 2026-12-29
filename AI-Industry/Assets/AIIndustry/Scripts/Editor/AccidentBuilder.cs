@@ -29,6 +29,9 @@ namespace AIIndustry.Editor
             hose.sharedMaterial = _art.Lit("Tuyau_Pompiers", new Color32(186, 44, 34, 255), 0.25f);
             hose.shadowCastingMode = ShadowCastingMode.Off;
             hose.enabled = false;
+            // Rangés jusqu'au premier accident : sinon ils attendraient au milieu du logement.
+            engine.gameObject.SetActive(false);
+            foreach (Component man in crew) man.gameObject.SetActive(false);
             return root.AddComponent<RoadAccident>().Set("engine", engine).Set("crew", crew).Set("fire", BuildFire(root)).Set("hose", hose);
         }
 
