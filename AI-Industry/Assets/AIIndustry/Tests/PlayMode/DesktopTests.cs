@@ -126,7 +126,8 @@ namespace AIIndustry.Tests
                 enter.target = card;
                 card.SendEvent(enter);
             }
-            yield return new WaitForSeconds(0.4f);
+            // L'interface compte en temps réel, pas en temps de jeu.
+            for (float end = Time.realtimeSinceStartup + 3f; studio.ShelfId == null && Time.realtimeSinceStartup < end;) yield return null;
             Assert.AreEqual("graphique-4", studio.ShelfId, "La carte survolée tourne.");
             using (PointerLeaveEvent leave = PointerLeaveEvent.GetPooled())
             {

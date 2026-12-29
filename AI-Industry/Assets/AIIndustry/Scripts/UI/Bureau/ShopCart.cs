@@ -104,7 +104,10 @@ namespace AIIndustry.UI
             if (product != _added) return;
             item.AddToClassList("colis--arrive");
             item.schedule.Execute(() => item.RemoveFromClassList("colis--arrive")).ExecuteLater(30);
-            _belt.schedule.Execute(() => _belt.ScrollTo(item)).ExecuteLater(30);
+            _belt.schedule.Execute(() =>
+            {
+                if (_belt.Contains(item)) _belt.ScrollTo(item); // une autre pièce a pu être ajoutée entre-temps
+            }).ExecuteLater(30);
         }
 
         private void ShowAdvice(ProductDefinition[] cords)
