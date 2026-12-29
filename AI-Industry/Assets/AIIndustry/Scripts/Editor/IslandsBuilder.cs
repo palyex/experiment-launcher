@@ -27,6 +27,7 @@ namespace AIIndustry.Editor
 
         private readonly OutsideBuilder _outside;
         private readonly ProductBuilder _products;
+        private readonly CustomerRoomBuilder _rooms;
         private readonly Material _road, _walk, _drive;
         private readonly System.Random _random = new System.Random(2035);
         private readonly List<(Vector2 At, float Room)> _taken = new List<(Vector2, float)>();
@@ -35,6 +36,7 @@ namespace AIIndustry.Editor
         {
             _outside = outside;
             _products = products;
+            _rooms = new CustomerRoomBuilder(art, products, outside);
             _road = outside.Textured("Bitume", new Color32(214, 206, 194, 255), 0.2f, 0.4f, "Route_Des_Iles");
             _walk = outside.Textured("Corail", new Color32(244, 236, 222, 255), 0.15f, 0.35f, "Trottoir_Corail");
             _drive = outside.Textured("Sable", new Color32(238, 230, 214, 255), 0.08f, 0.5f, "Sable_Tasse");
@@ -384,12 +386,14 @@ namespace AIIndustry.Editor
         }
 
         /// <summary>Bungalow où l'on n'entre pas, mais dont on monte sur la terrasse. Façade vers -Z.</summary>
-        private Transform House(GameObject parent, string kind, Vector3 position, float yaw, bool takes = true)
+        /// <param name="isOpen">Vrai si on y entre : murs et pièce sont alors l'affaire de CustomerRoomBuilder.</param>
+        private Transform House(GameObject parent, string kind, Vector3 position, float yaw, bool takes = true, bool isOpen = false)
         {
             (float width, float depth, float floor) = s_houses[kind];
-            Transform house = Model(kind, parent, position, yaw);
+            Transform house = Model(isOpen ? kind.Replace("bungalow", "visite") : kind, parent, position, yaw);
             float wall = -depth / 2f + 1.1f, edge = -depth / 2f - 1.1f;
-            Collider(house.gameObject, new Vector3(width, 6f, depth / 2f - wall), new Vector3(0f, 3f, (wall + depth / 2f) / 2f));
+            if (isOpen) CustomerRoomBuilder.Enclose(house.gameObject, width, depth, floor);
+            else Collider(house.gameObject, new Vector3(width, 6f, depth / 2f - wall), new Vector3(0f, 3f, (wall + depth / 2f) / 2f));
             GameObject terrace = Group(house.gameObject, "Terrasse");
             Collider(terrace, new Vector3(width + 0.3f, 0.2f, 2.2f), new Vector3(0f, floor - 0.1f, (wall + edge) / 2f));
             Surface(terrace, SoundId.PasBois);
@@ -471,7 +475,8 @@ namespace AIIndustry.Editor
             Collider(bar.gameObject, new Vector3(5.4f, 2f, 0.4f), new Vector3(0f, 1f, 2.3f));
             Surface(bar.gameObject, SoundId.PasBois);
             Take(bar, 7.5f);
-            Customer(Group(bar.gameObject, "Livraison", new Vector3(0f, 0.14f, -0.8f)), "paillote", new Vector3(4.4f, 1.3f, 0.3f), -1.4f);
+            Customer(Group(bar.gameObject, "Livraison", new Vector3(0f, 0.14f, -0.8f)), "paillote", new Vector3(4.4f, 0.9f, 0.3f), -1.4f,
+                _rooms.BuildCounter(bar.gameObject, "paillote", new Vector3(0.1f, 1.247f, -0.36f), new Vector3(1.35f, 0.14f, 0.55f)));
             _outside.LightAtNight(PointLight(bar.gameObject, "Lumiere", new Vector3(0f, 2.2f, -0.6f), new Color(1f, 0.7f, 0.4f), 8f, 9f, false));
 
             // L'école de voile
@@ -482,14 +487,15 @@ namespace AIIndustry.Editor
 
         private Transform HouseOf(GameObject parent, string kind, string customer, Vector3 position, float yaw)
         {
-            (_, float depth, float floor) = s_houses[kind];
-            Transform house = House(parent, kind, position, yaw);
-            Customer(Group(house.gameObject, "Livraison", new Vector3(0f, floor, -depth / 2f + 1.02f)), customer, new Vector3(1.7f, 2.2f, 0.16f), -1f);
+            (float width, float depth, float floor) = s_houses[kind];
+            Transform house = House(parent, kind, position, yaw, isOpen: true);
+            CustomerRoom room = _rooms.BuildHouse(house.gameObject, kind, customer, width, depth, floor);
+            Customer(Group(house.gameObject, "Livraison", new Vector3(0f, floor, -depth / 2f + 1.02f)), customer, new Vector3(1.7f, 2.2f, 0.16f), -1f, room);
             return house;
         }
 
         /// <summary>Endroit où l'on remet son PC à un client. Un faisceau le signale quand une livraison l'attend.</summary>
-        private void Customer(GameObject door, string id, Vector3 size, float beaconZ)
+        private void Customer(GameObject door, string id, Vector3 size, float beaconZ, CustomerRoom room)
         {
             CustomerDefinition customer = OrderCatalog.Find(id);
             Collider(door, size, new Vector3(0f, size.y / 2f, 0f));
@@ -500,7 +506,7 @@ namespace AIIndustry.Editor
             beam.transform.localScale = new Vector3(1f, 2.6f, 1f); // il doit se voir depuis le large
             Part(beacon, "Anneau", Lathe("Signal_Anneau", 48, new Vector2(0.62f, 0.045f), new Vector2(0.8f, 0.045f)), Vector3.zero, _art.Emissive("Signal_Anneau", new Color32(255, 158, 52, 255), 2.4f));
             beacon.SetActive(false);
-            door.AddComponent<CustomerView>().Set("displayName", customer.Name).Set("customerId", id).Set("beacon", beacon).Set("highlightRenderers", new Object[] { beacon.GetComponentInChildren<Renderer>(true) });
+            door.AddComponent<CustomerView>().Set("displayName", customer.Name).Set("customerId", id).Set("room", room).Set("beacon", beacon).Set("highlightRenderers", new Object[] { beacon.GetComponentInChildren<Renderer>(true) });
         }
 
         // ---------- Plages ----------

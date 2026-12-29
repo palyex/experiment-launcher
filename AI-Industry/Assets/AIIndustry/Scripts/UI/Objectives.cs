@@ -107,7 +107,7 @@ namespace AIIndustry.UI
                 new Objective("Achetez un bateau", "Application Véhicules : la barque suffit pour commencer. Elle vous attend à votre ponton.", profile.Garage.Vehicles.Any(vehicle => vehicle.Definition.IsBoat)),
                 new Objective("Acceptez une commande de PC", "Application Clients, onglet PC à livrer. Certains habitants n'ont la place que pour un mini PC.", sells || orders.All.Any(order => order.IsAccepted)),
                 new Objective("Montez un mini PC", "Rayon Mini PC de la boutique. Trois fois plus petit qu'un PC, et il prend une seule place à bord.", hardware.Computers.Any(item => item.Build.IsMini && item.Build.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged))),
-                new Objective("Livrez votre premier client", "Posez le PC à bord, suivez la flèche en haut de l'écran et accostez au ponton de son île.", sells),
+                new Objective("Installez un PC chez un client", "Posez le PC à bord, suivez la flèche et accostez à son île. Sonnez, entrez, posez le PC, branchez ses trois câbles, puis allumez-le.", sells),
                 new Objective("Faites une tournée de trois livraisons", "Livrez un client après l'autre sans attendre : le pourboire grossit à chaque fois.", orders.Tour >= 3 || orders.Delivered >= 8),
                 new Objective("Rafraîchissez la villa", "Il fait chaud ici. L'application Énergie vend un climatiseur.", profile.Energy.Owns(Equipment.AirConditioner)),
                 new Objective("Emménagez dans la grande villa", $"Il faut {large.Price} et une IA en version {large.RequiredVersion}.", home.Tier >= large.Tier),

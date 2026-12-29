@@ -36,6 +36,12 @@ namespace AIIndustry.Tests
 
         private void Send(IGameCommand command) => Game.Gateway.Send(command);
 
+        private static IEnumerator Until(System.Func<bool> condition, string message, float seconds = 20f)
+        {
+            for (float end = Time.realtimeSinceStartup + seconds; !condition() && Time.realtimeSinceStartup < end;) yield return null;
+            Assert.IsTrue(condition(), message);
+        }
+
         [UnityTest]
         public IEnumerator Le_bateau_attend_au_ponton_et_prend_la_mer()
         {
@@ -147,7 +153,45 @@ namespace AIIndustry.Tests
             Collider bell = door.GetComponent<Collider>();
             yield return StandAndLookAt(door.transform.position - door.transform.forward * 1.6f + Vector3.up * 0.2f, bell.bounds.center);
             Money before = Profile.Wallet.Balance;
+            CustomerRoom room = door.Room;
+            Assert.IsFalse(room.IsOpen);
+            Assert.AreEqual(InstallStep.Place, room.Step);
             door.Interact(Game.Gateway);
+            yield return Until(() => room.IsOpen, "Le client n'ouvre pas.");
+            yield return new WaitForSeconds(1.2f);
+
+            // On entre pour de bon : de la terrasse jusqu'au bureau, sans rien heurter.
+            Press(Keys.wKey);
+            for (int i = 0; i < 900 && room.Desk.transform.InverseTransformPoint(Player.position).z < -1.15f; i++) yield return null;
+            Release(Keys.wKey);
+            Vector3 seat = room.Desk.transform.InverseTransformPoint(Player.position);
+            Assert.Greater(seat.z, -1.3f, $"Bloqué avant le bureau : {seat}");
+            Assert.IsTrue(room.Desk.IsAvailable);
+            room.Desk.Interact(Game.Gateway);
+            yield return Frames(6);
+            Assert.AreEqual("tortues", mini.AtCustomer);
+            Assert.AreEqual(InstallStep.Connect, room.Step);
+            Assert.AreEqual("Câbles branchés : 0 sur 3", Text("livraison-etat"));
+            foreach (InstallCable cable in room.Cables)
+            {
+                yield return new WaitForSeconds(0.4f);
+                yield return StandAndLookAt(Player.position, cable.GetComponent<Collider>().bounds.center);
+                yield return Frames(3);
+                Assert.AreSame(cable, Game.Player.GetComponent<PlayerInteractor>().Target, "On vise bien ce câble.");
+                Assert.IsTrue(cable.IsAvailable);
+                cable.Interact(Game.Gateway);
+                yield return Frames(3);
+                Assert.IsTrue(cable.IsPlugged);
+            }
+            Assert.AreEqual(InstallStep.Start, room.Step);
+            Assert.AreEqual("Aucun signal", room.Screen.Headline);
+            room.Desk.Interact(Game.Gateway);
+            yield return new WaitForSeconds(4f);
+            Assert.AreEqual(InstallStep.Wait, room.Step);
+            StringAssert.StartsWith("Installation de", room.Screen.Headline);
+            yield return Until(() => room.Step == InstallStep.Done, "L'IA ne s'installe pas.");
+            yield return Frames(6);
+            Assert.AreEqual("Bonjour Hina", room.Screen.Headline);
             yield return Frames(4);
             Assert.AreEqual(1, Profile.Orders.Delivered);
             Assert.IsTrue(Profile.Wallet.Balance > before);

@@ -135,18 +135,20 @@ def persienne(m, c, l, h, mat="VoletTurquoise"):
     n = int(h / .07); [m.boite(mat, (c[0], c[1] - h / 2 + .06 + (i + .5) * (h - .12) / n, c[2]), (l - .1, .05, .012), .002, 1, rot=Matrix.Rotation(.6, 3, "X")) for i in range(n)]
 
 
-def bungalow(m, l=7.4, p=6.2, murs="EnduitBlanc", bois="BoisIroko", volets="VoletTurquoise", pilotis=.5, terrasse=2.2, h=2.7, graine=1, toit=2.3, profond=0.0, soir=False):
-    """Maison des îles : murs enduits, véranda devant, toit de chaume. Façade vers -Z, origine au milieu, au niveau du sol. profond : longueur des pilotis sous l'eau."""
-    y = pilotis; z0, z1 = -p / 2 + terrasse / 2, p / 2; ext = -p / 2 - terrasse / 2
+def bungalow(m, l=7.4, p=6.2, murs="EnduitBlanc", bois="BoisIroko", volets="VoletTurquoise", pilotis=.5, terrasse=2.2, h=2.7, graine=1, toit=2.3, profond=0.0, soir=False, visite=False):
+    """Maison des îles : murs enduits, véranda devant, toit de chaume. Façade vers -Z, origine au milieu, au niveau du sol. profond : longueur des pilotis sous l'eau.
+    visite : on y entre, les vitres sont claires et les battants de la porte sont posés dans Unity."""
+    y = pilotis; verre = "Vitrine_Verre" if visite else None; z0, z1 = -p / 2 + terrasse / 2, p / 2; ext = -p / 2 - terrasse / 2
     for x in (-l / 2 + .2, 0, l / 2 - .2):
         for z in (ext + .2, z0, (z0 + z1) / 2, z1 - .2): m.cyl(bois if profond else "PierreCorail", (x, (y - .12 - profond) / 2 - .1, z), .13, y + profond + .1, "y", 12)
     plancher(m, -l / 2 - .15, l / 2 + .15, ext, z0 + .1, y, "BoisPonton"); m.boite("BoisPonton", (0, y - .12, (ext + z1) / 2), (l + .1, .16, z1 - ext), .01)
     trous = [(0, 0, 1.7, 2.2), (-l * .33, .85, 1.1, 1.25), (l * .33, .85, 1.1, 1.25)]; mur(m, murs, (0, y, z0), l, h, trous, "z", -1)
-    for s in (-1, 1): mur(m, murs, (s * l / 2, y, (z0 + z1) / 2), z1 - z0, h, [(0, .85, 1.3, 1.25)], "x", s); fenetre(m, (s * l / 2, y + 1.475, (z0 + z1) / 2), 1.3, 1.25, "x", s, None, soir, False, bois)
+    for s in (-1, 1): mur(m, murs, (s * l / 2, y, (z0 + z1) / 2), z1 - z0, h, [(0, .85, 1.3, 1.25)], "x", s); fenetre(m, (s * l / 2, y + 1.475, (z0 + z1) / 2), 1.3, 1.25, "x", s, None, soir, False, bois, verre=verre)
     mur(m, murs, (0, y, z1), l, h, [(-l * .25, .85, 1.2, 1.25), (l * .25, .85, 1.2, 1.25)], "z", 1)
-    for s in (-1, 1): fenetre(m, (s * l * .25, y + 1.475, z1), 1.2, 1.25, "z", 1, None, soir, False, bois); fenetre(m, (s * l * .33, y + 1.475, z0), 1.1, 1.25, "z", -1, None, soir, False, bois); [persienne(m, (s * l * .33 + t * .84, y + 1.475, z0 - .03), .5, 1.3, volets) for t in (-1, 1)]
+    for s in (-1, 1): fenetre(m, (s * l * .25, y + 1.475, z1), 1.2, 1.25, "z", 1, None, soir, False, bois, verre=verre); fenetre(m, (s * l * .33, y + 1.475, z0), 1.1, 1.25, "z", -1, None, soir, False, bois, verre=verre); [persienne(m, (s * l * .33 + t * .84, y + 1.475, z0 - .03), .5, 1.3, volets) for t in (-1, 1)]
     # Porte double vitrée
-    for s in (-1, 1): m.boite(bois, (s * .83, y + 1.1, z0 + .06), (.08, 2.2, .1), .008); m.boite(bois, (s * .42, y + .3, z0 + .09), (.78, .56, .05), .01); m.boite("VitreSoir" if soir else "Vitre", (s * .42, y + 1.36, z0 + .09), (.7, 1.5, .012), 0); m.boite(bois, (s * .045, y + 1.1, z0 + .08), (.07, 2.14, .06), .006); m.boite(bois, (s * .79, y + 1.1, z0 + .08), (.07, 2.14, .06), .006); m.boite("Alu", (s * .1, y + 1.02, z0 + .03), (.024, .18, .03), .008)
+    for s in (-1, 1): m.boite(bois, (s * .83, y + 1.1, z0 + .06), (.08, 2.2, .1), .008)
+    for s in () if visite else (-1, 1): m.boite(bois, (s * .42, y + .3, z0 + .09), (.78, .56, .05), .01); m.boite("VitreSoir" if soir else "Vitre", (s * .42, y + 1.36, z0 + .09), (.7, 1.5, .012), 0); m.boite(bois, (s * .045, y + 1.1, z0 + .08), (.07, 2.14, .06), .006); m.boite(bois, (s * .79, y + 1.1, z0 + .08), (.07, 2.14, .06), .006); m.boite("Alu", (s * .1, y + 1.02, z0 + .03), (.024, .18, .03), .008)
     m.boite(bois, (0, y + 2.18, z0 + .07), (1.74, .09, .1), .008)
     for x in (-l / 2 + .12, -l * .17, l * .17, l / 2 - .12): poteau(m, x, y, y + h, ext + .14, .075, bois); [m.tuyau(bois, [(x, y + h - .5, ext + .14), (x + s * .4, y + h - .06, ext + .14)], .032) for s in (-1, 1) if abs(x + s * .4) < l / 2]
     m.boite(bois, (0, y + h - .04, ext + .14), (l + .2, .14, .12), .01)
@@ -463,10 +465,11 @@ OBJETS = {f"rue-{n}": v for n, v in {
     "palmier-1": (palmier, F()), "palmier-2": (palmier, F(h=9.4, penche=3.4, graine=2, palmes=28, long=4.1, r=.2)), "palmier-3": (palmier, F(h=5.2, penche=1.0, graine=3, palmes=24, long=3.4)), "palmier-4": (palmier, F(h=2.2, penche=.3, graine=4, palmes=17, long=2.7, r=.21)),
     "bananier-1": (bananier, F()), "bananier-2": (bananier, F(graine=4, h=2.5, feuilles_n=12)), "hibiscus": (massif, F()), "oyat": (touffe, F()), "oyat-2": (touffe, F(graine=3, n=40, h=.8, r=.9)), "roche-cote-1": (rocher_cote, F(t=2.2, graine=4)), "roche-cote-2": (rocher_cote, F(t=3.4, graine=7)),
     "bungalow-1": (bungalow, F()), "bungalow-2": (bungalow, F(l=8.6, p=6.8, murs="EnduitCorail", volets="PlanchesBlanches", graine=2, toit=2.6)), "bungalow-3": (bungalow, F(l=6.6, p=5.8, murs="EnduitLagon", volets="VoletTurquoise", graine=3, toit=2.1)), "bungalow-4": (bungalow, F(l=7.8, p=6.4, murs="EnduitCitron", volets="ToileCorail", graine=4, toit=2.4)),
+    "visite-1": (bungalow, F(visite=True)), "visite-2": (bungalow, F(visite=True, l=8.6, p=6.8, murs="EnduitCorail", volets="PlanchesBlanches", graine=2, toit=2.6)), "visite-3": (bungalow, F(visite=True, l=6.6, p=5.8, murs="EnduitLagon", volets="VoletTurquoise", graine=3, toit=2.1)), "visite-4": (bungalow, F(visite=True, l=7.8, p=6.4, murs="EnduitCitron", volets="ToileCorail", graine=4, toit=2.4)),
     "bungalow-eau": (bungalow, F(l=6.4, p=5.6, murs="Bambou", volets="BoisIroko", pilotis=.02, profond=4.0, graine=5, toit=2.5)), "paillote": (paillote, F()), "paillote-bar": (paillote, F(l=7.6, p=5.2, nom="LE COCO BAR", graine=2)), "paillote-abri": (paillote, F(l=4.2, p=3.6, h=2.4, bar=False, graine=3)),
     "ponton": (ponton, F()), "echelle-ponton": (taquet, F()), "balise-rouge": (balise, F()), "balise-verte": (balise, F(couleur="PlastiqueVert")), "phare": (phare, F()), "ferry": (ferry, F()), "quai": (quai, F()), "boutique": (boutique, F()), "toit-petite-villa": (toit_petite_villa, F()), "toit-grande-villa": (toit_grande_villa, F()), "toit-marina": (toit_marina, F()), "toit-palais": (toit_palais, F()),
     "parasol-1": (parasol, F()), "parasol-2": (parasol, F(a="ToileTurquoise")), "parasol-3": (parasol, F(a="ToileJaune")), "surf": (cabane_surf, F()), "torche": (torche, F()), "secours": (poste_secours, F()), "feu-camp": (feu_de_camp, F()), "totem": (totem, F()), "casiers": (caisse_filets, F()), "mouette": (mouette, F())}.items()}
-C.MATERIAUX.update({"PlastiqueVert": ((36, 140, 84), 0, .5, 0)})
+C.MATERIAUX.update({"PlastiqueVert": ((36, 140, 84), 0, .5, 0), "Vitrine_Verre": ((210, 228, 236), 0, .04, 0)})
 OBJETS["deco-aquarium"] = (aquarium, F())
 C.MATERIAUX.update({"EauBassin": ((58, 190, 198), 0, .05, 0), "EauAquarium": ((70, 176, 204), 0, .03, 0), "FondAquarium": ((16, 70, 118), 0, .5, 1.2), "SableClair": ((240, 226, 196), 0, .95, 0), "BandeauLumiere": ((255, 226, 178), 0, .4, 5)})
 C.COMPOSANTS.update(OBJETS); C.VUES.update({f: (.75, -1.0, .3) for f, _ in OBJETS.values()})

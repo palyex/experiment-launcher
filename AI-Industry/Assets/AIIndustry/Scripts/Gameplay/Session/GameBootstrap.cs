@@ -239,7 +239,9 @@ namespace AIIndustry.Gameplay
             pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);
             towns[(int)here].Initialize(Game, sky);
-            foreach (CustomerView customer in Game.Customers) customer.Initialize(gateway, profile, notifications, () => shared != null ? shared.Game.Players : (IEnumerable<PlayerId>)Array.Empty<PlayerId>());
+            foreach (CustomerView customer in Game.Customers) customer.Initialize(gateway, profile, notifications, () => shared != null ? shared.Game.Players : (IEnumerable<PlayerId>)Array.Empty<PlayerId>(), soundPlayer);
+            foreach (CustomerView customer in Game.Customers)
+                if (customer.Room != null && customer.Room.HasDoor) sky.AdoptShop(customer.Room.Inside);
             foreach (InfoInteractable info in FindObjectsByType<InfoInteractable>(FindObjectsSortMode.None)) info.Initialize(notifications);
             gateway.PremisesChanged += OnPremisesChanged;
             Game.Rescue = gameObject.AddComponent<Rescue>();

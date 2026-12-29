@@ -9,7 +9,7 @@ namespace AIIndustry.UI
 {
     /// <summary>
     /// Livraison vue par le joueur : en route, une flèche vers le client avec la distance, le temps et l'état du PC ;
-    /// à l'arrivée, un reçu avec les étoiles et le détail de la somme. Rien à cliquer.
+    /// chez lui, ce qu'il reste à faire ; à la fin, un reçu avec les étoiles et le détail de la somme. Rien à cliquer.
     /// </summary>
     internal sealed class DeliveryView
     {
@@ -87,8 +87,8 @@ namespace AIIndustry.UI
                 if (wanted == null || !wanted.IsAccepted) continue;
                 float distance = (customer.transform.position - here).sqrMagnitude;
                 if (distance >= nearest) continue;
-                IReadOnlyComputer good = carried != null && wanted.Check(carried.Build) == RejectionReason.None ? carried
-                    : hardware.Computers.FirstOrDefault(item => item.IsLoaded && wanted.Check(item.Build) == RejectionReason.None);
+                IReadOnlyComputer good = wanted.Installed ?? (carried != null && wanted.Check(carried.Build) == RejectionReason.None ? carried
+                    : hardware.Computers.FirstOrDefault(item => item.IsLoaded && wanted.Check(item.Build) == RejectionReason.None));
                 if (good == null) continue;
                 (nearest, target, order, computer) = (distance, customer, wanted, good);
             }
@@ -110,6 +110,17 @@ namespace AIIndustry.UI
             Write(_address, order.Customer.Address);
             float meters = way.magnitude;
             Write(_distance, meters >= 950f ? (meters / 1000f).ToString("0.0", French) + " km" : $"{Mathf.Max(5, Mathf.RoundToInt(meters / 5f) * 5)} m");
+            bool isInside = order.Installed != null;
+            _time.parent.style.display = isInside ? DisplayStyle.None : DisplayStyle.Flex; // arrivé à temps, le délai ne compte plus
+            if (isInside)
+            {
+                int plugged = ((order.Cables & CustomerCable.Power) != 0 ? 1 : 0) + ((order.Cables & CustomerCable.Network) != 0 ? 1 : 0) + ((order.Cables & CustomerCable.Screen) != 0 ? 1 : 0);
+                Write(_state, plugged < 3 ? $"Câbles branchés : {plugged} sur 3" : order.Boot > 0 ? "L'IA s'installe" : "Allumez le PC");
+                _gauge.Fill(order.Boot > 0 ? order.Boot : plugged / 3d);
+                _bar.EnableInClassList("livraison__jauge--secoue", false);
+                _bar.EnableInClassList("livraison__jauge--abime", false);
+                return;
+            }
             Write(_time, Ui.Duration(order.SecondsLeft));
             double wear = computer.Wear;
             Write(_state, wear <= 0 ? "PC intact" : wear <= OrderCatalog.ScratchedWear ? "PC un peu secoué" : "PC abîmé");

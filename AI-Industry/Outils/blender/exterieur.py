@@ -170,10 +170,10 @@ def mur(m, mat, c, l, h, trous=(), axe="z", sens=-1, e=0.2):
             if bas is not None and (vide or v1 == h): fin = v0 if vide else v1; m.boite(mat, pos(c, (u0 + u1) / 2, (bas + fin) / 2, -e / 2), dim(u1 - u0, fin - bas, e), 0); bas = None
 
 
-def fenetre(m, c, l, h, axe="z", sens=-1, volets=None, soir=False, croix=True, bois="Huisserie", appui=True, rideau=True):
+def fenetre(m, c, l, h, axe="z", sens=-1, volets=None, soir=False, croix=True, bois="Huisserie", appui=True, rideau=True, verre=None):
     """c : milieu de la fenêtre, sur la face extérieure du mur."""
     pos, dim = m._face(axe, sens); f = -0.11; b = 0.055
-    m.boite("VitreSoir" if soir else "Vitre", pos(c, 0, 0, f - 0.012), dim(l, h, 0.012), 0)
+    m.boite(verre or ("VitreSoir" if soir else "Vitre"), pos(c, 0, 0, f - 0.012), dim(l, h, 0.012), 0)
     for s in (-1, 1): m.boite(bois, pos(c, s * (l - b) / 2, 0, f), dim(b, h, 0.06), 0.006); m.boite(bois, pos(c, 0, s * (h - b) / 2, f), dim(l, b, 0.06), 0.006)
     m.boite(bois, pos(c, 0, 0, f + 0.004), dim(0.07, h, 0.06), 0.006)
     if croix: [m.boite(bois, pos(c, 0, y, f), dim(l, 0.026, 0.03), 0.004) for y in (-h / 6, h / 6)]

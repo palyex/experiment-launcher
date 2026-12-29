@@ -37,6 +37,7 @@ namespace AIIndustry.Editor
 
         /// <summary>Prefab d'un personnage habillable.</summary>
         public AvatarView Avatar => _avatar;
+        public HardwareBuilder Hardware => _hardware;
 
         public OutsideBuilder(ArtLibrary art, HardwareBuilder hardware, ProductBuilder products, AvatarView avatar) : base(art)
         {

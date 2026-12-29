@@ -39,6 +39,14 @@ namespace AIIndustry.Tests
 
         private RejectionReason Do(IGameCommand command, PlayerId? by = null) => _session.Execute(by ?? Alice, CommandCodec.Read(CommandCodec.Write(command))).Reason;
         private void Ok(IGameCommand command, PlayerId? by = null) => Assert.AreEqual(RejectionReason.None, Do(command, by), command.GetType().Name);
+        private void Install(string customer)
+        {
+            Ok(new SetUpOrderCommand(customer));
+            foreach (CustomerCable cable in new[] { CustomerCable.Power, CustomerCable.Network, CustomerCable.Screen }) Ok(new ConnectOrderCommand(customer, cable));
+            Ok(new DeliverOrderCommand(customer));
+            for (int i = 0; i <= OrderCatalog.BootSeconds; i++) _session.Advance(1);
+        }
+
         private void Reload() => Start(JsonUtility.FromJson<PlayerSave>(JsonUtility.ToJson(_session.CreateSave(Alice))));
 
         [Test]
@@ -151,7 +159,7 @@ namespace AIIndustry.Tests
             {
                 Money before = _alice.Wallet.Balance;
                 Ok(new LiftComputerCommand(_alice.Hardware.Computers[0].Id));
-                Ok(new DeliverOrderCommand(clients[i]));
+                Install(clients[i]);
                 DeliveryReceipt receipt = _alice.Orders.Last.Value;
                 Assert.AreEqual(5, receipt.Stars);
                 Assert.IsTrue(receipt.IsFast);
@@ -180,6 +188,84 @@ namespace AIIndustry.Tests
             Assert.IsTrue(_alice.Orders.Find("phare").WantsMini);
             Ok(new LiftComputerCommand(_alice.Hardware.Computers[0].Id));
             Assert.AreEqual(RejectionReason.MiniOnly, Do(new DeliverOrderCommand("phare")));
+        }
+
+        private void Visit(string customer = "voile", double secondsLeft = 700)
+        {
+            PlayerSave save = Rich(Premises.SmallVilla);
+            Add(save, ProductKit.All.Last());
+            save.orders.orders.Add(new OrderSave { customer = customer, compute = 1, memory = 0, rewardCents = 1000000, accepted = true, secondsLeft = secondsLeft });
+            save.orders.random = 7;
+            Start(save);
+            Ok(new LiftComputerCommand(_alice.Hardware.Computers[0].Id));
+        }
+
+        [Test]
+        public void On_installe_le_PC_chez_le_client_etape_par_etape()
+        {
+            Visit();
+            Money before = _alice.Wallet.Balance;
+            Assert.AreEqual(RejectionReason.InstallFirst, Do(new DeliverOrderCommand("voile")), "Aux îles, on ne le laisse pas à la porte.");
+            Assert.AreEqual(RejectionReason.NoContract, Do(new ConnectOrderCommand("voile", CustomerCable.Power)));
+            Ok(new SetUpOrderCommand("voile"));
+            Assert.AreEqual(HandsContent.Empty, _alice.Hardware.Hands);
+            IReadOnlyPcOrder order = _alice.Orders.Find("voile");
+            Assert.AreEqual("voile", order.Installed.AtCustomer);
+            Assert.AreEqual(RejectionReason.BeingInstalled, Do(new SetUpOrderCommand("voile")));
+            Assert.AreEqual(RejectionReason.CablesMissing, Do(new DeliverOrderCommand("voile")));
+            Ok(new ConnectOrderCommand("voile", CustomerCable.Screen));
+            Assert.AreEqual(RejectionReason.AlreadyConnected, Do(new ConnectOrderCommand("voile", CustomerCable.Screen)));
+            Assert.AreEqual(RejectionReason.UnknownItem, Do(new ConnectOrderCommand("voile", CustomerCable.All)), "Un câble à la fois.");
+            Ok(new ConnectOrderCommand("voile", CustomerCable.Power));
+            Ok(new ConnectOrderCommand("voile", CustomerCable.Network));
+            Ok(new DeliverOrderCommand("voile"));
+            Assert.AreEqual(RejectionReason.BeingInstalled, Do(new DeliverOrderCommand("voile")));
+            Assert.AreEqual(before, _alice.Wallet.Balance, "Il paie quand son IA est installée.");
+            _session.Advance(OrderCatalog.BootSeconds / 2);
+            Assert.AreEqual(0.5, _alice.Orders.Find("voile").Boot, 0.01);
+            _session.Advance(OrderCatalog.BootSeconds / 2 + 0.1);
+            Assert.AreEqual(1, _alice.Orders.Delivered);
+            Assert.IsNull(_alice.Orders.Find("voile"));
+            Assert.IsTrue(_alice.Wallet.Balance > before);
+            Assert.AreEqual(0, _alice.Hardware.Computers.Count);
+        }
+
+        [Test]
+        public void Une_installation_en_cours_attend_et_se_retrouve_apres_une_sauvegarde()
+        {
+            Visit(secondsLeft: 5);
+            Ok(new SetUpOrderCommand("voile"));
+            Ok(new ConnectOrderCommand("voile", CustomerCable.Network));
+            int id = _alice.Hardware.Computers[0].Id;
+            for (int i = 0; i < 60; i++) _session.Advance(1);
+            Assert.IsNotNull(_alice.Orders.Find("voile"), "On est arrivé à temps : le délai ne court plus.");
+            Assert.AreEqual(RejectionReason.BeingInstalled, Do(new AbandonOrderCommand("voile")));
+            Assert.AreNotEqual(RejectionReason.None, Do(new LiftComputerCommand(id)), "Le PC posé chez lui y reste.");
+            Reload();
+            IReadOnlyPcOrder order = _alice.Orders.Find("voile");
+            Assert.AreEqual(CustomerCable.Network, order.Cables);
+            Assert.AreEqual("voile", order.Installed.AtCustomer);
+            Ok(new ConnectOrderCommand("voile", CustomerCable.Power));
+            Ok(new ConnectOrderCommand("voile", CustomerCable.Screen));
+            Ok(new DeliverOrderCommand("voile"));
+            _session.Advance(2);
+            Reload();
+            _session.Advance(OrderCatalog.BootSeconds);
+            Assert.AreEqual(1, _alice.Orders.Delivered);
+        }
+
+        [Test]
+        public void Un_ami_autorise_finit_linstallation()
+        {
+            Visit();
+            _session.AddPlayer(Bob, Money.FromEuros(10), Sites, new PlayerSave());
+            Ok(new SetUpOrderCommand("voile"));
+            Assert.AreEqual(RejectionReason.NoAccess, Do(new ActForCommand(Alice, new ConnectOrderCommand("voile", CustomerCable.Power)), Bob));
+            Ok(new SetAccessCommand(Bob, AccessRight.Deliver));
+            foreach (CustomerCable cable in new[] { CustomerCable.Power, CustomerCable.Network, CustomerCable.Screen }) Ok(new ActForCommand(Alice, new ConnectOrderCommand("voile", cable)), Bob);
+            Ok(new ActForCommand(Alice, new DeliverOrderCommand("voile")), Bob);
+            _session.Advance(OrderCatalog.BootSeconds + 0.1);
+            Assert.AreEqual(1, _alice.Orders.Delivered);
         }
 
         [Test]

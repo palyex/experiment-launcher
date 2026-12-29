@@ -173,6 +173,9 @@ namespace AIIndustry.Gameplay
 
         public override void InteractTertiary(IGameGateway gateway) => gateway.Send(new LiftComputerCommand(Data.Id));
 
+        /// <summary>Vrai s'il tourne, chez soi ou pour la première fois chez un client.</summary>
+        private bool IsRunning => Computer.IsRunning || Data.AtCustomer != null && Context.Profile.Orders.Find(Data.AtCustomer)?.Boot > 0;
+
         public override void Refresh()
         {
             foreach (PartSlot slot in slots) slot.SetHand(Context.Space.ActingHands);
@@ -186,7 +189,7 @@ namespace AIIndustry.Gameplay
                 IReadOnlyHardwareItem part = Computer.Installed(slot.Category);
                 slot.Show(part, _ready);
                 slot.Preview(part == null && held != null && held.Category == slot.Category && Computer.CanInstall(held).IsAccepted ? held : null);
-                if (slot.Model != null) slot.Model.SetRunning(Computer.IsRunning, _ready ? 0.5f + i * LightStep : 0f);
+                if (slot.Model != null) slot.Model.SetRunning(IsRunning, _ready ? 0.5f + i * LightStep : 0f);
             }
             ShowScreen();
             WatchPanel();
@@ -194,9 +197,9 @@ namespace AIIndustry.Gameplay
             if (!_ready) Stand(_upright = isServer || IsClosed ? 1f : 0f);
             else if (_shownUpright < 0f) Stand(_upright = isServer ? 1f : 0f);
             for (int i = 0; i < cables.Length; i++) ShowCable((CableKind)i, cables[i]);
-            fan.SetActive(Computer.IsRunning);
-            if (_ready && Computer.IsRunning && !_wasRunning) sparkle.PowerOn(place.position);
-            _wasRunning = Computer.IsRunning;
+            fan.SetActive(IsRunning);
+            if (_ready && IsRunning && !_wasRunning) sparkle.PowerOn(place.position);
+            _wasRunning = IsRunning;
             if (Slot(ComponentCategory.Case).Model is ProductModel box) SetHighlightRenderers(box.GetComponentsInChildren<Renderer>(true));
             _ready = true;
         }
@@ -273,7 +276,7 @@ namespace AIIndustry.Gameplay
             PartSlot cooler = Slot(ComponentCategory.Cooler);
             if (cooler.Model == null || Screen != null && Screen.transform.parent == cooler.Model.transform || Computer.Installed(ComponentCategory.Cooler)?.Product.HasScreen != true) return;
             Screen = Instantiate(coolerScreen, cooler.Model.transform, false);
-            Screen.Bind(Data, Context.Profile, Context.Gateway.World, () => Computer.IsRunning || assemblyCamera.IsOpen);
+            Screen.Bind(Data, Context.Profile, Context.Gateway.World, () => IsRunning || assemblyCamera.IsOpen);
         }
 
         private void WatchPanel()
@@ -295,7 +298,8 @@ namespace AIIndustry.Gameplay
         private void Update()
         {
             if (Context == null) return;
-            if (Data.IsLoaded) Stow();
+            if (Data.IsAway) Stow();
+            if (Data.AtCustomer != null && IsRunning != _wasRunning && Hardware.FindComputer(Data.Id) != null) Refresh();
             UpdateClosed(false);
             if (_kick > 0f)
             {
@@ -315,21 +319,30 @@ namespace AIIndustry.Gameplay
             Celebrate();
         }
 
-        /// <summary>Livré ou vendu pendant qu'on le porte, le PC est accroché aux mains et non à cette vue : il doit partir avec elle.</summary>
+        /// <summary>Livré ou vendu pendant qu'on le porte, le PC est accroché aux mains et non à cette vue : il doit partir avec elle. Installé chez un client, il y reste.</summary>
         private void OnDestroy()
         {
-            if (place != null) Destroy(place.gameObject);
+            if (place == null) return;
+            CustomerRoom room = gameObject.scene.isLoaded ? CustomerRoom.Of(Data?.AtCustomer) : null;
+            if (room == null || !room.Keep(this, place)) Destroy(place.gameObject);
         }
 
-        /// <summary>Chargé dans un véhicule : on le voit dans son coffre, et nulle part s'il n'est pas dans cette rue.</summary>
+        /// <summary>Chargé dans un véhicule ou installé chez un client : on le voit là-bas, et nulle part si ce n'est pas sur cette carte.</summary>
         private void Stow()
         {
-            Transform spot = Context.Space.Trunk != null ? Context.Space.Trunk.SpotOf(Data.Id) : null;
+            CustomerRoom room = CustomerRoom.Of(Data.AtCustomer);
+            Transform spot = room != null ? room.SpotOf(Context.Owner, this) : Data.IsLoaded && Context.Space.Trunk != null ? Context.Space.Trunk.SpotOf(Data.Id) : null;
             if (_isStowed && place.gameObject.activeSelf == (spot != null) && place.parent == (spot != null ? spot : transform)) return;
+            bool glides = room != null && spot != null && _isCarried && place.gameObject.activeInHierarchy; // des bras au bureau
             _isStowed = true;
+            _isCarried = false;
             place.name = PlaceName;
-            place.SetParent(spot != null ? spot : transform, false);
-            place.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            place.SetParent(spot != null ? spot : transform, glides);
+            _glide = 1f;
+            if (glides) (_glideFrom, _glideTo, _glide) = (new Pose(place.localPosition, place.localRotation), new Pose(Vector3.zero, Quaternion.identity), 0f);
+            else place.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            if (room != null && _shownUpright >= 0f) Stand(_shownUpright);
+            if (glides) Emit(SoundId.Boitier, spot.position);
             place.gameObject.SetActive(spot != null);
             foreach (Collider item in chassis.GetComponentsInChildren<Collider>(true)) item.enabled = false;
         }
@@ -337,7 +350,7 @@ namespace AIIndustry.Gameplay
         /// <summary>Suit la partie : posé dans le local, ou dans les bras du joueur.</summary>
         private void Place()
         {
-            if (Data.IsLoaded)
+            if (Data.IsAway)
             {
                 Stow();
                 return;
@@ -471,6 +484,25 @@ namespace AIIndustry.Gameplay
             Material sleeve = sleeves.First(entry => entry.productId == chosen).material;
             Transform frame = cable.transform;
             cable.Show((isServer ? (Func<CableKind, Vector3, Vector3, Vector3[]>)ServerRoute : Route)(kind, SettledPosition(frame, outlet, ComponentCategory.PowerSupply), SettledPosition(frame, socket, kind == CableKind.GraphicsCard ? ComponentCategory.GraphicsCard : ComponentCategory.Motherboard)), sleeve, _ready);
+        }
+
+        /// <summary>Prise de l'arrière du PC où se branche un câble du client. L'avant sort du boîtier.</summary>
+        internal bool TryPort(CustomerCable cable, out Pose port)
+        {
+            port = default;
+            Transform network = Point(ComponentCategory.Motherboard, "Reseau");
+            if (network == null || !place.gameObject.activeInHierarchy) return false;
+            Vector3 at = network.position;
+            if (cable == CustomerCable.Power && Point(ComponentCategory.PowerSupply, "Secteur") is Transform outlet && outlet != null) at = outlet.position;
+            else if (cable == CustomerCable.Screen && Slot(ComponentCategory.GraphicsCard).Model is ProductModel card && card != null)
+            {
+                // L'équerre de la carte graphique affleure l'arrière, comme la prise réseau.
+                Vector3 middle = chassis.InverseTransformPoint(card.transform.TransformPoint(card.Bounds.center));
+                middle.x = chassis.InverseTransformPoint(network.position).x;
+                at = chassis.TransformPoint(middle);
+            }
+            port = new Pose(at, Quaternion.LookRotation(-chassis.right));
+            return true;
         }
 
         private Transform Point(ComponentCategory part, string point)

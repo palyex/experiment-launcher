@@ -281,6 +281,14 @@ ShowReputation();
         /// <summary>Dit si l'un des PC du joueur convient déjà, et lequel.</summary>
         private void ShowBest(VisualElement card, IReadOnlyPcOrder order)
         {
+            if (order.Installed != null)
+            {
+                VisualElement site = card.Box("commande__etat");
+                site.EnableInClassList("commande__etat--pret", true);
+                site.Icon("wrench", "commande__etat-ico");
+                site.Text("Posé chez lui. Retournez finir l'installation", "commande__etat-texte");
+                return;
+            }
             IReadOnlyComputer good = Profile.Hardware.Computers.FirstOrDefault(computer => order.Check(computer.Build) == RejectionReason.None);
             VisualElement state = card.Box("commande__etat");
             state.EnableInClassList("commande__etat--pret", good != null);

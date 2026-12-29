@@ -112,7 +112,7 @@ namespace AIIndustry.Gameplay
         public IReadOnlyComputer ComputerIn(int index)
         {
             Placement place = SlotPlacement(index);
-            return _context.Profile.Hardware.Computers.FirstOrDefault(computer => !computer.IsCarried && !computer.IsLoaded
+            return _context.Profile.Hardware.Computers.FirstOrDefault(computer => !computer.IsCarried && !computer.IsAway
                 && Math.Abs(computer.Placement.X - place.X) < 0.05 && Math.Abs(computer.Placement.Y - place.Y) < 0.05 && Math.Abs(computer.Placement.Z - place.Z) < 0.05);
         }
 

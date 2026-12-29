@@ -105,6 +105,10 @@ namespace AIIndustry.UI
                 case RejectionReason.EmployeeBusy: return "Laissez-lui d'abord finir ce PC.";
                 case RejectionReason.UnknownShowcase: return "Aucune vitrine ne peut se poser ici.";
                 case RejectionReason.CarpenterBusy: return "Émile finit d'abord la vitrine en cours.";
+                case RejectionReason.InstallFirst: return "Ce client vous fait entrer : posez d'abord le PC sur son bureau.";
+                case RejectionReason.AlreadyConnected: return "Ce câble est déjà branché.";
+                case RejectionReason.CablesMissing: return "Il reste des câbles à brancher avant de l'allumer.";
+                case RejectionReason.BeingInstalled: return "Ce PC est déjà installé chez le client.";
                 default: return "Action impossible.";
             }
         }

@@ -119,7 +119,7 @@ namespace AIIndustry.UI
         private void ShowDevices()
         {
             _devices.Clear();
-            foreach (IReadOnlyComputer computer in Profile.Hardware.Computers.Where(item => !item.IsLoaded))
+            foreach (IReadOnlyComputer computer in Profile.Hardware.Computers.Where(item => !item.IsAway))
             {
                 int id = computer.Id;
                 Device($"pc-{id}", HardwareTexts.Name(Profile.Hardware, computer), computer.Build.IsRunning, computer.Build.WattsUsed, () => Context.Send(new ToggleComputerCommand(id)));

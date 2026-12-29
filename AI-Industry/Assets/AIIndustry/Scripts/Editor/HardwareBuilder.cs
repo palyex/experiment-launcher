@@ -103,7 +103,7 @@ namespace AIIndustry.Editor
         }
 
         /// <summary>Câble entre le PC et le mur, avec une vraie fiche à chaque bout.</summary>
-        private CordView WallCord(GameObject machine, string name, string start, string end, float radius)
+        internal CordView WallCord(GameObject machine, string name, string start, string end, float radius)
         {
             PowerCable cable = PowerCable(machine, name, 1, Vector3.up, Vector3.one * 0.01f);
             cable.Set("strandRadius", radius).Set("startPlug", _products.Place(start, cable.gameObject).transform).Set("endPlug", _products.Place(end, cable.gameObject).transform);

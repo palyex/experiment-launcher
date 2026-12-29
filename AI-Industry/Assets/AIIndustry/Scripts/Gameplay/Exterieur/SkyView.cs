@@ -39,7 +39,7 @@ namespace AIIndustry.Gameplay
                 Mathf.MoveTowards(a.Rain, b.Rain, step), Mathf.MoveTowards(a.Fog, b.Fog, step * 0.05f), Mathf.MoveTowards(a.Haze, b.Haze, step), Mathf.MoveTowards(a.Wind, b.Wind, step));
         }
 
-        private const int MaxShelters = 16; // comme dans Pluie.shader
+        private const int MaxShelters = 32; // comme dans Pluie.shader
         private const float ChangeSeconds = 14f, WetSeconds = 18f, DrySeconds = 70f;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Smoothness = Shader.PropertyToID("_Smoothness"), EmissionColor = Shader.PropertyToID("_EmissionColor"),

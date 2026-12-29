@@ -63,7 +63,7 @@ namespace AIIndustry.UI
             IReadOnlyComputer chosen = hardware.FindComputer(_chosen) ?? hardware.Current;
             _computers.Clear();
             _states.Clear();
-            foreach (IReadOnlyComputer item in hardware.Computers.Where(computer => !computer.IsLoaded))
+            foreach (IReadOnlyComputer item in hardware.Computers.Where(computer => !computer.IsAway))
             {
                 Button tile = _computers.Button("", "pc", () => Choose(item.Id)).Named($"moniteur-pc-{item.Id}");
                 tile.EnableInClassList("pc--choisi", item == chosen);

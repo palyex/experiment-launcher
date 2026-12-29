@@ -226,7 +226,7 @@ namespace AIIndustry.UI
                 : hands == HandsContent.EmptyBoxes ? empty == 1 ? "1 carton plié" : $"{empty} cartons pliés"
                 : hardware.CarriedCount == 1 ? "1 carton" : $"{hardware.CarriedCount} cartons";
             bool isStrip = hands == HandsContent.Part && hardware.Held.Product.Category == ComponentCategory.PowerStrip, findsWall = _game.Player.Placement.FindsWallSocket;
-            string state = content + place + (isStrip && findsWall) + (hands == HandsContent.CableEnd && _target != null && _target.IsAvailable);
+            string state = content + place + (hands == HandsContent.Computer && IsAtCustomer(hardware.CarriedMachine)) + (isStrip && findsWall) + (hands == HandsContent.CableEnd && _target != null && _target.IsAvailable);
             if (state == _handsState) return;
             _handsState = state;
             _handsText.text = content;
@@ -249,8 +249,18 @@ namespace AIIndustry.UI
                     _handsKeys.Text("Pas la place ici", "en-main__alerte");
                     Key(input.TurnKeyName, "tourner");
                     break;
+                case PlacementState.Outside when hands == HandsContent.Computer && IsAtCustomer(hardware.CarriedMachine): _handsKeys.Text("À installer chez ce client", "en-main__consigne"); break;
                 case PlacementState.Outside: _handsKeys.Text(hands == HandsContent.EmptyBoxes ? "Le bac est devant chez vous" : "Rentrez chez vous pour poser", "en-main__alerte"); break;
             }
+        }
+
+        /// <summary>Vrai tout près d'un client qui attend ce PC.</summary>
+        private bool IsAtCustomer(IReadOnlyComputer carried)
+        {
+            Vector3 here = _game.Player.transform.position;
+            foreach (CustomerView customer in _game.Customers)
+                if (carried != null && (customer.transform.position - here).sqrMagnitude < 144f && _profile.Orders.Find(customer.CustomerId) is IReadOnlyPcOrder order && order.IsAccepted && order.Check(carried.Build) == RejectionReason.None) return true;
+            return false;
         }
 
         private void Key(string key, string action)
