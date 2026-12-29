@@ -170,6 +170,25 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator On_revient_a_sa_recherche_apres_une_fiche()
+        {
+            OpenDesktop();
+            Click(Root.Q<Button>("icone-boutique"));
+            TextField search = Root.Q<TextField>("boutique-recherche");
+            search.value = "oréa 4";
+            yield return Frames(2);
+            Click(Root.Q<Button>("article-graphique-4"));
+            yield return Frames(2);
+            Assert.IsNotNull(Root.Q("produit-ajouter"));
+            Click(Root.Q<Button>("produit-retour"));
+            yield return Frames(2);
+            Assert.AreEqual("oréa 4", search.value, "La recherche est toujours là.");
+            Assert.IsNotNull(Root.Q("article-graphique-4"));
+            Click(Root.Q<Button>("categorie-Case"));
+            Assert.AreEqual("", search.value, "Choisir un rayon termine la recherche.");
+        }
+
+        [UnityTest]
         public IEnumerator Un_panier_trop_cher_ne_part_pas()
         {
             OpenDesktop();

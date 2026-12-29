@@ -30,6 +30,7 @@ namespace AIIndustry.UI
         private ShopShelves _shelves;
         private ShopCart _cart;
         private TextField _search;
+        private string _searched = ""; // la recherche d'où vient la fiche ouverte, pour pouvoir y revenir
         private ScrollView _page;
         private Label _balance, _wallet, _deliveryText;
         private VisualElement _deliveries, _deliveryGauge, _buyers;
@@ -179,6 +180,7 @@ namespace AIIndustry.UI
         {
             _show = show;
             _aisle = aisle;
+            if (aisle != null) _search?.SetValueWithoutNotify(""); // changer de rayon termine la recherche
             if (aisle == LimitedAisle) _editions[_shownEdition].Look();
             foreach (KeyValuePair<string, Button> entry in _aisles) entry.Value.EnableInClassList("rayon--actif", entry.Key == aisle);
             _shelves.Forget();
@@ -193,7 +195,11 @@ namespace AIIndustry.UI
             Open(LimitedAisle, ShowEdition);
         }
 
-        private void Look(ProductDefinition product) => Open(AisleOf(product), () => ShowProduct(product));
+        private void Look(ProductDefinition product)
+        {
+            _searched = _search.value.Trim();
+            Open(AisleOf(product), () => ShowProduct(product));
+        }
 
         private static string AisleOf(ProductDefinition product) => product.IsServer ? ServerAisle : product.IsMini ? MiniAisle : product.Category.ToString();
 
@@ -395,7 +401,7 @@ int memory = kit.Products.Where(product => product.Category == ComponentCategory
         private void ShowCharms()
         {
             _page.Clear();
-            PageTitle("Charms", "Prenez-en un en main et visez un PC pour l'accrocher. Il se balance quand vous portez la machine.").AddToClassList("boutique__titre-page--seul");
+            PageTitle("Charms", "Prenez-en un en main et visez un PC pour l'accrocher. Il se balance quand vous portez la machine.");
             _shelves.Show(_page, Charms(), true);
         }
 
@@ -405,6 +411,7 @@ int memory = kit.Products.Where(product => product.Category == ComponentCategory
             _page.Clear();
             ProductDefinition[] products = ProductCatalog.All.Where(product => product.Category == category && !product.IsServer && !product.IsMini).OrderBy(product => product.Price.Cents).ToArray();
             VisualElement title = PageTitle(category == ComponentCategory.PowerStrip ? "Multiprises" : HardwareTexts.Name(category), $"{products.Length} modèles");
+            title.AddToClassList("boutique__titre-page--suivi");
             if (products.Any(product => ShopAdvisor.Strength(product) > 0))
             {
                 VisualElement orders = title.Box("filtres");
@@ -448,7 +455,7 @@ int memory = kit.Products.Where(product => product.Category == ComponentCategory
                 string about = $"{product.Name} {HardwareTexts.Name(product.Category, product.IsServer)} {HardwareTexts.Specs(product)} {(product.IsServer ? "serveur" : product.IsMini ? "mini" : "")}";
                 return words.All(word => Contains(about, word));
             }).OrderBy(product => _advisor.LockText(product) != null).ToArray();
-            PageTitle($"« {_search.value.Trim()} »", found.Length == 0 ? "Aucune pièce trouvée. Essayez un nom, comme Nivor, ou un support, comme A4." : found.Length == 1 ? "1 pièce" : $"{found.Length} pièces").AddToClassList("boutique__titre-page--seul");
+            PageTitle($"« {_search.value.Trim()} »", found.Length == 0 ? "Aucune pièce trouvée. Essayez un nom, comme Nivor, ou un support, comme A4." : found.Length == 1 ? "1 pièce" : $"{found.Length} pièces");
             if (found.Length > 0) _shelves.Show(_page, found);
         }
 
@@ -462,7 +469,8 @@ int memory = kit.Products.Where(product => product.Category == ComponentCategory
         private void ShowProduct(ProductDefinition product)
         {
             _page.Clear();
-            if (product.IsServer) Back("Serveurs", () => Open(ServerAisle, ShowServers));
+            if (_searched.Length > 0) Back($"« {_searched} »", () => _search.value = _searched);
+            else if (product.IsServer) Back("Serveurs", () => Open(ServerAisle, ShowServers));
             else if (product.IsMini) Back("Mini PC", () => Open(MiniAisle, ShowMinis));
             else if (product.Category == ComponentCategory.Charm) Back("Charms", () => Open(product.Category.ToString(), ShowCharms));
             else Back(product.Category == ComponentCategory.PowerStrip ? "Multiprises" : HardwareTexts.Name(product.Category), () => Open(product.Category.ToString(), () => ShowAisle(product.Category)));
