@@ -230,14 +230,23 @@ namespace AIIndustry.Tests
             yield return StandAndLookAt(new Vector3(IslandsPlan.Ferry - 14f, 0.2f, IslandsPlan.RoadZ), new Vector3(mouth.x, 1.6f, IslandsPlan.RoadZ));
             Press(Keys.wKey);
             bool isThere = false;
-            for (float limit = Time.realtimeSinceStartup + 45f; !isThere && Time.realtimeSinceStartup < limit;)
+            bool hasSailed = false;
+            FerryView boat = ferry.GetComponent<FerryView>();
+            for (float limit = Time.realtimeSinceStartup + 75f; !isThere && Time.realtimeSinceStartup < limit;)
             {
                 yield return null;
+                if (boat != null && boat.IsSailing)
+                {
+                    hasSailed |= boat.transform.position.x > mouth.x + 12f;
+                    Assert.Less(Mathf.Abs(boat.transform.InverseTransformPoint(Player.position).x), 4.4f, "Le joueur part avec le ferry.");
+                    Assert.Greater(Player.position.y, -0.5f, "Il ne tombe pas à l'eau.");
+                }
                 GameBootstrap current = Object.FindFirstObjectByType<GameBootstrap>();
                 isThere = current != null && current.Game != null && current.Game.Region.Region == Region.Town;
             }
             Release(Keys.wKey);
             Assert.IsTrue(isThere, isThere ? "" : $"Bloqué en {Player.position}");
+            Assert.IsTrue(hasSailed, "Le ferry a pris le large.");
             FindGame();
             yield return Frames(30);
             Assert.AreEqual(Region.Town, Game.Region.Region);

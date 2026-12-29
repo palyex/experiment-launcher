@@ -101,6 +101,11 @@ namespace AIIndustry.Tests
             CollectionAssert.Contains(Notifications, "Un livreur a déposé vos colis sur le parking.");
             yield return Frames(560);
             Assert.IsFalse(van.IsVisible, "Elle repart ensuite.");
+            string first = van.Current.company;
+            Game.Gateway.Send(new OrderCommand("stockage-256"));
+            for (int i = 0; i < 600 && !van.IsVisible; i++) yield return null;
+            Assert.IsTrue(van.IsVisible);
+            Assert.AreNotEqual(first, van.Current.company, "Chaque livreur a son véhicule.");
         }
 
         [UnityTest]

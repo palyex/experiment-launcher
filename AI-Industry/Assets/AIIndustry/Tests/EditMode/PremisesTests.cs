@@ -77,6 +77,37 @@ namespace AIIndustry.Tests
         }
 
         [Test]
+        public void On_choisit_letage_de_la_nouvelle_prise()
+        {
+            var layout = new SpaceLayout(12, 10, new[]
+            {
+                Wall("bas", 0), Wall("bas-1", 1, 1), new SocketDefinition("haut-2", SocketKind.Power, 2, 3.6, 1.8, 2), Wall("bas-3", 3, 3), new SocketDefinition("haut-4", SocketKind.Power, 4, 3.6, 1.8, 4), Box
+            }, upper: new UpperFloor(3.2, -1, -4, -3, 0));
+            void Open(PlayerSave save)
+            {
+                _session = new GameSession(false);
+                _alice = _session.AddPlayer(Alice, Money.Zero, new[] { new PremisesSite(Premises.Bedroom, Devices(Premises.Bedroom), layout) }, save);
+            }
+            Open(new PlayerSave { moneyCents = 100000000, experience = 100000 });
+            Assert.AreEqual(2, _alice.Energy.SocketsLeft(0));
+            Assert.AreEqual(2, _alice.Energy.SocketsLeft(1));
+            Ok(new CallElectricianCommand(ElectricianJob.Socket, 1));
+            Assert.AreEqual(1, _alice.Energy.JobStorey);
+            Open(JsonUtility.FromJson<PlayerSave>(JsonUtility.ToJson(_alice.CreateSave())));
+            _session.Advance(EnergyCatalog.ElectricianSeconds);
+            Assert.IsTrue(_alice.Energy.HasSocket(2));
+            Assert.IsFalse(_alice.Energy.HasSocket(1));
+            Ok(new CallElectricianCommand(ElectricianJob.Socket, 1));
+            _session.Advance(EnergyCatalog.ElectricianSeconds);
+            Assert.AreEqual(RejectionReason.NoRoomForSocket, Do(new CallElectricianCommand(ElectricianJob.Socket, 1)));
+            Assert.AreEqual(RejectionReason.NoRoomForSocket, Do(new CallElectricianCommand(ElectricianJob.Socket, 7)));
+            Open(JsonUtility.FromJson<PlayerSave>(JsonUtility.ToJson(_alice.CreateSave())));
+            CollectionAssert.AreEqual(new[] { false, true, false, true }, Enumerable.Range(1, 4).Select(_alice.Energy.HasSocket));
+            Open(new PlayerSave { moneyCents = 1, energy = new EnergySave { extraSockets = 3 } });
+            CollectionAssert.AreEqual(new[] { true, true, true, false }, Enumerable.Range(1, 4).Select(_alice.Energy.HasSocket), "Avant la 0.24, elles étaient posées dans l'ordre.");
+        }
+
+        [Test]
         public void Une_prise_ne_sert_qua_un_PC_et_la_place_est_limitee()
         {
             StartWith(Premises.Bedroom, 3, 0, Parts);

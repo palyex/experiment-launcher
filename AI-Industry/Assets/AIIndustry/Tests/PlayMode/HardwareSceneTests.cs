@@ -426,6 +426,23 @@ namespace AIIndustry.Tests
                 System.Collections.Generic.IReadOnlyList<Vector3> points = Machine.Cord(cord).Points;
                 for (int i = 2; i < points.Count - 1; i++) Assert.IsFalse(box.Contains(points[i]) || box.Contains((points[i] + points[i + 1]) / 2f), $"{cord} traverse le boîtier au point {i}.");
             }
+            yield return AssertCordsAtRest();
+        }
+
+        /// <summary>Posés, les câbles ne bougent plus d'un millimètre et ne sont pris dans aucun meuble.</summary>
+        private IEnumerator AssertCordsAtRest()
+        {
+            var cords = new[] { ComponentCategory.PowerCord, ComponentCategory.NetworkCable }.Select(Machine.Cord).ToArray();
+            yield return Until(() => cords.All(cord => cord.IsAtRest), "Les câbles se posent.");
+            Vector3[][] before = cords.Select(cord => cord.Points.ToArray()).ToArray();
+            yield return Frames(90);
+            for (int i = 0; i < cords.Length; i++)
+            {
+                CollectionAssert.AreEqual(before[i], cords[i].Points, "Un câble posé bouge encore.");
+                for (int n = 3; n < before[i].Length - 3; n++)
+                    foreach (Collider near in Physics.OverlapSphere(before[i][n], 0.0005f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                        Assert.IsFalse(near is BoxCollider, $"Câble {i}, point {n} sur {before[i].Length} dans {near.name} ({near.transform.parent?.name})");
+            }
         }
 
         /// <summary>Tous les points d'un câble restent au-dessus du sol du local.</summary>

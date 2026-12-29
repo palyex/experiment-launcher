@@ -79,6 +79,29 @@ namespace AIIndustry.Tests
         }
 
         [Test]
+        public void Plus_on_y_branche_de_PC_plus_elle_chauffe()
+        {
+            StartWith(2);
+            Put(0, 2);
+            Assert.AreEqual(0, _alice.Energy.StripHeat(Strip.StripId));
+            double before = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                Plug(i, Strip.StripId);
+                Assert.AreEqual(before, _alice.Energy.StripHeat(Strip.StripId), 1e-9, "Un PC éteint ne chauffe rien.");
+                Ok(new ToggleComputerCommand(Hardware.Computers[i].Id));
+                Assert.Greater(_alice.Energy.StripHeat(Strip.StripId), before);
+                before = _alice.Energy.StripHeat(Strip.StripId);
+            }
+            _session.Advance(120);
+            double shared = Hardware.Computers[0].Temperature;
+            Ok(new ToggleComputerCommand(Hardware.Computers[1].Id));
+            _session.Advance(120);
+            Assert.Less(Hardware.Computers[0].Temperature, shared, "Seul dessus, il reste plus frais.");
+            Assert.AreEqual(0, _alice.Energy.StripHeat("mur"), "Une prise murale ne chauffe pas.");
+        }
+
+        [Test]
         public void Elle_donne_de_la_place_a_dautres_PC_puis_elle_est_complete()
         {
             StartWith(2);
