@@ -61,6 +61,31 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator Le_voyage_rapide_mene_partout_et_ramene_chez_soi()
+        {
+            yield return Open(Premises.SmallVilla);
+            Money money = Profile.Wallet.Balance;
+            foreach (Region region in new[] { Region.Town, Region.Mountain, Region.Islands })
+            {
+                Game.TravelTo(region);
+                float limit = Time.realtimeSinceStartup + 45f;
+                GameBootstrap current = null;
+                while ((current == null || current.Game == null || current.Game.Region.Region != region) && Time.realtimeSinceStartup < limit)
+                {
+                    yield return null;
+                    current = Object.FindFirstObjectByType<GameBootstrap>();
+                }
+                FindGame();
+                yield return Frames(30);
+                Assert.AreEqual(region, Game.Region.Region);
+                Assert.IsTrue(Physics.Raycast(Player.position + Vector3.up, Vector3.down, 2.5f, ~(1 << 2), QueryTriggerInteraction.Ignore), "On arrive sur la terre ferme.");
+            }
+            Assert.Less(Vector3.Distance(Player.position, Game.Space.SpawnPoint.position), 2f, "Dans sa région, on arrive chez soi.");
+            Assert.AreEqual(Premises.SmallVilla, Profile.Progress.Premises);
+            Assert.GreaterOrEqual(Profile.Wallet.Balance.Cents, money.Cents);
+        }
+
+        [UnityTest]
         public IEnumerator On_va_a_la_montagne_en_voiture_et_on_en_revient([Values(1f)] float side)
         {
             yield return Open(Premises.Garage);
