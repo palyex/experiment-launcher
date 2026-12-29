@@ -63,7 +63,7 @@ namespace AIIndustry.Core
             new ProductDefinition { Id = "reseau-palyex", Name = "Réseau Violet", Category = ComponentCategory.NetworkCable, LengthMm = 20000 },
             new ProductDefinition { Id = "charm-palyex", Name = "Charm Palyex", Category = ComponentCategory.Charm });
 
-        public static IReadOnlyList<EditionDefinition> All { get; } = new[] { Palyex, Jojo };
+        public static IReadOnlyList<EditionDefinition> All { get; } = new[] { Jojo, Palyex };
         public static EditionDefinition Find(string id) => All.FirstOrDefault(edition => edition.Id == id);
         internal static IEnumerable<ProductDefinition> Products => All.SelectMany(edition => edition.Parts);
     }

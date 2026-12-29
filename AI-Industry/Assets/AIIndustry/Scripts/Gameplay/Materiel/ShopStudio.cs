@@ -11,7 +11,7 @@ namespace AIIndustry.Gameplay
     /// </summary>
     public sealed class ShopStudio : MonoBehaviour
     {
-        private const float Tilt = 12f, FirstTurn = 30f, Margin = 1.12f, Nearest = 0.3f, Farthest = 1.25f, Pause = 3f, Glide = 9f, BenchWidth = 4f;
+        private const float Tilt = 12f, FirstTurn = 30f, Margin = 1.12f, Nearest = 0.3f, Farthest = 1.25f, Pause = 3f, Glide = 9f, BenchWidth = 4f, Sway = 42f, SwaySpeed = 0.45f, SwayReturn = 2.2f;
 
         [SerializeField] private ProductModelLibrary library;
         [SerializeField] private Camera view;
@@ -28,7 +28,8 @@ namespace AIIndustry.Gameplay
             public RenderTexture Image;
             public Color Back;
             public Vector3 Size;
-            public float Turn, Tilt, Zoom, ShownZoom, Pause;
+            public float Turn, Tilt, Zoom, ShownZoom, Pause, Clock;
+            public bool Sways; // un PC se balance devant nous : son dos de tôle n'a rien à montrer
         }
 
         private Shot _stage, _shelf;
@@ -69,7 +70,7 @@ namespace AIIndustry.Gameplay
                 machine.Show(1f, false);
                 holder.transform.localPosition = Vector3.down * (machine.Size.y / 2f);
                 foreach (ProductModel part in holder.GetComponentsInChildren<ProductModel>()) Wake(part);
-                (_stage.Model, _stage.Size) = (holder, machine.Size);
+                (_stage.Model, _stage.Size, _stage.Sways) = (holder, machine.Size, true);
             }
             return Play(_stage);
         }
@@ -145,7 +146,7 @@ namespace AIIndustry.Gameplay
             if (shot.Model != null && shot.Id == id) return false;
             Clear(shot);
             shot.Id = id;
-            (shot.Turn, shot.Tilt, shot.Zoom, shot.ShownZoom, shot.Pause) = (FirstTurn, Tilt, 1f, 1f, 0f);
+            (shot.Turn, shot.Tilt, shot.Zoom, shot.ShownZoom, shot.Pause, shot.Clock) = (FirstTurn, Tilt, 1f, 1f, 0f, 0f);
             return true;
         }
 
@@ -155,7 +156,7 @@ namespace AIIndustry.Gameplay
             model.transform.SetLocalPositionAndRotation(-model.Bounds.center, Quaternion.identity);
             model.SetClosed(true, false);
             Wake(model);
-            (shot.Model, shot.Size) = (model.gameObject, model.Bounds.size);
+            (shot.Model, shot.Size, shot.Sways) = (model.gameObject, model.Bounds.size, product.Category == ComponentCategory.Case);
             return model;
         }
 
@@ -195,7 +196,12 @@ namespace AIIndustry.Gameplay
             if (_live == null) return;
             float seconds = Time.unscaledDeltaTime;
             _live.Pause -= seconds;
-            if (_live.Pause <= 0f) _live.Turn += degreesPerSecond * seconds;
+            if (_live.Pause <= 0f && !_live.Sways) _live.Turn += degreesPerSecond * seconds;
+            else if (_live.Pause <= 0f)
+            {
+                _live.Clock += seconds;
+                _live.Turn = Mathf.LerpAngle(_live.Turn, FirstTurn + Sway * Mathf.Sin(_live.Clock * SwaySpeed), 1f - Mathf.Exp(-SwayReturn * seconds));
+            }
             _live.ShownZoom = Mathf.Lerp(_live.ShownZoom, _live.Zoom, 1f - Mathf.Exp(-Glide * seconds));
             Frame(_live);
         }

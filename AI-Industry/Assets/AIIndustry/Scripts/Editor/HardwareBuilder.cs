@@ -328,7 +328,7 @@ namespace AIIndustry.Editor
             foreach (float side in new[] { -1f, 1f })
                 foreach ((Vector3 size, Vector3 at) in new[] { (new Vector3(0.1f, 12f, 12f), Vector3.right), (new Vector3(12f, 0.1f, 12f), Vector3.up), (new Vector3(12f, 12f, 0.1f), Vector3.forward) })
                     Box(root, "Cache", size, at * (side * half), _black, 0f).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-            AddLights(root, 1.15f);
+            AddLights(root, 0.7f);
             var camera = Group(root, "Camera").AddComponent<Camera>();
             camera.enabled = false;
             camera.fieldOfView = 24f;

@@ -156,7 +156,7 @@ namespace AIIndustry.Gameplay
                 case ComponentCategory.PowerCord: parts.Add($"{product.LengthMm / 1000} m, du PC à une prise ou à une multiprise"); break;
                 case ComponentCategory.PowerStrip: parts.Add($"{product.Outlets} PC sur une seule prise murale"); parts.Add($"câble de {product.LengthMm / 1000} m"); break;
                 case ComponentCategory.NetworkCable: parts.Add($"{product.LengthMm / 1000} m, du PC à la box internet"); break;
-                case ComponentCategory.Charm: parts.Add("S'accroche en haut de n'importe quel PC"); break;
+                case ComponentCategory.Charm: parts.Add("Pour tous les PC"); break;
                 case ComponentCategory.Cables: parts.Add("Habille les câbles de l'alimentation"); break;
             }
             return string.Join(", ", parts).Replace(" W", "\u00A0W").Replace(" mm", "\u00A0mm").Replace(" Go", "\u00A0Go");
