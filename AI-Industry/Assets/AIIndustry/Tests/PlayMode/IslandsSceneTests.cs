@@ -153,7 +153,8 @@ namespace AIIndustry.Tests
             Assert.IsTrue(Profile.Wallet.Balance > before);
             Assert.IsTrue(Has("recu", "recu--visible"));
             Assert.AreEqual("Le refuge des tortues", Text("recu-client"));
-            yield return Frames(90);
+            // Les étoiles s'allument une à une, au rythme de l'horloge.
+            yield return new WaitForSecondsRealtime(3f);
             Assert.AreEqual(4, Root.Q("recu").Query(className: "recu__etoile--gagnee").ToList().Count, "Un peu secoué : quatre étoiles.");
             Assert.IsFalse(Has("livraison", "livraison--visible"));
         }
@@ -169,11 +170,10 @@ namespace AIIndustry.Tests
             Assert.IsTrue(motor.IsSwimming, "Il flotte au lieu de couler.");
             Assert.Greater(Head.position.y, SeaView.Level, "La tête reste hors de l'eau.");
             Press(Keys.wKey);
-            for (int i = 0; i < 1200 && motor.IsSwimming; i++) yield return null;
-            yield return Frames(60);
+            for (int i = 0; i < 1800 && Player.position.y < SeaView.Level; i++) yield return null;
             Release(Keys.wKey);
             Assert.IsFalse(motor.IsSwimming);
-            Assert.Greater(Player.position.y, SeaView.Level - 0.9f);
+            Assert.GreaterOrEqual(Player.position.y, SeaView.Level, "Il ressort sur le sable, au sec.");
         }
 
         [UnityTest]
