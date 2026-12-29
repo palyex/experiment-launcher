@@ -18,6 +18,7 @@ namespace AIIndustry.UI
                 case RejectionReason.HandsEmpty: return "Vous n'avez rien dans les mains.";
                 case RejectionReason.InOtherHands: return "Quelqu'un d'autre s'en occupe en ce moment.";
                 case RejectionReason.NoAccess: return "Ce joueur ne vous y a pas autorisé. Il peut le faire dans son application Accès.";
+                case RejectionReason.MiniOnly: return "Ce client n'a la place que pour un mini PC.";
                 case RejectionReason.SealedEdition: return "PC de série limitée : il est scellé. Il ne se démonte pas, ne se vend pas et reste chez vous.";
                 case RejectionReason.NotAdmin: return "Réservé au panneau admin.";
                 case RejectionReason.SeatTaken: return "Cette place est déjà prise.";
@@ -89,8 +90,8 @@ namespace AIIndustry.UI
                 case RejectionReason.UnknownCode: return "Ce code n'existe pas. Vérifiez les lettres.";
                 case RejectionReason.CodeAlreadyUsed: return "Vous avez déjà utilisé ce code.";
                 case RejectionReason.UnknownVehicle: return "Vous n'avez pas ce véhicule.";
-                case RejectionReason.RegionMissing: return "Ce matériel se vend seulement à la montagne.";
-                case RejectionReason.LastRegion: return "Vous habitez déjà la montagne.";
+                case RejectionReason.RegionMissing: return "Ce matériel ne se vend pas encore ici. Il vous attend dans une autre région.";
+                case RejectionReason.LastRegion: return "Vous habitez déjà la dernière région.";
                 case RejectionReason.NoVehicleOut: return "Sortez d'abord un véhicule de votre parking.";
                 case RejectionReason.VehicleFull: return "Le coffre est plein. Il vous faut un véhicule plus grand.";
                 case RejectionReason.VehicleLoaded: return "Videz d'abord le coffre de votre véhicule.";
@@ -98,7 +99,7 @@ namespace AIIndustry.UI
                 case RejectionReason.OrderTooWeak: return "Ce PC n'est pas assez puissant pour cette commande.";
                 case RejectionReason.AlreadyOwned: return "Vous l'avez déjà.";
                 case RejectionReason.UnknownEmployee: return "Cette personne ne travaille pas ici.";
-                case RejectionReason.NoWorkshop: return "Il faut un atelier : l'observatoire en a un.";
+                case RejectionReason.NoWorkshop: return "Il faut un atelier : l'observatoire et le palais du lagon en ont un.";
                 case RejectionReason.TeamFull: return "Il n'y a plus de poste libre dans l'atelier.";
                 case RejectionReason.TeamIncomplete: return "Il faut au moins un monteur et un livreur.";
                 case RejectionReason.EmployeeBusy: return "Laissez-lui d'abord finir ce PC.";
@@ -117,7 +118,7 @@ namespace AIIndustry.UI
                 case RejectionReason.WrongSocket: return "le processeur et la carte mère n'ont pas le même support.";
                 case RejectionReason.WrongMemory: return "la mémoire et la carte mère ne sont pas de la même génération.";
                 case RejectionReason.CardTooLong: return "la carte graphique est trop longue pour le boîtier.";
-                case RejectionReason.WrongMachineKind: return "les pièces de serveur vont dans une baie, celles de PC dans un boîtier.";
+                case RejectionReason.WrongMachineKind: return "les pièces de serveur, de PC et de mini PC ne se mélangent pas.";
                 default: return "les pièces sont incompatibles.";
             }
         }

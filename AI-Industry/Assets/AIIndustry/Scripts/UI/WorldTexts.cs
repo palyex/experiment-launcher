@@ -7,11 +7,8 @@ namespace AIIndustry.UI
     /// <summary>Met en mots et en icônes l'heure et la météo.</summary>
     internal static class WorldTexts
     {
-        /// <summary>Écart entre la ville et la montagne, en degrés.</summary>
-        private const double Altitude = 23;
-
         public static bool IsCold(IReadOnlyPlayerProfile profile) => RegionCatalog.Of(profile.Progress.Premises).IsCold;
-        public static double Temperature(IReadOnlyWorld world, bool isCold) => isCold ? world.Temperature - Altitude : world.Temperature;
+        public static double Temperature(IReadOnlyWorld world, Region region) => world.Temperature + (RegionCatalog.Get(region).IsCold ? -23 : RegionCatalog.Get(region).Temperature - EnergyCatalog.OutsideTemperature);
 
         public static string Hour(IReadOnlyWorld world)
         {

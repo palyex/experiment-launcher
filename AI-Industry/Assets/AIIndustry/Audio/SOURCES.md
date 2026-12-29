@@ -53,6 +53,10 @@ Ils ont été raccourcis, nettoyés et mis au même niveau.
 | Knocking on Wood Door (1) | Flem0527 | https://freesound.org/people/Flem0527/sounds/629987/ |
 | computer mouse click | florianreichelt | https://freesound.org/people/florianreichelt/sounds/683099/ |
 | doorbell1.wav | guitarguy1985 | https://freesound.org/people/guitarguy1985/sounds/69384/ |
+| Sea. Seagulls. Light surf. | ReflektWave | https://freesound.org/people/ReflektWave/sounds/843074/ |
+| seagulls Le Conquet harbour pier | bruno.auzet | https://freesound.org/people/bruno.auzet/sounds/829207/ |
+| speed boat outboard motor medium engine throb2 muffled.flac | kyles | https://freesound.org/people/kyles/sounds/454197/ |
+| Walking - Sand | Bricklover | https://freesound.org/people/Bricklover/sounds/560950/ |
 
 Aucun son n'est fabriqué : ni note, ni coup grave, ni écho calculés. Les sons du montage, de la progression et de l'interface sortent de `Outils/monter_sons.py`, qui ne fait que découper ces enregistrements, régler leur niveau et, pour quelques gestes, en enchaîner deux.
 `Carillon` et `Termine` sont joués au vibraphone, `Niveau` à la harpe, `Reussite` sur une sonnette de comptoir, `Refus` en frappant sur du bois.

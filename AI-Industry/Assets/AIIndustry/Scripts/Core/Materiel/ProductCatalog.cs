@@ -179,7 +179,7 @@ namespace AIIndustry.Core
             new ProductDefinition { Id = "cables-aurore", Name = "Tresse Aurore", Category = ComponentCategory.Cables, Price = Money.FromEuros(190), RequiredLevel = 12, RequiredRegion = Region.Mountain }
         };
 
-        private static readonly ProductDefinition[] Products = Parts.Concat(ServerCatalog.Products).ToArray();
+        private static readonly ProductDefinition[] Products = Parts.Concat(ServerCatalog.Products).Concat(MiniCatalog.Products).ToArray();
         private static readonly Dictionary<string, ProductDefinition> ById = Index();
 
         /// <summary>Ce qui se vend dans la boutique.</summary>

@@ -45,7 +45,7 @@ namespace AIIndustry.UI
                 VisualElement empty = _page.Box("clients__vide");
                 empty.Icon("users", "clients__vide-ico equipe__vide-ico");
                 empty.Text("Une équipe a besoin d'un atelier", "clients__vide-titre").Named("equipe-vide");
-                empty.Text("L'observatoire, tout en haut de la montagne, en a un au premier étage.", "clients__vide-detail");
+                empty.Text(RegionCatalog.Of(Profile.Progress.Premises).HasSea ? "Le palais du lagon en a un au premier étage." : "L'observatoire, tout en haut de la montagne, en a un au premier étage.", "clients__vide-detail");
                 empty.Button("Voir les logements", "bouton bouton--principal bouton--grand", () => Context.OpenApp("immobilier"));
                 return;
             }

@@ -88,6 +88,7 @@ namespace AIIndustry.Editor
             BuildShell(Group(space, "Batiment", toFront), plan);
             BuildYard(Group(space, "Parking", toFront), plan);
             if (plan.IsSnowy) BuildSnowGarden(Group(space, "Jardin", toFront), plan);
+            else if (plan.IsTropical) BuildTropicalGarden(Group(space, "Jardin", toFront), plan);
             else BuildGarden(Group(space, "Jardin", toFront), plan);
             BuildClosedOpenings(Group(vacant, "Ouvertures", toFront), plan);
 
@@ -134,6 +135,10 @@ namespace AIIndustry.Editor
                 case FacadeStyle.LargeChalet: return Textured("Planches", new Color32(150, 92, 58, 255), 0.12f, 0.5f, "Facade_Grand_Chalet");
                 case FacadeStyle.Refuge: return Textured("Bardage", new Color32(92, 70, 56, 255), 0.3f, 0.5f, "Facade_Refuge");
                 case FacadeStyle.Observatory: return Textured("Bardage", new Color32(74, 84, 100, 255), 0.45f, 0.5f, "Facade_Observatoire");
+                case FacadeStyle.SmallVilla: return Textured("Enduit", new Color32(250, 244, 230, 255), 0.08f, 0.4f, "Facade_Villa");
+                case FacadeStyle.LargeVilla: return Textured("Enduit", new Color32(246, 214, 186, 255), 0.08f, 0.4f, "Facade_Grande_Villa");
+                case FacadeStyle.Marina: return Textured("PlanchesBlanches", new Color32(206, 232, 234, 255), 0.12f, 0.5f, "Facade_Marina");
+                case FacadeStyle.LagoonPalace: return Textured("Enduit", new Color32(252, 250, 244, 255), 0.14f, 0.4f, "Facade_Palais");
                 default: return _facade;
             }
         }
@@ -149,6 +154,10 @@ namespace AIIndustry.Editor
                 case FacadeStyle.SmallChalet: return "toit-petit-chalet";
                 case FacadeStyle.LargeChalet: return "toit-grand-chalet";
                 case FacadeStyle.Refuge: return "toit-refuge";
+                case FacadeStyle.SmallVilla: return "toit-petite-villa";
+                case FacadeStyle.LargeVilla: return "toit-grande-villa";
+                case FacadeStyle.Marina: return "toit-marina";
+                case FacadeStyle.LagoonPalace: return "toit-palais";
                 default: return "toit-observatoire";
             }
         }
@@ -166,8 +175,8 @@ namespace AIIndustry.Editor
             // Une dalle ferme le bâtiment à la lumière ; la vraie toiture se pose dessus.
             Box(house, "Dalle", new Vector3(halfX * 2f, 0.12f, depth), new Vector3(0f, top - 0.06f, middle), _roof, 0f, true);
             string roof = RoofOf(plan.Style);
-            bool isShifted = plan.Storey > 0f && !plan.IsSnowy; // les toits de la ville sont dessinés pour des bâtiments sans étage
-            Model(roof, house, new Vector3(0f, isShifted ? plan.Height - (plan.Style == FacadeStyle.Steel ? 4.2f : 3.6f) : plan.TopStorey > 0f ? plan.TopStorey - plan.Storey : 0f, 0f)); // ceux de la montagne, pour un seul étage
+            bool isShifted = plan.Storey > 0f && !plan.IsSnowy && !plan.IsTropical; // les toits de la ville sont dessinés pour des bâtiments sans étage
+            Model(roof, house, new Vector3(0f, isShifted ? plan.Height - (plan.Style == FacadeStyle.Steel ? 4.2f : 3.6f) : plan.TopStorey > 0f && plan.IsSnowy ? plan.TopStorey - plan.Storey : 0f, 0f)); // ceux de la montagne, pour un seul étage
             Shelter(plan, new Vector3(-halfX - 0.3f, -1f, front - 0.3f), new Vector3(halfX + 0.3f, top + 0.1f, back + 0.3f));
             if (plan.Style == FacadeStyle.Plaster)
             {
@@ -302,7 +311,7 @@ namespace AIIndustry.Editor
         {
             const float front = BuildingPlan.FrontWall - BuildingPlan.Wall, depth = front - PlotFront;
             float left = YardLeft(plan), right = YardRight(plan), width = right - left;
-            Surface(Box(yard, "Sol", new Vector3(width, 0.1f, depth), new Vector3((left + right) / 2f, Ground - 0.045f, PlotFront + depth / 2f), plan.IsSnowy ? PackedSnow : _concrete, 0f, true), plan.IsSnowy ? SoundId.PasNeige : SoundId.PasDur);
+            Surface(Box(yard, "Sol", new Vector3(width, 0.1f, depth), new Vector3((left + right) / 2f, Ground - 0.045f, PlotFront + depth / 2f), plan.IsSnowy ? PackedSnow : plan.IsTropical ? Textured("Corail", new Color32(244, 236, 222, 255), 0.15f, 0.35f, "Trottoir_Corail") : _concrete, 0f, true), plan.IsSnowy ? SoundId.PasNeige : SoundId.PasDur);
             var joints = new List<Block>();
             for (int i = 1; i < 4; i++) joints.Add(new Block(new Vector3(width, 0.002f, 0.015f), new Vector3((left + right) / 2f, Ground + 0.0055f, front - i * depth / 4f)));
             if (!plan.IsSnowy) Part(yard, "Joints", Blocks(plan.FileName + "_Parking_Joints", 0f, joints.ToArray()), Vector3.zero, _roof);
@@ -317,7 +326,7 @@ namespace AIIndustry.Editor
         {
             const float z = BuildingPlan.FrontWall - BuildingPlan.Wall / 2f;
             GameObject door = Box(parent, "Porte", new Vector3(plan.Door.Width, plan.Door.Top, 0.06f), new Vector3(plan.Door.Center, plan.Door.Top / 2f, z), _wood, 0.004f, true);
-            string where = plan.Premises == Core.Premises.Bedroom || plan.Premises == Core.Premises.SmallChalet ? "Votre ancien logement. Vous n'y habitez plus." : "Ce local s'achète dans l'application Immobilier, sur votre ordinateur ou votre tablette.";
+            string where = plan.Premises == Core.Premises.Bedroom || plan.Premises == Core.Premises.SmallChalet || plan.Premises == Core.Premises.SmallVilla ? "Votre ancien logement. Vous n'y habitez plus." : "Ce local s'achète dans l'application Immobilier, sur votre ordinateur ou votre tablette.";
             door.AddComponent<InfoInteractable>().Set("displayName", plan.Name).Set("actionText", "Regarder").Set("message", where);
             Part(door, "Poignee", Lathe("Poignee_Rosace", 24, new Vector2(0f, 0.014f), new Vector2(0.024f, 0.014f), new Vector2(0.026f, 0.01f), new Vector2(0.026f, 0f)), new Vector3(0.33f, 0f, -0.03f), _metal).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             if (plan.Gate is Opening gate)

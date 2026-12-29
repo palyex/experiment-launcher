@@ -19,6 +19,10 @@ namespace AIIndustry.Gameplay
         private SkyView _sky;
         private SoundPlayer _sounds;
         private Func<PlayerId, PlayerSpaceView> _spaceOf;
+        /// <summary>Force d'un choc sans conséquence, puis d'un choc terrible, en mètres par seconde.</summary>
+        private const float SoftBump = 3f, HardBump = 17f;
+        private const float JoltPause = 0.4f;
+        private float _nextJolt;
         private int _calls;
         private Region _region;
 
@@ -45,6 +49,7 @@ namespace AIIndustry.Gameplay
             _sounds = sounds;
             _calls = -1;
             driver.Honked += OnHonked;
+            driver.Bumped += OnBumped;
             driver.LeaveAsked += OnLeaveAsked;
             gateway.RideChanged += OnRideChanged;
             gateway.LookChanged += OnLookChanged;
@@ -65,12 +70,21 @@ namespace AIIndustry.Gameplay
 
         private static VehiclePose? PoseOf(VehicleView vehicle)
         {
-            if (vehicle == null) return null;
+            if (vehicle == null || !vehicle.gameObject.activeSelf) return null;
             Vector3 position = vehicle.transform.position;
             return new VehiclePose(position.x, position.y, position.z, vehicle.transform.eulerAngles.y, vehicle.Steering, vehicle.IsDriven, vehicle.Trunk.IsOpen);
         }
 
         private void OnRideChanged(RideChanged change) => TakeSeat();
+
+        /// <summary>Un choc abîme les PC transportés. En dessous de ce seuil, ce n'est qu'un trottoir ou une vague.</summary>
+        private void OnBumped(float strength)
+        {
+            if (strength < SoftBump || Time.time < _nextJolt || _driver.IsPassenger || _driver.Vehicle == null) return;
+            if (!_gateway.TryGetProfile(_driver.Vehicle.Owner, out IReadOnlyPlayerProfile owner) || !owner.Hardware.Computers.Any(computer => computer.IsLoaded)) return;
+            _nextJolt = Time.time + JoltPause;
+            _gateway.Send(new JoltCargoCommand(_driver.Vehicle.Owner, Mathf.Clamp01((strength - SoftBump) / (HardBump - SoftBump))));
+        }
         private void OnLeaveAsked() => _gateway.Send(new LeaveVehicleCommand());
 
         /// <summary>Installe le joueur à la place que la partie lui donne, ou le fait descendre.</summary>
@@ -93,6 +107,7 @@ namespace AIIndustry.Gameplay
                 _gateway.HardwareChanged -= OnHardwareChanged;
             }
             if (_shared != null) _shared.PlayersChanged -= Refresh;
+            if (_driver != null) _driver.Bumped -= OnBumped;
         }
 
         private void OnLookChanged(LookChanged change)
@@ -144,8 +159,13 @@ namespace AIIndustry.Gameplay
             _calls = garage.Calls;
             if (_driver.Vehicle == vehicle) _driver.Exit();
             vehicle.Release();
-            vehicle.PlaceAt(_home.ParkingSpot.position, _home.ParkingSpot.eulerAngles.y);
+            Transform spot = vehicle.IsBoat && _home.MooringSpot != null ? _home.MooringSpot : _home.ParkingSpot;
+            vehicle.PlaceAt(spot.position, spot.eulerAngles.y);
+            vehicle.gameObject.SetActive(CanStay(vehicle));
         }
+
+        /// <summary>Un bateau ne suit pas son propriétaire à terre : il l'attend aux îles.</summary>
+        private bool CanStay(VehicleView vehicle) => !vehicle.IsBoat || RegionCatalog.Get(_region).HasSea;
 
         private void Remove(PlayerId id)
         {
@@ -187,7 +207,7 @@ namespace AIIndustry.Gameplay
             {
                 vehicle.Release();
                 vehicle.SetDriven(false);
-                vehicle.gameObject.SetActive(true);
+                vehicle.gameObject.SetActive(CanStay(vehicle));
                 return;
             }
             bool isKnown = _shared.TryGetPose(isBorrowed ? driver.Value : owner, out PlayerPose pose) && pose.Region == _region;
@@ -215,6 +235,6 @@ namespace AIIndustry.Gameplay
             }
         }
 
-        private void OnHonked() => _sounds.PlayAt(SoundId.Klaxon, _driver.Vehicle.transform.position, 1f, _driver.Vehicle.VehicleId == "camion" || _driver.Vehicle.VehicleId == "chenillette" ? 0.72f : _driver.Vehicle.VehicleId == "quad" ? 1.3f : 1f);
+        private void OnHonked() => _sounds.PlayAt(SoundId.Klaxon, _driver.Vehicle.transform.position, 1f, _driver.Vehicle.IsBoat ? _driver.Vehicle.VehicleId == "caboteur" ? 0.42f : 0.6f : _driver.Vehicle.VehicleId == "camion" || _driver.Vehicle.VehicleId == "chenillette" ? 0.72f : _driver.Vehicle.VehicleId == "quad" ? 1.3f : 1f);
     }
 }

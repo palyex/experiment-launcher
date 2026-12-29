@@ -60,7 +60,7 @@ namespace AIIndustry.UI
                 Key(_input.SecondaryKeyName, "descendre");
                 return;
             }
-            Key("Espace", "frein à main");
+            Key("Espace", _driver.Vehicle != null && _driver.Vehicle.IsBoat ? "ralentir" : "frein à main");
             Key(_input.SecondaryKeyName, "klaxon");
             if (_driver.CanLookInside) Key(_input.ViewKeyName, _driver.IsInside ? "vue extérieure" : "vue du conducteur");
             Key(_input.InteractKeyName, "descendre");

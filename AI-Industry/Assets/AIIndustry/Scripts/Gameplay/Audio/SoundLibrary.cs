@@ -49,7 +49,8 @@ namespace AIIndustry.Gameplay
         Klaxon,
         /// <summary>Un véhicule heurte un mur.</summary>
         Choc,
-        PasNeige
+        PasNeige,
+        PasSable
     }
 
     /// <summary>Associe chaque son à un ou plusieurs enregistrements ; plusieurs évitent l'effet de répétition.</summary>

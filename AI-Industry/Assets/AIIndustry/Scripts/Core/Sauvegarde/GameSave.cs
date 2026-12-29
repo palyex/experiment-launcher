@@ -121,6 +121,11 @@ namespace AIIndustry.Core
         public long random;
         public double refill;
         public int delivered;
+        /// <summary>Avis : leur nombre et leur somme, sur 5. Puis la tournée en cours.</summary>
+        public int reviews;
+        public double stars;
+        public int streak;
+        public double streakLeft;
         public List<OrderSave> orders = new List<OrderSave>();
     }
 
@@ -264,6 +269,8 @@ namespace AIIndustry.Core
         /// <summary>Affichage et couleur de l'écran du watercooling.</summary>
         public int screen;
         public int screenTint;
+        /// <summary>Secoué pendant le transport, de 0 à 1.</summary>
+        public double wear;
     }
 
     [Serializable]

@@ -40,7 +40,7 @@ namespace AIIndustry.UI
             IReadOnlyWorld world = _context.Game.Gateway.World;
             _hour.text = WorldTexts.Hour(world);
             bool isCold = WorldTexts.IsCold(profile);
-            _sky.text = $"{WorldTexts.Name(world.Weather, isCold)}, {WorldTexts.Temperature(world, isCold):0}\u00A0°C";
+            _sky.text = $"{WorldTexts.Name(world.Weather, isCold)}, {WorldTexts.Temperature(world, RegionCatalog.Of(profile.Progress.Premises).Region):0}\u00A0°C";
             WorldTexts.ShowIcon(_skyIcon, world, isCold);
 
             IReadOnlyAiLab lab = profile.Lab;

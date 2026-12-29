@@ -34,7 +34,7 @@ namespace AIIndustry.UI
         private bool _isBestFirst; // rayons triés du plus puissant au moins puissant, au lieu du moins cher au plus cher
         private string _state;
 
-        private const string ServerAisle = "serveurs";
+        private const string ServerAisle = "serveurs", MiniAisle = "minis";
 
         private enum Filter
         {
@@ -84,6 +84,7 @@ namespace AIIndustry.UI
 
             Aisle(aisles, ComponentCategory.PowerStrip.ToString(), ComputerSheetView.CategoryIcon(ComponentCategory.PowerStrip), "Multiprises", () => ShowAisle(ComponentCategory.PowerStrip));
             Aisle(aisles, ServerAisle, "server", "Serveurs", ShowServers);
+            Aisle(aisles, MiniAisle, "package", "Mini PC", ShowMinis);
 
             _page = columns.Scroll("boutique__page").Named("boutique-page");
 
@@ -238,10 +239,28 @@ namespace AIIndustry.UI
             }
         }
 
+        /// <summary>Les mini PC ont leurs propres pièces, qui ne vont pas dans un grand boîtier : elles restent ensemble.</summary>
+        private void ShowMinis()
+        {
+            _page.Clear();
+            VisualElement title = _page.Box("boutique__titre-page");
+            title.Text("Mini PC", "boutique__grand-titre");
+            title.Text(RegionCatalog.Of(Buyer.Progress.Premises).HasSea ? "Trois fois plus petits qu'un PC, faciles à transporter, et leurs pièces ne vont qu'entre elles." : "Trois fois plus petits qu'un PC. Ils se vendent seulement aux îles.", "boutique__sous-titre");
+            _page.Text("Mini PC complets", "boutique__section");
+            ShowKits(ProductKit.Minis);
+            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+            {
+                ProductDefinition[] parts = ProductCatalog.All.Where(product => product.IsMini && product.Category == category).OrderBy(product => product.Price.Cents).ToArray();
+                if (parts.Length == 0) continue;
+                _page.Text(HardwareTexts.Name(category), "boutique__section");
+                ShowGrid(parts);
+            }
+        }
+
         private void ShowAisle(ComponentCategory category)
         {
             _page.Clear();
-            ProductDefinition[] products = ProductCatalog.All.Where(product => product.Category == category && !product.IsServer).OrderBy(product => product.Price.Cents).ToArray();
+            ProductDefinition[] products = ProductCatalog.All.Where(product => product.Category == category && !product.IsServer && !product.IsMini).OrderBy(product => product.Price.Cents).ToArray();
             VisualElement title = _page.Box("boutique__titre-page");
             title.Text(HardwareTexts.Name(category), "boutique__grand-titre");
             ProductDefinition[] shown = products.Where(IsShown).ToArray();
@@ -412,7 +431,7 @@ namespace AIIndustry.UI
         {
             switch (Buyer.CheckUnlocked(product))
             {
-                case RejectionReason.RegionMissing: return "À la montagne";
+                case RejectionReason.RegionMissing: return RegionTexts.Lock(product.RequiredRegion);
                 case RejectionReason.PremisesMissing: return HardwareTexts.Name(PlaceFor(product.RequiredPremises));
                 case RejectionReason.LevelTooLow: return $"Niveau {product.RequiredLevel}";
                 default: return null;
@@ -422,7 +441,7 @@ namespace AIIndustry.UI
         /// <summary>Dans la région du joueur, le local assez grand pour ce composant.</summary>
         private Premises PlaceFor(Premises required) => PremisesCatalog.Equivalent(required, PremisesCatalog.Get(Buyer.Progress.Premises).Region);
 
-        private string LockText(ProductKit kit) => kit.RequiredRegion > PremisesCatalog.Get(Buyer.Progress.Premises).Region ? "À la montagne"
+        private string LockText(ProductKit kit) => kit.RequiredRegion > PremisesCatalog.Get(Buyer.Progress.Premises).Region ? RegionTexts.Lock(kit.RequiredRegion)
             : !PremisesCatalog.Reaches(Buyer.Progress.Premises, kit.RequiredPremises) ? HardwareTexts.Name(PlaceFor(kit.RequiredPremises))
             : Buyer.Progress.Level < kit.RequiredLevel ? $"Niveau {kit.RequiredLevel}" : null;
 

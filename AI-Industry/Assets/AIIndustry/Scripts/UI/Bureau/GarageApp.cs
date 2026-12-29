@@ -116,12 +116,13 @@ namespace AIIndustry.UI
                 {
                     _vehicle = item;
                     _tried.Clear();
+                    if (item.IsBoat && _page == (Page)(int)VehicleSlot.Rims) _page = (Page)(int)VehicleSlot.Paint;
                     Refresh();
                 }).Named("vehicule-" + item.Id);
                 button.EnableInClassList("garage__modele--actif", item == _vehicle);
                 button.Text(item.Name, "garage__nom-modele");
                 IReadOnlyVehicle owned = Profile.Garage.Find(item.Id);
-                button.Text(owned != null ? owned == Profile.Garage.Out ? "Sorti" : "Au garage" : IsAway(item) ? "À la montagne" : item.RequiredLevel > Profile.Progress.Level ? $"Niveau {item.RequiredLevel}" : item.Price.ToString(), "garage__etat");
+                button.Text(owned != null ? owned == Profile.Garage.Out ? "Sorti" : "Au garage" : IsAway(item) ? RegionTexts.Lock(item.RequiredRegion) : item.RequiredLevel > Profile.Progress.Level ? $"Niveau {item.RequiredLevel}" : item.Price.ToString(), "garage__etat");
             }
         }
 
@@ -134,7 +135,7 @@ namespace AIIndustry.UI
             float speed = Owned?.TopSpeed ?? _vehicle.TopSpeed, push = Owned?.Acceleration ?? _vehicle.Acceleration, grip = Owned?.Grip ?? _vehicle.Grip;
             Measure("Vitesse", $"{speed:0} km/h", speed / (78f * engine));
             Measure("Accélération", $"0 à 50 en {(13.9f / push).ToString("0.0", French)} s", push / (6.5f * (1f + 0.18f * VehicleCatalog.MaxUpgrade)));
-            Measure("Tenue de route", $"{grip / best * 100f:0} %", grip / best);
+            Measure(_vehicle.IsBoat ? "Tenue en mer" : "Tenue de route", $"{grip / best * 100f:0} %", grip / best);
             Measure("Coffre", _vehicle.Cargo == 1 ? $"{_vehicle.Space} cartons, ou 1 PC" : $"{_vehicle.Space} cartons, ou {_vehicle.Cargo} PC", _vehicle.Space / (float)VehicleCatalog.LargestSpace);
         }
 
@@ -153,6 +154,7 @@ namespace AIIndustry.UI
             _tabs.Clear();
             foreach ((Page page, string title, string icon) in Pages)
             {
+                if (_vehicle.IsBoat && page == (Page)(int)VehicleSlot.Rims) continue; // un bateau n'a pas de jantes
                 Button tab = _tabs.IconButton(icon, title, "garage__onglet", () =>
                 {
                     _page = page;
@@ -194,7 +196,8 @@ namespace AIIndustry.UI
         {
             _choices.Clear();
             Upgrade(VehiclePart.Engine, "Moteur", "Plus vite, et des départs plus vifs.", "gauge");
-            Upgrade(VehiclePart.Tyres, "Pneus", "Il freine plus court et tourne plus serré.", "circle-dot");
+            if (_vehicle.IsBoat) Upgrade(VehiclePart.Tyres, "Hélice", "Il s'arrête plus court et tourne plus serré.", "fan");
+            else Upgrade(VehiclePart.Tyres, "Pneus", "Il freine plus court et tourne plus serré.", "circle-dot");
         }
 
         private void Upgrade(VehiclePart part, string name, string detail, string icon)
@@ -231,9 +234,9 @@ namespace AIIndustry.UI
             if (Owned == null)
             {
                 bool isAway = IsAway(vehicle), isLocked = vehicle.RequiredLevel > Profile.Progress.Level;
-                _foot.Text(isAway ? "Il se vend seulement à la montagne. Vous pourrez vous y installer avec l'application Région."
+                _foot.Text(isAway ? $"Il se vend seulement {RegionTexts.To(vehicle.RequiredRegion)}. Vous pourrez vous y installer avec l'application Région."
                     : isLocked ? $"Il se vend à partir du niveau {vehicle.RequiredLevel}. Vous êtes au niveau {Profile.Progress.Level}."
-                    : _tried.Count > 0 ? "Achetez d'abord le véhicule, vous pourrez ensuite changer ses couleurs." : "Il arrive tout de suite sur la place devant chez vous.", "garage__note");
+                    : _tried.Count > 0 ? "Achetez d'abord le véhicule, vous pourrez ensuite changer ses couleurs." : vehicle.IsBoat ? "Il arrive tout de suite à votre ponton, derrière la maison." : "Il arrive tout de suite sur la place devant chez vous.", "garage__note");
                 _foot.Text(vehicle.Price.ToString(), "garage__prix");
                 Pay(_foot.Button("Acheter", "bouton bouton--grand garage__acheter", () => Context.Send(new BuyVehicleCommand(vehicle.Id))).Named("vehicule-acheter"), () => Profile.Garage.CanBuy(vehicle).IsAccepted);
                 return;
@@ -258,10 +261,10 @@ namespace AIIndustry.UI
             bool isOut = Profile.Garage.Out == Owned;
             _foot.Text(isOut ? "Il est dehors. Le rappeler le ramène sur sa place." : "Il attend au garage. Un seul véhicule sort à la fois.", "garage__note");
             if (isOut) _foot.Button("Rentrer au garage", "bouton bouton--grand bouton--sombre garage__second", () => Context.Send(new StoreVehicleCommand())).Named("vehicule-ranger");
-            _foot.Button(isOut ? "Ramener devant chez vous" : "Sortir devant chez vous", "bouton bouton--grand garage__acheter", () =>
+            _foot.Button(vehicle.IsBoat ? isOut ? "Ramener au ponton" : "Mettre à l'eau" : isOut ? "Ramener devant chez vous" : "Sortir devant chez vous", "bouton bouton--grand garage__acheter", () =>
             {
                 Context.Send(new CallVehicleCommand(vehicle.Id));
-                Context.Game.Notifications.Post("Votre véhicule vous attend devant chez vous.");
+                Context.Game.Notifications.Post(vehicle.IsBoat ? "Votre bateau vous attend à votre ponton." : "Votre véhicule vous attend devant chez vous.");
             }).Named("vehicule-sortir");
         }
     }

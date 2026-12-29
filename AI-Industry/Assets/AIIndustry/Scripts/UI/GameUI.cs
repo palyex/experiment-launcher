@@ -19,6 +19,7 @@ namespace AIIndustry.UI
 
         private LocalGame _game;
         private HudView _hud;
+        private DeliveryView _delivery;
         private NotificationView _notifications;
         private PauseMenuView _pause;
         private DebugPanelView _debug;
@@ -44,6 +45,7 @@ namespace AIIndustry.UI
             _game.Preferences.Changed -= ApplyScale;
             _pause.Dispose();
             _hud.Dispose();
+            _delivery.Dispose();
             _notifications.Dispose();
             _desktop.Dispose();
             _storage.Dispose();
@@ -65,6 +67,7 @@ namespace AIIndustry.UI
             _notifications = new NotificationView(root, game);
             _pause = new PauseMenuView(root, game, profile, art, CloseMenu, () => Open(Menu.Friends), bootstrap.ReturnToTitle);
             _ = new AssemblyStripView(root, game, profile);
+            _delivery = new DeliveryView(root, game, profile);
             _debug = new DebugPanelView(root, game, profile, bootstrap.RestartFromZero, CloseMenu);
             _desktop = new DesktopView(root, game, profile, art, CloseMenu);
             _storage = new StorageScreenView(root, game, profile, art, CloseMenu);

@@ -11,8 +11,9 @@ namespace AIIndustry.Core
 
     public sealed class VehicleDefinition
     {
-        internal VehicleDefinition(string id, string name, string pitch, int euros, int requiredLevel, float topSpeed, float acceleration, float grip, string paint, int cargo, float snowGrip, Region region = Region.Town)
+        internal VehicleDefinition(string id, string name, string pitch, int euros, int requiredLevel, float topSpeed, float acceleration, float grip, string paint, int cargo, float snowGrip, Region region = Region.Town, bool isBoat = false)
         {
+            IsBoat = isBoat;
             Id = id;
             Name = name;
             Pitch = pitch;
@@ -28,6 +29,9 @@ namespace AIIndustry.Core
         }
 
         public string Id { get; }
+
+        /// <summary>Vrai s'il va sur l'eau : il s'amarre au ponton et reste dans sa région.</summary>
+        public bool IsBoat { get; }
         public string Name { get; }
         public string Pitch { get; }
         public Money Price { get; }
@@ -89,7 +93,10 @@ namespace AIIndustry.Core
             new VehicleDefinition("voiture", "Citadine", "Rapide et confortable, la bonne à tout faire.", 2800, 5, 78, 6f, 1f, "peinture-bleue", 2, 0.5f),
             new VehicleDefinition("camion", "Petit camion", "Lourd et imposant. Personne ne vous manquera.", 9500, 8, 66, 4.2f, 0.75f, "peinture-blanche", 4, 0.6f),
             new VehicleDefinition("montagne", "Tout-terrain", "Quatre roues motrices et une benne. La neige ne l'arrête pas.", 380000, 4, 92, 7f, 1.05f, "peinture-rouge", 3, 0.95f, Region.Mountain),
-            new VehicleDefinition("chenillette", "Chenillette", "Des chenilles et une grande soute : six PC, ou tout votre déménagement.", 1650000, 12, 60, 5.5f, 1f, "peinture-orange", 6, 1.1f, Region.Mountain)
+            new VehicleDefinition("chenillette", "Chenillette", "Des chenilles et une grande soute : six PC, ou tout votre déménagement.", 1650000, 12, 60, 5.5f, 1f, "peinture-orange", 6, 1.1f, Region.Mountain),
+            new VehicleDefinition("barque", "Barque à moteur", "Petite, stable et pas chère. De quoi rejoindre les premières îles.", 900000, 1, 34, 2.6f, 1.05f, "peinture-verte", 1, 1f, Region.Islands, true),
+            new VehicleDefinition("horsbord", "Hors-bord", "Il décolle sur les vagues. Tenez bien vos PC.", 12000000, 6, 86, 6.5f, 1.2f, "peinture-blanche", 2, 1f, Region.Islands, true),
+            new VehicleDefinition("caboteur", "Bateau de livraison", "Un pont immense et une coque lourde : huit PC, et presque aucune secousse.", 65000000, 11, 46, 2.4f, 0.8f, "peinture-bleue", 8, 1f, Region.Islands, true)
         };
 
         public static IReadOnlyList<VehicleOption> Options { get; } = new[]

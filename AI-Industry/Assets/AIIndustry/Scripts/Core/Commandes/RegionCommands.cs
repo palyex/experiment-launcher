@@ -22,6 +22,28 @@ namespace AIIndustry.Core
         public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Orders.Abandon(CustomerId);
     }
 
+    /// <summary>Le véhicule que l'on conduit a pris un choc : ce qu'il transporte s'abîme. Seul son conducteur peut le dire.</summary>
+    public sealed class JoltCargoCommand : IGameCommand
+    {
+        public JoltCargoCommand(PlayerId owner, double strength)
+        {
+            Owner = owner;
+            Strength = strength;
+        }
+
+        public PlayerId Owner { get; }
+
+        /// <summary>Force du choc, de 0 à 1.</summary>
+        public double Strength { get; }
+
+        public CommandResult Execute(GameSession session, PlayerProfile sender)
+        {
+            if (session.Rides.At(Owner, 0) != sender.Id || !session.TryGetPlayer(Owner, out PlayerProfile owner)) return CommandResult.Rejected(RejectionReason.NotAllowed);
+            owner.Hardware.Jolt(Strength);
+            return CommandResult.Accepted;
+        }
+    }
+
     /// <summary>Remettre au client le PC que l'on porte.</summary>
     public sealed class DeliverOrderCommand : IGameCommand
     {

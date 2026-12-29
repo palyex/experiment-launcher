@@ -16,6 +16,9 @@ namespace AIIndustry.Core
         /// <summary>Vrai pour une baie de serveur, faux pour un PC.</summary>
         bool IsServer { get; }
 
+        /// <summary>Vrai pour un mini PC.</summary>
+        bool IsMini { get; }
+
         /// <summary>Vrai pour un PC de série limitée : il ne se démonte pas et ne se vend pas.</summary>
         bool IsSealed { get; }
 
@@ -72,6 +75,7 @@ namespace AIIndustry.Core
 
         public bool IsRunning { get; private set; }
         public bool IsSealed => Part(ComponentCategory.Case)?.Product.Edition != null;
+        public bool IsMini => Part(ComponentCategory.Case)?.Product.IsMini ?? false;
         public bool IsServer => Part(ComponentCategory.Case)?.Product.IsServer ?? false;
 
         public static bool IsCord(ComponentCategory category) => category == ComponentCategory.PowerCord || category == ComponentCategory.NetworkCable;
@@ -162,7 +166,7 @@ namespace AIIndustry.Core
             // Les câbles, eux, vont partout.
             if (product.Category != ComponentCategory.Cables && !IsCord(product.Category))
                 foreach (HardwareItem part in _parts.Values)
-                    if (part.Product.Category != product.Category && part.Product.Category != ComponentCategory.Cables && !IsCord(part.Product.Category) && part.Product.IsServer != product.IsServer) return RejectionReason.WrongMachineKind;
+                    if (part.Product.Category != product.Category && part.Product.Category != ComponentCategory.Cables && !IsCord(part.Product.Category) && (part.Product.IsServer != product.IsServer || part.Product.IsMini != product.IsMini)) return RejectionReason.WrongMachineKind;
             bool Changes(params ComponentCategory[] categories) => System.Array.IndexOf(categories, product.Category) >= 0;
 
             if (Changes(ComponentCategory.Case, ComponentCategory.Motherboard) && box != null && board != null && board.Format > box.Format)

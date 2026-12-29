@@ -18,6 +18,8 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Transform spawnPoint;
         [Tooltip("Place de stationnement devant le local, où arrive le véhicule.")]
         [SerializeField] private Transform parkingSpot;
+        [Tooltip("Aux îles : place du bateau, au bout du ponton. Vide ailleurs.")]
+        [SerializeField] private Transform mooringSpot;
         [Tooltip("Dimensions intérieures, centrées sur cet objet au sol.")]
         [SerializeField] private Vector3 interiorSize = new Vector3(4.4f, 2.5f, 3.8f);
 
@@ -51,6 +53,9 @@ namespace AIIndustry.Gameplay
         public string DisplayName => displayName;
         public Transform SpawnPoint => spawnPoint;
         public Transform ParkingSpot => parkingSpot;
+
+        /// <summary>Où attend le bateau du joueur, ou null loin de la mer.</summary>
+        public Transform MooringSpot => mooringSpot;
         public Premises Premises => premises;
         public Light[] NightLights => nightLights;
 

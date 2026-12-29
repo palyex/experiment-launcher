@@ -37,6 +37,16 @@ namespace AIIndustry.Editor
             return root.AddComponent<TownLife>().Set("cars", cars).Set("people", people).Set("road", road).Set("snow", snow).Set("ploughs", rounds.Select((round, i) => (Object)BuildPlough(ploughs, i, round)).ToArray());
         }
 
+        /// <summary>Aux îles : quelques voitures sur la rue du port et des promeneurs jusque sur la plage.</summary>
+        public TownLife BuildIslands(AvatarView avatar)
+        {
+            var root = new GameObject("Vie_Des_Iles");
+            GameObject street = Group(root, "Voitures"), walkers = Group(root, "Passants");
+            Object[] people = Enumerable.Range(0, Villagers).Select(i => (Object)BuildPasserby(walkers, i, avatar)).ToArray();
+            Object[] cars = s_paints.Take(5).Select((paint, i) => (Object)BuildCar(street, i, paint)).ToArray();
+            return root.AddComponent<TownLife>().Set("region", Core.Region.Islands).Set("cars", cars).Set("people", people);
+        }
+
         private SnowPlough BuildPlough(GameObject street, int index, int[] rounds)
         {
             TrafficCar car = BuildCar(street, index, "AutoOrange", "rue-deneigeuse", "Deneigeuse_");

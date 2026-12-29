@@ -43,7 +43,9 @@ Shader "AI Industry/Signal"
             {
                 half facing = abs(dot(normalize(i.normal.xz), normalize(GetWorldSpaceViewDir(i.world).xz)));
                 half fade = pow(saturate(1 - i.height), 2.2), wave = 0.78 + 0.22 * sin((i.height * 9 - _Time.y * 0.9) * TWO_PI);
-                return half4(_Color.rgb, _Color.a * fade * wave * facing * facing);
+                // Tout près, il s'efface : on voit la porte et ce que l'on fait.
+                half near = lerp(0.12, 1, smoothstep(3, 14, distance(i.world.xz, _WorldSpaceCameraPos.xz)));
+                return half4(_Color.rgb, _Color.a * fade * wave * facing * facing * near);
             }
             ENDHLSL
         }

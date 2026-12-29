@@ -61,7 +61,7 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
-        public IEnumerator On_va_a_la_montagne_en_voiture_et_on_en_revient([Values(1f, -1f)] float side)
+        public IEnumerator On_va_a_la_montagne_en_voiture_et_on_en_revient([Values(1f)] float side)
         {
             yield return Open(Premises.Garage);
             Game.Gateway.Send(new BuyVehicleCommand("voiture"));

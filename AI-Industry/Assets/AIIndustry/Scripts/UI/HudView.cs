@@ -167,7 +167,7 @@ namespace AIIndustry.UI
             _hour.text = WorldTexts.Hour(_game.Gateway.World);
             bool isCold = RegionCatalog.Get(_game.Region.Region).IsCold; // le temps qu'il fait là où l'on est
             WorldTexts.ShowIcon(_weather, _game.Gateway.World, isCold);
-            _outdoor.text = EnergyTexts.Degrees(WorldTexts.Temperature(_game.Gateway.World, isCold));
+            _outdoor.text = EnergyTexts.Degrees(WorldTexts.Temperature(_game.Gateway.World, _game.Region.Region));
             Money income = _profile.Lab.IncomePerMinute;
             _income.text = income.IsPositive ? $"+{income} par min" : "";
             _income.Show(income.IsPositive);

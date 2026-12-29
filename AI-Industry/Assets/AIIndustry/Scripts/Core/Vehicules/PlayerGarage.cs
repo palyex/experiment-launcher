@@ -175,7 +175,7 @@ namespace AIIndustry.Core
             Vehicle vehicle = Own(id);
             VehicleOption option = VehicleCatalog.FindOption(optionId);
             if (vehicle == null) return CommandResult.Rejected(RejectionReason.UnknownVehicle);
-            if (option == null) return CommandResult.Rejected(RejectionReason.UnknownProduct);
+            if (option == null || option.Slot == VehicleSlot.Rims && vehicle.Definition.IsBoat) return CommandResult.Rejected(RejectionReason.UnknownProduct);
             if (!vehicle.Owns(option) && option.Price.IsPositive)
             {
                 CommandResult result = CanPay(option.Price);

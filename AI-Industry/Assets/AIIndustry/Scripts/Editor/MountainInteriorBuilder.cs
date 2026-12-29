@@ -90,28 +90,6 @@ namespace AIIndustry.Editor
             Collider(rack, new Vector3(0.82f, 0.78f, 0.36f), new Vector3(0f, 0.39f, 0f));
         }
 
-        /// <summary>Suspensions de bois et de métal, toutes sur le même interrupteur.</summary>
-        protected void BuildPendants(GameObject room, GameObject corner, float intensity, float range, float ceiling, params Vector3[] places)
-        {
-            Mesh shade = Lathe("Suspension_Chalet", 40, new Vector2(0.03f, 0.2f), new Vector2(0.05f, 0.19f), new Vector2(0.17f, 0.03f), new Vector2(0.18f, 0f), new Vector2(0.165f, 0.005f), new Vector2(0.045f, 0.175f), new Vector2(0.03f, 0.18f));
-            Mesh bulb = Lathe("Ampoule_Chalet", 24, new Vector2(0f, 0.12f), new Vector2(0.024f, 0.11f), new Vector2(0.045f, 0.06f), new Vector2(0.038f, 0.02f), new Vector2(0f, 0.005f));
-            Material off = _art.Lit("Ampoule_Eteinte", new Color32(236, 226, 206, 255), 0.5f);
-            var lights = new List<Light>();
-            var bulbs = new List<GameObject>();
-            for (int i = 0; i < places.Length; i++)
-            {
-                GameObject lamp = Group(room, "Suspension_" + (i + 1), places[i]);
-                Part(lamp, "Abat_Jour", shade, Vector3.zero, _art.Lit("Suspension_Noire", new Color32(38, 40, 44, 255), 0.4f, 0.3f));
-                Box(lamp, "Cable", new Vector3(0.008f, ceiling - places[i].y - 0.18f, 0.008f), new Vector3(0f, (ceiling - places[i].y + 0.18f) / 2f, 0f), _black, 0f);
-                GameObject glass = Part(lamp, "Ampoule", bulb, Vector3.zero, off);
-                glass.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-                bulbs.Add(glass);
-                lights.Add(PointLight(lamp, "Lumiere", new Vector3(0f, -0.1f, 0f), new Color(1f, 0.82f, 0.6f), intensity, range, i < 2));
-            }
-            DeviceView device = LightSwitch(corner, lights.ToArray());
-            foreach (GameObject glass in bulbs) Glow(glass, device, "Ampoule_Allumee", new Color32(255, 214, 150, 255), 3.4f, off);
-        }
-
         /// <summary>Pendule à coucou, contre un mur (+Z local).</summary>
         protected void CuckooClock(GameObject room, Vector3 position, float yaw) =>
             _products.Place("deco-coucou", room).transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));

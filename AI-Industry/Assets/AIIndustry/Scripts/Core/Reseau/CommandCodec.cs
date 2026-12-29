@@ -192,6 +192,11 @@ namespace AIIndustry.Core
                 writer.Write((int)command.Look.Aura);
                 writer.Write((int)command.Look.Mood);
             }, reader => new DressModelCommand(new AiLook(Choice<AiShape>(reader), Choice<AiEyes>(reader), Choice<AiTint>(reader), Choice<AiAura>(reader), Choice<AiMood>(reader))));
+            Add((writer, command) =>
+            {
+                writer.Write(command.Owner.Value);
+                writer.Write(command.Strength);
+            }, reader => new JoltCargoCommand(new PlayerId(reader.ReadUInt64()), Number(reader)));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>

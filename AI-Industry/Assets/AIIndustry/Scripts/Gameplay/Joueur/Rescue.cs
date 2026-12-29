@@ -21,7 +21,7 @@ namespace AIIndustry.Gameplay
             _safe = _next = Home(false);
         }
 
-        /// <summary>Revient devant chez soi. En visite dans l'autre région : à la sortie du tunnel.</summary>
+        /// <summary>Revient devant chez soi. En visite dans une autre région : là où l'on est arrivé.</summary>
         public void GoHome()
         {
             VehicleDriver driver = _game.Player.Driver;
@@ -30,14 +30,16 @@ namespace AIIndustry.Gameplay
             (Vector3 place, float yaw) = Home(drives);
             _safe = _next = (place, yaw);
             Move(place, yaw);
-            _game.Notifications.Post(IsAway ? "Vous voilà à la sortie du tunnel." : "Vous voilà devant chez vous.");
+            _game.Notifications.Post(IsAway ? "Vous voilà là où vous êtes arrivé." : "Vous voilà devant chez vous.");
         }
 
         private bool IsAway => _game.Gateway.TryGetProfile(_game.Gateway.LocalPlayer, out IReadOnlyPlayerProfile profile) && RegionCatalog.Of(profile.Progress.Premises).Region != _game.Region.Region;
 
         private (Vector3, float) Home(bool drives)
         {
-            if (IsAway) return (_game.Region.Tunnels[0].Exit(drives), _game.Region.Tunnels[0].ExitYaw);
+            VehicleView vehicle = drives ? _game.Player.Driver.Vehicle != null ? _game.Player.Driver.Vehicle : _game.Vehicles.Mine : null;
+            if (vehicle != null && vehicle.IsBoat && _game.Space.MooringSpot != null) return (_game.Space.MooringSpot.position, _game.Space.MooringSpot.eulerAngles.y);
+            if (IsAway) return (_game.Region.Door.Exit(drives), _game.Region.Door.ExitYaw);
             Transform spot = drives ? _game.Space.ParkingSpot : _game.Space.SpawnPoint;
             return (spot.position, spot.eulerAngles.y);
         }
@@ -56,7 +58,10 @@ namespace AIIndustry.Gameplay
             Transform player = _game.Player.transform;
             VehicleView mine = _game.Vehicles.Mine;
             float lowest = _game.Region.Lowest;
-            if (player.position.y < lowest)
+            // Aux îles on nage, mais une voiture, elle, se noie.
+            bool hasSea = RegionCatalog.Get(_game.Region.Region).HasSea;
+            float Limit(VehicleView vehicle) => hasSea && vehicle != null && !vehicle.IsBoat ? SeaView.Level - 0.6f : lowest;
+            if (player.position.y < Limit(_game.Player.Driver.Vehicle))
             {
                 Move(_safe.Place, _safe.Yaw);
                 _next = _safe;
@@ -64,7 +69,7 @@ namespace AIIndustry.Gameplay
                 return;
             }
             // Un véhicule abandonné dans l'eau revient sur son parking.
-            if (mine != null && !mine.IsDriven && mine.transform.position.y < lowest)
+            if (mine != null && !mine.IsDriven && mine.gameObject.activeSelf && mine.transform.position.y < Limit(mine))
             {
                 (Vector3 place, float yaw) = Home(true);
                 mine.PlaceAt(place, yaw);

@@ -35,14 +35,14 @@ namespace AIIndustry.UI
             {
                 case Travel.Moved:
                     bool isArriving = PremisesOf(who) == RegionCatalog.Of(PremisesOf(who)).FirstPremises;
-                    Show(who, HardwareTexts.Name(PremisesOf(who)), isArriving ? "La route monte en lacets, et la neige commence à tomber." : "Les déménageurs installent vos PC.", GameBootstrap.MovingSeconds);
+                    Show(who, HardwareTexts.Name(PremisesOf(who)), isArriving ? RegionCatalog.Of(PremisesOf(who)).HasSea ? "Le ferry accoste. L'air sent le sel et la fleur de tiaré." : "La route monte en lacets, et la neige commence à tomber." : "Les déménageurs installent vos PC.", GameBootstrap.MovingSeconds);
                     break;
                 case Travel.GameOpened: Show(who, "Votre rue est ouverte", $"Vos amis peuvent entrer avec le code {FriendTexts.Code(shared)}.", GameBootstrap.TravelSeconds); break;
                 case Travel.GameJoined: Show(who, "Vous rejoignez la rue", "Votre base s'installe en face des autres, avec tout ce que vous avez.", GameBootstrap.TravelSeconds); break;
                 case Travel.Relay: Show(who, "La partie change d'ordinateur", "Un joueur est parti. On vous reconnecte aux autres.", GameBootstrap.RelaySeconds); break;
                 case Travel.Tunnel:
                     Region region = _bootstrap.Destination;
-                    Show(null, RegionTexts.Name(region), region == Region.Mountain ? "Au bout du tunnel, la neige." : "Au bout du tunnel, les rues du quartier.", GameBootstrap.TravelSeconds, _art.Landscape(region));
+                    Show(null, RegionTexts.Name(region), region == Region.Mountain ? "Au bout du tunnel, la neige." : region == Region.Islands ? "Le ferry vous attend au bout du tunnel." : _game.Region.Region == Region.Islands ? "Le ferry vous dépose à l'entrée du quartier." : "Au bout du tunnel, les rues du quartier.", GameBootstrap.TravelSeconds, _art.Landscape(region));
                     break;
                 case Travel.Title: Show(null, "À bientôt", "Votre partie est enregistrée.", GameBootstrap.TravelSeconds); break;
                 case Travel.GameLeft: Show(null, "Retour en solo", "Vous gardez tout ce que vous avez gagné.", GameBootstrap.TravelSeconds); break;

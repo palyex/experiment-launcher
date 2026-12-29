@@ -463,7 +463,7 @@
 .client__libelle { font-size: 14px; color: var(--texte-doux); }
 .client__valeur { font-size: 15px; -unity-font: var(--police-forte); }
 .client__valeur--alerte { color: var(--rouge); }
-.client__pied { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 10px; }
+.client__pied { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: 10px; }
 .client__prix { font-size: 25px; -unity-font: var(--police-forte); letter-spacing: -0.5px; }
 .client--attente { align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: var(--creux); }
 .client__sablier { width: 30px; height: 30px; -unity-background-image-tint-color: var(--texte-pale); }
@@ -863,3 +863,23 @@
 .labo__visage { width: 104px; height: 104px; }
 .labo__personnaliser { height: 34px; margin-left: 10px; }
 .resume__visage { width: 54px; height: 54px; margin: -8px 6px -8px -8px; }
+
+/* Commandes : ce qu'elles ont de particulier, et l'avis des clients */
+.commande__etiquettes { flex-direction: row; flex-wrap: wrap; margin-bottom: 8px; }
+.commande__etiquette { flex-direction: row; align-items: center; margin: 0 7px 0 0; padding: 4px 11px 5px 9px; border-radius: 9px; background-color: var(--voile-canard); }
+.commande__etiquette-ico { width: 15px; height: 15px; margin-right: 6px; -unity-background-image-tint-color: var(--canard); }
+.commande__etiquette-texte { font-size: 13px; color: var(--canard); -unity-font: var(--police-forte); }
+.commande--acceptee .commande__etiquette { background-color: rgb(40, 49, 76); }
+.commande--acceptee .commande__etiquette-ico { -unity-background-image-tint-color: rgb(126, 220, 226); }
+.commande--acceptee .commande__etiquette-texte { color: rgb(126, 220, 226); }
+.avis { flex-direction: row; align-items: center; min-height: 58px; margin-bottom: 14px; padding: 10px 14px 10px 18px; border-radius: 16px; background-color: var(--creux); }
+.avis__note { flex-direction: row; align-items: center; flex-shrink: 0; margin-right: 20px; }
+.avis__valeur { margin-right: 10px; font-size: 22px; letter-spacing: -0.4px; -unity-font: var(--police-forte); }
+.avis__texte { flex-grow: 1; flex-shrink: 1; font-size: 15px; white-space: normal; color: var(--texte-moyen); }
+.avis__tournee { flex-direction: row; align-items: center; flex-shrink: 0; height: 38px; margin-left: 16px; padding: 0 16px 0 12px; border-radius: 19px; background-color: rgb(236, 124, 28); color: white; }
+.avis__tournee-ico { width: 18px; height: 18px; margin-right: 8px; -unity-background-image-tint-color: white; }
+.avis__tournee-nom { margin-right: 10px; font-size: 15px; -unity-font: var(--police-forte); }
+.avis__tournee-temps { font-size: 15px; }
+.etoiles { flex-direction: row; }
+.etoile { width: 19px; height: 19px; margin-right: 2px; -unity-background-image-tint-color: var(--eteint); }
+.etoile--gagnee { -unity-background-image-tint-color: rgb(240, 152, 20); }

@@ -19,7 +19,7 @@ namespace AIIndustry.UI
         [Tooltip("La carte de chaque région vue du ciel, dans l'ordre des régions.")]
         [SerializeField] private Texture2D[] maps = Array.Empty<Texture2D>();
 
-        [Tooltip("La montagne, montrée dans l'application Région.")]
+        [Tooltip("Une photo de chaque région, dans l'ordre des régions.")]
         [SerializeField] private Texture2D[] landscapes = System.Array.Empty<Texture2D>();
 
         [Tooltip("Le nom de chaque image est l'identifiant du vêtement.")]

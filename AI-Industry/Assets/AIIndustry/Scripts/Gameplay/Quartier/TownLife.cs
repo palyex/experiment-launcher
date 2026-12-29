@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AIIndustry.Core;
 using UnityEngine;
 
 namespace AIIndustry.Gameplay
@@ -29,6 +30,8 @@ namespace AIIndustry.Gameplay
         [Tooltip("À la montagne : neige sur les routes. Vide en ville.")]
         [SerializeField] private SnowyRoads snow;
         [SerializeField] private SnowPlough[] ploughs = Array.Empty<SnowPlough>();
+
+        [SerializeField] private Region region;
 
         private readonly List<Obstacle> _obstacles = new List<Obstacle>();
         private TrafficCar[] _inJunction;
@@ -62,7 +65,7 @@ namespace AIIndustry.Gameplay
         {
             _game = game;
             _sky = sky;
-            Plan = road.Length > 0 ? ValleyPlan.Create(road) : TownPlan.Traffic;
+            Plan = region == Region.Islands ? IslandsPlan.CreateTraffic() : road.Length > 0 ? ValleyPlan.Create(road) : TownPlan.Traffic;
             _inJunction = new TrafficCar[Plan.Junctions.Length];
             _wanted = new bool[Plan.Crossings.Length];
             if (snow != null) snow.Initialize(sky, game.Notifications, Plan);

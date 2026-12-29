@@ -45,6 +45,7 @@ namespace AIIndustry.Editor
                     : entry.nom.StartsWith("Voyants") ? art.Activity(name, color, new Color32(255, 170, 70, 255), entry.emission * 0.5f, false)
                     : entry.nom.StartsWith("Ecran") && entry.nom.EndsWith("Serveur") ? art.Activity(name, color, Color.Lerp(color, Color.white, 0.7f), entry.emission * 0.4f, true)
                     : entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
+                    : entry.nom == "MasqueEau" ? art.WaterMask(name)
                     : entry.nom == "Vitrine_Verre" ? art.Transparent(name, new Color32(196, 216, 228, 16), 0.97f, true)
                     : entry.nom == "Verre" ? art.Transparent(name, new Color32(120, 140, 156, 46), 0.94f, true)
                     : entry.nom == "VerreAuto" ? art.Transparent(name, new Color32(20, 28, 36, 150), 0.96f, true)

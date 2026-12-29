@@ -10,7 +10,7 @@ namespace AIIndustry.Gameplay
     /// Un véhicule dans la rue. Le sien se conduit avec VehicleDriver ; celui d'un autre joueur suit la position reçue.
     /// L'avant est vers +Z, l'origine au sol, entre les roues.
     /// </summary>
-    public sealed class VehicleView : DrivableView
+    public sealed partial class VehicleView : DrivableView
     {
         private const float Smoothing = 12f, TeleportDistance = 9f, MaxStep = 0.18f, MaxSteering = 38f, MostWheelTurn = 95f, Gravity = 9.81f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Metallic = Shader.PropertyToID("_Metallic"), Smoothness = Shader.PropertyToID("_Smoothness"), EmissionColor = Shader.PropertyToID("_EmissionColor");
@@ -120,8 +120,8 @@ namespace AIIndustry.Gameplay
         /// <summary>Vrai si le joueur porte quelque chose qui se met dans un coffre.</summary>
         private bool IsLoading => _hardware != null && trunk.IsUsable && (_hardware.Hands == HandsContent.Computer || _hardware.Hands == HandsContent.Part || _hardware.Hands == HandsContent.Parcels);
 
-        public override string ActionText => CanDrive ? "Conduire" : "Monter";
-        public override string SecondaryText => IsLoading || IsAboard ? null : IsMine ? IsEmpty ? "Rentrer au garage" : null : CanDrive && CanRide ? "Monter à côté" : null;
+        public override string ActionText => CanDrive ? floats ? "Prendre la barre" : "Conduire" : "Monter";
+        public override string SecondaryText => IsLoading || IsAboard ? null : IsMine ? IsEmpty ? floats ? "Rentrer au port" : "Rentrer au garage" : null : CanDrive && CanRide ? "Monter à côté" : null;
         public override bool IsAvailable => !IsLoading && !IsAboard && (CanDrive || CanRide);
         public override void Interact(IGameGateway gateway) => gateway.Send(new BoardVehicleCommand(Owner, CanDrive ? 0 : gateway.Rides.FreeSeat(Owner) ?? 1));
 
@@ -327,6 +327,11 @@ namespace AIIndustry.Gameplay
         {
             IReadOnlyVehicle data = profile.Garage.Out;
             if (data == null) return;
+            if (floats)
+            {
+                DriveBoat(data, move, handbrake, seconds);
+                return;
+            }
             float throttle = move.y, turn = move.x;
             float top = data.TopSpeed / 3.6f, reverse = Mathf.Min(6f, top * 0.4f), snowGrip = data.Definition.SnowGrip;
             SnowUnder = _isOnSnow ? _snowDepth(transform.position) : 0f;
@@ -495,6 +500,11 @@ namespace AIIndustry.Gameplay
         /// <summary>Pose les quatre roues sur le sol et incline la carrosserie.</summary>
         private void Settle(float blend)
         {
+            if (floats)
+            {
+                Float(blend);
+                return;
+            }
             float front = 0f, back = 0f, left = 0f, right = 0f, length = 1f, width = 1f;
             int half = 0; // autant de roues devant que derrière, et à gauche qu'à droite
             foreach (Transform wheel in wheels)

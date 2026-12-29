@@ -58,7 +58,9 @@ namespace AIIndustry.Core
         /// <summary>Un PC de série limitée vient d'arriver.</summary>
         EditionDelivered,
         /// <summary>Un ami qui aidait est parti : ce qu'il tenait a été rangé.</summary>
-        HelperGone
+        HelperGone,
+        /// <summary>Un choc a abîmé les PC du coffre.</summary>
+        Jolted
     }
 
     /// <summary>Ce que le joueur tient : une seule sorte de chose à la fois.</summary>
@@ -226,7 +228,8 @@ namespace AIIndustry.Core
         public int MaxComputers => Math.Max(1, _layout.Sockets.Count(socket => socket.Kind == SocketKind.Power) + Strips.Where(strip => strip.WallSocket != null).Sum(strip => strip.Product.Outlets - 1));
         internal IReadOnlyList<Computer> All => _computers;
         private int PlacedCount => _computers.Count(computer => !computer.IsLoaded);
-        public int LoadedSpace => _computers.Count(computer => computer.IsLoaded) * VehicleCatalog.BoxesPerComputer + _items.Count(IsLoaded);
+        public int LoadedSpace => _computers.Where(computer => computer.IsLoaded).Sum(SpaceOf) + _items.Count(IsLoaded);
+        private static int SpaceOf(Computer computer) => computer.Build.Installed(ComponentCategory.Case)?.Product.TrunkSpace ?? VehicleCatalog.BoxesPerComputer;
         private static bool IsLoaded(HardwareItem item) => item.Place == ItemPlace.LoadedBox || item.Place == ItemPlace.LoadedPart;
         private Computer CarriedComputer => _computers.Find(computer => computer.IsCarried && computer.Holder == _worker);
 
@@ -755,7 +758,7 @@ namespace AIIndustry.Core
             Computer carried = CarriedComputer;
             if (carried.Build.IsServer) return Rejected(RejectionReason.WrongMachineKind);
             if (carried.Build.IsSealed) return Rejected(RejectionReason.SealedEdition); // il ne passe pas la porte du coffre
-            if (LoadedSpace + VehicleCatalog.BoxesPerComputer > space) return Rejected(RejectionReason.VehicleFull);
+            if (LoadedSpace + SpaceOf(carried) > space) return Rejected(RejectionReason.VehicleFull);
             CutPower(carried);
             foreach (ComponentCategory cord in Cords)
                 if (carried.Build.Installed(cord) != null && carried.Build.Remove(cord, out HardwareItem cable).IsAccepted) cable.Place = ItemPlace.Stored;
@@ -862,8 +865,29 @@ namespace AIIndustry.Core
         {
             if (!TryGetPlaced(computerId, out Computer computer, out CommandResult refusal)) return refusal;
             CommandResult result = computer.Build.Toggle();
-            if (computer.Build.IsRunning) HasBuiltComputer = true;
+            if (computer.Build.IsRunning)
+            {
+                HasBuiltComputer = true;
+                computer.Wear = 0; // on l'a vérifié et resserré avant de l'allumer
+            }
             return result.IsAccepted ? Done(computer.Build.IsRunning ? HardwareChange.Started : HardwareChange.Stopped, null) : result;
+        }
+
+        /// <summary>Le véhicule a pris un choc : les PC de son coffre s'abîment.</summary>
+        /// <param name="strength">Force du choc, de 0 à 1.</param>
+        /// <returns>Vrai si un PC s'est abîmé.</returns>
+        internal bool Jolt(double strength)
+        {
+            bool isHurt = false;
+            foreach (Computer computer in _computers.Where(computer => computer.IsLoaded))
+            {
+                double before = computer.Wear;
+                // Un mini PC, léger et sans grande carte graphique, encaisse mieux.
+                computer.Wear = Math.Min(1, computer.Wear + EnergyCatalog.Clamp(strength, 0, 1) * (computer.Build.IsMini ? 0.2 : 0.35));
+                isHurt |= computer.Wear > before;
+            }
+            if (isHurt) Done(HardwareChange.Jolted, null);
+            return isHurt;
         }
 
         /// <summary>Arrêt brutal de tous les PC : plus de courant.</summary>
@@ -937,7 +961,7 @@ namespace AIIndustry.Core
                 {
                     cables = ComputerBuild.AllCables.Count(computer.Build.IsConnected), running = computer.Build.IsRunning, carried = computer.IsCarried && computer.Holder == null, loaded = computer.IsLoaded, at = Save(computer.Placement),
                     powerSocket = computer.Build.PluggedInto(ComponentCategory.PowerCord), networkSocket = computer.Build.PluggedInto(ComponentCategory.NetworkCable), temperature = computer.Temperature,
-                    screen = (int)computer.ScreenFace, screenTint = (int)computer.ScreenTint
+                    screen = (int)computer.ScreenFace, screenTint = (int)computer.ScreenTint, wear = computer.Wear
                 });
             foreach (KeyValuePair<string, Placement> device in _devicePlacements) save.devices.Add(new DevicePlaceSave { id = device.Key, at = Save(device.Value) });
             save.hasBuilt = HasBuiltComputer;
@@ -976,7 +1000,7 @@ namespace AIIndustry.Core
                 if (place == ItemPlace.Installed) installed.Add((item, entry.computer));
             }
             for (int i = 0; i < computers.Count; i++)
-                if (computers[i]?.loaded == true ? LoadedSpace + VehicleCatalog.BoxesPerComputer <= VehicleCatalog.LargestSpace : PlacedCount < MaxComputers)
+                if (computers[i]?.loaded == true ? LoadedSpace < VehicleCatalog.LargestSpace : PlacedCount < MaxComputers)
                     RestoreComputer(computers[i], installed.Where(entry => entry.Computer == i).Select(entry => entry.Item).ToArray(), save.format);
             foreach (EmptyBoxSave box in save.emptyBoxes ?? new List<EmptyBoxSave>())
                 if (box != null && Enum.IsDefined(typeof(ComponentCategory), box.content) && _emptyBoxes.Count < MaxRestoredBoxes)
@@ -1009,6 +1033,7 @@ namespace AIIndustry.Core
                 at = _layout.ComputerSpot(_computers.Count(other => !other.Build.IsServer)); // d'avant l'étage : il suit sa prise, montée d'un niveau
             Computer computer = AddComputer(at);
             computer.Temperature = EnergyCatalog.Clamp(save.temperature, EnergyCatalog.ColdTemperature, EnergyCatalog.StopTemperature);
+            computer.Wear = EnergyCatalog.Clamp(save.wear, 0, 1);
             if (Enum.IsDefined(typeof(ScreenFace), save.screen)) computer.ScreenFace = (ScreenFace)save.screen;
             if (Enum.IsDefined(typeof(ScreenTint), save.screenTint)) computer.ScreenTint = (ScreenTint)save.screenTint;
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)

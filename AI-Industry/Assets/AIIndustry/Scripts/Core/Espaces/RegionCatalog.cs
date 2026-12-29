@@ -6,7 +6,8 @@ namespace AIIndustry.Core
     public enum Region
     {
         Town = 0,
-        Mountain
+        Mountain,
+        Islands
     }
 
     public sealed class RegionDefinition
@@ -34,6 +35,12 @@ namespace AIIndustry.Core
         /// <summary>Vrai si le froid refroidit les machines : ni ventilateur, ni climatiseur.</summary>
         public bool IsCold { get; internal set; }
 
+        /// <summary>Température dehors par temps clair.</summary>
+        public double Temperature { get; internal set; } = EnergyCatalog.OutsideTemperature;
+
+        /// <summary>Vrai s'il y a la mer : on y achète des bateaux, amarrés devant chez soi.</summary>
+        public bool HasSea { get; internal set; }
+
         /// <summary>Vrai si l'on y commande des PC à livrer.</summary>
         public bool HasOrders { get; internal set; }
     }
@@ -44,7 +51,8 @@ namespace AIIndustry.Core
         private static readonly RegionDefinition[] Definitions =
         {
             new RegionDefinition { Region = Region.Town, FirstPremises = Premises.Bedroom, Price = Money.Zero, PriceFactor = 1, IncomeFactor = 1 },
-            new RegionDefinition { Region = Region.Mountain, FirstPremises = Premises.SmallChalet, RequiredPremises = Premises.DataCenter, RequiredVersion = 20, Price = Money.FromEuros(2000000), PriceFactor = 10, IncomeFactor = 6, IsCold = true, HasOrders = true }
+            new RegionDefinition { Region = Region.Mountain, FirstPremises = Premises.SmallChalet, RequiredPremises = Premises.DataCenter, RequiredVersion = 20, Price = Money.FromEuros(2000000), PriceFactor = 10, IncomeFactor = 6, IsCold = true, HasOrders = true, Temperature = EnergyCatalog.ColdTemperature },
+            new RegionDefinition { Region = Region.Islands, FirstPremises = Premises.SmallVilla, RequiredPremises = Premises.Observatory, RequiredVersion = 26, Price = Money.FromEuros(150000000), PriceFactor = 60, IncomeFactor = 30, HasOrders = true, HasSea = true, Temperature = 29 }
         };
 
         public static IReadOnlyList<RegionDefinition> All => Definitions;

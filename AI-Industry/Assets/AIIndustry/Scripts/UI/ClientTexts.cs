@@ -33,7 +33,9 @@ namespace AIIndustry.UI
         private static readonly Dictionary<string, string> CustomerIcons = new Dictionary<string, string>
         {
             ["boulanger"] = "croissant", ["ecole"] = "graduation-cap", ["monteuse"] = "clapperboard", ["guide"] = "compass",
-            ["musicien"] = "music", ["hotel"] = "hotel", ["station"] = "cable-car", ["meteo"] = "satellite-dish"
+            ["musicien"] = "music", ["hotel"] = "hotel", ["station"] = "cable-car", ["meteo"] = "satellite-dish",
+            ["paillote"] = "martini", ["voile"] = "sailboat", ["tortues"] = "turtle", ["phare"] = "lightbulb",
+            ["plongee"] = "fish", ["surf"] = "waves", ["pilotis"] = "hotel", ["volcan"] = "flame"
         };
 
         /// <summary>Icône d'un habitant qui commande des PC.</summary>

@@ -58,7 +58,9 @@ namespace AIIndustry.Editor
                 new BedroomBuilder(art, products, hardware, outside).Build(), new GarageBuilder(art, products, hardware, outside).Build(),
                 new WarehouseBuilder(art, products, hardware, outside).Build(), new DataCenterBuilder(art, products, hardware, outside).Build(),
                 new SmallChaletBuilder(art, products, hardware, outside).Build(), new LargeChaletBuilder(art, products, hardware, outside).Build(),
-                new RefugeBuilder(art, products, hardware, outside).Build(), new ObservatoryBuilder(art, products, hardware, outside).Build()
+                new RefugeBuilder(art, products, hardware, outside).Build(), new ObservatoryBuilder(art, products, hardware, outside).Build(),
+                new SmallVillaBuilder(art, products, hardware, outside).Build(), new LargeVillaBuilder(art, products, hardware, outside).Build(),
+                new MarinaBuilder(art, products, hardware, outside).Build(), new LagoonPalaceBuilder(art, products, hardware, outside).Build()
             };
             StyleLibrary styles = LoadOrCreate<StyleLibrary>("Settings/Jeu/Styles.asset");
             var styleBuilder = new StyleBuilder(art, styles);
@@ -85,27 +87,33 @@ namespace AIIndustry.Editor
             var animals = new PetBuilder(art, products);
             PetLibrary petLibrary = animals.BuildLibrary(LoadOrCreate<PetLibrary>("Settings/Jeu/Animaux.asset"));
 
-            // Les deux cartes, l'une sur l'autre : GameBootstrap ne montre que celle du joueur.
+            // Les cartes, l'une sur l'autre : GameBootstrap ne montre que celle du joueur.
             GameObject townRoot = outside.BuildNeighbourhood();
             TownLife town = new TownBuilder(art, products).Build(avatar, outside.Gates);
             RegionView townView = BuildRegion(Core.Region.Town, outside.FreeHouses, avatars.BuildShop(avatar, AvatarBuilder.ShopFront), animals.BuildShop(petLibrary, PetBuilder.ShopFront), townRoot, town.gameObject);
             townView.Define(Rect.MinMaxRect(-172f, -109f, 172f, 149f), new RegionView.Place { name = "Fil Rouge, vêtements", position = AvatarBuilder.ShopFront, icon = "shirt" }, new RegionView.Place { name = "Patte Douce, animalerie", position = PetBuilder.ShopFront, icon = "paw-print" },
                 new RegionView.Place { name = "Parc des Puces", position = OutsideBuilder.ParkCenter, icon = "trees" }, new RegionView.Place { name = "Place de la Mairie", position = OutsideBuilder.SquareCenter, icon = "landmark" },
                 new RegionView.Place { name = "Cinéma Le Pixel", position = OutsideBuilder.CinemaFront, icon = "clapperboard" }, new RegionView.Place { name = "Rue des Cerisiers", position = OutsideBuilder.SouthCenter, icon = "house" },
-                new RegionView.Place { name = "Tunnel, vers la montagne", position = new Vector3(96f, 0f, -13.4f), icon = "signpost" });
+                new RegionView.Place { name = "Tunnel, vers la montagne", position = new Vector3(96f, 0f, -13.4f), icon = "signpost" },
+                new RegionView.Place { name = "Tunnel, vers les îles", position = new Vector3(-96f, 0f, -13.4f), icon = "ship" });
             var mountain = new MountainBuilder(art, products, outside);
             GameObject mountainRoot = mountain.Build();
             SnowyRoads snow = mountain.BuildSnowCovers();
             TownLife village = new TownBuilder(art, products).BuildMountain(mountain.Road, snow, avatar);
             RegionView mountainView = BuildRegion(Core.Region.Mountain, mountain.FreeHouses, avatars.BuildShop(avatar, MountainBuilder.ClothesFront), animals.BuildShop(petLibrary, MountainBuilder.PetFront), mountainRoot, snow.gameObject, village.gameObject);
             mountain.Dress(mountainView);
+            var islands = new IslandsBuilder(art, products, outside);
+            GameObject islandsRoot = islands.Build();
+            TownLife port = new TownBuilder(art, products).BuildIslands(avatar);
+            RegionView islandsView = BuildRegion(Core.Region.Islands, islands.FreeHouses, avatars.BuildShop(avatar, IslandsBuilder.ClothesFront), animals.BuildShop(petLibrary, IslandsBuilder.PetFront), islandsRoot, port.gameObject);
+            islands.Dress(islandsView);
             SkyView sky = outside.BuildSky();
             PetsView pets = new GameObject("Animaux").AddComponent<PetsView>().Set("library", petLibrary);
             GameSounds sounds = BuildSounds(LoadOrCreate<SoundLibrary>("Settings/Jeu/Sons.asset"), out OutdoorAmbience ambience);
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("partStudio", hardware.BuildStudio()).Set("regions", new Object[] { townView, mountainView }).Set("pets", pets).Set("towns", new Object[] { town, village }).Set("titleCamera", BuildTitleCamera());
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("partStudio", hardware.BuildStudio()).Set("regions", new Object[] { townView, mountainView, islandsView }).Set("pets", pets).Set("towns", new Object[] { town, village, port }).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
@@ -262,7 +270,7 @@ namespace AIIndustry.Editor
         {
             var volumes = new Dictionary<SoundId, float>
             {
-                [SoundId.PasBois] = 0.35f, [SoundId.PasDur] = 0.35f, [SoundId.PasHerbe] = 0.3f, [SoundId.PasNeige] = 0.4f, [SoundId.Bouton] = 0.35f, [SoundId.Refus] = 0.45f,
+                [SoundId.PasBois] = 0.35f, [SoundId.PasDur] = 0.35f, [SoundId.PasHerbe] = 0.3f, [SoundId.PasNeige] = 0.4f, [SoundId.PasSable] = 0.34f, [SoundId.Bouton] = 0.35f, [SoundId.Refus] = 0.45f,
                 [SoundId.Achat] = 0.5f, [SoundId.Livraison] = 0.5f, [SoundId.Interrupteur] = 0.7f, [SoundId.Carillon] = 0.3f, [SoundId.Termine] = 0.6f, [SoundId.Visser] = 0.6f, [SoundId.Processeur] = 0.9f, [SoundId.CarteGraphique] = 1f, [SoundId.Alimentation] = 1f, [SoundId.Klaxon] = 0.6f
             };
             string[] files = AssetDatabase.FindAssets("t:AudioClip", new[] { Root + "/Audio" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path).ToArray();
@@ -286,8 +294,8 @@ namespace AIIndustry.Editor
                 return source;
             }
             // Les sources d'abord : le filtre qui étouffe les sons derrière les murs en a besoin.
-            AudioSource birds = Source("AmbianceDehors", true), crickets = Source("AmbianceNuit", true), rain = Source("AmbiancePluie", true), wind = Source("AmbianceVent", true), thunder = Source("Tonnerre", false);
-            ambience = outdoors.AddComponent<OutdoorAmbience>().Set("birds", birds).Set("crickets", crickets).Set("rain", rain).Set("wind", wind).Set("thunder", thunder);
+            AudioSource birds = Source("AmbianceDehors", true), crickets = Source("AmbianceNuit", true), rain = Source("AmbiancePluie", true), wind = Source("AmbianceVent", true), waves = Source("AmbianceVagues", true), gulls = Source("AmbianceMouettes", true), thunder = Source("Tonnerre", false);
+            ambience = outdoors.AddComponent<OutdoorAmbience>().Set("birds", birds).Set("crickets", crickets).Set("rain", rain).Set("wind", wind).Set("waves", waves).Set("gulls", gulls).Set("thunder", thunder);
 
             var sounds = new GameObject("Sons");
             sounds.AddComponent<SoundPlayer>().Set("library", library);
@@ -351,9 +359,9 @@ namespace AIIndustry.Editor
             InterfaceArt images = LoadOrCreate<InterfaceArt>("Settings/Jeu/ImagesInterface.asset").Set("products", Load("/Produits/"))
                 .Set("wallpapers", new[] { "Crepuscule", "Lagon", "Craie", "Circuit", "Dunes", "Aurore" }.Select(name => Load($"/Fonds/{name}.").Single()).ToArray());
             images.Set("clothing", Load("/Vetements/"));
-            images.Set("premises", new[] { "Chambre", "Garage", "Entrepot", "CentreDeDonnees", "PetitChalet", "GrandChalet", "Refuge", "Observatoire" }.Select(name => Load($"/Locaux/{name}.").Single()).ToArray());
-            images.Set("maps", new[] { "Ville", "Montagne" }.Select(name => Load($"/Cartes/{name}.").Single()).ToArray());
-            images.Set("landscapes", new[] { "Ville", "Montagne" }.Select(name => Load($"/Regions/{name}.").Single()).ToArray());
+            images.Set("premises", new[] { "Chambre", "Garage", "Entrepot", "CentreDeDonnees", "PetitChalet", "GrandChalet", "Refuge", "Observatoire", "PetiteVilla", "GrandeVilla", "Marina", "PalaisDuLagon" }.Select(name => Load($"/Locaux/{name}.").Single()).ToArray());
+            images.Set("maps", new[] { "Ville", "Montagne", "Iles" }.Select(name => Load($"/Cartes/{name}.").Single()).ToArray());
+            images.Set("landscapes", new[] { "Ville", "Montagne", "Iles" }.Select(name => Load($"/Regions/{name}.").Single()).ToArray());
             foreach (Core.ProductDefinition product in Core.ProductCatalog.Everything)
                 if (images.Product(product.Id) == null) throw new FileNotFoundException($"Aucune photo pour « {product.Id} ».");
             return images;

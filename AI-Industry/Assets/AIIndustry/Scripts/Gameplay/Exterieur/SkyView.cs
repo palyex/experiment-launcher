@@ -74,7 +74,7 @@ namespace AIIndustry.Gameplay
         private readonly List<PlayerSpaceView> _buildings = new List<PlayerSpaceView>();
         private readonly List<Bounds> _shops = new List<Bounds>(), _covers = new List<Bounds>();
         private Look _look;
-        private bool _isCold;
+        private bool _isCold, _isTropical;
         private float _blown, _wetness, _lamps = -1f, _flash, _nextFlash, _thunderIn = -1f, _thunderDelay = 1f;
         private float _reflectedDay = -1f, _reflectedCover, _reflectionDelay;
 
@@ -90,6 +90,9 @@ namespace AIIndustry.Gameplay
         public float Rain => _isCold ? 0f : _look.Rain;
         public float Snow => _isCold ? _look.Rain : 0f;
         public bool IsCold => _isCold;
+
+        /// <summary>Vrai aux îles : la mer et ses mouettes s'entendent.</summary>
+        public bool IsTropical => _isTropical;
         public float Wind => _look.Wind;
         public bool AreLampsLit => _lamps > 0.5f;
 
@@ -104,6 +107,7 @@ namespace AIIndustry.Gameplay
         {
             _game = game;
             _isCold = RegionCatalog.Get(game.Region.Region).IsCold;
+            _isTropical = RegionCatalog.Get(game.Region.Region).HasSea;
             _sky = new Material(skyMaterial);
             RenderSettings.skybox = _sky;
             RenderSettings.fog = true;
@@ -206,9 +210,24 @@ namespace AIIndustry.Gameplay
             }
         }
 
+        /// <summary>Aux îles, l'air est clair et la brise ne tombe jamais tout à fait.</summary>
+        private static Look IslandsLookOf(Weather weather)
+        {
+            switch (weather)
+            {
+                case Weather.Cloudy: return new Look(0.38f, 0f, 0f, 0.0011f, 0.1f, 0.45f);
+                case Weather.Overcast: return new Look(0.85f, 0.2f, 0f, 0.0022f, 0.25f, 0.6f);
+                case Weather.Rain: return new Look(1f, 0.4f, 0.7f, 0.0068f, 0.5f, 0.85f);
+                case Weather.Storm: return new Look(1f, 0.8f, 1f, 0.0095f, 0.6f, 1.7f);
+                case Weather.Fog: return new Look(0.55f, 0.05f, 0f, 0.0075f, 0.6f, 0.25f);
+                default: return new Look(0.1f, 0f, 0f, 0.0009f, 0.04f, 0.35f);
+            }
+        }
+
         private Look LookOf(Weather weather)
         {
             if (_isCold) return MountainLookOf(weather);
+            if (_isTropical) return IslandsLookOf(weather);
             switch (weather)
             {
                 case Weather.Cloudy: return new Look(0.5f, 0.05f, 0f, 0.0028f, 0.12f, 0.35f);
@@ -295,6 +314,12 @@ namespace AIIndustry.Gameplay
                 // La neige renvoie la lumière du ciel : les ombres sont claires et bleutées.
                 RenderSettings.ambientEquatorColor *= Color.Lerp(Color.white, new Color(1.06f, 1.16f, 1.3f), Outside);
                 RenderSettings.ambientGroundColor *= Color.Lerp(Color.white, new Color(1.5f, 1.75f, 2.1f), Outside);
+            }
+            if (_isTropical)
+            {
+                // Le sable clair et l'eau renvoient le soleil sous les toits.
+                RenderSettings.ambientEquatorColor *= Color.Lerp(Color.white, new Color(1.08f, 1.12f, 1.12f), Outside);
+                RenderSettings.ambientGroundColor *= Color.Lerp(Color.white, new Color(1.5f, 1.42f, 1.24f), Outside);
             }
             RenderSettings.fogColor = horizon;
             RenderSettings.fogDensity = _look.Fog;

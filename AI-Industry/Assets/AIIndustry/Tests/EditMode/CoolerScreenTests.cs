@@ -27,7 +27,8 @@ namespace AIIndustry.Tests
         {
             var save = new PlayerSave { hardware = new HardwareSave { format = 2 } };
             save.hardware.computers.Add(new ComputerSave());
-            IEnumerable<string> parts = ProductKit.All[0].ProductIds.Where(id => ProductCatalog.TryGet(id, out ProductDefinition product) && product.Category != ComponentCategory.Cooler);
+            // Un refroidisseur de mini PC ne tient que dans un mini PC.
+            IEnumerable<string> parts = (cooler.StartsWith("mini-") ? ProductKit.Minis[0] : ProductKit.All[0]).ProductIds.Where(id => ProductCatalog.TryGet(id, out ProductDefinition product) && product.Category != ComponentCategory.Cooler);
             foreach (string part in parts.Append(cooler)) save.hardware.items.Add(new ItemSave { product = part, place = (int)ItemPlace.Installed });
             return save;
         }
@@ -39,7 +40,7 @@ namespace AIIndustry.Tests
         public void Tous_les_watercoolings_ont_un_ecran_reglable_et_sauvegarde()
         {
             string[] coolers = ProductCatalog.All.Where(product => product.HasScreen).Select(product => product.Id).ToArray();
-            Assert.AreEqual(ProductCatalog.All.Count(product => product.Id.StartsWith("watercooling")), coolers.Length);
+            Assert.AreEqual(ProductCatalog.All.Count(product => product.Id.StartsWith("watercooling") || product.Id == "mini-froid-eau"), coolers.Length);
             foreach (string cooler in coolers)
             {
                 Start(With(cooler));

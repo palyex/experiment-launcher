@@ -114,6 +114,10 @@ namespace AIIndustry.Gameplay
                 case Premises.LargeChalet: return "Grand chalet";
                 case Premises.Refuge: return "Refuge des cimes";
                 case Premises.Observatory: return "Observatoire";
+                case Premises.SmallVilla: return "Petite villa";
+                case Premises.LargeVilla: return "Grande villa";
+                case Premises.Marina: return "Marina";
+                case Premises.LagoonPalace: return "Palais du lagon";
                 default: return "Chambre";
             }
         }

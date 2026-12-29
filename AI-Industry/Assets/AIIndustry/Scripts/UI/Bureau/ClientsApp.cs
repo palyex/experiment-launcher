@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
 {
-    /// <summary>Clients : les demandes pour l'IA et le contrat en cours. À la montagne, un second onglet montre les PC à livrer.</summary>
+    /// <summary>Clients : les demandes pour l'IA et le contrat en cours. À la montagne et aux îles, un second onglet montre les PC à livrer.</summary>
     internal sealed class ClientsApp : DesktopApp
     {
         private VisualElement _trust;
@@ -25,6 +25,8 @@ namespace AIIndustry.UI
         private readonly List<(Label Label, IReadOnlyPcOrder Order)> _times = new List<(Label, IReadOnlyPcOrder)>();
         private bool _showsOrders;
         private string _abandoning;
+        private Label _tour;
+        private static readonly System.Globalization.CultureInfo French = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
 
         public override string Id => "clients";
         public override string Title => "Clients";
@@ -90,6 +92,7 @@ namespace AIIndustry.UI
         public override void Tick()
         {
             foreach ((Label label, IReadOnlyPcOrder order) in _times) label.text = Ui.Duration(order.SecondsLeft);
+            if (_tour != null) _tour.text = Ui.Duration(Profile.Orders.TourSecondsLeft);
             IReadOnlyPlayerClients clients = Profile.Clients;
             if (clients.Current == null || _progress == null) return;
             _progress.Fill(clients.Progress);
@@ -195,12 +198,12 @@ namespace AIIndustry.UI
         {
             _orders.Clear();
             _times.Clear();
+            _tour = null;
             if (!HasOrders) return;
-            int delivered = Profile.Orders.Delivered;
-            _orders.Text(delivered == 0 ? "Montez le PC demandé, chargez-le dans votre véhicule, puis descendez le livrer." : delivered == 1 ? "1 PC livré jusqu'ici." : $"{delivered} PC livrés jusqu'ici.", "etiquette").Named("commandes-resume");
+ShowReputation();
             VisualElement row = _orders.Box("clients__cartes");
             foreach (IReadOnlyPcOrder order in Profile.Orders.All.OrderByDescending(order => order.IsAccepted)) ShowOrder(row, order);
-            for (int i = Profile.Orders.All.Count; i < PlayerOrders.MaxOrders; i++)
+            for (int i = Profile.Orders.All.Count; i < Profile.Orders.Capacity; i++)
             {
                 VisualElement waiting = row.Box("client client--attente");
                 waiting.Icon("hourglass", "client__sablier");
@@ -219,6 +222,9 @@ namespace AIIndustry.UI
             card.Text($"«\u00A0{order.Customer.Wish}\u00A0»", "client__tache");
             Button address = card.IconButton("map-pin", order.Customer.Address, "commande__adresse", () => Context.ShowOnMap(id)).Named($"commande-carte-{id}");
             address.tooltip = "Voir sur la carte";
+            VisualElement tags = card.Box("commande__etiquettes");
+            if (order.WantsMini) Tag(tags, "package", "Mini PC seulement");
+            if (order.Customer.Island != null) Tag(tags, "ship", "En bateau");
             Figure(card, "Puissance", HardwareTexts.Compute(order.Compute), false);
             Figure(card, "Mémoire pour l'IA", $"{order.AiMemory}\u00A0Go", false);
             VisualElement time = card.Box("client__ligne");
@@ -235,6 +241,43 @@ namespace AIIndustry.UI
             else foot.Button("Annuler", "bouton bouton--sombre", () => { _abandoning = id; Refresh(); }).Named($"commande-annuler-{id}");
         }
 
+        private static void Tag(VisualElement parent, string icon, string text)
+        {
+            VisualElement tag = parent.Box("commande__etiquette");
+            tag.Icon(icon, "commande__etiquette-ico");
+            tag.Text(text, "commande__etiquette-texte");
+        }
+
+        /// <summary>Ce que les clients disent des livraisons, et la tournée en cours.</summary>
+        private void ShowReputation()
+        {
+            IReadOnlyPlayerOrders orders = Profile.Orders;
+            VisualElement bar = _orders.Box("avis").Named("commandes-avis");
+            VisualElement left = bar.Box("avis__note");
+            if (orders.Reviews == 0) left.Text("Pas encore d'avis", "avis__valeur");
+            else
+            {
+                left.Text(orders.Rating.ToString("0.0", French), "avis__valeur");
+                Stars(left, orders.Rating);
+            }
+            int count = orders.Delivered;
+            bar.Text(count == 0 ? "Montez le PC demandé, chargez-le, puis livrez-le sans choc : les clients notent son état et votre rapidité."
+                : orders.Capacity < PlayerOrders.MaxOrders ? $"{count} PC livré{(count > 1 ? "s" : "")}. Gardez de bons avis pour recevoir plus de commandes à la fois."
+                : $"{count} PC livrés. Votre réputation est faite : vous recevez le plus de commandes possible.", "avis__texte");
+            if (orders.Tour == 0) return;
+            VisualElement tour = bar.Box("avis__tournee").Named("commandes-tournee");
+            tour.Icon("flame", "avis__tournee-ico");
+            tour.Text(orders.Tour == 1 ? "Tournée lancée" : $"Tournée de {orders.Tour}", "avis__tournee-nom");
+            _tour = tour.Text("", "avis__tournee-temps");
+            tour.tooltip = "Livrez un autre PC avant la fin du temps : le pourboire augmente à chaque fois.";
+        }
+
+        internal static void Stars(VisualElement parent, double rating)
+        {
+            VisualElement row = parent.Box("etoiles");
+            for (int i = 1; i <= 5; i++) row.Icon("star", "etoile").EnableInClassList("etoile--gagnee", rating >= i - 0.25);
+        }
+
         /// <summary>Dit si l'un des PC du joueur convient déjà, et lequel.</summary>
         private void ShowBest(VisualElement card, IReadOnlyPcOrder order)
         {
@@ -243,8 +286,10 @@ namespace AIIndustry.UI
             state.EnableInClassList("commande__etat--pret", good != null);
             state.Icon(good != null ? "check" : "wrench", "commande__etat-ico");
             state.Text(good == null ? "Aucun de vos PC ne convient encore"
-                : good.IsLoaded ? $"{HardwareTexts.Name(Profile.Hardware, good)} est dans le coffre" : $"{HardwareTexts.Name(Profile.Hardware, good)} convient", "commande__etat-texte");
+                : good.IsLoaded ? $"{HardwareTexts.Name(Profile.Hardware, good)} est chargé{Damage(good)}" : $"{HardwareTexts.Name(Profile.Hardware, good)} convient", "commande__etat-texte");
         }
+
+        private static string Damage(IReadOnlyComputer computer) => computer.Wear <= 0 ? ", intact" : computer.Wear <= OrderCatalog.ScratchedWear ? ", un peu secoué" : ", abîmé";
 
         private static void Figure(VisualElement card, string label, string value, bool isBad)
         {

@@ -27,6 +27,19 @@ namespace AIIndustry.Core
                 "serveur-baie-royale", "serveur-alim-24", "serveur-fond-s2", "serveur-cpu-384", "serveur-eau-pro", "serveur-memoire-4096", "serveur-disques-128", "serveur-gpu-h4")
         };
 
+        /// <summary>Mini PC, aux îles.</summary>
+        public static IReadOnlyList<ProductKit> Minis { get; } = new[]
+        {
+            new ProductKit("mini-plage", "Mini Plage", "Il tient dans un sac de plage.",
+                "mini-boitier-galet", "mini-alim-300", "mini-carte-m1", "mini-cpu-8", "mini-froid-s", "mini-memoire-32", "mini-stockage-1000", "mini-gpu-12"),
+            new ProductKit("mini-corail", "Mini Corail", "Petit, vif, et bien refroidi.",
+                "mini-boitier-corail", "mini-alim-600", "mini-carte-m1-corail", "mini-cpu-16", "mini-froid-l", "mini-memoire-96", "mini-stockage-4000", "mini-gpu-24"),
+            new ProductKit("mini-lagon", "Mini Lagon", "Un aquarium de poche, avec un écran sur la pompe.",
+                "mini-boitier-lagon", "mini-alim-600", "mini-carte-m1-corail", "mini-cpu-16", "mini-froid-eau", "mini-memoire-96", "mini-stockage-4000", "mini-gpu-48"),
+            new ProductKit("mini-perle", "Mini Perle", "Nacre et or. La puissance d'une station dans la main.",
+                "mini-boitier-perle", "mini-alim-1000", "mini-carte-m2", "mini-cpu-32", "mini-froid-eau", "mini-memoire-256", "mini-stockage-16000", "mini-gpu-128")
+        };
+
         public static IReadOnlyList<ProductKit> All { get; } = new[]
         {
             new ProductKit("recup", "Kit Récup", "Vieux, lent, mais il démarre.",
@@ -61,6 +74,7 @@ namespace AIIndustry.Core
         public IEnumerable<ProductDefinition> Products =>
             ProductIds.Select(id => ProductCatalog.TryGet(id, out ProductDefinition product) ? product : null).Where(product => product != null);
 
+        public bool IsMini => Products.All(product => product.IsMini);
         public Money Price => Products.Aggregate(Money.Zero, (total, product) => total + product.Price);
         public int AiMemory => ComputerBuild.AiMemoryOf(Products.FirstOrDefault(product => product.Category == ComponentCategory.GraphicsCard), Products.FirstOrDefault(product => product.Category == ComponentCategory.Memory));
         public int RequiredLevel => Products.Max(product => product.RequiredLevel);

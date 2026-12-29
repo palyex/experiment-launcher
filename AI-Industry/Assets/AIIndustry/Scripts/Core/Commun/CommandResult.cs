@@ -137,6 +137,9 @@ namespace AIIndustry.Core
 
         /// <summary>PC de série limitée : il reste entier et reste au joueur.</summary>
         SealedEdition,
+
+        /// <summary>Ce client n'a la place que pour un mini PC.</summary>
+        MiniOnly,
         /// <summary>Réservé à ceux qui ont le panneau admin.</summary>
         NotAdmin
     }

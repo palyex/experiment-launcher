@@ -85,6 +85,7 @@ def materiau(nom):
         if pas: e = n.new("ShaderNodeMapping"); u = n.new("ShaderNodeTexCoord"); e.inputs["Scale"].default_value = (pas / 10,) * 3; l.new(u.outputs["UV"], e.inputs["Vector"]); l.new(e.outputs[0], t.inputs["Vector"])
         else: l.new(t.outputs[1], p.inputs["Alpha"])
     if nom.startswith("Verre") and nom != "Verre": p.inputs["Alpha"].default_value = {"VerreAuto": 0.62, "VerrePhare": 0.14, "VerreRouge": 0.6}.get(nom, 0.3)
+    if nom == "MasqueEau": p.inputs["Alpha"].default_value = 0.0   # invisible : cache seulement la mer
     if nom == "Verre": p.inputs["Transmission Weight"].default_value = 1.0; p.inputs["Alpha"].default_value = 0.22
     return m
 
@@ -199,7 +200,7 @@ class Modele:
         cu.font = bpy.data.fonts.get("Manrope_700Bold") or bpy.data.fonts.load(str(POLICE))
         ob = self._convertir(cu, mat)
         r = {"-z": Matrix.Rotation(math.pi / 2, 4, "X"), "z": Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"), "-y": Matrix.Rotation(math.pi, 4, "X"), "y": Matrix.Identity(4),
-             "x": Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")}[face]
+             "x": Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"), "-x": Matrix.Rotation(-math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")}[face]
         ob.data.transform(Matrix.Translation((c[0], c[2], c[1])) @ r); return ob
 
     # ---------- Petits détails, communs à tous les composants ----------
@@ -396,6 +397,9 @@ class Modele:
 
 # ---------- Les composants ----------
 
+FACADES = {}   # façades dessinées dans d'autres scripts (mini.py)
+
+
 def boitier(m, lx, hy, corps="NoirMetal", cadre="Noir", board=0.305, facade="grille", vitre=True, ventilos=3, eclaire=True, pale="Gris", led="Led", fin="Alu"):
     m.led = led; av = 0.042 if board > 0.25 else 0.034; z0, z1 = 0.105, -0.11; pz = z0 - z1; mz = (z0 + z1) / 2; t = 0.003; grand = board > 0.25
     interieur = "Tole" if facade == "ancien" else corps; nu = facade == "squelette"; ouvert = facade == "aquarium"
@@ -584,6 +588,7 @@ def boitier(m, lx, hy, corps="NoirMetal", cadre="Noir", board=0.305, facade="gri
             m.boite("RougeLaque", (0.050, hy + 0.0465, mz), (0.092, 0.0075, pz + 0.004), 0.0034, 4, rot=Matrix.Rotation(-0.10, 3, "Y")); m.boite("Laque", (0.050, hy + 0.0515, mz), (0.050, 0.0016, pz - 0.05), 0.0006, rot=Matrix.Rotation(-0.10, 3, "Y"))
             # jupe et lueur sous la tour
             for a in (-1, 1): m.boite("Laque", ((lx + av) / 2, 0.006, mz + a * (pz / 2 + 0.004)), (lx + av - 0.03, 0.020, 0.012), 0.004, 3); m.boite("LedRouge", ((lx + av) / 2, -0.0045, mz + a * (pz / 2 + 0.004)), (lx + av - 0.06, 0.002, 0.004), 0.0004)
+        elif facade in FACADES: FACADES[facade](m, xf, lx, av, hy, mz, pz, fin, eclaire)
         elif facade == "couronne":
             # laque noire, couronne de rayons dorés autour d'un anneau lumineux
             m.boite("Laque", (xf - 0.001, hy / 2, mz), (0.004, hy - 0.01, pz - 0.008), 0.0016); cy = hy * 0.56; ri = pz * 0.25

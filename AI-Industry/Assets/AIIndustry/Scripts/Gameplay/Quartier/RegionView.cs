@@ -27,7 +27,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private GameObject[] freeHouses = Array.Empty<GameObject>();
         [SerializeField] private ClothesShop shop;
         [SerializeField] private PetShop petShop;
-        [Tooltip("Tunnels vers l'autre région. On ressort toujours par le premier.")]
+        [Tooltip("Passages vers les autres régions : tunnels, ferry. On ressort par celui qui ramène d'où l'on vient.")]
         [SerializeField] private TunnelView[] tunnels = Array.Empty<TunnelView>();
         [Tooltip("Ce que montre l'application Carte, en x et z.")]
         [SerializeField] private Rect map;
@@ -40,6 +40,15 @@ namespace AIIndustry.Gameplay
         public ClothesShop Shop => shop;
         public PetShop PetShop => petShop;
         public TunnelView[] Tunnels => tunnels;
+
+        /// <summary>Passage par lequel le joueur est arrivé.</summary>
+        public TunnelView Door { get; private set; }
+
+        internal void EnterFrom(Region from)
+        {
+            Door = Array.Find(tunnels, tunnel => tunnel.LeadsTo == from);
+            if (Door == null) Door = tunnels[0];
+        }
         public Rect Map => map;
         public float Lowest => lowest;
         public Place[] Places => places;

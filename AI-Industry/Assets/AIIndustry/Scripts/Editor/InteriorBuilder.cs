@@ -4,6 +4,7 @@ using AIIndustry.Core;
 using AIIndustry.Gameplay;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using static AIIndustry.Editor.MeshFactory;
 
 namespace AIIndustry.Editor
@@ -35,7 +36,7 @@ namespace AIIndustry.Editor
 
         /// <summary>Vitrines à prévoir à chaque niveau : d'abord là où l'on vit.</summary>
         private (float Floor, int Count)[] ShowcaseCounts => Premises == Premises.Bedroom ? new[] { (0f, 1) }
-            : _plan.Storeys.Length == 0 ? new[] { (0f, Premises == Premises.LargeChalet ? 3 : 2) }
+            : _plan.Storeys.Length == 0 ? new[] { (0f, Premises == Premises.LargeChalet || Premises == Premises.LargeVilla ? 3 : 2) }
             : _plan.Storeys.Reverse().Select(floor => (floor, _plan.Storeys.Length > 1 ? 2 : 3)).Append((0f, 1)).ToArray();
 
         protected float HalfX => _plan.HalfX;
@@ -64,7 +65,7 @@ namespace AIIndustry.Editor
             BuildChair(Group(home, "Chaise", new Vector3(1.12f, 0f, 0.3f), 68f));
             BuildDeskPower(home);
             if (Premises != Premises.Bedroom) Place("deco-cadres-2", home, new Vector3(CornerX, 1.78f, 0.12f), 90f);
-            if (Premises >= Premises.Warehouse && Premises != Premises.SmallChalet) Place("deco-porte-manteau", corner, new Vector3(-1.9f, 1.72f, -CornerZ), 180f);
+            if (Premises >= Premises.Warehouse && Premises != Premises.SmallChalet && Premises != Premises.SmallVilla) Place("deco-porte-manteau", corner, new Vector3(-1.9f, 1.72f, -CornerZ), 180f);
             if (isUpstairs)
             {
                 BuildBedroom(home);
@@ -84,6 +85,7 @@ namespace AIIndustry.Editor
 
             PlayerSpaceView space = root.AddComponent<PlayerSpaceView>().Set("premises", Premises).Set("displayName", _plan.Name).Set("spawnPoint", spawn.transform).Set("parkingSpot", OutsideBuilder.BuildParking(root, _plan))
                 .Set("interiorSize", new Vector3(HalfX * 2f, Height, HalfZ * 2f)).Set("computerSpots", _computerSpots.ToArray()).Set("serverSpots", _serverSpots.ToArray()).Set("docks", _docks.ToArray()).Set("occupied", occupied).Set("vacant", vacant).Set("topFloor", _plan.TopStorey);
+            if (OutsideBuilder.BuildMooring(root, _plan) is Transform mooring) space.Set("mooringSpot", mooring);
             _outside.Entrust(space);
             return space;
         }
@@ -108,9 +110,14 @@ namespace AIIndustry.Editor
             var blocks = new List<Block>
             {
                 new Block(new Vector3(depth, height, HalfZ * 2f), new Vector3(HalfX - depth / 2f, height / 2f, 0f)),
-                new Block(new Vector3(depth, height, HalfZ * 2f), new Vector3(-HalfX + depth / 2f, height / 2f, 0f)),
-                new Block(new Vector3(HalfX * 2f, height, depth), new Vector3(0f, height / 2f, HalfZ - depth / 2f))
+                new Block(new Vector3(depth, height, HalfZ * 2f), new Vector3(-HalfX + depth / 2f, height / 2f, 0f))
             };
+            if (_plan.Bay is Opening bay)
+            {
+                foreach ((float from, float to) in new[] { (-HalfX, bay.Left - 0.05f), (bay.Right + 0.05f, HalfX) })
+                    if (to - from > 0.02f) blocks.Add(new Block(new Vector3(to - from, height, depth), new Vector3((from + to) / 2f, height / 2f, HalfZ - depth / 2f)));
+            }
+            else blocks.Add(new Block(new Vector3(HalfX * 2f, height, depth), new Vector3(0f, height / 2f, HalfZ - depth / 2f)));
             float x = -HalfX;
             foreach (Opening opening in _plan.Front.Where(item => item.Bottom < 0.05f).OrderBy(item => item.Center))
             {
@@ -415,6 +422,28 @@ namespace AIIndustry.Editor
             Sofa(lounge, new Vector3(0f, 0f, -2.55f), 180f);
             TrunkTable(lounge, new Vector3(0.1f, 0f, -1.5f), 25f);
             Pouf(lounge, new Vector3(1.15f, 0f, -1.5f), 12f);
+        }
+
+        /// <summary>Suspensions de bois et de métal, toutes sur le même interrupteur.</summary>
+        protected void BuildPendants(GameObject room, GameObject corner, float intensity, float range, float ceiling, params Vector3[] places)
+        {
+            Mesh shade = Lathe("Suspension_Chalet", 40, new Vector2(0.03f, 0.2f), new Vector2(0.05f, 0.19f), new Vector2(0.17f, 0.03f), new Vector2(0.18f, 0f), new Vector2(0.165f, 0.005f), new Vector2(0.045f, 0.175f), new Vector2(0.03f, 0.18f));
+            Mesh bulb = Lathe("Ampoule_Chalet", 24, new Vector2(0f, 0.12f), new Vector2(0.024f, 0.11f), new Vector2(0.045f, 0.06f), new Vector2(0.038f, 0.02f), new Vector2(0f, 0.005f));
+            Material off = _art.Lit("Ampoule_Eteinte", new Color32(236, 226, 206, 255), 0.5f);
+            var lights = new List<Light>();
+            var bulbs = new List<GameObject>();
+            for (int i = 0; i < places.Length; i++)
+            {
+                GameObject lamp = Group(room, "Suspension_" + (i + 1), places[i]);
+                Part(lamp, "Abat_Jour", shade, Vector3.zero, _art.Lit("Suspension_Noire", new Color32(38, 40, 44, 255), 0.4f, 0.3f));
+                Box(lamp, "Cable", new Vector3(0.008f, ceiling - places[i].y - 0.18f, 0.008f), new Vector3(0f, (ceiling - places[i].y + 0.18f) / 2f, 0f), _black, 0f);
+                GameObject glass = Part(lamp, "Ampoule", bulb, Vector3.zero, off);
+                glass.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                bulbs.Add(glass);
+                lights.Add(PointLight(lamp, "Lumiere", new Vector3(0f, -0.1f, 0f), new Color(1f, 0.82f, 0.6f), intensity, range, i < 2));
+            }
+            DeviceView device = LightSwitch(corner, lights.ToArray());
+            foreach (GameObject glass in bulbs) Glow(glass, device, "Ampoule_Allumee", new Color32(255, 214, 150, 255), 3.4f, off);
         }
 
         /// <summary>Peau de mouton ou tapis de laine, sans collision.</summary>

@@ -57,7 +57,7 @@ namespace AIIndustry.Tests
             Start(Rich(Premises.DataCenter, 10));
             Assert.AreEqual(RejectionReason.AiTooSmall, Do(new ChangeRegionCommand()));
             Assert.AreEqual(RejectionReason.LargestPremises, _alice.CanMove().Reason, "La montagne ne s'achète pas.");
-            Start(Rich(Premises.SmallChalet, 25));
+            Start(Rich(Premises.LagoonPalace, 40));
             Assert.AreEqual(RejectionReason.LastRegion, Do(new ChangeRegionCommand()));
         }
 
@@ -146,7 +146,7 @@ namespace AIIndustry.Tests
             Start(save);
             Ok(new BuyVehicleCommand("voiture"));
             _session.Advance(600);
-            Assert.AreEqual(PlayerOrders.MaxOrders, _alice.Orders.All.Count);
+            Assert.AreEqual(_alice.Orders.Capacity, _alice.Orders.All.Count, "Sans avis, les commandes arrivent peu à la fois.");
             string customer = _alice.Orders.All[0].Customer.Id;
             Money reward = _alice.Orders.All[0].Reward;
             Assert.AreEqual(RejectionReason.NoContract, Do(new DeliverOrderCommand(customer)));
@@ -180,7 +180,7 @@ namespace AIIndustry.Tests
             Ok(new UnloadComputerCommand(loaded.OrderBy(computer => computer.Build.Compute).Last().Id));
             Money before = _alice.Wallet.Balance;
             Ok(new DeliverOrderCommand(customer));
-            Assert.AreEqual(before + reward, _alice.Wallet.Balance);
+            Assert.AreEqual(before.Cents + reward.Cents * 1.2, _alice.Wallet.Balance.Cents, 200, "Livré vite et intact : dix pour cent de pourboire pour chacun.");
             Assert.AreEqual(1, _alice.Orders.Delivered);
             Assert.AreEqual(2, _alice.Hardware.Computers.Count);
             Assert.IsNull(_alice.Orders.Find(customer));
@@ -282,7 +282,7 @@ namespace AIIndustry.Tests
             Assert.AreEqual(RejectionReason.RegionMissing, Do(new BuyVehicleCommand("chenillette")));
             Start(Rich(Premises.SmallChalet, 20));
             Ok(new BuyVehicleCommand("chenillette"));
-            Assert.AreEqual(VehicleCatalog.LargestSpace, _alice.Garage.Out.Definition.Space);
+            Assert.AreEqual(VehicleCatalog.All.Where(vehicle => !vehicle.IsBoat).Max(vehicle => vehicle.Space), _alice.Garage.Out.Definition.Space);
         }
     }
 }

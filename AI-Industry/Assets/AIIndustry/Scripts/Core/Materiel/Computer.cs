@@ -16,6 +16,8 @@ namespace AIIndustry.Core
         /// <summary>Vrai s'il est dans le véhicule du joueur, prêt à être livré.</summary>
         bool IsLoaded { get; }
 
+        /// <summary>Secoué pendant le transport : 0 intact, 1 très abîmé. L'allumer chez soi le remet en état.</summary>
+        double Wear { get; }
         double Temperature { get; }
 
         /// <summary>1 à pleine vitesse, moins s'il est trop chaud.</summary>
@@ -43,6 +45,7 @@ namespace AIIndustry.Core
         public PlayerId? Holder { get; internal set; }
         public bool IsLoaded { get; internal set; }
         public double Temperature { get; internal set; } = EnergyCatalog.OutsideTemperature;
+        public double Wear { get; internal set; }
         public double Speed => EnergyCatalog.SpeedAt(Temperature);
         public ScreenFace ScreenFace { get; internal set; }
         public ScreenTint ScreenTint { get; internal set; }

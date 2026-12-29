@@ -73,10 +73,16 @@ namespace AIIndustry.Core
         /// <summary>Pièce de serveur : elle ne va que dans une baie, et une baie n'accepte qu'elles.</summary>
         public bool IsServer { get; internal set; }
 
+        /// <summary>Pièce de mini PC : elle ne va que dans un mini boîtier, et il n'accepte qu'elles.</summary>
+        public bool IsMini { get; internal set; }
+
+        /// <summary>Boîtier : places que le PC monté prend dans un coffre.</summary>
+        public int TrunkSpace => IsMini ? 1 : VehicleCatalog.BoxesPerComputer;
+
         /// <summary>Série limitée dont elle fait partie, ou null. Un PC de série limitée est scellé : ni démontage, ni vente.</summary>
         public string Edition { get; internal set; }
 
-        /// <summary>Boîtier : taille du PC monté, par rapport à un PC normal.</summary>
+        /// <summary>Taille du PC monté, par rapport à un PC normal. Une pièce de mini PC a la taille de son boîtier.</summary>
         public float Scale { get; internal set; } = 1f;
 
         /// <summary>Niveau à atteindre pour l'acheter.</summary>

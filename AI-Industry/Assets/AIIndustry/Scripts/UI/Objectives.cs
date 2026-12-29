@@ -36,7 +36,6 @@ namespace AIIndustry.UI
             bool interior = computer != null && computer.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged);
 
             PremisesDefinition home = PremisesCatalog.Get(profile.Progress.Premises);
-            bool isCold = RegionCatalog.Get(home.Region).IsCold;
             Objective[] start =
             {
                 new Objective(onlyCords ? "Commandez les câbles" : "Commandez un PC en pièces",
@@ -51,7 +50,7 @@ namespace AIIndustry.UI
                 new Objective("Jetez vos cartons vides", "Pliez-les, prenez-en plusieurs, et portez-les au bac devant chez vous.", built && hardware.EmptyBoxes.Count == 0),
                 new Objective("Livrez votre premier contrat", "Des clients vous attendent dans l'application Clients. Gardez vos PC allumés jusqu'à la livraison.", profile.Clients.Delivered > 0)
             };
-            return start.Concat(isCold ? InMountain(profile, home) : InTown(profile, home)).ToArray();
+            return start.Concat(home.Region == Region.Islands ? InIslands(profile, home) : home.Region == Region.Mountain ? InMountain(profile, home) : InTown(profile, home)).ToArray();
         }
 
         private static IEnumerable<Objective> InTown(IReadOnlyPlayerProfile profile, PremisesDefinition home)
@@ -81,17 +80,41 @@ namespace AIIndustry.UI
         {
             IReadOnlyPlayerHardware hardware = profile.Hardware;
             PremisesDefinition large = PremisesCatalog.Get(Premises.LargeChalet), refuge = PremisesCatalog.Get(Premises.Refuge), top = PremisesCatalog.Get(Premises.Observatory);
+            RegionDefinition islands = RegionCatalog.Get(Region.Islands);
             bool sells = profile.Orders.Delivered > 0;
             return new[]
             {
                 new Objective("Acceptez une commande de PC", "Application Clients, onglet PC à livrer : les habitants de Valcime disent ce qu'il leur faut.", sells || profile.Orders.All.Any(order => order.IsAccepted)),
                 new Objective("Chargez le PC dans votre véhicule", "Ouvrez le coffre, puis posez-le dedans. Pas de véhicule assez grand ? L'application Véhicules vend un tout-terrain.", sells || hardware.Computers.Any(item => item.IsLoaded)),
-                new Objective("Livrez votre premier PC", "Descendez la route jusqu'au village : un faisceau orange signale la porte du client.", sells),
+                new Objective("Livrez votre premier PC", "Descendez la route jusqu'au village : un faisceau orange signale la porte du client. Roulez doucement, le PC craint les chocs.", sells),
                 new Objective("Emménagez dans le grand chalet", $"Il faut {large.Price} et une IA en version {large.RequiredVersion}.", home.Tier >= large.Tier),
                 new Objective("Livrez cinq PC", "Plus votre niveau monte, plus les commandes paient.", profile.Orders.Delivered >= 5),
                 new Objective("Emménagez dans le refuge des cimes", $"Il faut {refuge.Price} et une IA en version {refuge.RequiredVersion}. Serveurs en bas, PC à l'étage.", home.Tier >= refuge.Tier),
                 new Objective("Démarrez un serveur", "Il se monte pièce par pièce, comme un PC, puis se branche au mur du fond.", hardware.Computers.Any(item => item.Build.IsServer && item.Build.IsRunning)),
-                new Objective("Ouvrez l'observatoire", $"Il faut {top.Price} et une IA en version {top.RequiredVersion}.", home.Tier >= top.Tier)
+                new Objective("Ouvrez l'observatoire", $"Il faut {top.Price} et une IA en version {top.RequiredVersion}.", home.Tier >= top.Tier),
+                new Objective("Partez aux îles", $"Application Région : il faut {islands.Price} et une IA en version {islands.RequiredVersion}. Vous gardez argent, véhicules, avatar et animaux.", false)
+            };
+        }
+
+        private static IEnumerable<Objective> InIslands(IReadOnlyPlayerProfile profile, PremisesDefinition home)
+        {
+            IReadOnlyPlayerHardware hardware = profile.Hardware;
+            IReadOnlyPlayerOrders orders = profile.Orders;
+            PremisesDefinition large = PremisesCatalog.Get(Premises.LargeVilla), marina = PremisesCatalog.Get(Premises.Marina), palace = PremisesCatalog.Get(Premises.LagoonPalace);
+            bool sells = orders.Delivered > 0;
+            return new[]
+            {
+                new Objective("Achetez un bateau", "Application Véhicules : la barque suffit pour commencer. Elle vous attend à votre ponton.", profile.Garage.Vehicles.Any(vehicle => vehicle.Definition.IsBoat)),
+                new Objective("Acceptez une commande de PC", "Application Clients, onglet PC à livrer. Certains habitants n'ont la place que pour un mini PC.", sells || orders.All.Any(order => order.IsAccepted)),
+                new Objective("Montez un mini PC", "Rayon Mini PC de la boutique. Trois fois plus petit qu'un PC, et il prend une seule place à bord.", hardware.Computers.Any(item => item.Build.IsMini && item.Build.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged))),
+                new Objective("Livrez votre premier client", "Posez le PC à bord, suivez la flèche en haut de l'écran et accostez au ponton de son île.", sells),
+                new Objective("Faites une tournée de trois livraisons", "Livrez un client après l'autre sans attendre : le pourboire grossit à chaque fois.", orders.Tour >= 3 || orders.Delivered >= 8),
+                new Objective("Rafraîchissez la villa", "Il fait chaud ici. L'application Énergie vend un climatiseur.", profile.Energy.Owns(Equipment.AirConditioner)),
+                new Objective("Emménagez dans la grande villa", $"Il faut {large.Price} et une IA en version {large.RequiredVersion}.", home.Tier >= large.Tier),
+                new Objective("Obtenez 4,5 étoiles", "Douze avis au moins. Un PC intact et livré vite vaut toujours cinq étoiles.", orders.Reviews >= 12 && orders.Rating >= 4.5),
+                new Objective("Emménagez à la marina", $"Il faut {marina.Price} et une IA en version {marina.RequiredVersion}. Serveurs en bas, PC à l'étage.", home.Tier >= marina.Tier),
+                new Objective("Démarrez un serveur", "Il se monte pièce par pièce, comme un PC, puis se branche au mur du fond.", hardware.Computers.Any(item => item.Build.IsServer && item.Build.IsRunning)),
+                new Objective("Ouvrez le palais du lagon", $"Il faut {palace.Price} et une IA en version {palace.RequiredVersion}.", home.Tier >= palace.Tier)
             };
         }
 

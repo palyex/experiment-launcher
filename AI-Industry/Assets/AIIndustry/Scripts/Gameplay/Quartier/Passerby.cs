@@ -28,6 +28,14 @@ namespace AIIndustry.Gameplay
             "J'ai porté mon PC à pied jusqu'au plateau. Plus jamais, je charge le coffre maintenant.", "Tu as vu la vue depuis le Belvédère ? On dirait une carte postale.", "Mes doigts sont trop gelés pour taper mon mot de passe.", "La chenillette passe partout. Le portefeuille, un peu moins.",
             "On m'a livré mon PC hier, encore tiède. J'ai mis les mains dessus une heure."
         };
+        private static readonly string[] s_beachNames = { "Moana", "Tevita", "Leilani", "Manoa", "Heiva", "Teiki", "Vaea", "Kalani", "Nohea", "Ariki", "Hina", "Keanu" };
+        private static readonly string[] s_beachWords =
+        {
+            "Le bateau, c'est la seule route vers les petites îles.", "En mer, garde les balises rouges d'un côté et les vertes de l'autre.", "Un choc sur la coque et le PC dans le coffre le sent passer. Doucement sur les vagues !",
+            "Les mini PC ? Trois dans une barque, facile. Le portefeuille, lui, s'en souvient.", "Tu vois la fumée, au large ? Un volcanologue y attend son PC.", "Livre plusieurs clients à la suite : une tournée, ça rapporte plus.",
+            "Le ferry part du bout de la rue. En ville, il pleut encore, il paraît.", "Ici la chaleur ne pardonne pas. Ventile bien tes machines.", "Ne t'approche pas trop vite de la plage : ta coque va racler.", "J'ai laissé tomber mon téléphone dans le lagon. Les poissons ont ma messagerie.",
+            "Au phare, on voit toutes les îles d'un coup.", "Le soir, on allume le feu sur la plage. Viens quand ton IA s'entraîne."
+        };
         private static readonly string[] s_stormWords = { "Rentre vite, on n'y voit plus rien !", "Quand ça souffle comme ça, la route ferme. Attends la déneigeuse.", "Tempête ! Accroche ton bonnet." };
 
         [SerializeField] private AvatarView avatar;
@@ -57,7 +65,7 @@ namespace AIIndustry.Gameplay
             _notifications = notifications;
             _random = new System.Random(seed);
             _paths = town.Plan.Paths;
-            _name = _paths.IsWinter ? s_winterNames[seed % s_winterNames.Length] : s_names[seed % s_names.Length];
+            _name = _paths.IsBeach ? s_beachNames[seed % s_beachNames.Length] : _paths.IsWinter ? s_winterNames[seed % s_winterNames.Length] : s_names[seed % s_names.Length];
             _pace = Mathf.Lerp(1.05f, 1.55f, (float)_random.NextDouble());
             foreach (AvatarSlot slot in System.Enum.GetValues(typeof(AvatarSlot)))
             {
@@ -67,6 +75,7 @@ namespace AIIndustry.Gameplay
                 _clothes[slot] = isBare ? items[0] : items[_random.Next(isDressed ? 1 : 0, items.Length)];
             }
             if (_paths.IsWinter) WrapUp();
+            if (_paths.IsBeach) DressLightly();
             avatar.Dress(slot => _clothes[slot]);
             SetHighlightRenderers(avatar.GetComponentsInChildren<Renderer>().Where(item => item.gameObject.activeInHierarchy && item.transform != avatar.Skull).ToArray());
             do _node = _random.Next(_paths.Corners.Length);
@@ -86,8 +95,17 @@ namespace AIIndustry.Gameplay
 
         private string Say()
         {
-            string[] words = !_paths.IsWinter ? s_words : _town.Snow != null && _town.Snow.IsClosed ? s_stormWords : s_winterWords;
+            string[] words = _paths.IsBeach ? s_beachWords : !_paths.IsWinter ? s_words : _town.Snow != null && _town.Snow.IsClosed ? s_stormWords : s_winterWords;
             return words[_random.Next(words.Length)];
+        }
+
+        /// <summary>Tenue d'été : ni bonnet, ni pull, ni bottes.</summary>
+        private void DressLightly()
+        {
+            foreach ((AvatarSlot slot, string warm) in new[] { (AvatarSlot.Hat, "tete-bonnet"), (AvatarSlot.Glasses, "yeux-ski") })
+                if (_clothes[slot].Id == warm) _clothes[slot] = AvatarCatalog.All.First(item => item.Slot == slot);
+            foreach ((AvatarSlot slot, string warm) in new[] { (AvatarSlot.Top, "haut-pull"), (AvatarSlot.Top, "haut-sweat"), (AvatarSlot.Shoes, "pieds-bottes") })
+                if (_clothes[slot].Id == warm) _clothes[slot] = AvatarCatalog.All.First(item => item.Slot == slot && item.RequiredLevel < 9 && item.Id != "haut-pull" && item.Id != "haut-sweat" && item.Id != "pieds-bottes");
         }
 
         /// <summary>Tenue d'hiver : bonnet, gros pull et bottes, parfois un masque de ski.</summary>

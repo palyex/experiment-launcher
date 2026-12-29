@@ -12,7 +12,11 @@ namespace AIIndustry.Core
         SmallChalet,
         LargeChalet,
         Refuge,
-        Observatory
+        Observatory,
+        SmallVilla,
+        LargeVilla,
+        Marina,
+        LagoonPalace
     }
 
     /// <summary>Ce que vaut un local : son prix, son installation électrique et la façon dont il chauffe.</summary>
@@ -24,7 +28,7 @@ namespace AIIndustry.Core
         /// <summary>Taille du local dans sa région, à partir de 0. Un composant demande une taille, quelle que soit la région.</summary>
         public int Tier { get; internal set; }
         /// <summary>Température dehors, celle que prend le local quand rien ne tourne.</summary>
-        public double OutsideTemperature => RegionCatalog.Get(Region).IsCold ? EnergyCatalog.ColdTemperature : EnergyCatalog.OutsideTemperature;
+        public double OutsideTemperature => RegionCatalog.Get(Region).Temperature;
         public Money Price { get; internal set; }
 
         /// <summary>Version que l'IA doit avoir atteinte pour y emménager.</summary>
@@ -98,6 +102,27 @@ namespace AIIndustry.Core
             new PremisesDefinition
             {
                 Premises = Premises.Observatory, Region = Region.Mountain, Tier = 3, Price = Money.FromEuros(50000000), RequiredVersion = 20, HasServers = true, HasWorkshop = true, Capacities = new[] { 60000, 120000, 220000 }, PlanPrices = Euros(0, 2500000, 7000000), SocketPrice = Money.FromEuros(250000), DegreesPerWatt = 0.00005, AirConditioners = -1
+            },
+            // Aux îles, il fait chaud : tout chauffe un peu plus vite qu'en ville, et la climatisation est meilleure.
+            new PremisesDefinition
+            {
+                Premises = Premises.SmallVilla, Region = Region.Islands, Price = Money.FromEuros(15000000), Capacities = new[] { 2000, 4000, 7000 }, PlanPrices = Euros(0, 700000, 2200000), SocketPrice = Money.FromEuros(150000), DegreesPerWatt = 0.02,
+                FanPrice = Money.FromEuros(60000), FanWatts = 60, AirConditioners = 2, AirConditionerPrice = Money.FromEuros(450000), AirConditionerWatts = 500, AirConditionerCooling = 1500
+            },
+            new PremisesDefinition
+            {
+                Premises = Premises.LargeVilla, Region = Region.Islands, Tier = 1, Price = Money.FromEuros(60000000), RequiredVersion = 6, Capacities = new[] { 8000, 14000, 22000 }, PlanPrices = Euros(0, 3500000, 9500000), SocketPrice = Money.FromEuros(700000), DegreesPerWatt = 0.008,
+                FanPrice = Money.FromEuros(300000), FanWatts = 110, AirConditioners = 2, AirConditionerPrice = Money.FromEuros(2200000), AirConditionerWatts = 1100, AirConditionerCooling = 5000
+            },
+            new PremisesDefinition
+            {
+                Premises = Premises.Marina, Region = Region.Islands, Tier = 2, Price = Money.FromEuros(450000000), RequiredVersion = 14, HasServers = true, Capacities = new[] { 26000, 52000, 90000 }, PlanPrices = Euros(0, 24000000, 65000000), SocketPrice = Money.FromEuros(3500000), DegreesPerWatt = 0.0022,
+                FanPrice = Money.FromEuros(2500000), FanWatts = 300, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(18000000), AirConditionerWatts = 2400, AirConditionerCooling = 14000
+            },
+            new PremisesDefinition
+            {
+                Premises = Premises.LagoonPalace, Region = Region.Islands, Tier = 3, Price = Money.FromEuros(2000000000), RequiredVersion = 22, HasServers = true, HasWorkshop = true, Capacities = new[] { 80000, 160000, 300000 }, PlanPrices = Euros(0, 150000000, 420000000), SocketPrice = Money.FromEuros(15000000), DegreesPerWatt = 0.0009,
+                FanPrice = Money.FromEuros(12000000), FanWatts = 700, AirConditioners = 3, AirConditionerPrice = Money.FromEuros(90000000), AirConditionerWatts = 5200, AirConditionerCooling = 48000
             }
         };
 

@@ -27,11 +27,12 @@ from camion import camion
 from citadine import citadine
 from montagne import chenillette, patin, toutterrain
 from quad import quad
+import bateaux
 
 OBJETS = {"vehicule-voiture": (citadine, F()), "vehicule-quad": (quad, F()), "vehicule-camion": (camion, F()),
-          "vehicule-montagne": (toutterrain, F()), "vehicule-chenillette": (chenillette, F()), "vehicule-patin": (patin, F())}
+          "vehicule-montagne": (toutterrain, F()), "vehicule-chenillette": (chenillette, F()), "vehicule-patin": (patin, F()), **bateaux.OBJETS}
 C.COMPOSANTS.update(OBJETS)
-C.VUES.update({f: (0.85, 1.0, 0.42) for f, _ in OBJETS.values()})
+C.VUES.update({f: (0.85, 1.0, 0.42) for f, _ in OBJETS.values()}); C.VUES.update({f: (1.0, .85, .62) for f, _ in bateaux.OBJETS.values()})
 
 if __name__ == "__main__":
     if sys.argv[1] == "modeles":

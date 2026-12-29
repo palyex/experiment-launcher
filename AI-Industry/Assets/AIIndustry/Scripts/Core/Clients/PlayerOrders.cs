@@ -15,6 +15,9 @@ namespace AIIndustry.Core
         Money Reward { get; }
         bool IsAccepted { get; }
 
+        /// <summary>Vrai si seul un mini PC convient.</summary>
+        bool WantsMini { get; }
+
         /// <summary>Temps restant pour livrer, ou avant que la demande ne reparte.</summary>
         double SecondsLeft { get; }
 
@@ -22,8 +25,50 @@ namespace AIIndustry.Core
         RejectionReason Check(IReadOnlyComputerBuild build);
     }
 
+    /// <summary>Ce qu'une livraison a rapporté.</summary>
+    public readonly struct DeliveryReceipt
+    {
+        internal DeliveryReceipt(CustomerDefinition customer, Money price, Money tip, int stars, double wear, int tour, bool isFast)
+        {
+            IsFast = isFast;
+            Customer = customer;
+            Price = price;
+            Tip = tip;
+            Stars = stars;
+            Wear = wear;
+            Tour = tour;
+        }
+
+        public CustomerDefinition Customer { get; }
+
+        /// <summary>Prix payé pour le PC, puis pourboire.</summary>
+        public Money Price { get; }
+        public Money Tip { get; }
+        public int Stars { get; }
+        public double Wear { get; }
+
+        /// <summary>Vrai s'il restait plus de la moitié du délai.</summary>
+        public bool IsFast { get; }
+
+        /// <summary>Rang dans la tournée, à partir de 1.</summary>
+        public int Tour { get; }
+    }
+
     public interface IReadOnlyPlayerOrders
     {
+        /// <summary>Dernière livraison faite pendant cette partie, ou null.</summary>
+        DeliveryReceipt? Last { get; }
+
+        /// <summary>Avis des clients : leur nombre et leur moyenne sur 5.</summary>
+        int Reviews { get; }
+        double Rating { get; }
+
+        /// <summary>Tournée en cours : livraisons enchaînées, et temps pour faire la suivante. Zéro s'il n'y en a pas.</summary>
+        int Tour { get; }
+        double TourSecondsLeft { get; }
+
+        /// <summary>Commandes proposées ou en cours en même temps. Une bonne réputation en amène davantage.</summary>
+        int Capacity { get; }
         IReadOnlyList<IReadOnlyPcOrder> All { get; }
         int Delivered { get; }
         IReadOnlyPcOrder Find(string customerId);
@@ -35,7 +80,8 @@ namespace AIIndustry.Core
     /// </summary>
     public sealed class PlayerOrders : IReadOnlyPlayerOrders
     {
-        public const int MaxOrders = 4;
+        public const int MaxOrders = 6;
+        private const int FirstOrders = 4;
         private const double RefillSeconds = 40, OfferSeconds = 900;
 
         private sealed class Order : IReadOnlyPcOrder
@@ -45,6 +91,7 @@ namespace AIIndustry.Core
             public int AiMemory { get; set; }
             public Money Reward { get; set; }
             public bool IsAccepted { get; set; }
+            public bool WantsMini { get; set; }
             public double SecondsLeft { get; set; }
 
             public RejectionReason Check(IReadOnlyComputerBuild build)
@@ -53,6 +100,7 @@ namespace AIIndustry.Core
                 RejectionReason fault = build.FindFaults().FirstOrDefault(item => item != RejectionReason.MissingPowerCord && item != RejectionReason.MissingNetworkCable && item != RejectionReason.CordUnplugged);
                 if (fault != RejectionReason.None) return fault;
                 if (build.IsSealed) return RejectionReason.SealedEdition;
+                if (WantsMini && !build.IsMini) return RejectionReason.MiniOnly;
                 return build.IsServer ? RejectionReason.WrongMachineKind : build.Compute < Compute || build.AiMemory < AiMemory ? RejectionReason.OrderTooWeak : RejectionReason.None;
             }
         }
@@ -79,6 +127,19 @@ namespace AIIndustry.Core
 
         public IReadOnlyList<IReadOnlyPcOrder> All => _orders;
         public int Delivered { get; private set; }
+        public DeliveryReceipt? Last { get; private set; }
+        public int Reviews { get; private set; }
+        private double _stars;
+        public double Rating => Reviews == 0 ? 0 : _stars / Reviews;
+        public int Tour { get; private set; }
+        public double TourSecondsLeft { get; private set; }
+        public int Capacity => FirstOrders + (Reviews >= 4 && Rating >= 4 ? 1 : 0) + (Reviews >= 12 && Rating >= 4.5 ? 1 : 0);
+
+        private void Review(int stars)
+        {
+            Reviews++;
+            _stars += stars;
+        }
         public IReadOnlyPcOrder Find(string customerId) => Get(customerId);
         private Order Get(string customerId) => _orders.Find(order => order.Customer.Id == customerId);
 
@@ -96,6 +157,7 @@ namespace AIIndustry.Core
         {
             Order order = Get(customerId);
             if (order == null || !order.IsAccepted) return CommandResult.Rejected(RejectionReason.NoContract);
+            Review(2);
             Remove(order, ClientChange.OrderAbandoned);
             return CommandResult.Accepted;
         }
@@ -117,11 +179,17 @@ namespace AIIndustry.Core
             if (carried == null) return CommandResult.Rejected(RejectionReason.HandsEmpty);
             RejectionReason reason = order.Check(carried.Build);
             if (reason != RejectionReason.None) return CommandResult.Rejected(reason);
-            Money reward = order.Reward;
+            double wear = carried.Wear, left = order.SecondsLeft / OrderCatalog.DeliverySeconds;
+            int tour = Tour + 1, stars = OrderCatalog.Stars(left, wear);
+            Money price = Share(order.Reward, OrderCatalog.PaidShare(wear)), tip = Share(order.Reward, OrderCatalog.TipShare(left, wear, tour)), reward = price + tip;
             CommandResult paid = _wallet.Credit(reward, TransactionReason.Contract);
             if (!paid.IsAccepted) return paid;
             _hardware.SellCarried();
             Delivered++;
+            Review(stars);
+            Tour = tour;
+            TourSecondsLeft = OrderCatalog.TourSeconds;
+            Last = new DeliveryReceipt(order.Customer, price, tip, stars, wear, tour, left >= OrderCatalog.FastShare);
             Remove(order, ClientChange.OrderDelivered, reward);
             _progress.Add(_progress.ExperienceFor(reward));
             return paid;
@@ -130,13 +198,16 @@ namespace AIIndustry.Core
         internal void Advance(double seconds)
         {
             if (!RegionCatalog.Of(_progress.Premises).HasOrders) return;
+            if (Tour > 0 && (TourSecondsLeft -= seconds) <= 0) (Tour, TourSecondsLeft) = (0, 0);
             foreach (Order order in _orders.ToArray())
             {
                 order.SecondsLeft -= seconds;
-                if (order.SecondsLeft <= 0) Remove(order, order.IsAccepted ? ClientChange.OrderLate : ClientChange.OrdersChanged);
+                if (order.SecondsLeft > 0) continue;
+                if (order.IsAccepted) Review(1);
+                Remove(order, order.IsAccepted ? ClientChange.OrderLate : ClientChange.OrdersChanged);
             }
             _refill -= seconds;
-            if (_refill > 0 || _orders.Count >= MaxOrders) return;
+            if (_refill > 0 || _orders.Count >= Capacity) return;
             _refill = RefillSeconds;
             Add();
         }
@@ -144,20 +215,23 @@ namespace AIIndustry.Core
         internal void Reset()
         {
             _orders.Clear();
-            _refill = 0;
-            Delivered = 0;
+            _refill = TourSecondsLeft = _stars = 0;
+            Delivered = Reviews = Tour = 0;
+            Last = null;
         }
 
         private void Add()
         {
-            IReadOnlyList<ProductKit> models = OrderCatalog.Models(_checkUnlocked);
-            CustomerDefinition[] free = OrderCatalog.All.Where(customer => Get(customer.Id) == null).ToArray();
-            if (models.Count == 0 || free.Length == 0) return;
+            CustomerDefinition[] free = OrderCatalog.In(RegionCatalog.Of(_progress.Premises).Region).Where(customer => Get(customer.Id) == null).ToArray();
+            if (free.Length == 0) return;
+            CustomerDefinition customer = free[(int)(Random() * free.Length)];
+            IReadOnlyList<ProductKit> models = customer.WantsMini ? OrderCatalog.Minis(_checkUnlocked) : OrderCatalog.Models(_checkUnlocked);
+            if (models.Count == 0) return;
             // Les trois plus beaux PC que le joueur sait construire : les commandes suivent sa progression.
             ProductKit model = models[models.Count - 1 - (int)(Random() * Math.Min(3, models.Count))];
             _orders.Add(new Order
             {
-                Customer = free[(int)(Random() * free.Length)], Compute = OrderCatalog.Compute(model), AiMemory = OrderCatalog.Memory(model), Reward = _progress.Local(OrderCatalog.Reward(model)), SecondsLeft = OfferSeconds
+                Customer = customer, WantsMini = customer.WantsMini, Compute = OrderCatalog.Compute(model), AiMemory = OrderCatalog.Memory(model), Reward = _progress.Local(OrderCatalog.Reward(model)), SecondsLeft = OfferSeconds
             });
             Changed?.Invoke(ClientChange.OrdersChanged, null, Money.Zero);
         }
@@ -176,9 +250,11 @@ namespace AIIndustry.Core
             return _random / (uint.MaxValue + 1.0);
         }
 
+        private static Money Share(Money price, double share) => Money.FromCents((long)Math.Round(price.Cents * share / 100) * 100);
+
         internal OrdersSave CreateSave() => new OrdersSave
         {
-            random = _random, refill = _refill, delivered = Delivered,
+            random = _random, refill = _refill, delivered = Delivered, reviews = Reviews, stars = _stars, streak = Tour, streakLeft = TourSecondsLeft,
             orders = _orders.Select(order => new OrderSave { customer = order.Customer.Id, compute = order.Compute, memory = order.AiMemory, rewardCents = order.Reward.Cents, accepted = order.IsAccepted, secondsLeft = order.SecondsLeft }).ToList()
         };
 
@@ -189,13 +265,17 @@ namespace AIIndustry.Core
             if (_random == 0) _random = 1u;
             _refill = save.refill > 0 ? Math.Min(save.refill, RefillSeconds) : 0;
             Delivered = Math.Max(0, save.delivered);
+            Reviews = Math.Max(0, save.reviews);
+            _stars = EnergyCatalog.Clamp(save.stars, Reviews, 5.0 * Reviews);
+            TourSecondsLeft = EnergyCatalog.Clamp(save.streakLeft, 0, OrderCatalog.TourSeconds);
+            Tour = TourSecondsLeft > 0 ? Math.Max(0, save.streak) : 0;
             foreach (OrderSave entry in save.orders ?? new List<OrderSave>())
             {
                 CustomerDefinition customer = OrderCatalog.Find(entry?.customer);
                 if (customer == null || Get(customer.Id) != null || _orders.Count >= MaxOrders || entry.compute < 1 || entry.memory < 0 || entry.rewardCents <= 0 || !(entry.secondsLeft > 0)) continue;
                 _orders.Add(new Order
                 {
-                    Customer = customer, Compute = entry.compute, AiMemory = entry.memory, Reward = Money.FromCents(entry.rewardCents), IsAccepted = entry.accepted,
+                    Customer = customer, WantsMini = customer.WantsMini, Compute = entry.compute, AiMemory = entry.memory, Reward = Money.FromCents(entry.rewardCents), IsAccepted = entry.accepted,
                     SecondsLeft = Math.Min(entry.secondsLeft, entry.accepted ? OrderCatalog.DeliverySeconds : OfferSeconds)
                 });
             }

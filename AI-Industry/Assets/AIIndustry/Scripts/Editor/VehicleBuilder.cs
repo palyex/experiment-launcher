@@ -9,7 +9,7 @@ using UnityEngine.Rendering.Universal;
 namespace AIIndustry.Editor
 {
     /// <summary>Prefabs des véhicules (Outils/blender/vehicules.py), leurs couleurs, et le studio qui les filme.</summary>
-    internal sealed class VehicleBuilder : SceneBuilder
+    internal sealed partial class VehicleBuilder : SceneBuilder
     {
         /// <summary>Coffre d'un véhicule. Les battants sont les pièces « Piece_ » du modèle.</summary>
         private readonly struct Trunk
@@ -28,7 +28,10 @@ namespace AIIndustry.Editor
             ["voiture"] = new Trunk(new Vector3(0f, 0.518f, -1.4f), new Vector3(1.1f, 0.62f, 0.78f), false, ("Hayon", new Vector3(78f, 0f, 0f))),
             ["camion"] = new Trunk(new Vector3(0f, 0.795f, -1.6f), new Vector3(1.86f, 1.85f, 1.9f), false, s_doors),
             ["montagne"] = new Trunk(new Vector3(0f, 0.778f, -1.46f), new Vector3(1.36f, 1.1f, 1.34f), true, ("Hayon", new Vector3(-88f, 0f, 0f))),
-            ["chenillette"] = new Trunk(new Vector3(0f, 0.905f, -1.45f), new Vector3(1.84f, 1.5f, 1.84f), false, s_doors)
+            ["chenillette"] = new Trunk(new Vector3(0f, 0.905f, -1.45f), new Vector3(1.84f, 1.5f, 1.84f), false, s_doors),
+            ["barque"] = new Trunk(new Vector3(0f, 0.17f, -1.5f), new Vector3(1.06f, 1f, 1.06f), true),
+            ["horsbord"] = new Trunk(new Vector3(0f, 0.24f, -2.28f), new Vector3(1.64f, 1f, 1.3f), true),
+            ["caboteur"] = new Trunk(new Vector3(0f, 0.45f, -2.3f), new Vector3(2.7f, 1.4f, 4.6f), true)
         };
 
         /// <summary>Hauteur du coussin et place du siège, tours de volant, rapports et souplesse de la caisse.</summary>
@@ -38,7 +41,10 @@ namespace AIIndustry.Editor
             ["voiture"] = (0.58f, -0.24f, 0.18f, 6f, 5, 0.4f),
             ["camion"] = (1.2f, 1.36f, 0.21f, 8f, 6, 0.62f),
             ["montagne"] = (0.93f, 0f, 0.19f, 6.5f, 6, 0.55f),
-            ["chenillette"] = (1.2f, 1f, 0.19f, 7f, 1, 0.3f)
+            ["chenillette"] = (1.2f, 1f, 0.19f, 7f, 1, 0.3f),
+            ["barque"] = (0.5f, -0.7f, 0.155f, 2f, 1, 0.3f),
+            ["horsbord"] = (0.7f, -0.31f, 0.175f, 2.5f, 1, 0.3f),
+            ["caboteur"] = (1.2f, 1.72f, 0.21f, 3f, 1, 0.25f)
         };
 
         private readonly ProductBuilder _products;
@@ -56,7 +62,10 @@ namespace AIIndustry.Editor
                 BuildVehicle("voiture", "Votre citadine", 0.325f, new Vector3(1.8f, 1.14f, 4.1f), 0.32f, new Vector3(0f, 0.1f, 0f), false, 6.2f, 1.08f),
                 BuildVehicle("camion", "Votre camion", 0.38f, new Vector3(2.12f, 2.44f, 5.36f), 0.38f, new Vector3(0f, 0.3f, 1.5f), false, 8.8f, 0.78f),
                 BuildVehicle("montagne", "Votre tout-terrain", 0.42f, new Vector3(1.96f, 1.48f, 4.86f), 0.42f, new Vector3(0f, 0.3f, 0.1f), false, 7.2f, 0.92f),
-                BuildVehicle("chenillette", "Votre chenillette", 0.27f, new Vector3(2.44f, 2.1f, 5.6f), 0.42f, new Vector3(0f, 0.6f, 1.1f), false, 9.4f, 0.62f, 0.25f)
+                BuildVehicle("chenillette", "Votre chenillette", 0.27f, new Vector3(2.44f, 2.1f, 5.6f), 0.42f, new Vector3(0f, 0.6f, 1.1f), false, 9.4f, 0.62f, 0.25f),
+                BuildVehicle("barque", "Votre barque", 0.3f, new Vector3(1.9f, 0.95f, 4.8f), -0.25f, Vector3.zero, false, 6.8f, 1.2f),
+                BuildVehicle("horsbord", "Votre hors-bord", 0.3f, new Vector3(2.45f, 1.5f, 6.9f), -0.3f, Vector3.zero, false, 9.6f, 1.05f),
+                BuildVehicle("caboteur", "Votre caboteur", 0.3f, new Vector3(3.6f, 3.4f, 10.4f), -0.4f, Vector3.zero, false, 15f, 0.62f)
             });
             library.Define(Colours().ToArray());
             EditorUtility.SetDirty(library);
@@ -154,7 +163,7 @@ namespace AIIndustry.Editor
                 light.enabled = false;
                 return light;
             }
-            Light beam = Lamp("Phares", LightType.Spot, new Vector3(0f, 0.75f, size.z / 2f + forward + 0.05f), 30f, 260f);
+            Light beam = Lamp("Phares", LightType.Spot, new Vector3(0f, Mathf.Max(0.75f, clearance + size.y * 0.6f), size.z / 2f + forward + 0.05f), 30f, 260f);
             beam.transform.localRotation = Quaternion.Euler(7f, 0f, 0f);
             beam.spotAngle = 70f;
             beam.innerSpotAngle = 26f;
@@ -162,7 +171,7 @@ namespace AIIndustry.Editor
             Light glow = Lamp("Neon", LightType.Point, new Vector3(0f, 0.14f, 0f), 3.6f, 14f);
 
             var engine = Group(root, "Moteur").AddComponent<AudioSource>();
-            engine.clip = ArtLibrary.Sound("BoucleMoteur");
+            engine.clip = ArtLibrary.Sound(VehicleCatalog.Find(id).IsBoat ? "BoucleBateau" : "BoucleMoteur");
             engine.loop = true;
             engine.playOnAwake = false;
             engine.spatialBlend = 1f;
@@ -178,6 +187,7 @@ namespace AIIndustry.Editor
                 .Set("glassOutside", _products.Material("VerreAuto")).Set("glassInside", _art.Transparent("Vitre_Habitacle", new Color32(196, 214, 222, 12), 0.9f, true))
                 .Set("seat", place).Set("isOpen", isOpen).Set("cameraDistance", cameraDistance).Set("beam", beam).Set("underGlow", glow).Set("engine", engine).Set("enginePitch", pitch)
                 .Set("paint", _products.Material("PeintureVehicule")).Set("rims", _products.Material("JanteVehicule")).Set("glow", _products.Material("NeonVehicule"));
+            if (VehicleCatalog.Find(id).IsBoat) MakeFloat(root, root.GetComponent<VehicleView>(), size, id);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{ArtLibrary.Root}/Prefabs/{root.name}.prefab");
             Object.DestroyImmediate(root);
             return prefab.GetComponent<VehicleView>();

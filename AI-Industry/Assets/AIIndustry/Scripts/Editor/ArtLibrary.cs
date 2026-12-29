@@ -162,6 +162,18 @@ namespace AIIndustry.Editor
             return material;
         }
 
+        /// <summary>Mer des îles. Les rides et l'écume viennent d'images qui se répètent sans couture.</summary>
+        public Material Sea(string name)
+        {
+            Material material = LoadOrCreate(name, "AI Industry/Mer");
+            material.SetTexture("_Ripples", Texture("Mer_Normales"));
+            material.SetTexture("_Foam", Texture("Mer_Ecume"));
+            return material;
+        }
+
+        /// <summary>Surface invisible qui empêche la mer de se dessiner dans la coque des bateaux.</summary>
+        public Material WaterMask(string name) => LoadOrCreate(name, "AI Industry/Masque Eau");
+
         public Material Rain(string name, Color color, bool splash, Vector4 road)
         {
             Material material = LoadOrCreate(name, "AI Industry/Pluie");

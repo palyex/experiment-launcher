@@ -79,7 +79,8 @@ namespace AIIndustry.Tests
             Assert.IsTrue(Game.Space.Contains(Player.position));
 
             yield return OpenApp("region");
-            Assert.IsNotNull(Root.Q("region-situation"), "Il n'y a pas d'autre région.");
+            Assert.AreEqual("Les îles", Text("region-nom"), "La suite du voyage est annoncée.");
+            Assert.IsFalse(Root.Q<Button>("region-partir").enabledSelf, "Il faut d'abord finir la montagne.");
         }
 
         [UnityTest]
@@ -144,7 +145,8 @@ namespace AIIndustry.Tests
         public IEnumerator On_livre_un_PC_a_un_habitant()
         {
             PlayerSave save = Rich(Premises.SmallChalet, 1);
-            foreach (string part in ProductKit.All[0].ProductIds) save.hardware.items.Add(new ItemSave { product = part, place = (int)ItemPlace.Stored });
+            // Un PC meilleur que tout ce qu'un débutant peut acheter : il convient à n'importe quelle première commande.
+            foreach (string part in ProductKit.All.First(kit => kit.Id == "atelier").ProductIds) save.hardware.items.Add(new ItemSave { product = part, place = (int)ItemPlace.Stored });
             save.experience = 0;
             yield return Open(save);
             Time.timeScale = 20f;
@@ -181,7 +183,7 @@ namespace AIIndustry.Tests
                 else Send(new InstallHeldCommand(computer!.Id));
             }
             for (int i = 0; i < 8 && computer!.Build.NextCable != null; i++) Send(new ConnectCableCommand(computer.Id));
-            Assert.AreEqual(RejectionReason.None, order.Check(computer!.Build), "Le kit de départ convient à la première commande.");
+            Assert.AreEqual(RejectionReason.None, order.Check(computer!.Build), "Ce PC convient à la première commande.");
             Send(new LiftComputerCommand(computer.Id));
             Assert.IsTrue(computer.IsCarried);
             yield return null;

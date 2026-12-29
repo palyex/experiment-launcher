@@ -141,6 +141,11 @@ namespace AIIndustry.Gameplay
 
         private static Vector3 WayOut(DrivableView vehicle)
         {
+            if (vehicle is VehicleView boat && boat.IsBoat)
+            {
+                boat.TryLand(out Vector3 shore);
+                return shore;
+            }
             Vector3 half = vehicle.Box.size / 2f + Vector3.one * 0.42f;
             foreach (Vector3 side in new[] { new Vector3(-half.x, 0f, 0.3f), new Vector3(half.x, 0f, 0.3f), new Vector3(0f, 0f, -half.z), new Vector3(0f, 0f, half.z) })
             {
@@ -156,7 +161,8 @@ namespace AIIndustry.Gameplay
             bool controlled = _input.GameplayEnabled;
             if (controlled && _input.InteractPressed && Time.frameCount > _enteredFrame)
             {
-                if (Vehicle != null) LeaveAsked?.Invoke();
+                if (Vehicle != null && Vehicle.IsBoat && !Vehicle.TryLand(out _)) _notifications.Post("Approchez-vous d'un ponton ou d'une plage pour descendre.");
+                else if (Vehicle != null) LeaveAsked?.Invoke();
                 else if (!Ride.Act()) Exit();
                 return;
             }
@@ -243,8 +249,12 @@ namespace AIIndustry.Gameplay
             head.SetPositionAndRotation(pivot + rotation * new Vector3(0f, 0.25f, -_distance), rotation * Shake());
         }
 
+        /// <summary>Le véhicule que l'on conduit vient de prendre un choc, avec sa force.</summary>
+        public event Action<float> Bumped;
+
         private void OnBumped(float strength)
         {
+            Bumped?.Invoke(strength);
             _shake = Mathf.Max(_shake, Mathf.Clamp01(strength / 16f));
             _sounds.PlayAt(SoundId.Choc, Ride.transform.position, Mathf.Clamp(strength / 12f, 0.15f, 1f));
         }

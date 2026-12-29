@@ -23,7 +23,6 @@ namespace AIIndustry.UI
         {
             body.AddToClassList("region");
             _photo = body.Box("region__photo");
-            _photo.style.backgroundImage = Context.Art.Landscape(Region.Mountain);
             VisualElement titles = _photo.Box("region__titres");
             _name = titles.Text("", "region__nom").Named("region-nom");
             _pitch = titles.Text("", "region__pitch");
@@ -40,7 +39,8 @@ namespace AIIndustry.UI
         {
             RegionDefinition shown = Next ?? Here;
             _name.text = RegionTexts.Name(shown.Region);
-            _pitch.text = "Un chalet sur les hauteurs, une route en colimaçon et le village de Valcime tout en bas, sous la neige.";
+            _pitch.text = RegionTexts.Pitch(shown.Region);
+            _photo.style.backgroundImage = Context.Art.Landscape(shown.Region);
             _columns.Clear();
             if (Next != null)
             {
@@ -56,10 +56,19 @@ namespace AIIndustry.UI
                 Line(left, "house", "Votre local et sa décoration");
             }
             VisualElement life = Column("Là-bas");
-            Line(life, "snowflake", "Le froid refroidit vos PC : plus de climatiseur");
-            Line(life, "truck", "Les habitants commandent des PC, à livrer chez eux");
-            Line(life, "trending-up", $"Votre IA rapporte {shown.IncomeFactor:0} fois plus");
-            Line(life, "banknote", $"Les composants coûtent {shown.PriceFactor} fois plus cher");
+            if (shown.HasSea)
+            {
+                Line(life, "ship", "Des bateaux, pour livrer d'île en île");
+                Line(life, "package", "Les mini PC : tout petits, très puissants, très chers");
+                Line(life, "sun", "Il fait chaud : vos PC ont de nouveau besoin d'air frais");
+            }
+            else
+            {
+                Line(life, "snowflake", "Le froid refroidit vos PC : plus de climatiseur");
+                Line(life, "truck", "Les habitants commandent des PC, à livrer chez eux");
+            }
+            Line(life, "trending-up", $"Votre IA rapporte {shown.IncomeFactor / (Next != null ? Here.IncomeFactor : 1):0} fois plus{(Next != null ? "" : " qu'en ville")}");
+            Line(life, "banknote", $"Les composants coûtent {shown.PriceFactor / (Next != null ? Here.PriceFactor : 1)} fois plus cher{(Next != null ? "" : " qu'en ville")}");
             ShowFoot();
         }
 
@@ -83,23 +92,23 @@ namespace AIIndustry.UI
             RegionDefinition next = Next;
             if (next == null)
             {
-                _foot.Text("Vous vivez ici. Pour vous promener en ville, prenez le tunnel au bout de la montée des Sapins.", "region__situation").Named("region-situation");
+                _foot.Text("Vous vivez ici, au bout du voyage. Pour vous promener en ville, prenez le ferry du port.", "region__situation").Named("region-situation");
                 return;
             }
             if (_isConfirming)
             {
-                _foot.Text("Votre maison sera là-bas pour de bon. Vous pourrez toujours revenir vous promener en ville par le tunnel.", "region__situation region__situation--alerte");
-                _foot.Button("Rester en ville", "bouton bouton--discret bouton--grand", () => Confirm(false)).Named("region-annuler");
-                _foot.IconButton("mountain-snow", "Partir pour de bon", "bouton bouton--principal bouton--grand region__partir", () => Context.Send(new ChangeRegionCommand())).Named("region-confirmer");
+                _foot.Text("Votre maison sera là-bas pour de bon. Vous pourrez toujours revenir vous promener en ville.", "region__situation region__situation--alerte");
+                _foot.Button("Rester ici", "bouton bouton--discret bouton--grand", () => Confirm(false)).Named("region-annuler");
+                _foot.IconButton(RegionTexts.Icon(next.Region), "Partir pour de bon", "bouton bouton--principal bouton--grand region__partir", () => Context.Send(new ChangeRegionCommand())).Named("region-confirmer");
                 return;
             }
             int version = Profile.Lab.Model?.Version ?? 0;
             VisualElement conditions = _foot.Box("region__conditions");
-            Condition(conditions, $"Habiter le {HardwareTexts.Name(next.RequiredPremises).ToLowerInvariant()}", Profile.Progress.Premises == next.RequiredPremises, null);
+            Condition(conditions, next.RequiredPremises == Premises.Observatory ? "Habiter l'observatoire" : $"Habiter le {HardwareTexts.Name(next.RequiredPremises).ToLowerInvariant()}", Profile.Progress.Premises == next.RequiredPremises, null);
             Condition(conditions, $"Une IA en version {next.RequiredVersion}", version >= next.RequiredVersion, version > 0 ? $"la vôtre : {version}" : null);
             Money missing = next.Price - Profile.Wallet.Balance;
-            Condition(conditions, $"{next.Price} pour le terrain et le petit chalet", !missing.IsPositive, missing.IsPositive ? $"il manque {missing}" : null);
-            _foot.IconButton("mountain-snow", "Partir à la montagne", "bouton bouton--principal bouton--grand region__partir", () => Confirm(true)).Named("region-partir").SetEnabled(Profile.CanChangeRegion().IsAccepted);
+            Condition(conditions, $"{next.Price} pour le terrain et {(next.HasSea ? "la petite villa" : "le petit chalet")}", !missing.IsPositive, missing.IsPositive ? $"il manque {missing}" : null);
+            _foot.IconButton(RegionTexts.Icon(next.Region), "Partir " + RegionTexts.To(next.Region), "bouton bouton--principal bouton--grand region__partir", () => Confirm(true)).Named("region-partir").SetEnabled(Profile.CanChangeRegion().IsAccepted);
         }
 
         private static void Condition(VisualElement parent, string text, bool isMet, string detail)

@@ -112,7 +112,7 @@ namespace AIIndustry.Gameplay
         private bool _isMoving;
 
         /// <summary>Trajet en cours par le tunnel, gardé pendant que la scène se recharge. Toute autre raison de recharger ramène chez soi.</summary>
-        private static (Region To, bool Drives)? s_tunnel;
+        private static (Region To, Region From, bool Drives)? s_tunnel;
 
         /// <summary>Panneau F1 : présent dans l'éditeur et les versions d'essai (OUTILS_DE_TEST), absent de la version finale.</summary>
         private static bool TestToolsEnabled =>
@@ -167,11 +167,12 @@ namespace AIIndustry.Gameplay
                 gateway = new LocalGameGateway(_session, localPlayer);
             }
             _session.TryGetPlayer(localPlayer, out PlayerProfile profile);
-            (Region To, bool Drives)? arrival = s_tunnel;
+            (Region To, Region From, bool Drives)? arrival = s_tunnel;
             s_tunnel = null;
             Region home = RegionCatalog.Of(profile.Progress.Premises).Region, here = arrival?.To ?? home;
             foreach (RegionView item in regions) item.SetShown(item.Region == here);
             RegionView region = regions.First(item => item.Region == here);
+            region.EnterFrom(arrival?.From ?? home);
             homes.Settle(region);
             PlayerSpaceView space;
             if (shared != null)
@@ -243,7 +244,7 @@ namespace AIIndustry.Gameplay
             Game.Rescue.Initialize(Game);
             Ready?.Invoke(Game);
             if (arrival.HasValue) Arrive(arrival.Value.Drives, here == home);
-            if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Count == 0 ? $"Bienvenue {(here == Region.Mountain ? "à la montagne" : "chez vous")}. Tout est à reconstruire : commandez votre premier PC dans la boutique."
+            if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Count == 0 ? $"Bienvenue {(here == Region.Mountain ? "à la montagne" : here == Region.Islands ? "sous les tropiques" : "chez vous")}. Tout est à reconstruire : commandez votre premier PC dans la boutique."
                 : profile.Hardware.Computers.Any(computer => computer.Build.NextPlug != null) ? "Bienvenue chez vous. Certains câbles sont trop courts pour ce local : rebranchez vos PC, puis démarrez-les."
                 : "Bienvenue chez vous. Vos PC sont déjà branchés, il reste à les démarrer.");
             s_hasJustMoved = false;
@@ -257,7 +258,7 @@ namespace AIIndustry.Gameplay
             Destination = tunnel.LeadsTo;
             VehicleDriver driver = Game.Player.Driver;
             if (vehicles.IsBorrowing) Game.Gateway.Send(new LeaveVehicleCommand()); // le véhicule d'un ami reste dans sa région
-            s_tunnel = (tunnel.LeadsTo, driver.Vehicle != null && driver.Vehicle.IsMine && !driver.IsPassenger);
+            s_tunnel = (tunnel.LeadsTo, Game.Region.Region, driver.Vehicle != null && driver.Vehicle.IsMine && !driver.IsPassenger);
             Go(Travel.Tunnel, Game.Gateway.LocalPlayer, TravelSeconds);
         }
 
@@ -267,7 +268,7 @@ namespace AIIndustry.Gameplay
         /// <summary>Sort du tunnel, au volant si l'on y est entré ainsi.</summary>
         private void Arrive(bool drives, bool isBack)
         {
-            TunnelView tunnel = Game.Region.Tunnels[0];
+            TunnelView tunnel = Game.Region.Door;
             VehicleView vehicle = drives ? vehicles.Mine : null;
             Game.Player.GetComponent<PlayerMotor>().Teleport(tunnel.Exit(vehicle != null), tunnel.ExitYaw);
             if (vehicle != null)
@@ -276,8 +277,9 @@ namespace AIIndustry.Gameplay
                 if (!Game.Player.Driver.IsDriving) Game.Gateway.Send(new BoardVehicleCommand(Game.Gateway.LocalPlayer, 0));
             }
             Game.Notifications.Post(isBack ? "Vous voilà de retour dans votre région."
-                : Game.Region.Region == Region.Mountain ? "Vous visitez la montagne. Pour rentrer chez vous, reprenez le tunnel."
-                : "Vous visitez la ville. Votre chalet vous attend : reprenez le tunnel pour rentrer.");
+                : Game.Region.Region == Region.Mountain ? "Vous visitez la montagne. Pour repartir, reprenez le tunnel."
+                : Game.Region.Region == Region.Islands ? "Vous visitez les îles. Le ferry du port vous ramènera en ville."
+                : "Vous visitez la ville. La montagne est au bout du tunnel est, les îles au bout du tunnel ouest.");
         }
 
         /// <summary>La partie est déjà dans le nouveau local : on l'enregistre, puis on recharge la scène pour l'y montrer.</summary>
