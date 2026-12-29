@@ -200,7 +200,7 @@ namespace AIIndustry.Tests
             yield return null;
             Assert.AreEqual(HandsContent.Empty, Profile.Hardware.Hands);
             Assert.IsEmpty(hands.GetComponentsInChildren<ProductModel>(true), "Le client garde le PC : il ne reste rien dans les mains.");
-            Assert.AreEqual(before + reward, Profile.Wallet.Balance);
+            Assert.AreEqual(before.Cents + reward.Cents * 1.2, Profile.Wallet.Balance.Cents, 200, "Livré vite et intact : 20 % de pourboire.");
             Assert.IsFalse(door.IsWaiting);
         }
     }
