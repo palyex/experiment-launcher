@@ -159,6 +159,7 @@ namespace AIIndustry.Gameplay
         {
             if (!IsDriving) return;
             bool controlled = _input.GameplayEnabled;
+            if (controlled && _input.InteractPressed && Time.frameCount > _enteredFrame && Vehicle != null && Vehicle.IsTumbling) return;
             if (controlled && _input.InteractPressed && Time.frameCount > _enteredFrame)
             {
                 if (Vehicle != null && Vehicle.IsBoat && !Vehicle.TryLand(out _)) _notifications.Post("Approchez-vous d'un ponton ou d'une plage pour descendre.");
@@ -236,7 +237,8 @@ namespace AIIndustry.Gameplay
                 LookFromInside();
                 return;
             }
-            _yaw = Mathf.LerpAngle(_yaw, vehicle.eulerAngles.y, 1f - Mathf.Exp(-6f * Time.deltaTime));
+            // En plein tonneau, la vue ne tourne pas avec la voiture : on la regarde rouler.
+            if (Vehicle == null || !Vehicle.IsTumbling) _yaw = Mathf.LerpAngle(_yaw, vehicle.eulerAngles.y, 1f - Mathf.Exp(-6f * Time.deltaTime));
             Quaternion rotation = Quaternion.Euler(_tilt, _yaw + _turn, 0f);
             Vector3 pivot = vehicle.position + Vector3.up * (Ride.Box.center.y + Ride.Box.size.y * 0.32f);
             float wanted = Ride.CameraDistance * (1f + Mathf.Clamp01(Mathf.Abs(Ride.Speed) / 26f) * 0.16f);

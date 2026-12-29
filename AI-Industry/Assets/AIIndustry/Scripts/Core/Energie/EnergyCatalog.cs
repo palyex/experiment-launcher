@@ -35,8 +35,11 @@ namespace AIIndustry.Core
         public const double OverloadSeconds = 6;
         public const double BillSeconds = 180;
 
-        /// <summary>Temps que met l'électricien à venir et à faire les travaux.</summary>
-        public const double ElectricianSeconds = 15;
+        /// <summary>Temps que met l'électricien à venir et à faire les travaux. Le courant n'est jamais coupé pendant ce temps.</summary>
+        public const double ElectricianSeconds = 92;
+
+        /// <summary>Temps restant quand sa camionnette se gare, puis quand il commence au tableau.</summary>
+        public const double ElectricianVisitSeconds = 77, ElectricianWorkSeconds = 68;
 
         /// <summary>Prix de l'électricité, en centimes par watt et par minute de jeu.</summary>
         public const double CentsPerWattMinute = 0.8;

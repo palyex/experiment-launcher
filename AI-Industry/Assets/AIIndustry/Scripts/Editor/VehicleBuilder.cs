@@ -180,9 +180,40 @@ namespace AIIndustry.Editor
             engine.minDistance = 7f;
             engine.maxDistance = 45f;
 
+            bool hasTyres = tracks.Length == 0 && !VehicleCatalog.Find(id).IsBoat;
+            AudioSource tyres = null;
+            var marks = new List<Object>();
+            if (hasTyres)
+            {
+                tyres = Group(root, "Pneus").AddComponent<AudioSource>();
+                tyres.clip = ArtLibrary.Sound("BouclePneus");
+                tyres.loop = true;
+                tyres.playOnAwake = false;
+                tyres.spatialBlend = 1f;
+                tyres.dopplerLevel = 0f;
+                tyres.rolloffMode = AudioRolloffMode.Linear;
+                tyres.minDistance = 7f;
+                tyres.maxDistance = 55f;
+                Material rubber = _art.Transparent("Trace_Pneu", new Color(0.02f, 0.02f, 0.022f, 0.42f), 0f, false);
+                foreach (Transform wheel in wheels.Where(wheel => wheel.localPosition.z < 0f))
+                {
+                    GameObject mark = Group(root, "Trace_Pneu", new Vector3(wheel.localPosition.x, 0.012f, wheel.localPosition.z));
+                    mark.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f); // la trace est à plat sur la route
+                    var trail = mark.AddComponent<TrailRenderer>();
+                    trail.alignment = LineAlignment.TransformZ;
+                    trail.sharedMaterial = rubber;
+                    trail.time = 14f;
+                    trail.widthMultiplier = Mathf.Clamp(size.x * 0.1f, 0.12f, 0.24f);
+                    trail.minVertexDistance = 0.18f;
+                    trail.emitting = false;
+                    trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    marks.Add(trail);
+                }
+            }
+
             // Toute la carrosserie se froisse, sauf les compteurs.
             var sheets = root.AddComponent<DentedBody>().Set("sheets", model.GetComponentsInChildren<MeshFilter>().Where(part => part.GetComponentInParent<Dashboard>() == null).Cast<Object>().ToArray());
-            root.AddComponent<VehicleView>().Set("sheets", sheets).Set("passengerSeats", new Object[] { beside }).Set("passengerEyes", new Object[] { besideEye }).Set("displayName", label).Set("vehicleId", id).Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("wheelRadius", wheelRadius).Set("tracks", tracks.Cast<Object>().ToArray()).Set("trunk", trunk).Set("dashboard", dashboard)
+            root.AddComponent<VehicleView>().Set("tyres", tyres).Set("marks", marks.ToArray()).Set("sheets", sheets).Set("passengerSeats", new Object[] { beside }).Set("passengerEyes", new Object[] { besideEye }).Set("displayName", label).Set("vehicleId", id).Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("wheelRadius", wheelRadius).Set("tracks", tracks.Cast<Object>().ToArray()).Set("trunk", trunk).Set("dashboard", dashboard)
                 .Set("eye", eye).Set("steeringWheel", wheelPivot).Set("steeringRatio", cabin.Ratio).Set("grips", grips).Set("gears", cabin.Gears).Set("softness", cabin.Softness)
                 .Set("glassOutside", _products.Material("VerreAuto")).Set("glassInside", _art.Transparent("Vitre_Habitacle", new Color32(196, 214, 222, 12), 0.9f, true))
                 .Set("seat", place).Set("isOpen", isOpen).Set("cameraDistance", cameraDistance).Set("beam", beam).Set("underGlow", glow).Set("engine", engine).Set("enginePitch", pitch)

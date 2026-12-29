@@ -75,7 +75,19 @@ namespace AIIndustry.Gameplay
             _solid.centerOfMass = new Vector3(0f, 0.42f, 0f);
             _solid.linearVelocity = velocity + Vector3.up * Mathf.Min(2.4f, strength * 0.12f);
             Vector3 arm = point - transform.TransformPoint(_solid.centerOfMass);
-            _solid.angularVelocity = Vector3.ClampMagnitude(new Vector3(0f, Vector3.Cross(arm, velocity).y * 0.32f, 0f) + Vector3.Cross(Vector3.up, velocity) * 0.05f, 4.5f);
+            _solid.angularVelocity = Vector3.ClampMagnitude(new Vector3(0f, Vector3.Cross(arm, velocity).y * 0.36f, 0f) + Vector3.Cross(Vector3.up, velocity) * Mathf.Lerp(0.05f, 0.16f, Mathf.InverseLerp(9f, 22f, strength)), 6f);
+            _solid.angularDamping = Mathf.Lerp(1.4f, 0.5f, Mathf.InverseLerp(9f, 22f, strength)); // un gros choc la fait partir en tonneau
+        }
+
+        /// <summary>Elle retombe ou finit dans un mur : la tôle s'enfonce encore.</summary>
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (_knocked < 0.05f || _return >= 0f || collision.contactCount == 0) return;
+            ContactPoint contact = collision.GetContact(0);
+            float strength = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal));
+            if (strength < 4f) return;
+            if (sheets != null) sheets.Dent(contact.point, contact.normal, strength);
+            VehicleView.ReportCrash(contact.point, contact.normal, strength * 0.7f, transform);
         }
 
         /// <summary>Le choc, puis le retour en douceur sur la route.</summary>

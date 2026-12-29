@@ -99,6 +99,7 @@ namespace AIIndustry.Editor
             BuildTrash(Group(services, "Bac_A_Cartons", new Vector3(0.62f + plan.Shift, Ground + 0.005f, -2.52f)));
             BuildVan<DeliveryVan>(Group(services, "Camionnette"), "Camionnette de livraison", "fourgon", 1.2f + plan.Shift);
             BuildVan<ElectricianVan>(Group(services, "Camionnette_Electricien"), "Camionnette de l'électricien", "fourgon-electricien", 6.6f + plan.Shift);
+            services.transform.Find("Camionnette_Electricien").GetComponent<ElectricianVan>().Set("waitSeconds", 11f); // le temps qu'il revienne à pied
             BuildVan<CarpenterVan>(Group(services, "Camionnette_Menuisier"), "Camionnette du menuisier", "fourgon-menuisier", 12f + plan.Shift);
         }
 

@@ -44,7 +44,30 @@ namespace AIIndustry.Core
         }
     }
 
-    /// <summary>Remettre au client le PC que l'on porte.</summary>
+    /// <summary>Poser chez un client, à sa place, le PC que l'on porte.</summary>
+    public sealed class SetUpOrderCommand : IGameCommand
+    {
+        public SetUpOrderCommand(string customerId) => CustomerId = customerId;
+
+        public string CustomerId { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Orders.SetUp(CustomerId);
+    }
+
+    /// <summary>Brancher un câble sur le PC posé chez un client.</summary>
+    public sealed class ConnectOrderCommand : IGameCommand
+    {
+        public ConnectOrderCommand(string customerId, CustomerCable cable)
+        {
+            CustomerId = customerId;
+            Cable = cable;
+        }
+
+        public string CustomerId { get; }
+        public CustomerCable Cable { get; }
+        public CommandResult Execute(GameSession session, PlayerProfile sender) => sender.Orders.Connect(CustomerId, Cable);
+    }
+
+    /// <summary>Remettre au client le PC que l'on porte, ou mettre en route celui que l'on vient d'installer chez lui.</summary>
     public sealed class DeliverOrderCommand : IGameCommand
     {
         public DeliverOrderCommand(string customerId) => CustomerId = customerId;

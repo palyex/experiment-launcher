@@ -57,6 +57,15 @@ Ils ont été raccourcis, nettoyés et mis au même niveau.
 | seagulls Le Conquet harbour pier | bruno.auzet | https://freesound.org/people/bruno.auzet/sounds/829207/ |
 | speed boat outboard motor medium engine throb2 muffled.flac | kyles | https://freesound.org/people/kyles/sounds/454197/ |
 | Walking - Sand | Bricklover | https://freesound.org/people/Bricklover/sounds/560950/ |
+| Crash.wav | CogFireStudios | https://freesound.org/people/CogFireStudios/sounds/420356/ |
+| Car Crash (with Glass) | magnuswaker | https://freesound.org/people/magnuswaker/sounds/592388/ |
+| Glass Break | unfa | https://freesound.org/people/unfa/sounds/221528/ |
+| Glass Smash.wav | chewiesmissus | https://freesound.org/people/chewiesmissus/sounds/244238/ |
+| Chrysler LHS tire squeal 04 (04-25-2009).wav | audible-edge | https://freesound.org/people/audible-edge/sounds/71739/ |
+| DoorBell Shortened | jwheeler91 | https://freesound.org/people/jwheeler91/sounds/442280/ |
+| cordless_screwdriver_03 | FranciscoSL | https://freesound.org/people/FranciscoSL/sounds/734353/ |
+| drill - 3 short | AlaskaRobotics | https://freesound.org/people/AlaskaRobotics/sounds/551505/ |
+| Electric Arc Sparks | Wakerone | https://freesound.org/people/Wakerone/sounds/393822/ |
 
 Aucun son n'est fabriqué : ni note, ni coup grave, ni écho calculés. Les sons du montage, de la progression et de l'interface sortent de `Outils/monter_sons.py`, qui ne fait que découper ces enregistrements, régler leur niveau et, pour quelques gestes, en enchaîner deux.
 `Carillon` et `Termine` sont joués au vibraphone, `Niveau` à la harpe, `Reussite` sur une sonnette de comptoir, `Refus` en frappant sur du bois.

@@ -141,7 +141,15 @@ namespace AIIndustry.Core
         /// <summary>Ce client n'a la place que pour un mini PC.</summary>
         MiniOnly,
         /// <summary>Réservé à ceux qui ont le panneau admin.</summary>
-        NotAdmin
+        NotAdmin,
+
+        // Installation chez un client
+        /// <summary>Ce client veut que le PC soit installé chez lui.</summary>
+        InstallFirst,
+        AlreadyConnected,
+        CablesMissing,
+        /// <summary>Le PC est déjà chez lui : on finit ce que l'on a commencé.</summary>
+        BeingInstalled
     }
 
     /// <summary>Résultat d'une commande : acceptée, ou refusée avec une raison.</summary>

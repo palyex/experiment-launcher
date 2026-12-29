@@ -26,6 +26,9 @@ namespace AIIndustry.Core
 
         /// <summary>Vrai s'il n'a la place que pour un mini PC.</summary>
         public bool WantsMini { get; }
+
+        /// <summary>Vrai s'il fait entrer le joueur, pour que le PC soit posé, branché et démarré chez lui.</summary>
+        public bool WantsInstall => Region == Region.Islands;
         public string Name { get; }
         public string Address { get; }
 
@@ -65,6 +68,9 @@ namespace AIIndustry.Core
             new CustomerDefinition("pilotis", "Hôtel des Pilotis", "7, atoll des Pilotis", "Accueillir les voyageurs du monde entier.", Region.Islands, "atoll des Pilotis"),
             new CustomerDefinition("volcan", "L'observatoire du volcan", "8, île du Volcan", "Écouter gronder la montagne.", Region.Islands, "île du Volcan")
         };
+
+        /// <summary>Temps du premier démarrage chez le client : son IA s'installe sous ses yeux.</summary>
+        public const double BootSeconds = 7;
 
         public static CustomerDefinition Find(string id) => All.FirstOrDefault(customer => customer.Id == id);
 

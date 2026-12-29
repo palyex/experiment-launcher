@@ -20,7 +20,7 @@ namespace AIIndustry.Core
             { typeof(TakeCableEndCommand), AccessRight.Build }, { typeof(PlugEndCommand), AccessRight.Build }, { typeof(DropCableEndCommand), AccessRight.Build },
             { typeof(PlaceHeldCommand), Hands }, { typeof(LiftComputerCommand), Hands }, { typeof(PullOutCommand), Hands },
             { typeof(LoadVehicleCommand), Hands }, { typeof(UnloadComputerCommand), Hands }, { typeof(UnloadItemCommand), Hands },
-            { typeof(DeliverOrderCommand), AccessRight.Deliver }, { typeof(OrderCommand), AccessRight.Buy }
+            { typeof(DeliverOrderCommand), AccessRight.Deliver }, { typeof(SetUpOrderCommand), AccessRight.Deliver }, { typeof(ConnectOrderCommand), AccessRight.Deliver }, { typeof(OrderCommand), AccessRight.Buy }
         };
 
         public ActForCommand(PlayerId owner, IGameCommand action)

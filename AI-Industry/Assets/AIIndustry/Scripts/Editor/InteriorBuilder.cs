@@ -56,6 +56,7 @@ namespace AIIndustry.Editor
             GameObject corner = Group(interior, "Coin_Bureau", new Vector3(HalfX - CornerX, 0f, CornerZ - HalfZ));
             _breaker = BuildPowerPanel(Group(corner, "Tableau_Electrique", new Vector3(0.42f, 1.5f, -CornerZ), 180f)); // tout le reste en dépend
             BuildDoor(Group(corner, "Porte", new Vector3(-0.9f, 0f, -CornerZ), 180f));
+            BuildElectrician(corner);
             BuildWardrobe(Group(corner, "Armoire", new Vector3(1.66f, 0f, -1.59f), 180f));
             _hardware.BuildInternetBox(Group(corner, "Box_Internet", new Vector3(0.42f, 0.62f, -CornerZ), 180f), "box-internet");
             // S'il y a un étage, la chambre et le PC principal sont en haut, juste au-dessus de l'entrée.
@@ -199,7 +200,7 @@ namespace AIIndustry.Editor
             }
             DeviceView device = Device(hinge, "porte", "la porte", null, false, true).Set("turnOnText", "Ouvrir").Set("turnOffText", "Fermer")
                 .Set("onSound", SoundId.PorteOuvre).Set("offSound", SoundId.PorteFerme);
-            hinge.AddComponent<RockerDeviceVisual>().Set("device", device).Set("rocker", hinge.transform)
+            _door = hinge.AddComponent<RockerDeviceVisual>().Set("device", device).Set("rocker", hinge.transform)
                 .Set("onAngles", new Vector3(0f, 88f, 0f)).Set("offAngles", Vector3.zero).Set("duration", 0.4f);
         }
 
@@ -644,6 +645,67 @@ namespace AIIndustry.Editor
             CablePart(cables, "Cable_Lampe", 0.0035f, _black, Socket(3) + Vector3.up * 0.03f, new Vector3(1.93f, 0.1f, -0.8f), new Vector3(2.02f, 0.012f, -0.6f), new Vector3(2.1f, 0.05f, 0.1f), new Vector3(2.165f, 0.4f, 0.55f), new Vector3(2.15f, 0.77f, 0.66f), new Vector3(2.02f, 0.757f, 0.69f));
         }
 
+        private PowerPanelView _panel;
+        private RockerDeviceVisual _door;
+
+        /// <summary>L'électricien, caché tant que personne ne l'appelle. La porte et le tableau sont toujours à la même distance l'un de l'autre.</summary>
+        private void BuildElectrician(GameObject corner)
+        {
+            GameObject root = Group(corner, "Electricien");
+            Transform Step(string name, float x, float z, float yaw) => Group(root, name, new Vector3(x, 0f, z), yaw).transform;
+            var path = new Object[] { Step("Dehors", -0.9f, -CornerZ - 1.5f, 0f), Step("Entree", -0.9f, -CornerZ + 0.75f, 0f), Step("Tableau", 0.42f, -CornerZ + 0.56f, 180f) };
+            GameObject body = Group(root, "Personnage");
+            var look = (AvatarView)PrefabUtility.InstantiatePrefab(_outside.Avatar, body.transform);
+            CapsuleCollider shape = body.AddComponent<CapsuleCollider>();
+            shape.enabled = false; // solide seulement au tableau : il ne coince personne dans l'entrée
+            shape.radius = 0.27f;
+            shape.height = 1.62f;
+            shape.center = new Vector3(0f, 0.82f, 0f);
+
+            // Bras tendu, la main est au bout de l'axe -Y.
+            Material yellow = _art.Lit("Outil_Jaune", new Color32(240, 184, 36, 255), 0.4f), rubber = _art.Lit("Outil_Noir", new Color32(28, 30, 34, 255), 0.3f);
+            GameObject driver = Group(look.RightArm.gameObject, "Visseuse", new Vector3(0f, -0.4f, 0.01f));
+            Box(driver, "Moteur_Visseuse", new Vector3(0.05f, 0.13f, 0.055f), new Vector3(0f, -0.05f, 0.05f), yellow, 0.01f);
+            Box(driver, "Mandrin", new Vector3(0.03f, 0.05f, 0.03f), new Vector3(0f, -0.14f, 0.05f), rubber, 0.006f);
+            Box(driver, "Embout", new Vector3(0.007f, 0.07f, 0.007f), new Vector3(0f, -0.2f, 0.05f), _metal, 0.001f);
+            Box(driver, "Manche_Visseuse", new Vector3(0.034f, 0.045f, 0.1f), new Vector3(0f, -0.02f, -0.02f), rubber, 0.008f);
+            Box(driver, "Batterie", new Vector3(0.055f, 0.085f, 0.04f), new Vector3(0f, -0.03f, -0.085f), rubber, 0.006f);
+            GameObject tester = Group(look.LeftArm.gameObject, "Testeur", new Vector3(0f, -0.42f, 0.05f));
+            Box(tester, "Boitier_Testeur", new Vector3(0.08f, 0.15f, 0.034f), Vector3.zero, yellow, 0.008f);
+            Box(tester, "Ecran_Testeur", new Vector3(0.056f, 0.04f, 0.002f), new Vector3(0f, 0.035f, 0.018f), _art.Emissive("Ecran_Testeur", new Color32(150, 236, 170, 255), 1.1f), 0f);
+            Box(tester, "Molette_Testeur", new Vector3(0.036f, 0.036f, 0.01f), new Vector3(0f, -0.03f, 0.02f), rubber, 0.006f);
+            driver.SetActive(false);
+            tester.SetActive(false);
+
+            GameObject arc = Group(root, "Etincelles", new Vector3(0.4f, 1.36f, -CornerZ + 0.17f));
+            var sparks = arc.AddComponent<ParticleSystem>();
+            sparks.Stop();
+            ParticleSystem.MainModule main = sparks.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.maxParticles = 90;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.5f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 2.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.0025f, 0.006f);
+            main.gravityModifier = 0.8f;
+            ParticleSystem.EmissionModule emission = sparks.emission;
+            emission.enabled = false;
+            ParticleSystem.ShapeModule cone = sparks.shape;
+            cone.shapeType = ParticleSystemShapeType.Cone;
+            cone.angle = 55f;
+            cone.radius = 0.01f;
+            var streaks = arc.GetComponent<ParticleSystemRenderer>();
+            streaks.sharedMaterial = _art.Emissive("Etincelle_Choc", new Color32(255, 188, 96, 255), 7f);
+            streaks.renderMode = ParticleSystemRenderMode.Stretch;
+            streaks.velocityScale = 0.03f;
+            streaks.lengthScale = 1f;
+            streaks.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Light flash = PointLight(arc, "Eclair", new Vector3(0f, 0f, 0.05f), new Color(0.72f, 0.84f, 1f), 0f, 2.4f, false);
+            flash.enabled = false;
+            root.AddComponent<ElectricianView>().Set("avatar", look).Set("body", body).Set("solid", shape).Set("panel", _panel).Set("door", _door).Set("path", path).Set("driver", driver).Set("tester", tester).Set("sparks", sparks).Set("flash", flash);
+        }
+
         /// <summary>Compteur, disjoncteur de branchement et coffret. L'écran et les voyants montrent la consommation en direct.</summary>
         private DeviceView BuildPowerPanel(GameObject parent)
         {
@@ -677,12 +739,30 @@ namespace AIIndustry.Editor
             GameObject lamp = Part(parent, "Voyant", Lathe("Tableau_Voyant", 24, new Vector2(0f, 0.004f), new Vector2(0.005f, 0.003f), new Vector2(0.007f, 0f)), new Vector3(0.1225f, 0.26f, -0.0745f), segmentOff);
             lamp.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
 
+            // Porte fumée du coffret, fils que l'électricien en sort, et un voyant par palier de puissance.
+            GameObject cover = Group(parent, "Porte_Coffret", new Vector3(-0.165f, -0.148f, -0.1205f));
+            Box(cover, "Vitre_Coffret", new Vector3(0.33f, 0.384f, 0.004f), new Vector3(0.165f, 0f, 0f), _art.Transparent("Coffret_Fume", new Color(0.1f, 0.13f, 0.16f, 0.34f), 0.9f, true), 0.0015f);
+            foreach (float y in new[] { -0.187f, 0.187f }) Box(cover, "Cadre_Coffret", new Vector3(0.334f, 0.012f, 0.03f), new Vector3(0.165f, y, 0.012f), _white, 0.002f);
+            foreach (float x in new[] { 0.004f, 0.326f }) Box(cover, "Cadre_Coffret_Cote", new Vector3(0.01f, 0.386f, 0.03f), new Vector3(x, 0f, 0.012f), _white, 0.002f);
+            Box(cover, "Poignee_Coffret", new Vector3(0.012f, 0.06f, 0.014f), new Vector3(0.31f, 0f, -0.007f), _metal, 0.003f);
+            GameObject wires = Group(parent, "Fils_Sortis");
+            var tints = new[] { new Color32(196, 52, 44, 255), new Color32(44, 92, 190, 255), new Color32(222, 186, 50, 255), new Color32(120, 74, 48, 255) };
+            for (int i = 0; i < 6; i++)
+            {
+                float x = -0.1f + i * 0.036f, low = -0.2f - 0.035f * (i * 7 % 4), far = -0.16f - 0.018f * (i * 5 % 4);
+                CablePart(wires, "Fil_Coffret_" + (i + 1), 0.0028f, _art.Lit("Fil_Coffret_" + (i % 4), tints[i % 4], 0.4f), new Vector3(x, -0.07f, -0.112f), new Vector3(x + 0.004f, -0.085f, far), new Vector3(x + 0.012f, low, far - 0.02f), new Vector3(x + 0.02f, low + 0.03f, far + 0.01f), new Vector3(x + 0.016f, -0.236f, -0.114f));
+            }
+            wires.SetActive(false);
+            Material levelOn = _art.Emissive("Voyant_Palier", new Color32(80, 176, 255, 255), 2.4f);
+            var levels = new Object[3];
+            for (int i = 0; i < levels.Length; i++) levels[i] = Box(parent, "Palier_" + (i + 1), new Vector3(0.022f, 0.007f, 0.004f), new Vector3(-0.094f + i * 0.028f, 0.345f, -0.0195f), segmentOff, 0.001f).GetComponent<Renderer>();
+
             DeviceView device = Device(parent, EnergyCatalog.BreakerId, "le courant", null, true, true).Set("turnOnText", "Remettre").Set("turnOffText", "Couper")
                 .Set("onSound", SoundId.Disjoncteur).Set("offSound", SoundId.Disjoncteur);
             parent.AddComponent<RockerDeviceVisual>().Set("device", device).Set("rocker", pivot.transform)
                 .Set("onAngles", new Vector3(38f, 0f, 0f)).Set("offAngles", new Vector3(-38f, 0f, 0f)).Set("duration", 0.06f);
             Glow(lamp, device, "Voyant_Courant", new Color32(120, 255, 150, 255), 2.4f, _art.Emissive("Voyant_Coupure", new Color32(255, 60, 44, 255), 2.6f));
-            parent.AddComponent<PowerPanelView>().Set("segments", segments).Set("off", segmentOff)
+            _panel = parent.AddComponent<PowerPanelView>().Set("cover", cover.transform).Set("wires", wires).Set("levels", levels).Set("levelOn", levelOn).Set("segments", segments).Set("off", segmentOff)
                 .Set("normal", _art.Emissive("Segment_Normal", new Color32(110, 240, 150, 255), 1.5f)).Set("high", _art.Emissive("Segment_Haut", new Color32(255, 186, 84, 255), 1.7f))
                 .Set("overload", _art.Emissive("Segment_Surcharge", new Color32(255, 60, 44, 255), 2.2f))
                 .Set("digits", digits).Set("glyphs", glyphs.Cast<Object>().ToArray()).Set("pulse", pulse.GetComponent<Renderer>());

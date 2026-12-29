@@ -50,7 +50,15 @@ namespace AIIndustry.Gameplay
         /// <summary>Un véhicule heurte un mur.</summary>
         Choc,
         PasNeige,
-        PasSable
+        PasSable,
+        /// <summary>Tôle et verre d'un gros choc.</summary>
+        Accident,
+        Verre,
+        /// <summary>On sonne chez un client.</summary>
+        Sonnette,
+        Perceuse,
+        /// <summary>Étincelle électrique.</summary>
+        Arc
     }
 
     /// <summary>Associe chaque son à un ou plusieurs enregistrements ; plusieurs évitent l'effet de répétition.</summary>

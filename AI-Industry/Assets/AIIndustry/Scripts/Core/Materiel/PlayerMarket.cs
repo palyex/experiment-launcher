@@ -129,6 +129,7 @@ namespace AIIndustry.Core
         {
             if (computer == null) return RejectionReason.UnknownItem;
             if (computer.IsCarried) return RejectionReason.HandsFull;
+            if (computer.AtCustomer != null) return RejectionReason.BeingInstalled;
             if (computer.Build.IsSealed) return RejectionReason.SealedEdition;
             // Les câbles muraux restent au joueur : un PC débranché se vend très bien.
             return computer.Build.FindFaults().FirstOrDefault(fault => fault != RejectionReason.MissingPowerCord && fault != RejectionReason.MissingNetworkCable && fault != RejectionReason.CordUnplugged);

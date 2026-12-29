@@ -94,6 +94,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private FriendsView friends;
         [SerializeField] private HomesView homes;
         [SerializeField] private VehiclesView vehicles;
+        [SerializeField] private CrashEffects crashes;
         [SerializeField] private VehicleStudio studio;
         [SerializeField] private PartStudio partStudio;
         [Tooltip("Les cartes du jeu. Seule celle où se trouve le joueur est montrée.")]
@@ -234,6 +235,7 @@ namespace AIIndustry.Gameplay
             region.PetShop.Initialize(player.transform, screens);
             vehicles.Initialize(gateway, shared, space, player.Driver, sky, soundPlayer, id => id == localPlayer ? space : homes.Find(id), here, towns[(int)here].SnowAt);
             foreach (TunnelView tunnel in region.Tunnels) sky.AdoptCover(tunnel.Inside);
+            crashes.Initialize(soundPlayer);
             pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);
             towns[(int)here].Initialize(Game, sky);

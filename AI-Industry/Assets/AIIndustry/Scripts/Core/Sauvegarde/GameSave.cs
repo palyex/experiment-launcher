@@ -138,6 +138,9 @@ namespace AIIndustry.Core
         public long rewardCents;
         public bool accepted;
         public double secondsLeft;
+        /// <summary>Câbles déjà branchés chez le client, puis temps avant la fin du démarrage.</summary>
+        public int cables;
+        public double boot;
     }
 
     [Serializable]
@@ -262,6 +265,8 @@ namespace AIIndustry.Core
         public bool carried;
         /// <summary>Vrai s'il est dans le véhicule.</summary>
         public bool loaded;
+        /// <summary>Client chez qui il est posé, ou vide.</summary>
+        public string customer;
         public PlacementSave at = new PlacementSave();
         public string powerSocket;
         public string networkSocket;

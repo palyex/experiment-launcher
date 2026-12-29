@@ -16,6 +16,12 @@ namespace AIIndustry.Core
         /// <summary>Vrai s'il est dans le véhicule du joueur, prêt à être livré.</summary>
         bool IsLoaded { get; }
 
+        /// <summary>Client chez qui il est en train d'être installé, ou null.</summary>
+        string AtCustomer { get; }
+
+        /// <summary>Vrai s'il n'est pas à la maison : dans le véhicule, ou chez un client.</summary>
+        bool IsAway { get; }
+
         /// <summary>Secoué pendant le transport : 0 intact, 1 très abîmé. L'allumer chez soi le remet en état.</summary>
         double Wear { get; }
         double Temperature { get; }
@@ -44,6 +50,8 @@ namespace AIIndustry.Core
         public bool IsCarried { get; internal set; }
         public PlayerId? Holder { get; internal set; }
         public bool IsLoaded { get; internal set; }
+        public string AtCustomer { get; internal set; }
+        public bool IsAway => IsLoaded || AtCustomer != null;
         public double Temperature { get; internal set; } = EnergyCatalog.OutsideTemperature;
         public double Wear { get; internal set; }
         public double Speed => EnergyCatalog.SpeedAt(Temperature);

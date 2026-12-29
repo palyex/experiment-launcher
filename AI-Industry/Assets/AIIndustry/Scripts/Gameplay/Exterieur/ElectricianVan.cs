@@ -3,14 +3,11 @@ using UnityEngine;
 
 namespace AIIndustry.Gameplay
 {
-    /// <summary>Camionnette de l'électricien : elle arrive quelques secondes avant la fin des travaux.</summary>
+    /// <summary>Camionnette de l'électricien : elle reste garée pendant tous les travaux.</summary>
     public sealed class ElectricianVan : ServiceVan
     {
-        [Tooltip("Durée des travaux une fois sur place.")]
-        [SerializeField, Min(0f)] private float workSeconds = 5f;
+        protected override string Message => "Samir est à votre tableau électrique. Ses travaux se commandent dans l'application Énergie.";
 
-        protected override string Message => "L'électricien travaille chez vous. Ses travaux se commandent dans l'application Énergie.";
-
-        protected override float SecondsToArrival => Context.Profile.Energy.Job == ElectricianJob.None ? float.MaxValue : Mathf.Max(0f, (float)Context.Profile.Energy.JobSecondsLeft - workSeconds);
+        protected override float SecondsToArrival => Context.Profile.Energy.Job == ElectricianJob.None ? float.MaxValue : Mathf.Max(0f, (float)(Context.Profile.Energy.JobSecondsLeft - EnergyCatalog.ElectricianVisitSeconds));
     }
 }

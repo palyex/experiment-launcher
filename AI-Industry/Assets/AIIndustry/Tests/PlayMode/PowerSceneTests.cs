@@ -130,7 +130,24 @@ namespace AIIndustry.Tests
             yield return Frames(2);
             Assert.AreEqual("sur 600 W", Text("energie-capacite"), "L'électricien doit d'abord venir.");
             Assert.IsNotNull(Root.Q("energie-electricien"));
-            yield return Frames((int)(EnergyCatalog.ElectricianSeconds * 60) + 20);
+            // Tout se passe sans jamais couper le courant.
+            Time.captureDeltaTime = 0.1f;
+            ElectricianView samir = Game.Space.GetComponentInChildren<ElectricianView>(true);
+            PowerPanelView panel = Game.Space.GetComponentInChildren<PowerPanelView>(true);
+            bool wasSeen = false, wasOpen = false;
+            for (int i = 0; i < (int)(EnergyCatalog.ElectricianSeconds * 10) + 5; i++)
+            {
+                wasSeen |= samir.IsWorking;
+                wasOpen |= panel.IsOpen;
+                Assert.IsTrue(Profile.Energy.HasPower);
+                yield return null;
+            }
+            Assert.IsTrue(wasSeen && wasOpen, "On le voit travailler au tableau.");
+            for (int i = 0; i < 45; i++) yield return null;
+            Assert.AreEqual(1200, panel.ShownWatts, "Le compteur affiche la nouvelle puissance.");
+            for (int i = 0; i < 60; i++) yield return null;
+            Assert.IsFalse(samir.IsVisible, "Il est reparti.");
+            Time.captureDeltaTime = 1f / 60f;
             Assert.AreEqual("sur 1 200 W", Text("energie-capacite"));
             Assert.IsNull(Root.Q("energie-electricien"));
         }

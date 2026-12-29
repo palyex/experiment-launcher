@@ -85,3 +85,13 @@ ecrire("Disjoncteur", coup(131599, 0, .6))                      # gros interrupt
 ecrire("Plier", extrait(459447, .1, .75, .2), .7)
 ecrire("Jeter", extrait(498434, .12, 1.15, .4), .75)
 ecrire("BoucleClimatiseur", boucle(148906, 3, 12), .5, 30, 0)
+# ---- Chocs, chantier et visites ----
+ecrire("Accident_1", extrait(420356, 0, 2.4, .8), .85)          # tôle, puis débris
+ecrire("Accident_2", extrait(592388, 0, 2.2, .7), .85)          # tôle et verre
+ecrire("Verre_1", extrait(221528, .31, .7, .3), .7, 120)
+ecrire("Verre_2", extrait(244238, .29, 1.15, .4), .7, 120)
+ecrire("BouclePneus", boucle(71739, 5, 8, 1.2), .6, bas=200, fin=0)   # pneus qui crissent en virage
+ecrire("Sonnette", extrait(442280, .02, 2.6, 1.4), .6)          # ding, dong
+ecrire("Perceuse_1", extrait(734353, 5.85, 2.2, .3), .6, 90)    # visseuse
+ecrire("Perceuse_2", extrait(551505, .07, 1.2, .2), .6, 90)
+ecrire("Arc_1", extrait(393822, 11.7, .4, .08), .5, 200); ecrire("Arc_2", extrait(393822, 14.92, .33, .08), .5, 200)

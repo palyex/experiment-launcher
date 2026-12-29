@@ -18,7 +18,11 @@ namespace AIIndustry.Core
         OrderAccepted,
         OrderDelivered,
         OrderLate,
-        OrderAbandoned
+        OrderAbandoned,
+        /// <summary>PC posé chez le client, puis chaque câble branché, puis mis en route.</summary>
+        OrderSetUp,
+        OrderConnected,
+        OrderStarted
     }
 
     /// <summary>Travail proposé par un client, ou en cours.</summary>

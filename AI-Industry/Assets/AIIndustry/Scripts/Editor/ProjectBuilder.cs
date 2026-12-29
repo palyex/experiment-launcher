@@ -113,7 +113,7 @@ namespace AIIndustry.Editor
 
             GameBootstrap bootstrap = new GameObject("Demarrage").AddComponent<GameBootstrap>()
                 .Set("config", gameConfig).Set("playerPrefab", player).Set("spaces", spaces.Cast<Object>().ToArray())
-                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("studio", studio).Set("partStudio", hardware.BuildStudio()).Set("regions", new Object[] { townView, mountainView, islandsView }).Set("pets", pets).Set("towns", new Object[] { town, village, port }).Set("titleCamera", BuildTitleCamera());
+                .Set("sounds", sounds).Set("ambience", ambience).Set("sky", sky).Set("friends", friends).Set("homes", homes).Set("vehicles", vehicles).Set("crashes", new CrashBuilder(art, products).Build()).Set("studio", studio).Set("partStudio", hardware.BuildStudio()).Set("regions", new Object[] { townView, mountainView, islandsView }).Set("pets", pets).Set("towns", new Object[] { town, village, port }).Set("titleCamera", BuildTitleCamera());
 
             var interfaceObject = new GameObject("Interface");
             var document = interfaceObject.AddComponent<UIDocument>();
@@ -271,7 +271,7 @@ namespace AIIndustry.Editor
             var volumes = new Dictionary<SoundId, float>
             {
                 [SoundId.PasBois] = 0.35f, [SoundId.PasDur] = 0.35f, [SoundId.PasHerbe] = 0.3f, [SoundId.PasNeige] = 0.4f, [SoundId.PasSable] = 0.34f, [SoundId.Bouton] = 0.35f, [SoundId.Refus] = 0.45f,
-                [SoundId.Achat] = 0.5f, [SoundId.Livraison] = 0.5f, [SoundId.Interrupteur] = 0.7f, [SoundId.Carillon] = 0.3f, [SoundId.Termine] = 0.6f, [SoundId.Visser] = 0.6f, [SoundId.Processeur] = 0.9f, [SoundId.CarteGraphique] = 1f, [SoundId.Alimentation] = 1f, [SoundId.Klaxon] = 0.6f
+                [SoundId.Achat] = 0.5f, [SoundId.Livraison] = 0.5f, [SoundId.Interrupteur] = 0.7f, [SoundId.Carillon] = 0.3f, [SoundId.Termine] = 0.6f, [SoundId.Visser] = 0.6f, [SoundId.Processeur] = 0.9f, [SoundId.CarteGraphique] = 1f, [SoundId.Alimentation] = 1f, [SoundId.Klaxon] = 0.6f, [SoundId.Perceuse] = 0.4f, [SoundId.Arc] = 0.3f, [SoundId.Sonnette] = 0.6f, [SoundId.Accident] = 0.9f
             };
             string[] files = AssetDatabase.FindAssets("t:AudioClip", new[] { Root + "/Audio" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path).ToArray();
             library.Define(((SoundId[])Enum.GetValues(typeof(SoundId))).Select(id => new SoundLibrary.Entry

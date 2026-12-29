@@ -197,6 +197,12 @@ namespace AIIndustry.Core
                 writer.Write(command.Owner.Value);
                 writer.Write(command.Strength);
             }, reader => new JoltCargoCommand(new PlayerId(reader.ReadUInt64()), Number(reader)));
+            Add((writer, command) => writer.Write(command.CustomerId), reader => new SetUpOrderCommand(Text(reader)));
+            Add((writer, command) =>
+            {
+                writer.Write(command.CustomerId);
+                writer.Write((int)command.Cable);
+            }, reader => new ConnectOrderCommand(Text(reader), Choice<CustomerCable>(reader)));
         }
 
         /// <summary>Faux pour les outils de test, qui n'existent pas en multijoueur.</summary>

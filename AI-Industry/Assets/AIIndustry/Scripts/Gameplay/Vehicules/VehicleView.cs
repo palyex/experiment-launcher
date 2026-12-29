@@ -12,7 +12,7 @@ namespace AIIndustry.Gameplay
     /// </summary>
     public sealed partial class VehicleView : DrivableView
     {
-        private const float Smoothing = 12f, TeleportDistance = 9f, MaxStep = 0.18f, MaxSteering = 38f, MostWheelTurn = 95f, Gravity = 9.81f;
+        private const float Smoothing = 12f, TeleportDistance = 9f, MaxStep = 0.18f, MaxSteering = 42f, MostWheelTurn = 95f, Gravity = 9.81f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Metallic = Shader.PropertyToID("_Metallic"), Smoothness = Shader.PropertyToID("_Smoothness"), EmissionColor = Shader.PropertyToID("_EmissionColor");
 
         [SerializeField] private string vehicleId = "";
@@ -269,6 +269,8 @@ namespace AIIndustry.Gameplay
 
         public void PlaceAt(Vector3 position, float yaw)
         {
+            StopTumbling();
+            WipeMarks();
             _slip = _turnRate = _heave = _heaveSpeed = 0f;
             _speed = _lastSpeed = _pitch = _roll = _lean = _dive = 0f;
             _kick = 0f;
@@ -291,12 +293,13 @@ namespace AIIndustry.Gameplay
         /// <summary>Garé, il est poussé par un autre véhicule.</summary>
         public void Shove(Vector3 velocity, Vector3 point)
         {
-            if (IsDriven || velocity.sqrMagnitude < _shove.sqrMagnitude) return;
+            if (IsDriven || IsTumbling || velocity.sqrMagnitude < _shove.sqrMagnitude) return;
             _shove = Vector3.ClampMagnitude(velocity, 9f);
             _shove.y = 0f;
             Vector3 arm = point - transform.position;
             _kick = Mathf.Clamp(Vector3.Cross(arm, _shove).y * 0.14f, -1.4f, 1.4f);
             if (sheets != null) sheets.Dent(point, velocity, velocity.magnitude);
+            ReportCrash(point, -velocity.normalized, velocity.magnitude, transform);
             _heaveSpeed -= 0.3f;
         }
 
@@ -316,6 +319,7 @@ namespace AIIndustry.Gameplay
             _target = new Vector3(pose.X, pose.Y, pose.Z);
             _targetYaw = pose.Yaw;
             _targetSteering = Mathf.Clamp(pose.Steering, -MaxSteering, MaxSteering);
+            StopTumbling();
             SetDriven(pose.IsDriven);
             trunk.SetOpen(pose.IsTrunkOpen);
             if (_hasPose && (transform.position - _target).sqrMagnitude < TeleportDistance * TeleportDistance) return;
@@ -326,7 +330,7 @@ namespace AIIndustry.Gameplay
         public override void Drive(IReadOnlyPlayerProfile profile, Vector2 move, bool handbrake, float seconds)
         {
             IReadOnlyVehicle data = profile.Garage.Out;
-            if (data == null) return;
+            if (data == null || IsTumbling) return;
             if (floats)
             {
                 DriveBoat(data, move, handbrake, seconds);
@@ -358,19 +362,22 @@ namespace AIIndustry.Gameplay
             if (!handbrake && Mathf.Abs(slope) > 0.35f && (Mathf.Abs(throttle) > 0.01f || Mathf.Abs(_speed) > 0.4f)) _speed = Mathf.Clamp(_speed + slope * seconds, -reverse * 1.2f, top * 1.12f);
             Shift(top);
 
-            // Plus on va vite, moins les roues tournent. Relâchées ou inversées, elles reviennent plus vite : on se redresse sans effort.
-            float pace = Mathf.Abs(_speed), swift = Mathf.Clamp01(pace / 30f), angle = Mathf.Lerp(MaxSteering, 9f, Mathf.Pow(swift, 0.7f));
+            // Plus on va vite, moins les roues tournent ; assez pour prendre un carrefour sans ralentir jusqu'à l'arrêt. Relâchées ou inversées, elles reviennent plus vite : on se redresse sans effort.
+            float pace = Mathf.Abs(_speed), swift = Mathf.Clamp01(pace / 30f), angle = Mathf.Lerp(MaxSteering, 13f, Mathf.Pow(swift, 0.85f));
             bool isReturning = turn * _steering <= 0f && Mathf.Abs(_steering) > 0.1f;
-            _steering = Mathf.MoveTowards(_steering, turn * angle, Mathf.Lerp(190f, 95f, swift) * (isReturning ? 1.7f : 1f) * seconds);
+            _steering = Mathf.MoveTowards(_steering, turn * angle, Mathf.Lerp(300f, 150f, swift) * (isReturning ? 1.8f : 1f) * seconds);
             float wheelBase = Mathf.Abs(wheels[0].localPosition.z - wheels[wheels.Length - 1].localPosition.z);
 
             // Le lacet suit les roues avant avec l'inertie de la caisse, jusqu'à la limite des pneus. Frein à main serré, l'arrière décroche.
             // Les virages pardonnent : les pneus tiennent mieux que dans la réalité, et la voiture lève le pied toute seule si l'on arrive trop vite.
-            float assist = handbrake ? 1.45f : Mathf.Lerp(1.65f, 1.2f, SnowUnder), most = assist * hold / Mathf.Max(1f, pace);
-            float asked = _speed * Mathf.Tan(_steering * Mathf.Deg2Rad) / wheelBase * (handbrake ? 1.5f : 1f), wantedTurn = Mathf.Clamp(asked, -most, most);
+            // Lever le pied ou freiner charge l'avant : la voiture plonge vers la corde. Accélérer à fond l'élargit un peu.
+            float bite = throttle * _speed < -0.05f ? 1.14f : throttle < 0.1f ? 1.08f : 1f;
+            float assist = handbrake ? 1.9f : Mathf.Lerp(2.35f, 1.45f, SnowUnder) * bite, most = assist * hold / Mathf.Max(1f, pace);
+            float asked = _speed * Mathf.Tan(_steering * Mathf.Deg2Rad) / wheelBase * (handbrake ? 1.6f : 1f), wantedTurn = Mathf.Clamp(asked, -most, most);
             float excess = Mathf.Clamp01(Mathf.Abs(asked) / Mathf.Max(0.01f, most) - 1f);
-            if (!handbrake && pace > 6f) _speed = Mathf.MoveTowards(_speed, 0f, excess * 6.5f * Mathf.Min(1f, grip) * seconds);
-            _turnRate = Mathf.Lerp(_turnRate, wantedTurn, 1f - Mathf.Exp(-(14f / weight) * seconds));
+            _strain = excess;
+            if (!handbrake && pace > 6f) _speed = Mathf.MoveTowards(_speed, 0f, excess * 4f * Mathf.Min(1f, grip) * seconds);
+            _turnRate = Mathf.Lerp(_turnRate, wantedTurn, 1f - Mathf.Exp(-(18f / weight) * seconds));
             _kick = Mathf.MoveTowards(_kick, 0f, (1.5f + Mathf.Abs(_kick) * 3f) * seconds); // la caisse pivote après un choc
             float turned = (_turnRate + _kick) * Mathf.Rad2Deg * seconds;
 
@@ -396,6 +403,13 @@ namespace AIIndustry.Gameplay
             transform.SetPositionAndRotation(position, rotation);
             if (_struck > 0f)
             {
+                if (_wildHit is (Vector3 flight, Vector3 push, Vector3 at))
+                {
+                    _wildHit = null;
+                    Tumble(flight, push, at);
+                    Bump(push.magnitude);
+                    return;
+                }
                 _speed *= 1f - _struck; // ce qui a cédé a pris une part de l'élan
                 Bump(Mathf.Max(3f, pace * (0.35f + _struck)));
             }
@@ -412,12 +426,23 @@ namespace AIIndustry.Gameplay
         private void Crash(float strength, float way)
         {
             float side = transform.InverseTransformPoint(HitPoint).x / (Box.size.x / 2f), facing = Mathf.Abs(Vector3.Dot(HitNormal, transform.forward));
-            if (Mathf.Abs(_speed) < 1.5f) _speed = -way * Mathf.Min(1.3f, strength * 0.11f * facing);
+            ReportCrash(HitPoint, HitNormal, strength, transform);
+            if (IsWild(strength * facing))
+            {
+                if (sheets != null) sheets.Dent(HitPoint, HitNormal, strength * 1.3f);
+                Vector3 along = Vector3.ProjectOnPlane(transform.forward * (way * strength), HitNormal) + transform.forward * _speed;
+                Tumble(along * 0.7f + HitNormal * (strength * 0.24f), HitNormal * strength, HitPoint);
+                Bump(strength);
+                return;
+            }
+            if (Mathf.Abs(_speed) < 1.5f) _speed = -way * Mathf.Min(1.8f, strength * 0.15f * facing);
             _kick += Mathf.Clamp(side * way * strength * 0.07f, -1.3f, 1.3f);
             _heaveSpeed -= Mathf.Min(0.6f, strength * 0.035f);
             if (sheets != null && strength > 4f) sheets.Dent(HitPoint, HitNormal, strength);
             Bump(strength);
         }
+
+        private (Vector3 Velocity, Vector3 Push, Vector3 Point)? _wildHit;
 
         /// <summary>Clôtures, barrières et lampadaires cèdent ; les voitures des habitants sont projetées.</summary>
         protected override bool Strikes(Collider other, Vector3 point)
@@ -445,6 +470,8 @@ namespace AIIndustry.Gameplay
             _struck = Mathf.Max(_struck, Mathf.Clamp(0.55f / weight, 0.25f, 0.85f));
             _kick += Mathf.Clamp(transform.InverseTransformPoint(point).x / (Box.size.x / 2f) * strength * 0.05f, -1f, 1f);
             if (sheets != null) sheets.Dent(point, -closing, strength * 0.8f);
+            ReportCrash(point, -closing.normalized, strength, transform);
+            if (IsWild(strength * 0.6f / weight)) _wildHit = (velocity * 0.45f - closing * 0.12f, -closing * (0.55f / weight), point);
             return true;
         }
 
@@ -484,10 +511,11 @@ namespace AIIndustry.Gameplay
                 Vector3 moved = transform.position - _lastPosition;
                 _speed = Mathf.Lerp(_speed, Vector3.Dot(moved, transform.forward) / Time.deltaTime, blend);
             }
-            if (IsHere) Slide(Mathf.Min(Time.deltaTime, 0.05f));
+            bool isWild = IsHere && TumbleOn(Mathf.Min(Time.deltaTime, 0.05f));
+            if (IsHere && !isWild) Slide(Mathf.Min(Time.deltaTime, 0.05f));
             RecentSpeed = Mathf.Max(Mathf.Abs(_speed), Mathf.MoveTowards(RecentSpeed, 0f, 25f * Time.deltaTime));
             _lastPosition = transform.position;
-            Settle(blend);
+            if (!isWild) Settle(blend);
 
             _spin = Mathf.Repeat(_spin + _speed * Time.deltaTime / wheelRadius * Mathf.Rad2Deg, 360f);
             foreach (Transform wheel in wheels) wheel.localRotation = Quaternion.Euler(0f, wheel.localPosition.z > 0f && tracks.Length == 0 ? _steering : 0f, 0f) * Quaternion.Euler(_spin, 0f, 0f);
@@ -543,6 +571,7 @@ namespace AIIndustry.Gameplay
 
         private void Sound()
         {
+            Screech(Time.deltaTime);
             _engineLevel = Mathf.MoveTowards(_engineLevel, IsDriven ? 1f : 0f, Time.deltaTime * 2.2f);
             float effort = IsHere ? Rpm : Mathf.Clamp01(Mathf.Abs(_speed) / 20f);
             engine.volume = _engineLevel * Mathf.Lerp(0.22f, 0.5f, effort) * LocalPreferences.MachinesLevel;

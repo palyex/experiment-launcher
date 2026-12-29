@@ -4,6 +4,17 @@ using System.Linq;
 
 namespace AIIndustry.Core
 {
+    /// <summary>Câbles à brancher chez un client.</summary>
+    [Flags]
+    public enum CustomerCable
+    {
+        None = 0,
+        Power = 1,
+        Network = 2,
+        Screen = 4,
+        All = Power | Network | Screen
+    }
+
     /// <summary>PC demandé par un habitant.</summary>
     public interface IReadOnlyPcOrder
     {
@@ -20,6 +31,13 @@ namespace AIIndustry.Core
 
         /// <summary>Temps restant pour livrer, ou avant que la demande ne reparte.</summary>
         double SecondsLeft { get; }
+
+        /// <summary>PC posé chez lui, en cours d'installation, ou null. Le délai ne court plus.</summary>
+        IReadOnlyComputer Installed { get; }
+        CustomerCable Cables { get; }
+
+        /// <summary>Avancement du premier démarrage, de 0 à 1. Zéro tant qu'il n'est pas lancé.</summary>
+        double Boot { get; }
 
         /// <summary>« None » si ce PC convient, sinon ce qui ne va pas.</summary>
         RejectionReason Check(IReadOnlyComputerBuild build);
@@ -93,6 +111,10 @@ namespace AIIndustry.Core
             public bool IsAccepted { get; set; }
             public bool WantsMini { get; set; }
             public double SecondsLeft { get; set; }
+            public IReadOnlyComputer Installed { get; set; }
+            public CustomerCable Cables { get; set; }
+            public double BootLeft { get; set; }
+            public double Boot => BootLeft > 0 ? 1 - BootLeft / OrderCatalog.BootSeconds : 0;
 
             public RejectionReason Check(IReadOnlyComputerBuild build)
             {
@@ -157,6 +179,7 @@ namespace AIIndustry.Core
         {
             Order order = Get(customerId);
             if (order == null || !order.IsAccepted) return CommandResult.Rejected(RejectionReason.NoContract);
+            if (order.Installed != null) return CommandResult.Rejected(RejectionReason.BeingInstalled);
             Review(2);
             Remove(order, ClientChange.OrderAbandoned);
             return CommandResult.Accepted;
@@ -166,25 +189,71 @@ namespace AIIndustry.Core
         internal IReadOnlyPcOrder Take(string customerId)
         {
             Order order = Get(customerId);
+            if (order?.Installed != null) return null;
             if (order != null) Remove(order, ClientChange.OrdersChanged);
             return order;
         }
 
-        /// <summary>Remet au client le PC que le joueur a dans les bras.</summary>
+        /// <summary>Vérifie que le PC porté convient à ce client.</summary>
+        private RejectionReason CheckCarried(Order order)
+        {
+            if (order == null || !order.IsAccepted) return RejectionReason.NoContract;
+            if (order.Installed != null) return RejectionReason.BeingInstalled;
+            IReadOnlyComputer carried = _hardware.CarriedMachine;
+            return carried == null ? RejectionReason.HandsEmpty : order.Check(carried.Build);
+        }
+
+        /// <summary>Pose sur le bureau du client le PC que le joueur a dans les bras. Il est arrivé à temps : le délai s'arrête.</summary>
+        internal CommandResult SetUp(string customerId)
+        {
+            Order order = Get(customerId);
+            RejectionReason reason = CheckCarried(order);
+            if (reason != RejectionReason.None) return CommandResult.Rejected(reason);
+            if (!order.Customer.WantsInstall) return Deliver(customerId);
+            order.Installed = _hardware.LeaveAt(customerId);
+            Changed?.Invoke(ClientChange.OrderSetUp, order.Customer, Money.Zero);
+            return CommandResult.Accepted;
+        }
+
+        internal CommandResult Connect(string customerId, CustomerCable cable)
+        {
+            Order order = Get(customerId);
+            if (order?.Installed == null) return CommandResult.Rejected(RejectionReason.NoContract);
+            if (cable != CustomerCable.Power && cable != CustomerCable.Network && cable != CustomerCable.Screen) return CommandResult.Rejected(RejectionReason.UnknownItem);
+            if ((order.Cables & cable) != 0) return CommandResult.Rejected(RejectionReason.AlreadyConnected);
+            order.Cables |= cable;
+            Changed?.Invoke(ClientChange.OrderConnected, order.Customer, Money.Zero);
+            return CommandResult.Accepted;
+        }
+
+        /// <summary>
+        /// Remet le PC au client. Sur le pas de la porte, il paie tout de suite ; s'il fait entrer, on démarre le PC posé et branché,
+        /// et il paie une fois son IA installée.
+        /// </summary>
         internal CommandResult Deliver(string customerId)
         {
             Order order = Get(customerId);
-            if (order == null || !order.IsAccepted) return CommandResult.Rejected(RejectionReason.NoContract);
-            IReadOnlyComputer carried = _hardware.CarriedMachine;
-            if (carried == null) return CommandResult.Rejected(RejectionReason.HandsEmpty);
-            RejectionReason reason = order.Check(carried.Build);
+            if (order?.Installed != null)
+            {
+                if (order.BootLeft > 0) return CommandResult.Rejected(RejectionReason.BeingInstalled);
+                if (order.Cables != CustomerCable.All) return CommandResult.Rejected(RejectionReason.CablesMissing);
+                order.BootLeft = OrderCatalog.BootSeconds;
+                Changed?.Invoke(ClientChange.OrderStarted, order.Customer, Money.Zero);
+                return CommandResult.Accepted;
+            }
+            RejectionReason reason = CheckCarried(order);
             if (reason != RejectionReason.None) return CommandResult.Rejected(reason);
-            double wear = carried.Wear, left = order.SecondsLeft / OrderCatalog.DeliverySeconds;
+            return order.Customer.WantsInstall ? CommandResult.Rejected(RejectionReason.InstallFirst) : Complete(order, _hardware.CarriedMachine);
+        }
+
+        private CommandResult Complete(Order order, IReadOnlyComputer computer)
+        {
+            double wear = computer.Wear, left = order.SecondsLeft / OrderCatalog.DeliverySeconds;
             int tour = Tour + 1, stars = OrderCatalog.Stars(left, wear);
             Money price = Share(order.Reward, OrderCatalog.PaidShare(wear)), tip = Share(order.Reward, OrderCatalog.TipShare(left, wear, tour)), reward = price + tip;
             CommandResult paid = _wallet.Credit(reward, TransactionReason.Contract);
             if (!paid.IsAccepted) return paid;
-            _hardware.SellCarried();
+            _hardware.Sell(computer.Id);
             Delivered++;
             Review(stars);
             Tour = tour;
@@ -201,6 +270,11 @@ namespace AIIndustry.Core
             if (Tour > 0 && (TourSecondsLeft -= seconds) <= 0) (Tour, TourSecondsLeft) = (0, 0);
             foreach (Order order in _orders.ToArray())
             {
+                if (order.Installed != null) // on est chez lui : il ne regarde plus l'heure
+                {
+                    if (order.BootLeft > 0 && (order.BootLeft -= seconds) <= 0) Complete(order, order.Installed);
+                    continue;
+                }
                 order.SecondsLeft -= seconds;
                 if (order.SecondsLeft > 0) continue;
                 if (order.IsAccepted) Review(1);
@@ -255,10 +329,16 @@ namespace AIIndustry.Core
         internal OrdersSave CreateSave() => new OrdersSave
         {
             random = _random, refill = _refill, delivered = Delivered, reviews = Reviews, stars = _stars, streak = Tour, streakLeft = TourSecondsLeft,
-            orders = _orders.Select(order => new OrderSave { customer = order.Customer.Id, compute = order.Compute, memory = order.AiMemory, rewardCents = order.Reward.Cents, accepted = order.IsAccepted, secondsLeft = order.SecondsLeft }).ToList()
+            orders = _orders.Select(order => new OrderSave { customer = order.Customer.Id, compute = order.Compute, memory = order.AiMemory, rewardCents = order.Reward.Cents, accepted = order.IsAccepted, secondsLeft = order.SecondsLeft, cables = (int)order.Cables, boot = order.BootLeft }).ToList()
         };
 
         internal void Restore(OrdersSave save)
+        {
+            Read(save);
+            _hardware.BringBack(id => Get(id)?.Installed != null);
+        }
+
+        private void Read(OrdersSave save)
         {
             if (save == null || save.random == 0) return;
             _random = unchecked((uint)save.random);
@@ -273,11 +353,18 @@ namespace AIIndustry.Core
             {
                 CustomerDefinition customer = OrderCatalog.Find(entry?.customer);
                 if (customer == null || Get(customer.Id) != null || _orders.Count >= MaxOrders || entry.compute < 1 || entry.memory < 0 || entry.rewardCents <= 0 || !(entry.secondsLeft > 0)) continue;
-                _orders.Add(new Order
+                var order = new Order
                 {
                     Customer = customer, WantsMini = customer.WantsMini, Compute = entry.compute, AiMemory = entry.memory, Reward = Money.FromCents(entry.rewardCents), IsAccepted = entry.accepted,
                     SecondsLeft = Math.Min(entry.secondsLeft, entry.accepted ? OrderCatalog.DeliverySeconds : OfferSeconds)
-                });
+                };
+                _orders.Add(order);
+                // Installation commencée : elle reprend si le PC est bien là et s'il convient.
+                IReadOnlyComputer left = _hardware.Computers.FirstOrDefault(computer => computer.AtCustomer == customer.Id);
+                if (left == null || !order.IsAccepted || !customer.WantsInstall || order.Check(left.Build) != RejectionReason.None) continue;
+                order.Installed = left;
+                order.Cables = (CustomerCable)entry.cables & CustomerCable.All;
+                order.BootLeft = order.Cables == CustomerCable.All ? EnergyCatalog.Clamp(entry.boot, 0, OrderCatalog.BootSeconds) : 0;
             }
         }
     }

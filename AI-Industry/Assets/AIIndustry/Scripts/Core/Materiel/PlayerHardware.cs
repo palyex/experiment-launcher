@@ -60,7 +60,9 @@ namespace AIIndustry.Core
         /// <summary>Un ami qui aidait est parti : ce qu'il tenait a été rangé.</summary>
         HelperGone,
         /// <summary>Un choc a abîmé les PC du coffre.</summary>
-        Jolted
+        Jolted,
+        /// <summary>PC posé chez un client, prêt à être branché.</summary>
+        LeftAtCustomer
     }
 
     /// <summary>Ce que le joueur tient : une seule sorte de chose à la fois.</summary>
@@ -227,7 +229,7 @@ namespace AIIndustry.Core
         public int ServersComing => _items.Count(item => IsRack(item.Product) && item.Place == ItemPlace.InTransit);
         public int MaxComputers => Math.Max(1, _layout.Sockets.Count(socket => socket.Kind == SocketKind.Power) + Strips.Where(strip => strip.WallSocket != null).Sum(strip => strip.Product.Outlets - 1));
         internal IReadOnlyList<Computer> All => _computers;
-        private int PlacedCount => _computers.Count(computer => !computer.IsLoaded);
+        private int PlacedCount => _computers.Count(computer => !computer.IsAway);
         public int LoadedSpace => _computers.Where(computer => computer.IsLoaded).Sum(SpaceOf) + _items.Count(IsLoaded);
         private static int SpaceOf(Computer computer) => computer.Build.Installed(ComponentCategory.Case)?.Product.TrunkSpace ?? VehicleCatalog.BoxesPerComputer;
         private static bool IsLoaded(HardwareItem item) => item.Place == ItemPlace.LoadedBox || item.Place == ItemPlace.LoadedPart;
@@ -759,12 +761,41 @@ namespace AIIndustry.Core
             if (carried.Build.IsServer) return Rejected(RejectionReason.WrongMachineKind);
             if (carried.Build.IsSealed) return Rejected(RejectionReason.SealedEdition); // il ne passe pas la porte du coffre
             if (LoadedSpace + SpaceOf(carried) > space) return Rejected(RejectionReason.VehicleFull);
-            CutPower(carried);
-            foreach (ComponentCategory cord in Cords)
-                if (carried.Build.Installed(cord) != null && carried.Build.Remove(cord, out HardwareItem cable).IsAccepted) cable.Place = ItemPlace.Stored;
+            KeepCords(carried);
             carried.IsCarried = false;
             carried.IsLoaded = true;
             return Done(HardwareChange.Loaded, null);
+        }
+
+        /// <summary>Le PC s'en va : ses câbles muraux restent au joueur.</summary>
+        private void KeepCords(Computer leaving)
+        {
+            CutPower(leaving);
+            foreach (ComponentCategory cord in Cords)
+                if (leaving.Build.Installed(cord) != null && leaving.Build.Remove(cord, out HardwareItem cable).IsAccepted) cable.Place = ItemPlace.Stored;
+        }
+
+        /// <summary>Pose chez un client le PC porté. Il n'est plus dans les mains, mais il appartient encore au joueur.</summary>
+        internal IReadOnlyComputer LeaveAt(string customerId)
+        {
+            Computer carried = CarriedComputer;
+            KeepCords(carried);
+            carried.IsCarried = false;
+            carried.Holder = null;
+            carried.AtCustomer = customerId;
+            Done(HardwareChange.LeftAtCustomer, null);
+            return carried;
+        }
+
+        /// <summary>Ramène à la maison les PC restés chez un client qui n'attend plus rien, après une sauvegarde abîmée par exemple.</summary>
+        /// <param name="isExpected">Vrai si ce client attend bien ce PC.</param>
+        internal void BringBack(Func<string, bool> isExpected)
+        {
+            foreach (Computer computer in _computers.Where(item => item.AtCustomer != null && !isExpected(item.AtCustomer)).ToArray())
+            {
+                computer.Placement = _layout.ComputerSpot(_computers.Count(other => !other.IsAway && !other.Build.IsServer));
+                computer.AtCustomer = null;
+            }
         }
 
         internal CommandResult UnloadComputer(int computerId)
@@ -777,9 +808,6 @@ namespace AIIndustry.Core
             computer.Holder = _worker;
             return Done(HardwareChange.Unloaded, null);
         }
-
-        /// <summary>Le PC porté change de propriétaire, avec toutes ses pièces.</summary>
-        internal void SellCarried() => Sell(CarriedComputer.Id);
 
         /// <summary>Vendu : le PC part avec ses pièces.</summary>
         internal void Sell(int computerId)
@@ -928,7 +956,7 @@ namespace AIIndustry.Core
             int servers = 0, others = 0;
             foreach (Computer computer in _computers)
             {
-                if (computer.IsLoaded) continue; // il voyage dans le véhicule
+                if (computer.IsAway) continue; // il voyage dans le véhicule, ou attend chez un client
                 computer.IsCarried = false;
                 computer.Placement = computer.Build.IsServer ? _layout.ServerSpot(servers++) : _layout.ComputerSpot(others++);
                 PlugAll(computer);
@@ -959,7 +987,7 @@ namespace AIIndustry.Core
             foreach (Computer computer in _computers)
                 save.computers.Add(new ComputerSave
                 {
-                    cables = ComputerBuild.AllCables.Count(computer.Build.IsConnected), running = computer.Build.IsRunning, carried = computer.IsCarried && computer.Holder == null, loaded = computer.IsLoaded, at = Save(computer.Placement),
+                    cables = ComputerBuild.AllCables.Count(computer.Build.IsConnected), running = computer.Build.IsRunning, carried = computer.IsCarried && computer.Holder == null, loaded = computer.IsLoaded, customer = computer.AtCustomer, at = Save(computer.Placement),
                     powerSocket = computer.Build.PluggedInto(ComponentCategory.PowerCord), networkSocket = computer.Build.PluggedInto(ComponentCategory.NetworkCable), temperature = computer.Temperature,
                     screen = (int)computer.ScreenFace, screenTint = (int)computer.ScreenTint, wear = computer.Wear
                 });
@@ -1000,7 +1028,7 @@ namespace AIIndustry.Core
                 if (place == ItemPlace.Installed) installed.Add((item, entry.computer));
             }
             for (int i = 0; i < computers.Count; i++)
-                if (computers[i]?.loaded == true ? LoadedSpace < VehicleCatalog.LargestSpace : PlacedCount < MaxComputers)
+                if (computers[i]?.loaded == true ? LoadedSpace < VehicleCatalog.LargestSpace : !string.IsNullOrEmpty(computers[i]?.customer) || PlacedCount < MaxComputers)
                     RestoreComputer(computers[i], installed.Where(entry => entry.Computer == i).Select(entry => entry.Item).ToArray(), save.format);
             foreach (EmptyBoxSave box in save.emptyBoxes ?? new List<EmptyBoxSave>())
                 if (box != null && Enum.IsDefined(typeof(ComponentCategory), box.content) && _emptyBoxes.Count < MaxRestoredBoxes)
@@ -1045,6 +1073,8 @@ namespace AIIndustry.Core
 
             computer.IsLoaded = save.loaded && !isServer;
             if (computer.IsLoaded) return;
+            if (!isServer && !string.IsNullOrEmpty(save.customer) && !_computers.Exists(other => other.AtCustomer == save.customer)) computer.AtCustomer = save.customer; // PlayerOrders vérifie ensuite qu'il est attendu
+            if (computer.IsAway) return;
             computer.IsCarried = save.carried && !isServer && Hands == HandsContent.Empty; // un chariot revient toujours à vide
             foreach ((ComponentCategory cord, string wanted) in new[] { (ComponentCategory.PowerCord, save.powerSocket), (ComponentCategory.NetworkCable, save.networkSocket) })
             {
@@ -1071,7 +1101,7 @@ namespace AIIndustry.Core
         {
             computer = Get(computerId);
             refusal = Rejected(computer == null ? RejectionReason.MissingCase : computer.IsCarried && computer.Holder != _worker ? RejectionReason.InOtherHands : RejectionReason.HandsFull);
-            return computer != null && !computer.IsCarried && !computer.IsLoaded;
+            return computer != null && !computer.IsCarried && !computer.IsAway;
         }
 
         private HardwareItem HeldItem => _items.Find(item => item.Place == ItemPlace.Held && item.Holder == _worker);
