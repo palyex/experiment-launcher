@@ -213,7 +213,9 @@ namespace AIIndustry.Editor
 
             // Toute la carrosserie se froisse, sauf les compteurs.
             var sheets = root.AddComponent<DentedBody>().Set("sheets", model.GetComponentsInChildren<MeshFilter>().Where(part => part.GetComponentInParent<Dashboard>() == null).Cast<Object>().ToArray());
-            root.AddComponent<VehicleView>().Set("tyres", tyres).Set("marks", marks.ToArray()).Set("sheets", sheets).Set("passengerSeats", new Object[] { beside }).Set("passengerEyes", new Object[] { besideEye }).Set("displayName", label).Set("vehicleId", id).Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("wheelRadius", wheelRadius).Set("tracks", tracks.Cast<Object>().ToArray()).Set("trunk", trunk).Set("dashboard", dashboard)
+            var vehicle = root.AddComponent<VehicleView>();
+            if (hasTyres) vehicle.Set("tyres", tyres); // ni bateau, ni chenilles
+            vehicle.Set("marks", marks.ToArray()).Set("sheets", sheets).Set("passengerSeats", new Object[] { beside }).Set("passengerEyes", new Object[] { besideEye }).Set("displayName", label).Set("vehicleId", id).Set("body", body.transform).Set("wheels", wheels.Cast<Object>().ToArray()).Set("wheelRadius", wheelRadius).Set("tracks", tracks.Cast<Object>().ToArray()).Set("trunk", trunk).Set("dashboard", dashboard)
                 .Set("eye", eye).Set("steeringWheel", wheelPivot).Set("steeringRatio", cabin.Ratio).Set("grips", grips).Set("gears", cabin.Gears).Set("softness", cabin.Softness)
                 .Set("glassOutside", _products.Material("VerreAuto")).Set("glassInside", _art.Transparent("Vitre_Habitacle", new Color32(196, 214, 222, 12), 0.9f, true))
                 .Set("seat", place).Set("isOpen", isOpen).Set("cameraDistance", cameraDistance).Set("beam", beam).Set("underGlow", glow).Set("engine", engine).Set("enginePitch", pitch)
