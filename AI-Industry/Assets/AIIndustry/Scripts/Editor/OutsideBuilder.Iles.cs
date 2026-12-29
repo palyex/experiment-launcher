@@ -53,6 +53,11 @@ namespace AIIndustry.Editor
             Surface(target, SoundId.PasBois);
             Collider(target, new Vector3(balcony.Width, 1.05f, 0.08f), new Vector3(0f, 0.525f, balcony.Depth - 0.08f));
             foreach (float side in new[] { 1f, -1f }) Collider(target, new Vector3(0.08f, 1.05f, balcony.Depth), new Vector3(side * (balcony.Width / 2f - 0.06f), 0.525f, balcony.Depth / 2f));
+            if (plan.IsSnowy) // les chaises longues, ou le bain nordique du grand chalet
+            {
+                bool isTub = plan.Style == FacadeStyle.LargeChalet;
+                Collider(target, isTub ? new Vector3(1.8f, 0.86f, 1.8f) : new Vector3(1.8f, 0.6f, 1.2f), new Vector3(isTub ? -2.9f : -2.65f, isTub ? 0.43f : 0.3f, isTub ? 1.25f : 1.05f));
+            }
             _nightLights.Add(PointLight(target, "Lumiere", new Vector3(0f, 2.3f, balcony.Depth * 0.5f), new Color(1f, 0.74f, 0.44f), 4f, 7f, false));
             Shelter(plan, new Vector3(-balcony.Width / 2f, balcony.Floor < plan.Storey + 0.1f ? -1f : plan.Storey, back), new Vector3(balcony.Width / 2f, balcony.Floor - 0.3f, back + balcony.Depth));
         }

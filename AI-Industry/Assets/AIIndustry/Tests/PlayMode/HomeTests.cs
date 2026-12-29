@@ -112,7 +112,7 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
-        public IEnumerator Le_PC_principal_et_le_lit_sont_a_letage([Values(Premises.Warehouse, Premises.DataCenter, Premises.Refuge, Premises.Observatory, Premises.SmallVilla, Premises.LargeVilla, Premises.Marina, Premises.LagoonPalace)] Premises premises)
+        public IEnumerator Le_PC_principal_et_le_lit_sont_a_letage([Values(Premises.SmallChalet, Premises.LargeChalet, Premises.Warehouse, Premises.DataCenter, Premises.Refuge, Premises.Observatory, Premises.SmallVilla, Premises.LargeVilla, Premises.Marina, Premises.LagoonPalace)] Premises premises)
         {
             yield return LiveIn(premises);
             float ground = Game.Space.transform.position.y;

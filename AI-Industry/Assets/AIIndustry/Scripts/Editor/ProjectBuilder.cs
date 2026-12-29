@@ -91,7 +91,7 @@ namespace AIIndustry.Editor
             GameObject townRoot = outside.BuildNeighbourhood();
             TownLife town = new TownBuilder(art, products).Build(avatar, outside.Gates);
             RegionView townView = BuildRegion(Core.Region.Town, outside.FreeHouses, avatars.BuildShop(avatar, AvatarBuilder.ShopFront), animals.BuildShop(petLibrary, PetBuilder.ShopFront), townRoot, town.gameObject);
-            townView.Define(Rect.MinMaxRect(-172f, -109f, 172f, 149f), new RegionView.Place { name = "Fil Rouge, vêtements", position = AvatarBuilder.ShopFront, icon = "shirt" }, new RegionView.Place { name = "Patte Douce, animalerie", position = PetBuilder.ShopFront, icon = "paw-print" },
+            townView.Define(Rect.MinMaxRect(-172f, -120f, 172f, 149f), new RegionView.Place { name = "Aérodrome, vers la montagne", position = new Vector3(0f, 0f, OutsideBuilder.AirfieldZ), icon = "plane" }, new RegionView.Place { name = "Fil Rouge, vêtements", position = AvatarBuilder.ShopFront, icon = "shirt" }, new RegionView.Place { name = "Patte Douce, animalerie", position = PetBuilder.ShopFront, icon = "paw-print" },
                 new RegionView.Place { name = "Parc des Puces", position = OutsideBuilder.ParkCenter, icon = "trees" }, new RegionView.Place { name = "Place de la Mairie", position = OutsideBuilder.SquareCenter, icon = "landmark" },
                 new RegionView.Place { name = "Cinéma Le Pixel", position = OutsideBuilder.CinemaFront, icon = "clapperboard" }, new RegionView.Place { name = "Rue des Cerisiers", position = OutsideBuilder.SouthCenter, icon = "house" },
                 new RegionView.Place { name = "Tunnel, vers la montagne", position = new Vector3(96f, 0f, -13.4f), icon = "signpost" },
@@ -131,6 +131,7 @@ namespace AIIndustry.Editor
         private static RegionView BuildRegion(Core.Region region, IEnumerable<GameObject> freeHouses, ClothesShop shop, PetShop petShop, params GameObject[] roots) =>
             new GameObject("Region_" + region).AddComponent<RegionView>().Set("region", region).Set("freeHouses", freeHouses.Cast<Object>().ToArray()).Set("shop", shop).Set("petShop", petShop)
                 .Set("tunnels", roots.SelectMany(root => root.GetComponentsInChildren<TunnelView>(true)).Cast<Object>().ToArray())
+                .Set("airplane", roots.Select(root => root.GetComponentInChildren<AirplaneView>(true)).First(plane => plane != null))
                 .Set("roots", roots.Append(shop.gameObject).Append(petShop.gameObject).Cast<Object>().ToArray());
 
         [MenuItem("AI Industry/Créer le jeu pour Windows (version d'essai)", priority = 40)]

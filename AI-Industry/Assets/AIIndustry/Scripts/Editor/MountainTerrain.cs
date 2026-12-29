@@ -23,7 +23,10 @@ namespace AIIndustry.Editor
         public static readonly Rect Village = Rect.MinMaxRect(-106f, 121f, 106f, 278f);
 
         /// <summary>Terrain fin, où l'on marche. Au-delà commence le décor.</summary>
-        public static readonly Rect Near = Rect.MinMaxRect(-168f, -128f, 168f, 304f);
+        public static readonly Rect Near = Rect.MinMaxRect(-168f, -128f, 168f, 320f);
+
+        /// <summary>Terrain plat de l'aérodrome, au nord du village.</summary>
+        public static readonly Rect Airfield = Rect.MinMaxRect(-76f, 262f, 24f, 306f);
 
         /// <summary>Entrée du tunnel vers la ville, au bout de la montée des Sapins. Il s'enfonce vers l'ouest.</summary>
         public static readonly Vector2 Tunnel = new Vector2(-112f, 150f);
@@ -197,6 +200,7 @@ namespace AIIndustry.Editor
             float range = Outside(Rect.MinMaxRect(-150f, -110f, 150f, 292f), x, z);
             height += Smooth(0f, 60f, range) * 16f * Noise(x + 90f, z, 70f, 3) + Smooth(10f, 330f, range) * (46f + 262f * Mathf.Pow(Ridges(x + 60f, z - 40f, 270f), 1.3f));
             if (village <= 0f) height = Valley + 0.02f;
+            else height = Mathf.Lerp(Valley + 0.02f, height, Smooth(0f, 34f, Outside(Airfield, x, z)));
             // Rue du plateau : le terrain passe dessous
             if (x > -58f && x < 51f && Mathf.Abs(z - CenterZ) < 4.7f) return -0.4f;
 
@@ -237,7 +241,7 @@ namespace AIIndustry.Editor
         public float Woods(float x, float z, float height)
         {
             float dense = Mathf.InverseLerp(0.4f, 0.54f, Noise(x + 400f, z, 58f, 3)) * Mathf.InverseLerp(62f, 28f, height);
-            dense *= Mathf.InverseLerp(22f, 42f, FromPlateau(x, z)) * Mathf.InverseLerp(5f, 16f, Outside(Village, x, z)) * Mathf.InverseLerp(HalfRoad + 13f, HalfRoad + 20f, ToRoad(x, z, out _)) * Mathf.InverseLerp(5f, 9f, Mathf.Abs(z - RiverCenter(x)));
+            dense *= Mathf.InverseLerp(22f, 42f, FromPlateau(x, z)) * Mathf.InverseLerp(5f, 16f, Outside(Village, x, z)) * Mathf.InverseLerp(4f, 18f, Outside(Airfield, x, z)) * Mathf.InverseLerp(HalfRoad + 13f, HalfRoad + 20f, ToRoad(x, z, out _)) * Mathf.InverseLerp(5f, 9f, Mathf.Abs(z - RiverCenter(x)));
             return Mathf.Clamp01(dense);
         }
 

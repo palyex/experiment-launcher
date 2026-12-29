@@ -95,6 +95,7 @@ namespace AIIndustry.Editor
             {
                 new RegionView.Place { name = "Fil Rouge, vêtements", position = ClothesFront, icon = "shirt" }, new RegionView.Place { name = "Patte Douce, animalerie", position = PetFront, icon = "paw-print" },
                 new RegionView.Place { name = "Belvédère", position = new Vector3(-61f, 0f, RoadCenter), icon = "mountain-snow" }, new RegionView.Place { name = "Église de Valcime", position = new Vector3(47f, Valley, 165f), icon = "map-pin" },
+                new RegionView.Place { name = "Aérodrome, vers les îles", position = new Vector3(AirfieldAt.x, Valley, AirfieldAt.y), icon = "plane" },
                 new RegionView.Place { name = "Tunnel, vers la ville", position = new Vector3(MountainTerrain.Tunnel.x, Valley, MountainTerrain.Tunnel.y), icon = "signpost" }
             };
             Rect near = MountainTerrain.Near;
@@ -479,8 +480,19 @@ namespace AIIndustry.Editor
 
         // ---------- Village ----------
 
+        private static readonly Vector2 AirfieldAt = new Vector2(-26f, 289f);
+
+        /// <summary>Aérodrome au bout de la rue principale, sur un replat déneigé.</summary>
+        private void BuildAirfield(GameObject parent)
+        {
+            new AirfieldBuilder(_art, _outside).Build(Group(parent, "Aerodrome", new Vector3(AirfieldAt.x, Valley + 0.02f, AirfieldAt.y), -90f), "Avion_Montagne", Core.Region.Islands);
+            Surface(Box(parent, "Allee_Aerodrome", new Vector3(5f, 0.2f, 26f), new Vector3(AirfieldAt.x, Valley - 0.04f, 261f), _packed, 0f, true), SoundId.PasNeige);
+            foreach (float z in new[] { 254f, 266f }) Lantern(parent, new Vector3(AirfieldAt.x + 3.6f, Valley, z), true);
+        }
+
         private void BuildVillage(GameObject parent)
         {
+            BuildAirfield(parent);
             GameObject streets = Group(parent, "Rues");
             float half = MountainTerrain.HalfRoad;
             // Croisements : la seconde rue passe un cheveu plus haut, pour ne pas scintiller.
@@ -697,7 +709,13 @@ namespace AIIndustry.Editor
             float y = Valley, gap = MountainTerrain.HalfRoad + 1.2f;
             Wall(limits, new Vector3(area.xMin, y, area.yMin), new Vector3(-26f - gap, y, area.yMin), 6f);
             Wall(limits, new Vector3(-26f + gap, y, area.yMin), new Vector3(area.xMax, y, area.yMin), 6f);
-            Wall(limits, new Vector3(area.xMin, y, area.yMax), new Vector3(area.xMax, y, area.yMax), 6f);
+            // Au nord, le mur contourne l'aérodrome.
+            Rect field = MountainTerrain.Airfield;
+            Wall(limits, new Vector3(area.xMin, y, area.yMax), new Vector3(field.xMin, y, area.yMax), 6f);
+            Wall(limits, new Vector3(field.xMin, y, area.yMax), new Vector3(field.xMin, y, field.yMax - 4f), 6f);
+            Wall(limits, new Vector3(field.xMin, y, field.yMax - 4f), new Vector3(field.xMax, y, field.yMax - 4f), 6f);
+            Wall(limits, new Vector3(field.xMax, y, field.yMax - 4f), new Vector3(field.xMax, y, area.yMax), 6f);
+            Wall(limits, new Vector3(field.xMax, y, area.yMax), new Vector3(area.xMax, y, area.yMax), 6f);
             // À l'ouest, la rue continue entre deux murs jusqu'au fond du tunnel.
             float street = MountainTerrain.Tunnel.y, back = MountainTerrain.Tunnel.x - TunnelView.Depth + 0.3f;
             foreach (float side in new[] { 1f, -1f })
@@ -766,7 +784,7 @@ namespace AIIndustry.Editor
             for (int tries = 0; tries < 4000 && taken.Count < 330; tries++)
             {
                 var p = new Vector2(Next(area.xMin + 2f, area.xMax - 2f), Next(area.yMin + 2f, area.yMax - 2f));
-                bool isFree = _land.ToRoad(p.x, p.y, out _) > 8f && (p - ValleyPlan.BelvedereTurn).magnitude > 11f && Mathf.Abs(p.y - MountainTerrain.RiverZ) > 8f && !Rect.MinMaxRect(-24f, 145f, 62f, 194f).Contains(p);
+                bool isFree = _land.ToRoad(p.x, p.y, out _) > 8f && !(Mathf.Abs(p.x - AirfieldAt.x) < 7f && p.y > 244f) && !(MountainTerrain.Airfield.xMin < p.x && p.x < MountainTerrain.Airfield.xMax && p.y > 266f) && (p - ValleyPlan.BelvedereTurn).magnitude > 11f && Mathf.Abs(p.y - MountainTerrain.RiverZ) > 8f && !Rect.MinMaxRect(-24f, 145f, 62f, 194f).Contains(p);
                 foreach (var chalet in Chalets) isFree &= (new Vector2(chalet.X, chalet.Z) - p).magnitude > 8.4f;
                 if (!isFree || !Take(p, 4f)) continue;
                 Plant(p);

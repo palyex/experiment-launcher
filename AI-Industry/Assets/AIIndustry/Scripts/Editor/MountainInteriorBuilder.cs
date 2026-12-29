@@ -17,6 +17,8 @@ namespace AIIndustry.Editor
         protected Material Timber => _products.Material("BoisVieux");
         protected Material Stone => _products.Material("PierreGrise");
 
+        protected Material GuardGlass => _art.Transparent("Garde_Corps_Verre", new Color(0.62f, 0.82f, 1f, 0.14f), 0.95f, true);
+
         /// <summary>Solives apparentes sous le plafond et panne faîtière.</summary>
         protected void BuildBeams(GameObject parent, string name, float y, float pitch, float depth)
         {

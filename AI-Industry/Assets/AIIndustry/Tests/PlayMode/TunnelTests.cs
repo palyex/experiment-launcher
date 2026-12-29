@@ -116,6 +116,64 @@ namespace AIIndustry.Tests
             Assert.AreEqual("Dehors", Text("lieu"));
         }
 
+        [UnityTest]
+        public IEnumerator Lavion_relie_les_iles_et_la_montagne()
+        {
+            yield return Open(Premises.SmallVilla);
+            AirplaneView plane = Game.Region.Airplane;
+            CollectionAssert.AreEqual(new[] { Region.Town, Region.Mountain }, plane.Flights);
+            yield return Fly(plane, true, Region.Mountain);
+            Assert.AreEqual(Premises.SmallVilla, Profile.Progress.Premises, "On visite : on n'a pas déménagé.");
+
+            plane = Game.Region.Airplane;
+            CollectionAssert.AreEqual(new[] { Region.Islands }, plane.Flights);
+            yield return Fly(plane, false, Region.Islands);
+        }
+
+        [UnityTest]
+        public IEnumerator Depuis_la_ville_lavion_ne_va_qua_la_montagne()
+        {
+            yield return Open(Premises.Garage);
+            AirplaneView plane = Game.Region.Airplane;
+            CollectionAssert.AreEqual(new[] { Region.Mountain }, plane.Flights);
+            Assert.IsNull(plane.SecondaryText);
+            // On y va à pied, par le passage entre les maisons de la rue des Cerisiers.
+            yield return StandAndLookAt(new Vector3(6.4f, 0.1f, -76f), new Vector3(6.4f, 1.6f, -107f));
+            Press(Keys.wKey);
+            for (float limit = Time.realtimeSinceStartup + 20f; Player.position.z > -101f && Time.realtimeSinceStartup < limit;) yield return null;
+            Release(Keys.wKey);
+            Assert.Less(Player.position.z, -100.5f, $"Bloqué en {Player.position}");
+            yield return Fly(plane, false, Region.Mountain);
+        }
+
+        /// <summary>Embarque, regarde l'avion quitter le sol, et vérifie que l'on descend au bon aérodrome.</summary>
+        private IEnumerator Fly(AirplaneView plane, bool isSecond, Region region)
+        {
+            Vector3 parked = plane.transform.position;
+            yield return StandAndLookAt(plane.Exit.position, parked + Vector3.up * 1.6f);
+            if (isSecond) plane.InteractSecondary(Game.Gateway);
+            else plane.Interact(Game.Gateway);
+            float highest = 0f, farthest = 0f;
+            GameBootstrap current = null;
+            for (float limit = Time.realtimeSinceStartup + 75f; (current == null || current.Game == null || current.Game.Region.Region != region) && Time.realtimeSinceStartup < limit;)
+            {
+                yield return null;
+                if (plane != null)
+                {
+                    highest = Mathf.Max(highest, plane.transform.position.y - parked.y);
+                    farthest = Mathf.Max(farthest, Vector3.Distance(plane.transform.position, parked));
+                }
+                current = Object.FindFirstObjectByType<GameBootstrap>();
+            }
+            FindGame();
+            yield return Frames(30);
+            Assert.AreEqual(region, Game.Region.Region);
+            Assert.Greater(highest, 15f, "L'avion a décollé.");
+            Assert.Greater(farthest, 100f);
+            Assert.Less(Vector3.Distance(Player.position, Game.Region.Airplane.Exit.position), 1.5f, "On descend au pied de l'avion.");
+            Assert.IsTrue(Physics.Raycast(Player.position + Vector3.up, Vector3.down, 2f, ~(1 << 2), QueryTriggerInteraction.Ignore), "On arrive sur le parking.");
+        }
+
         private const float MountainFloor = -54.95f;
 
         [UnityTest]

@@ -30,6 +30,7 @@ namespace AIIndustry.Gameplay
             (_dock, _facing, _eye) = (transform.position, transform.rotation, transform.TransformPoint(lookout));
             _view = game.Player.ViewCamera;
             game.Player.Input.SetGameplayEnabled(false);
+            game.Player.HeldItem.CarryPoint.gameObject.SetActive(false);
             TownLife town = FindFirstObjectByType<TownLife>();
             if (town != null) HoldTraffic(town);
             game.Notifications.Post("Bienvenue à bord ! Prochain arrêt : la ville.");

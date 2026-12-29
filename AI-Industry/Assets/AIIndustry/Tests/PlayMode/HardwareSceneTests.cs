@@ -433,6 +433,7 @@ namespace AIIndustry.Tests
         private IEnumerator AssertCordsAtRest()
         {
             var cords = new[] { ComponentCategory.PowerCord, ComponentCategory.NetworkCable }.Select(Machine.Cord).ToArray();
+            yield return Until(() => Machine.IsStanding, "Le PC se redresse.");
             yield return Until(() => cords.All(cord => cord.IsAtRest), "Les câbles se posent.");
             Vector3[][] before = cords.Select(cord => cord.Points.ToArray()).ToArray();
             yield return Frames(90);

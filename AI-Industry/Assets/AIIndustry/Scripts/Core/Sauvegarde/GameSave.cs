@@ -20,6 +20,9 @@ namespace AIIndustry.Core
         public LabSave lab = new LabSave();
         public EnergySave energy = new EnergySave();
         public int premises;
+        /// <summary>Plan des logements : 0 avant la version 0.25.0, où les chalets ont été agrandis.</summary>
+        public int plan;
+        public const int CurrentPlan = 1;
         public WorldSave world = new WorldSave();
         public ClientsSave clients = new ClientsSave();
         public StyleSave style = new StyleSave();

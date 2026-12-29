@@ -161,8 +161,8 @@ namespace AIIndustry.UI
                 case Premises.Garage: return "Un vrai atelier, avec un portail, un établi et des étagères. De la place pour aligner vos premiers PC.";
                 case Premises.Warehouse: return "Deux niveaux sous une charpente en acier : les serveurs et leur quai en bas, vos PC à l'étage. Un chariot élévateur est fourni.";
                 case Premises.DataCenter: return "Une rangée de huit serveurs, un étage pour vos PC et une façade vitrée. Le lieu fait pour les plus grandes IA.";
-                case Premises.SmallChalet: return "Un poêle, trois murs de mélèze et une fenêtre sur toute la vallée. Tout recommence ici, au chaud.";
-                case Premises.LargeChalet: return "Une grande cheminée de pierre, une charpente apparente et de la place pour une vraie rangée de PC.";
+                case Premises.SmallChalet: return "Un mazot de mélèze aux volets rouges : le feu en bas, la chambre en haut et un balcon face aux sommets.";
+                case Premises.LargeChalet: return "Pierre et colombages, une verrière sur deux étages, une grande cheminée, et un bain nordique fumant sur le balcon.";
                 case Premises.Refuge: return "Le quai et les serveurs en bas, vos PC à l'étage. Le chariot élévateur connaît déjà le chemin.";
                 case Premises.Observatory: return "Trois étages et un ascenseur : huit serveurs en bas, un atelier et son équipe au premier, votre chambre sous une coupole étoilée.";
                 case Premises.SmallVilla: return "Un séjour ouvert sur la terrasse et la piscine. En haut, votre chambre et son balcon sur le lagon : la baie vitrée coulisse.";

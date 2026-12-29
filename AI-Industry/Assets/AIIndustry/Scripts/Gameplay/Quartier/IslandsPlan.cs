@@ -51,6 +51,9 @@ namespace AIIndustry.Gameplay
         public const float RoadZ = -13.4f, Deck = -0.85f, Ferry = 111f;
         public static readonly Vector2 Turn = new Vector2(-50.6f, RoadZ);
 
+        /// <summary>Milieu de la piste de l'aérodrome, à l'ouest. L'avion décolle vers le large.</summary>
+        public static readonly Vector2 Airfield = new Vector2(-114f, 6f);
+
         /// <summary>Ponton d'un joueur, derrière chez lui, dans le repère de son terrain : début, fin et bateau amarré.</summary>
         public const float PierFrom = 31f, PierTo = 51f;
         public static readonly Vector3 Mooring = new Vector3(3.1f, SeaView.Level, 45f);

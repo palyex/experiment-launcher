@@ -38,7 +38,7 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
-        public IEnumerator On_monte_a_letage_par_lescalier_et_on_en_redescend([Values(Premises.Warehouse, Premises.DataCenter, Premises.Refuge, Premises.Observatory)] Premises premises)
+        public IEnumerator On_monte_a_letage_par_lescalier_et_on_en_redescend([Values(Premises.SmallChalet, Premises.LargeChalet, Premises.Warehouse, Premises.DataCenter, Premises.Refuge, Premises.Observatory)] Premises premises)
         {
             yield return LiveIn(premises);
             UpperFloor upper = Game.Space.Layout.Upper;

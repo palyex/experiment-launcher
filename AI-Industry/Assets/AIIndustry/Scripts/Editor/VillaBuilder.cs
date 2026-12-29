@@ -24,45 +24,7 @@ namespace AIIndustry.Editor
         /// <summary>La baie du rez-de-chaussée, sur la terrasse.</summary>
         protected void BuildBay(GameObject parent, string name) => BuildBay(parent, name, _villa.Bay.Value, EnergyCatalog.BayId, "la baie vitrée");
 
-        /// <summary>Baie vitrée que l'on ouvre et que l'on ferme : ses deux vantaux coulissent dehors, le long de la façade. Ouverte au départ.</summary>
-        protected void BuildBay(GameObject parent, string name, Opening bay, string id, string label)
-        {
-            float height = bay.Top - bay.Bottom, away = bay.Center > 0f ? -1f : 1f, leaf = bay.Width / 2f + 0.04f;
-            GameObject frame = Group(parent, "Baie" + (bay.Bottom > 0.5f ? "_" + id : ""), new Vector3(bay.Center, bay.Bottom, HalfZ + Wall / 2f));
-            Part(frame, "Cadre", Blocks(name + "_Baie_Cadre", 0.006f,
-                new Block(new Vector3(0.09f, height, Wall + 0.12f), new Vector3(bay.Width / 2f - 0.045f, height / 2f, 0f)), new Block(new Vector3(0.09f, height, Wall + 0.12f), new Vector3(0.045f - bay.Width / 2f, height / 2f, 0f)),
-                new Block(new Vector3(bay.Width, 0.1f, Wall + 0.12f), new Vector3(0f, height - 0.05f, 0f)), new Block(new Vector3(bay.Width, 0.02f, Wall + 0.1f), new Vector3(0f, 0.005f, 0f)),
-                new Block(new Vector3(bay.Width * 1.5f + 0.1f, 0.07f, 0.15f), new Vector3(away * bay.Width / 4f, height + 0.01f, Wall / 2f + 0.128f))), Vector3.zero, Teak); // le rail, qui déborde du côté où l'on range
-            DeviceView device = Device(frame, id, label, null, true, true).Set("turnOnText", "Ouvrir").Set("turnOffText", "Fermer").Set("onSound", SoundId.BaieOuvre).Set("offSound", SoundId.BaieFerme);
-            Material glass = _art.Transparent("Vitre", new Color(0.8f, 0.9f, 0.95f, 0.06f), 0.95f, true);
-            var leaves = new Transform[2];
-            Vector3[] closed = new Vector3[2], open = new Vector3[2];
-            for (int i = 0; i < 2; i++)
-            {
-                // Le premier vantail couvre la moitié la plus proche du rangement.
-                float z = Wall / 2f + 0.1f + i * 0.055f, side = i == 0 ? 1f : -1f;
-                closed[i] = new Vector3(away * side * (bay.Width / 2f - leaf / 2f + 0.02f), 0f, z);
-                open[i] = new Vector3(away * (bay.Width / 2f + leaf / 2f - 0.02f), 0f, z);
-                GameObject panel = Group(frame, "Vantail_" + (i + 1), open[i]);
-                Part(panel, "Cadre", Blocks(name + "_Vantail", 0.004f,
-                    new Block(new Vector3(0.06f, height - 0.04f, 0.04f), new Vector3(leaf / 2f - 0.03f, height / 2f, 0f)), new Block(new Vector3(0.06f, height - 0.04f, 0.04f), new Vector3(0.03f - leaf / 2f, height / 2f, 0f)),
-                    new Block(new Vector3(leaf, 0.07f, 0.04f), new Vector3(0f, height - 0.055f, 0f)), new Block(new Vector3(leaf, 0.12f, 0.04f), new Vector3(0f, 0.08f, 0f))), Vector3.zero, Teak);
-                Box(panel, "Vitre", new Vector3(leaf - 0.1f, height - 0.2f, 0.01f), new Vector3(0f, height / 2f + 0.02f, 0f), glass, 0f).GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-                Box(panel, "Poignee", new Vector3(0.022f, 0.34f, 0.075f), new Vector3(-side * away * (leaf / 2f - 0.03f), 1.05f, 0f), _black, 0.006f);
-                Collider(panel, new Vector3(leaf, height - 0.04f, 0.05f), new Vector3(0f, height / 2f, 0f));
-                leaves[i] = panel.transform;
-            }
-            frame.AddComponent<SlidingDeviceVisual>().Set("device", device).Set("leaves", leaves.Cast<Object>().ToArray()).Set("closedAt", closed).Set("openAt", open);
-            // Rideaux de lin
-            Material linen = _art.Lit("Rideau_Lin", new Color32(248, 242, 228, 255), 0.04f, normalMap: "Tissu_Normales", normalScale: 0.6f, tiling: 4f, doubleSided: true);
-            foreach (float side in new[] { 1f, -1f })
-            {
-                var folds = new List<Block>();
-                for (int i = 0; i < 6; i++) folds.Add(new Block(new Vector3(0.05f, height + 0.04f, 0.035f), new Vector3(side * (bay.Width / 2f - 0.02f + i * 0.047f), (height + 0.04f) / 2f + 0.03f, -Wall / 2f - 0.075f - (i % 2) * 0.026f)));
-                Part(frame, "Rideau", Blocks(name + (side > 0f ? "_Rideau_Est" : "_Rideau_Ouest"), 0.016f, folds.ToArray()), Vector3.zero, linen);
-            }
-            CablePart(frame, name + "_Tringle", 0.014f, Teak, new Vector3(-bay.Width / 2f - 0.36f, height + 0.1f, -Wall / 2f - 0.09f), new Vector3(0f, height + 0.1f, -Wall / 2f - 0.09f), new Vector3(bay.Width / 2f + 0.36f, height + 0.1f, -Wall / 2f - 0.09f));
-        }
+        protected void BuildBay(GameObject parent, string name, Opening bay, string id, string label) => BuildBay(parent, name, bay, id, label, Teak, new Color32(248, 242, 228, 255));
 
         /// <summary>Solives de bois rond sous le plafond de bambou.</summary>
         protected void BuildJoists(GameObject parent, string name, float y, float pitch)
@@ -82,14 +44,6 @@ namespace AIIndustry.Editor
             PointLight(tank.gameObject, "Reflets", new Vector3(0f, 1.25f, -0.55f), new Color(0.42f, 0.86f, 1f), 2.6f, 4.5f, false);
             Transform[] fish = tank.GetComponentsInChildren<Transform>().Where(part => part.name.StartsWith("Piece_Poisson")).ToArray();
             tank.gameObject.AddComponent<Shoal>().Set("fish", fish.Cast<Object>().ToArray());
-        }
-
-        /// <summary>Réglette sous un étage, toujours allumée : les serveurs et l'atelier restent visibles.</summary>
-        protected void BaseLight(GameObject parent, Vector3 place, float ceiling)
-        {
-            GameObject lamp = Group(parent, "Veilleuse", place);
-            Box(lamp, "Reglette", new Vector3(1.4f, 0.03f, 0.06f), new Vector3(0f, ceiling - 0.22f - place.y, 0f), _art.Emissive("Veilleuse_Iles", new Color32(255, 226, 184, 255), 2f), 0f).GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-            PointLight(lamp, "Lumiere", Vector3.zero, new Color(1f, 0.9f, 0.76f), 3f, 6.5f, false);
         }
 
         /// <summary>Planche de surf décorative, debout contre un mur (+Z local).</summary>

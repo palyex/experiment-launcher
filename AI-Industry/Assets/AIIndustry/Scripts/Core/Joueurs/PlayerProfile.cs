@@ -253,6 +253,7 @@ namespace AIIndustry.Core
             lab = Lab.CreateSave(),
             energy = Energy.CreateSave(),
             premises = (int)Progress.Premises,
+            plan = PlayerSave.CurrentPlan,
             clients = Clients.CreateSave(),
             orders = Orders.CreateSave(),
             market = Market.CreateSave(),
@@ -288,6 +289,7 @@ namespace AIIndustry.Core
             IsAdmin = save.admin;
             Editions.Restore(save.jojo, save.editions); // après le matériel : l'exemplaire revient s'il manque
             Pets.Restore(save.pets);
+            if (save.plan < PlayerSave.CurrentPlan && PremisesCatalog.Get(Progress.Premises).Region == Region.Mountain) Hardware.Rearrange(); // murs et escaliers ont changé
             StopWithoutPower();
         }
     }

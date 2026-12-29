@@ -22,7 +22,11 @@ namespace AIIndustry.Editor
         private const float LimitX = Bend + HalfRoad + Walk + 0.5f, LimitNorth = 60f, LimitSouth = -88f;
 
         /// <summary>Partie plate du quartier. Autour commencent les collines (LandscapeBuilder).</summary>
-        private const float TownX = 84f, TownNorth = 142f, TownSouth = -102f;
+        private const float TownX = 84f, TownNorth = 142f, TownSouth = -120f;
+
+        /// <summary>Milieu de la piste de l'aérodrome, au sud du quartier, et passage qui y mène entre deux maisons.</summary>
+        public const float AirfieldZ = -107f;
+        private const float AirfieldGate = 6.4f;
 
         /// <summary>La chaussée est plus basse que les trottoirs.</summary>
         private const float RoadTop = Ground - 0.11f;
@@ -134,7 +138,7 @@ namespace AIIndustry.Editor
                 case FacadeStyle.Steel: return Textured("Bardage", new Color32(150, 164, 176, 255), 0.45f, 0.5f, "Facade_Bardage");
                 case FacadeStyle.Glass: return Textured("Bardage", new Color32(58, 66, 78, 255), 0.45f, 0.5f, "Facade_Sombre");
                 case FacadeStyle.SmallChalet: return Textured("Planches", new Color32(196, 128, 78, 255), 0.12f, 0.5f, "Facade_Chalet");
-                case FacadeStyle.LargeChalet: return Textured("Planches", new Color32(150, 92, 58, 255), 0.12f, 0.5f, "Facade_Grand_Chalet");
+                case FacadeStyle.LargeChalet: return _art.Lit("Facade_Grand_Chalet", new Color32(242, 234, 218, 255), 0.08f, normalMap: "Enduit_Normales", normalScale: 0.5f, tiling: 1.2f);
                 case FacadeStyle.Refuge: return Textured("Bardage", new Color32(92, 70, 56, 255), 0.3f, 0.5f, "Facade_Refuge");
                 case FacadeStyle.Observatory: return Textured("Bardage", new Color32(74, 84, 100, 255), 0.45f, 0.5f, "Facade_Observatoire");
                 case FacadeStyle.SmallVilla: return Textured("Enduit", new Color32(250, 244, 230, 255), 0.08f, 0.4f, "Facade_Villa");
@@ -462,6 +466,8 @@ namespace AIIndustry.Editor
             BuildSouth(Group(root, "Quartier_Sud"));
             BuildCityLights(Group(root, "Eclairage_Ville"));
             BuildLimits(Group(root, "Limites"));
+            new AirfieldBuilder(_art, this).Build(Group(root, "Aerodrome", new Vector3(0f, Ground, AirfieldZ), 90f), "Avion_Ville", Core.Region.Mountain);
+            Surface(Box(root, "Allee_Aerodrome", new Vector3(2.6f, 0.12f, 24f), new Vector3(AirfieldGate, Ground - 0.05f, SouthStreet - 16.6f), _concrete, 0f, true), SoundId.PasDur);
             new LandscapeBuilder(_art, Rect.MinMaxRect(-TownX, TownSouth, TownX, TownNorth), Ground, RoadCenter, (id, parent, at, yaw, scale) => Model(id, parent, at, yaw, scale)).Build(Group(root, "Paysage"));
 
             Finish(ground);
@@ -609,9 +615,15 @@ namespace AIIndustry.Editor
                 // Les barrières se lèvent devant ce qui arrive.
                 foreach (float lane in new[] { 1f, -1f }) BuildGate(limits, side, lane);
             }
-            Fence(limits, "Cloture_Sud", wood, new Vector3(-LimitX, Ground, LimitSouth), new Vector3(LimitX, Ground, LimitSouth));
+            Fence(limits, "Cloture_Sud_Ouest", wood, new Vector3(-LimitX, Ground, LimitSouth), new Vector3(AirfieldGate - 2.4f, Ground, LimitSouth));
+            Fence(limits, "Cloture_Sud_Est", wood, new Vector3(AirfieldGate + 2.4f, Ground, LimitSouth), new Vector3(LimitX, Ground, LimitSouth));
+            // Le mur du sud s'ouvre sur l'aérodrome, lui-même entouré.
+            const float fieldEnd = AirfieldBuilder.Length / 2f + 3f, fieldSouth = AirfieldZ - AirfieldBuilder.HalfWidth - 3.5f;
+            Collider(limits, new Vector3(LimitX + AirfieldGate - 2.4f, 8f, 0.4f), new Vector3((AirfieldGate - 2.4f - LimitX) / 2f, 4f, LimitSouth));
+            Collider(limits, new Vector3(LimitX - AirfieldGate - 2.4f, 8f, 0.4f), new Vector3((AirfieldGate + 2.4f + LimitX) / 2f, 4f, LimitSouth));
+            foreach (float side in new[] { 1f, -1f }) Collider(limits, new Vector3(1f, 8f, LimitSouth - fieldSouth), new Vector3(side * (fieldEnd + 0.5f), 4f, (LimitSouth + fieldSouth) / 2f));
+            Collider(limits, new Vector3(fieldEnd * 2f, 8f, 1f), new Vector3(0f, 4f, fieldSouth - 0.5f));
             Collider(limits, new Vector3(30f, 8f, 1f), new Vector3(0f, 4f, SquareEnd + 0.6f));
-            Collider(limits, new Vector3(LimitX * 2f, 8f, 1f), new Vector3(0f, 4f, LimitSouth - 0.5f));
         }
 
         public List<Object> Gates { get; } = new List<Object>();

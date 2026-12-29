@@ -9,12 +9,13 @@ namespace AIIndustry.Editor
     /// <summary>Refuge des Cimes : quai et serveurs en bas derrière un grand portail, PC à l'étage devant une baie panoramique, sous une charpente de bois.</summary>
     internal sealed class RefugeBuilder : MountainInteriorBuilder
     {
-        private const float RoomX = 1.5f, Storey = 3.3f, Edge = -1.1f, StairsX = -4.7f, StairsStart = -3.4f, StairsEnd = 1.1f;
-        private static readonly Opening[] Front = { new Opening(-2f, 4f, 4f, 5.7f), new Opening(3.3f, 2.6f, 4f, 5.7f) }, Back = { new Opening(-2.4f, 4.2f, 4.25f, 5.9f), new Opening(2.4f, 4.2f, 4.25f, 5.9f) };
+        private const float RoomX = 1.9f, Storey = 3.3f, Edge = -1.5f, StairsX = -5.2f, StairsStart = -3.8f, StairsEnd = 0.8f;
+        private static readonly Opening s_balcony = new Opening(4.2f, 3.2f, Storey, Storey + 2.6f);
+        private static readonly Opening[] Front = { new Opening(-2f, 4f, 4f, 5.7f), new Opening(3.3f, 2.6f, 4f, 5.7f) }, Back = { new Opening(-3.3f, 4f, 4.25f, 5.9f), s_balcony, new Opening(0.55f, 2.9f, 4.25f, 5.9f) };
 
         public RefugeBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside) : base(art, products, hardware, outside, new BuildingPlan
         {
-            Premises = Premises.Refuge, Name = "Refuge", FileName = "Refuge", HalfX = 5.7f, HalfZ = 4.7f, Height = 6.6f, Storey = Storey, RoomX = RoomX, Style = FacadeStyle.Refuge, Gate = new Opening(-2f, 4f, 0f, 3.2f), FrontWindows = Front, Back = Back
+            Premises = Premises.Refuge, Name = "Refuge", FileName = "Refuge", HalfX = 6.2f, HalfZ = 5.2f, Height = 6.6f, Balconies = new[] { new Balcony(Storey, 12f, 2.4f) }, Storey = Storey, RoomX = RoomX, Style = FacadeStyle.Refuge, Gate = new Opening(-2f, 4f, 0f, 3.2f), FrontWindows = Front, Back = Back
         }) { }
 
         protected override void Furnish(GameObject room, GameObject corner)
@@ -22,14 +23,15 @@ namespace AIIndustry.Editor
             GameObject structure = Group(room, "Structure");
             Material slab = _art.Lit("Sol_Refuge", new Color32(140, 144, 150, 255), 0.4f, texture: "Beton", tiling: 0.35f), walls = Planks("Mur_Refuge", new Color32(202, 152, 108, 255));
             BuildShell(structure, slab, SoundId.PasDur, walls, walls, Planks("Plafond_Refuge", new Color32(160, 112, 76, 255)));
-            for (int i = 0; i < Back.Length; i++) BuildGlazing(structure, "Fenetre_Vallee_Refuge_" + (i + 1), Back[i], HalfZ + 0.08f, 4, _black);
+            foreach (int i in new[] { 0, 2 }) BuildGlazing(structure, "Fenetre_Vallee_Refuge_" + (i + 1), Back[i], HalfZ + 0.08f, 4 - i / 2, _black);
+            BuildBay(structure, "Refuge_Etage", s_balcony, EnergyCatalog.UpperBayId, "la baie du balcon", _black, new Color32(96, 100, 108, 255));
             for (int i = 0; i < Front.Length; i++) BuildGlazing(structure, "Fenetre_Rue_Refuge_" + (i + 1), Front[i], -HalfZ - 0.08f, i == 0 ? 4 : 3, _black);
             BuildBase(structure);
             BuildTrusses(structure);
 
             new UpperFloorBuilder(_art).Build(room, new UpperFloorBuilder.Shape
             {
-                Name = "Refuge", HalfX = HalfX, HalfZ = HalfZ, Height = Storey, RoomX = RoomX, Edge = Edge, StairsX = StairsX, StairsStart = StairsStart, StairsEnd = StairsEnd, Posts = new[] { -4.58f, -1.15f, 2.28f, 5.58f }, Footstep = SoundId.PasBois,
+                Name = "Refuge", HalfX = HalfX, HalfZ = HalfZ, Height = Storey, RoomX = RoomX, Edge = Edge, StairsX = StairsX, StairsStart = StairsStart, StairsEnd = StairsEnd, Posts = new[] { -5.08f, -1.4f, 2.4f, 6.08f }, Footstep = SoundId.PasBois,
                 Floor = Parquet, Steel = _art.Lit("Poutre_Refuge", new Color32(44, 46, 52, 255), 0.4f, 0.4f), Tread = Timber, Rail = _products.Material("BoisMiel"), Glass = _art.Transparent("Garde_Corps_Verre", new Color(0.62f, 0.82f, 1f, 0.14f), 0.95f, true)
             });
 
@@ -41,14 +43,14 @@ namespace AIIndustry.Editor
             new ForkliftBuilder(_art, _products).Build(room, new Vector3(3.5f, 0f, 0.35f), -90f);
 
             const float outlet = Storey + 0.4f, box = Storey + 0.66f;
-            float[] north = { -4.4f, -2.7f, -1f, 0.7f, 2.4f };
+            float[] north = { -5.3f, -3.9f, -2.5f, -1.1f, 0.3f };
             for (int i = 0; i < north.Length; i++) PcSocket(sockets, "nord-" + (i + 1), new Vector3(north[i], outlet, HalfZ), 0f);
             PcSocket(sockets, "ouest-1", new Vector3(-HalfX, outlet, 2.8f), -90f);
             PcSocket(sockets, "est-1", new Vector3(HalfX, outlet, 2.8f), 90f);
             PcSocket(sockets, "est-2", new Vector3(HalfX, outlet, 1.2f), 90f);
-            PcSocket(sockets, "nord-6", new Vector3(4.1f, outlet, HalfZ), 0f, 2);
+            PcSocket(sockets, "nord-6", new Vector3(1.7f, outlet, HalfZ), 0f, 2);
             PcSocket(sockets, "est-3", new Vector3(HalfX, outlet, -0.3f), 90f, 4);
-            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Nord", new Vector3(-0.15f, box, HalfZ)), "box-nord", 0.65f);
+            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Nord", new Vector3(-0.4f, box, HalfZ)), "box-nord", 0.65f);
             _hardware.BuildInternetBox(Group(sockets, "Repeteur_Est", new Vector3(HalfX, box, 2f), 90f), "box-est", 0.65f);
 
             const float high = 5.2f, low = 2.62f;
@@ -93,12 +95,13 @@ namespace AIIndustry.Editor
     /// <summary>Observatoire : le sommet du jeu. Serveurs en bas, atelier et PC au premier, chambre sous la coupole au second. Un ascenseur relie les trois.</summary>
     internal sealed class ObservatoryBuilder : MountainInteriorBuilder
     {
-        private const float Storey = 3.3f, Top = 6.6f, RoomX = 1.7f, LiftX = 5.5f, LiftZ = -0.5f, Edge = -1.5f, StairsX = -5.3f, StairsStart = -3.7f, StairsEnd = 0.8f, DomeX = -1.6f, DomeZ = 0.3f;
-        private static readonly Opening[] Front = { new Opening(-2f, 7f, 0.12f, 3f), new Opening(-2f, 7f, 3.6f, 6f), new Opening(-2f, 7f, 6.9f, 9.3f), new Opening(4.1f, 3.2f, 3.6f, 6f), new Opening(4.1f, 3.2f, 6.9f, 9.3f) }, Back = { new Opening(-3f, 5.2f, 4.25f, 6f), new Opening(3f, 5.2f, 4.25f, 6f), new Opening(-3f, 5.2f, 7.55f, 9.3f), new Opening(3f, 5.2f, 7.55f, 9.3f) };
+        private const float Storey = 3.3f, Top = 6.6f, RoomX = 1.7f, LiftX = 5.8f, LiftZ = -0.7f, Edge = -1.7f, StairsX = -5.6f, StairsStart = -3.7f, StairsEnd = 0.8f, DomeX = -1.6f, DomeZ = 0.3f;
+        private static readonly Opening s_balcony = new Opening(5.2f, 2.4f, Storey, Storey + 2.5f), s_terrace = new Opening(3.4f, 3.6f, Top, Top + 2.6f);
+        private static readonly Opening[] Front = { new Opening(-2f, 7f, 0.12f, 3f), new Opening(-2f, 7f, 3.6f, 6f), new Opening(-2f, 7f, 6.9f, 9.3f), new Opening(4.1f, 3.2f, 3.6f, 6f), new Opening(4.1f, 3.2f, 6.9f, 9.3f) }, Back = { new Opening(-3f, 5.2f, 4.25f, 6f), new Opening(1.8f, 3.2f, 4.25f, 6f), new Opening(-3f, 5.2f, 7.55f, 9.3f), s_balcony, s_terrace };
 
         public ObservatoryBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside) : base(art, products, hardware, outside, new BuildingPlan
         {
-            Premises = Premises.Observatory, Name = "Observatoire", FileName = "Observatoire", HalfX = 6.3f, HalfZ = 5.1f, Height = 9.9f, Storey = Storey, TopStorey = Top, RoomX = RoomX, Style = FacadeStyle.Observatory, FrontWindows = Front, Back = Back
+            Premises = Premises.Observatory, Name = "Observatoire", FileName = "Observatoire", HalfX = 6.6f, HalfZ = 5.5f, Height = 9.9f, Balconies = new[] { new Balcony(Storey, 12.6f, 2.2f), new Balcony(Top, 12.6f, 2.2f) }, Storey = Storey, TopStorey = Top, RoomX = RoomX, Style = FacadeStyle.Observatory, FrontWindows = Front, Back = Back
         }) { }
 
         protected override void Furnish(GameObject room, GameObject corner)
@@ -108,13 +111,15 @@ namespace AIIndustry.Editor
             BuildShell(structure, tiles, SoundId.PasDur, walls, walls, ceiling);
             BuildSkirting(structure, 0.12f, 0.016f, _metal);
             for (int i = 0; i < Front.Length; i++) BuildGlazing(structure, "Facade_Observatoire_" + (i + 1), Front[i], -HalfZ - 0.08f, i < 3 ? 5 : 2, _black);
-            for (int i = 0; i < Back.Length; i++) BuildGlazing(structure, "Fenetre_Vallee_Observatoire_" + (i + 1), Back[i], HalfZ + 0.08f, 4, _black);
+            for (int i = 0; i < 3; i++) BuildGlazing(structure, "Fenetre_Vallee_Observatoire_" + (i + 1), Back[i], HalfZ + 0.08f, i == 1 ? 3 : 4, _black);
+            BuildBay(structure, "Observatoire_Etage", s_balcony, EnergyCatalog.UpperBayId, "la baie du balcon", _black, new Color32(56, 70, 104, 255));
+            BuildBay(structure, "Observatoire_Second", s_terrace, EnergyCatalog.TopBayId, "la baie de la chambre", _black, new Color32(56, 70, 104, 255));
             BuildLines(structure);
 
             var floors = new UpperFloorBuilder(_art);
             var shape = new UpperFloorBuilder.Shape
             {
-                Name = "Observatoire", HalfX = HalfX, HalfZ = HalfZ, Height = Storey, RoomX = RoomX, Shaft = (LiftX - ElevatorBuilder.Half, LiftZ - ElevatorBuilder.Half, LiftZ + ElevatorBuilder.Half), Edge = Edge, StairsX = StairsX, StairsStart = StairsStart, StairsEnd = StairsEnd, Posts = new[] { -5.18f, -1.4f, 2.4f, 6.16f }, Footstep = SoundId.PasDur,
+                Name = "Observatoire", HalfX = HalfX, HalfZ = HalfZ, Height = Storey, RoomX = RoomX, Shaft = (LiftX - ElevatorBuilder.Half, LiftZ - ElevatorBuilder.Half, LiftZ + ElevatorBuilder.Half), Edge = Edge, StairsX = StairsX, StairsStart = StairsStart, StairsEnd = StairsEnd, Posts = new[] { -5.48f, -1.4f, 2.4f, 6.46f }, Footstep = SoundId.PasDur,
                 Floor = tiles, Steel = _art.Lit("Poutre_Centre", new Color32(38, 44, 56, 255), 0.45f, 0.5f), Tread = _art.Lit("Marche_Centre", new Color32(176, 182, 192, 255), 0.5f, 0.6f), Rail = _art.Lit("Outil_Chrome", new Color32(190, 194, 198, 255), 0.7f, 0.9f),
                 Glass = _art.Transparent("Garde_Corps_Verre", new Color(0.62f, 0.82f, 1f, 0.14f), 0.95f, true)
             };
@@ -130,8 +135,8 @@ namespace AIIndustry.Editor
             new ForkliftBuilder(_art, _products).Build(room, new Vector3(1.6f, 0f, 0.3f), -90f);
 
             const float outlet = Storey + 0.3f, box = Storey + 0.62f;
-            for (int i = 0; i < 6; i++) PcSocket(sockets, "nord-" + (i + 1), new Vector3(-4.9f + i * 1.6f, outlet, HalfZ), 0f);
-            for (int i = 0; i < 3; i++) PcSocket(sockets, "est-" + (i + 1), new Vector3(HalfX, outlet, 3.6f - i * 1.2f), 90f);
+            for (int i = 0; i < 6; i++) PcSocket(sockets, "nord-" + (i + 1), new Vector3(-5.1f + i * 1.6f, outlet, HalfZ), 0f);
+            for (int i = 0; i < 3; i++) PcSocket(sockets, "est-" + (i + 1), new Vector3(HalfX, outlet, 3.5f - i * 1.2f), 90f);
             PcSocket(sockets, "ouest-1", new Vector3(-HalfX, outlet, 3.6f), -90f);
             PcSocket(sockets, "ouest-2", new Vector3(-HalfX, outlet, 2.3f), -90f);
             BuildIsland(Group(room, "Borne_Centre", new Vector3(2.6f, Storey, 1.4f)), "borne-centre", 1, 3, 4, 6);
@@ -151,8 +156,8 @@ namespace AIIndustry.Editor
             Bookcase(room, new Vector3(-HalfX + 0.17f, Top, -3.35f), -90f);
             Armchair(room, new Vector3(-4.3f, Top, -3.5f), 120f);
             FloorLamp(room, new Vector3(-5.1f, Top, -4.6f), 40f);
-            Monstera(room, new Vector3(-5.85f, Top, 4.65f));
-            Monstera(room, new Vector3(5.85f, Top, 4.65f), 70f);
+            Monstera(room, new Vector3(-6.15f, Top, 5.05f));
+            Monstera(room, new Vector3(6.15f, Top, 5.05f), 70f);
             new WorkshopBuilder(_art, _products, _hardware.Models, _outside.Avatar).Build(room, Storey, RoomX, HalfX, HalfZ, Edge, new Vector3(LiftX, Storey, LiftZ));
             BuildDome(Group(room, "Coupole", new Vector3(DomeX, 0f, DomeZ)));
         }

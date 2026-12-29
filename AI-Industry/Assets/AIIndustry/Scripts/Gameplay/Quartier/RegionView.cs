@@ -37,6 +37,10 @@ namespace AIIndustry.Gameplay
         [Tooltip("Trombe d'eau des orages. Vide loin de la mer.")]
         [SerializeField] private SeaStorm storm;
 
+        [Tooltip("Avion de ligne de la région.")]
+        [SerializeField] private AirplaneView airplane;
+
+        public AirplaneView Airplane => airplane;
         public Region Region => region;
         public SeaStorm Storm => storm;
         public GameObject[] FreeHouses => freeHouses;

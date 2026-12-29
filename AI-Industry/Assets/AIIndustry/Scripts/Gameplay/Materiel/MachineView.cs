@@ -308,6 +308,9 @@ namespace AIIndustry.Gameplay
             };
         }
 
+        /// <summary>Redressé et immobile là où on l'a posé.</summary>
+        public bool IsStanding => _shownUpright >= 1f && _glide >= 1f && _kick <= 0f;
+
         private void Update()
         {
             if (Context == null) return;

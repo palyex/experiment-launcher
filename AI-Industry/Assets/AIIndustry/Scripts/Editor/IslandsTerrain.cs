@@ -22,6 +22,16 @@ namespace AIIndustry.Editor
             return edge + (MountainTerrain.Noise(x, z, 26f, 3) - 0.5f) * 13f * calm * Smooth(0.6f, 0.85f, share);
         }
 
+        /// <summary>Langue de sable plate de l'aérodrome, reliée au rond-point : mètres jusqu'à son rivage.</summary>
+        private static float AirfieldInland(float x, float z)
+        {
+            Vector2 p = new Vector2(x, z) - (IslandsPlan.Airfield + new Vector2(0f, -4f)), beyond = new Vector2(Mathf.Abs(p.x) - 55f, Mathf.Abs(p.y) - 24f);
+            float field = -(new Vector2(Mathf.Max(beyond.x, 0f), Mathf.Max(beyond.y, 0f)).magnitude + Mathf.Min(Mathf.Max(beyond.x, beyond.y), 0f));
+            Vector2 from = IslandsPlan.Turn, along = IslandsPlan.Airfield + new Vector2(30f, -12f) - from, at = new Vector2(x, z) - from;
+            float neck = 14f - (at - along * Mathf.Clamp01(Vector2.Dot(at, along) / along.sqrMagnitude)).magnitude;
+            return Mathf.Max(field, neck) + (MountainTerrain.Noise(x, z, 19f, 2) - 0.5f) * 3f;
+        }
+
         private static float Shore(float inland, float top, float x, float z)
         {
             if (inland < 0f) return Mathf.Max(Deep, SeaView.Level + inland * 0.15f + inland * inland * -0.0022f + (MountainTerrain.Noise(x, z, 9f, 2) - 0.5f) * 0.5f * Smooth(-3f, -9f, inland));
@@ -31,7 +41,7 @@ namespace AIIndustry.Editor
 
         public static float Height(float x, float z)
         {
-            float height = Shore(Inland(x, z), Ground, x, z), aside = Mathf.Abs(z - IslandsPlan.RoadZ);
+            float height = Mathf.Max(Shore(Inland(x, z), Ground, x, z), x < -30f ? Shore(AirfieldInland(x, z) * 1.6f, Ground, x, z) : Deep), aside = Mathf.Abs(z - IslandsPlan.RoadZ);
             // La rue et le rond-point sont creusés dans le sable, le port est assez profond pour le ferry.
             if (x > -58f && x < IslandsPlan.Ferry - 1f && aside < 4.7f) return -0.4f;
             if ((new Vector2(x, z) - IslandsPlan.Turn).magnitude < ValleyPlan.TurnRadius + 1.6f) return -0.6f;

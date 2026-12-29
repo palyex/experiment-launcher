@@ -964,6 +964,15 @@ namespace AIIndustry.Core
             Done(HardwareChange.Moved, null);
         }
 
+        /// <summary>Le logement a changé de plan : chaque PC retrouve une vraie place, rebranché, et ceux qui tournaient repartent.</summary>
+        internal void Rearrange()
+        {
+            Computer[] running = _computers.Where(computer => computer.Build.IsRunning && !computer.IsAway).ToArray();
+            MoveTo(_layout);
+            foreach (Computer computer in running)
+                if (!computer.Build.IsRunning) computer.Build.Toggle();
+        }
+
         private void PlugAll(Computer computer)
         {
             foreach (ComponentCategory cord in Cords)

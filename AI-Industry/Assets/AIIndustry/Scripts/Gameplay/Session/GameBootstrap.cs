@@ -120,7 +120,7 @@ namespace AIIndustry.Gameplay
 
         /// <summary>Trajet en cours par le tunnel, gardé pendant que la scène se recharge. Toute autre raison de recharger ramène chez soi.</summary>
         private static (Region To, Region From, bool Drives)? s_tunnel;
-        private static bool s_isQuick;
+        private static bool s_isQuick, s_isFlight;
 
         /// <summary>Panneau F1 : présent dans l'éditeur et les versions d'essai (OUTILS_DE_TEST), absent de la version finale.</summary>
         private static bool TestToolsEnabled =>
@@ -255,6 +255,7 @@ namespace AIIndustry.Gameplay
             Game.Rescue = gameObject.AddComponent<Rescue>();
             Game.Rescue.Initialize(Game);
             Game.TravelTo = TravelTo;
+            Game.Region.Airplane.Boarded += Board;
             Ready?.Invoke(Game);
             if (arrival.HasValue) Arrive(arrival.Value.Drives, here == home);
             if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Count == 0 ? $"Bienvenue {(here == Region.Mountain ? "à la montagne" : here == Region.Islands ? "sous les tropiques" : "chez vous")}. Tout est à reconstruire : commandez votre premier PC dans la boutique."
@@ -275,6 +276,26 @@ namespace AIIndustry.Gameplay
         }
 
         private bool _isAboard;
+
+        /// <summary>Vol régulier : à pied, d'un aérodrome à l'autre.</summary>
+        private void Board(Region region)
+        {
+            if (_isMoving || _isAboard || Game.IsAtTitle || Game.Player.Driver.IsDriving || region == Game.Region.Region) return;
+            if (_shared != null) Game.Gateway.Send(new LetGoCommand());
+            StartCoroutine(TakeOff(region));
+        }
+
+        private IEnumerator TakeOff(Region region)
+        {
+            _isAboard = true;
+            yield return Game.Region.Airplane.Fly(Game, region);
+            if (_isMoving) yield break;
+            IsFlight = s_isFlight = true;
+            Leave(region, false, false);
+        }
+
+        /// <summary>Le voyage en cours se fait en avion.</summary>
+        public bool IsFlight { get; private set; }
 
         private IEnumerator Embark(FerryView ferry, Region region, bool drives)
         {
@@ -311,6 +332,14 @@ namespace AIIndustry.Gameplay
         /// <summary>Sort du tunnel, au volant si l'on y est entré ainsi.</summary>
         private void Arrive(bool drives, bool isBack)
         {
+            if (s_isFlight)
+            {
+                s_isFlight = false;
+                Transform exit = Game.Region.Airplane.Exit;
+                Game.Player.GetComponent<PlayerMotor>().Teleport(exit.position, exit.eulerAngles.y);
+                Game.Notifications.Post(isBack ? "Vous voilà de retour dans votre région." : "Vous avez atterri. Pour repartir, reprenez l'avion ou ouvrez la Carte.");
+                return;
+            }
             if (isBack && s_isQuick)
             {
                 Game.Notifications.Post("Vous voilà de retour chez vous.");

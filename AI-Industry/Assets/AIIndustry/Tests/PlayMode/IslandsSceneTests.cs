@@ -274,10 +274,10 @@ namespace AIIndustry.Tests
 
         /// <summary>Baie fermée, on bute dessus ; ouverte, on sort sur le balcon, et son garde-corps retient.</summary>
         [UnityTest]
-        public IEnumerator On_sort_sur_le_balcon_par_la_baie([Values(Premises.SmallVilla, Premises.LargeVilla, Premises.Marina, Premises.LagoonPalace)] Premises premises)
+        public IEnumerator On_sort_sur_le_balcon_par_la_baie([Values(Premises.SmallChalet, Premises.LargeChalet, Premises.Refuge, Premises.Observatory, Premises.SmallVilla, Premises.LargeVilla, Premises.Marina, Premises.LagoonPalace)] Premises premises)
         {
             yield return Open(premises);
-            foreach (string id in premises == Premises.LagoonPalace ? new[] { EnergyCatalog.UpperBayId, EnergyCatalog.TopBayId } : new[] { EnergyCatalog.UpperBayId })
+            foreach (string id in premises == Premises.LagoonPalace || premises == Premises.Observatory ? new[] { EnergyCatalog.UpperBayId, EnergyCatalog.TopBayId } : new[] { EnergyCatalog.UpperBayId })
             {
                 Transform bay = Device(id).transform, home = Game.Space.transform;
                 Vector3 inside = bay.position - home.forward * 0.7f, outside = home.forward;

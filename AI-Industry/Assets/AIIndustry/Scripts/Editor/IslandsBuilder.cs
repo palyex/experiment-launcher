@@ -62,6 +62,7 @@ namespace AIIndustry.Editor
             Finish(root);
             // Ce qui bouge n'est pas figé avec le décor.
             BuildSea(Group(root, "Mer"));
+            BuildAirfield(Group(root, "Aerodrome", new Vector3(IslandsPlan.Airfield.x, Ground, IslandsPlan.Airfield.y), -90f));
             BuildBuoys(Group(root, "Balises"));
             BuildSeagulls(Group(root, "Mouettes"));
             BuildSmoke(Group(root, "Fumee_Du_Volcan"));
@@ -79,6 +80,7 @@ namespace AIIndustry.Editor
             var places = new List<RegionView.Place>
             {
                 new RegionView.Place { name = "Fil Rouge, vêtements", position = ClothesFront, icon = "shirt" }, new RegionView.Place { name = "Patte Douce, animalerie", position = PetFront, icon = "paw-print" },
+                new RegionView.Place { name = "Aérodrome, vers la ville et la montagne", position = new Vector3(IslandsPlan.Airfield.x, 0f, IslandsPlan.Airfield.y), icon = "plane" },
                 new RegionView.Place { name = "Ferry, vers la ville", position = new Vector3(IslandsPlan.Ferry, 0f, RoadZ), icon = "ship" }
             };
             places.AddRange(IslandsPlan.Islets.Select(islet => new RegionView.Place { name = islet.Name, position = new Vector3(islet.Center.x, 0f, islet.Center.y), icon = "tree-palm" }));
@@ -111,7 +113,7 @@ namespace AIIndustry.Editor
             }
             Material sand = Land("Relief_Iles", new Color(0.92f, 0.86f, 0.78f)), lava = Land("Relief_Volcan", new Color(0.42f, 0.36f, 0.34f));
             Vector2 half = IslandsPlan.Half + new Vector2(42f, 42f);
-            Relief(parent, "Ile_Principale", Rect.MinMaxRect(IslandsPlan.Center.x - half.x, IslandsPlan.Center.y - half.y, IslandsPlan.Center.x + half.x, IslandsPlan.Center.y + half.y), 2f, sand);
+            Relief(parent, "Ile_Principale", Rect.MinMaxRect(IslandsPlan.Center.x - half.x - 86f, IslandsPlan.Center.y - half.y, IslandsPlan.Center.x + half.x, IslandsPlan.Center.y + half.y), 2f, sand);
             foreach (IslandsPlan.Islet islet in IslandsPlan.Islets)
             {
                 float reach = islet.Radius + 36f;
@@ -210,10 +212,22 @@ namespace AIIndustry.Editor
             sea.AddComponent<SeaView>();
         }
 
+        /// <summary>Piste sur une langue de sable, à l'ouest du rond-point.</summary>
+        private void BuildAirfield(GameObject field)
+        {
+            new AirfieldBuilder(_art, _outside).Build(field, "Avion_Iles", Core.Region.Town, Core.Region.Mountain);
+            for (float x = -168f; x <= -62f; x += 6f)
+                foreach (float z in new[] { -12f, -4f, 4f, 12f }) _taken.Add((new Vector2(x, z), 6f));
+            // Allée depuis le rond-point
+            Vector2 from = IslandsPlan.Turn + new Vector2(-6.6f, 2f), to = IslandsPlan.Airfield + new Vector2(28f, -15f), along = to - from;
+            GameObject path = Group(field.transform.parent.gameObject, "Allee_Aerodrome", new Vector3((from.x + to.x) / 2f, 0f, (from.y + to.y) / 2f), Mathf.Atan2(along.x, along.y) * Mathf.Rad2Deg);
+            Surface(Box(path, "Dalle", new Vector3(4.4f, 0.3f, along.magnitude + 3f), new Vector3(0f, Ground - 0.12f, 0f), _drive, 0f, true), SoundId.PasSable);
+        }
+
         private void BuildBuoys(GameObject parent)
         {
             // Un chenal part du port, et chaque île a la sienne.
-            foreach ((float x, float z, bool isRed) in new[] { (96f, 62f, true), (106f, 58f, false), (112f, 96f, true), (122f, 92f, false), (150f, -52f, true), (144f, -62f, false), (-92f, -34f, true), (-94f, -24f, false), (-30f, 80f, true), (-20f, 82f, false), (0f, -96f, true), (10f, -96f, false) })
+            foreach ((float x, float z, bool isRed) in new[] { (96f, 62f, true), (106f, 58f, false), (112f, 96f, true), (122f, 92f, false), (150f, -52f, true), (144f, -62f, false), (-92f, -50f, true), (-94f, -40f, false), (-30f, 80f, true), (-20f, 82f, false), (0f, -96f, true), (10f, -96f, false) })
                 Buoy(x, z, isRed);
             foreach (IslandsPlan.Islet islet in IslandsPlan.Islets)
             {

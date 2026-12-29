@@ -15,7 +15,7 @@ from exterieur import V, applique, banc, cheminee, dalle, fenetre, hasard, mur, 
 from mobilier import surface
 
 F = dict
-C.MATERIAUX.update({"BoisChalet": ((172, 140, 108), 0, .8, 0), "BoisVieux": ((112, 94, 78), 0, .85, 0), "BoisMiel": ((214, 180, 136), 0, .8, 0), "PierreGrise": ((236, 232, 226), 0, .92, 0), "PlanteSapinNeige": ((236, 240, 246), 0, .7, 0),
+C.MATERIAUX.update({"EauPiscine": ((64, 204, 212), 0, .04, 0), "BoisChalet": ((172, 140, 108), 0, .8, 0), "BoisVieux": ((112, 94, 78), 0, .85, 0), "BoisMiel": ((214, 180, 136), 0, .8, 0), "PierreGrise": ((236, 232, 226), 0, .92, 0), "PlanteSapinNeige": ((236, 240, 246), 0, .7, 0),
                     "VoletSapin": ((44, 84, 64), 0, .55, 0), "VoletCarmin": ((150, 38, 40), 0, .55, 0), "VitreDome": ((60, 92, 118), .2, .08, 0), "BandeJaune": ((236, 120, 30), 0, .6, 0), "CoqueDome": ((226, 230, 236), .5, .35, 0)})
 C.IMAGES.update({"BoisChalet": ("Ext_Planches.jpg", .8), "BoisVieux": ("Ext_Planches.jpg", .8), "BoisMiel": ("Ext_Planches.jpg", .8), "PierreGrise": ("Ext_Rocher.jpg", 1.4), "PlanteSapinNeige": ("Plante_SapinNeige.png", 0)})
 
@@ -51,9 +51,9 @@ def glacons(m, x0, x1, y, z, n, graine=1, axe="x"):
 
 # ---------- Toits de chalet ----------
 
-def toit_neige(m, x0, x1, z0, z1, y, pente, debord=.9, avant=1.1, bois="BoisVieux", pignon="BoisChalet", epais=.24, graine=1.0, pignons=(True, True)):
+def toit_neige(m, x0, x1, z0, z1, y, pente, debord=.9, avant=1.1, bois="BoisVieux", pignon="BoisChalet", epais=.24, graine=1.0, pignons=(True, True), arriere=None):
     """Toit à deux pentes, faîtage vers la rue (Z), très débordant, sous une épaisse couche de neige."""
-    xm = (x0 + x1) / 2; demi = (x1 - x0) / 2; t = math.tan(math.radians(pente)); haut = y + demi * t; bas = y - debord * t; za, zb = z0 - avant, z1 + avant * .6; e = .16
+    xm = (x0 + x1) / 2; demi = (x1 - x0) / 2; t = math.tan(math.radians(pente)); haut = y + demi * t; bas = y - debord * t; za, zb = z0 - avant, z1 + (avant * .6 if arriere is None else arriere); e = .16
     for s in (-1, 1):
         x = xm + s * (demi + debord); pan = [(x, bas + e, za), (x, bas + e, zb), (xm, haut + e, zb), (xm, haut + e, za)]; dalle(m, bois, *(pan if s < 0 else pan), .1)
         manteau(m, [(x, bas + e, za - .05), (x, bas + e, zb + .05), (xm, haut + e, zb + .05), (xm, haut + e, za - .05)], epais, 30, 14, graine + s)
@@ -97,30 +97,117 @@ def fumee_cheminee(m, x, z, y0, y1): cheminee(m, x, z, y0, y1, "PierreGrise"); X
 
 # ---------- Logements du joueur : le jeu construit les murs, voici ce qui se pose dessus ----------
 
+def plaid(m, x, y, z, mat): m.boite(mat, (x, y, z), (.5, .03, .62), .012, 3)
+
+
+def chaise_alpage(m, x, y, z, sens=1, bois="BoisMiel", tissu="VoletCarmin"):
+    """Chaise longue de bois tournée vers la vallée, un plaid dessus."""
+    for s in (-1, 1): m.boite(bois, (x + s * .33, y + .34, z), (.06, .06, .86), .008); m.boite(bois, (x + s * .36, y + .56, z), (.12, .035, .74), .01); [m.boite(bois, (x + s * .33, y + .28, z + d), (.06, .56, .06), .006) for d in (-.3, .3)]
+    for i in range(6): m.boite(bois, (x, y + .37 - .012 * (6 - i), z - .3 + i * .125), (.62, .025, .11), .006)
+    for i in range(5): xx = x - .26 + i * .13; tige_carree(m, bois, (xx, y + .3, z - .32), (xx * .5 + x * .5 + (xx - x) * .62, y + 1.02 - abs(i - 2) * .05, z - .62), .1, .022)
+    plaid(m, x, y + .4, z + .02, tissu)
+
+
+def balcon_vallee(m, l, y, z, p, bois="BoisVieux", garde="planches", graine=1.0, lame="BoisMiel"):
+    """Balcon derrière la maison, face aux sommets : z est le mur, p la profondeur, y le dessus du plancher."""
+    n = int(p / .15); m.boite(bois, (0, y - .16, z + p / 2), (l, .1, p), .01)
+    for i in range(n): m.boite(lame, (0, y - .05, z + (i + .5) * p / n), (l - .04, .09, p / n - .012), .008)
+    b = z + p - .08; m.boite(bois, (0, y - .2, b), (l + .1, .28, .14), .02)
+    k = max(3, round(l / 1.9))
+    for i in range(k + 1):
+        x = -l / 2 + .1 + i * (l - .2) / k; m.boite(bois, (x, y - .3, z + p / 2), (.16, .2, p), .015); tige_carree(m, bois, (x, y - 1.5, z + .05), (x, y - .36, z + p * .62), .14)
+        if garde != "verre": m.boite(bois, (x, y + .5, b), (.12, 1.08, .12), .012)
+    cotes = [((-l / 2 + .06, z), (-l / 2 + .06, b)), ((l / 2 - .06, z), (l / 2 - .06, b))]
+    if garde == "verre":
+        for a, c in [((-l / 2 + .06, b), (l / 2 - .06, b))] + cotes:
+            lg = math.hypot(c[0] - a[0], c[1] - a[1]); q = max(1, round(lg / 1.6)); axe = abs(c[0] - a[0]) > .1
+            for i in range(q): u = (i + .5) / q; w = lg / q - .07; m.boite("Verre", (a[0] + (c[0] - a[0]) * u, y + .53, a[1] + (c[1] - a[1]) * u), (w, .9, .018) if axe else (.018, .9, w), .003)
+            for i in range(q + 1): u = i / q; m.boite("NoirMetal", (a[0] + (c[0] - a[0]) * u, y + .52, a[1] + (c[1] - a[1]) * u), (.05, 1.04, .05), .005)
+            m.boite("NoirMetal", ((a[0] + c[0]) / 2, y + 1.05, (a[1] + c[1]) / 2), (lg + .08, .05, .09) if axe else (.09, .05, lg + .08), .012)
+    else:
+        m.boite(bois, (0, y + 1.05, b), (l + .1, .08, .17), .015); m.boite(bois, (0, y + .12, b), (l - .1, .08, .08), .01)
+        for (ax, az), (cx, cz) in cotes: m.boite(bois, (ax, y + 1.05, (az + cz) / 2), (.15, .08, cz - az), .012); m.boite(bois, (ax, y + .12, (az + cz) / 2), (.08, .08, cz - az), .01)
+        if garde == "planches":   # planches découpées, un cœur sur trois
+            q = int((l - .3) / .2)
+            for i in range(q):
+                x = -l / 2 + .15 + (i + .5) * (l - .3) / q; m.boite("BoisMiel", (x, y + .58, b), (.15, .84, .03), .012)
+                if i % 3 == 1: m.cyl("VoletCarmin", (x, y + .72, b + .017), .038, .012, "z", 20)
+            for (ax, az), (cx, cz) in cotes: [m.boite("BoisMiel", (ax, y + .58, az + .14 + i * .2), (.03, .84, .15), .012) for i in range(int((cz - az) / .2))]
+        else:   # croix de Saint-André
+            q = k
+            for i in range(q):
+                x0 = -l / 2 + .16 + i * (l - .2) / q; x1 = x0 + (l - .2) / q - .12
+                tige_carree(m, bois, (x0, y + .18, b), (x1, y + 1.0, b), .07); tige_carree(m, bois, (x0, y + 1.0, b), (x1, y + .18, b), .07); m.cyl("Fonte", ((x0 + x1) / 2, y + .59, b + .05), .05, .03, "z", 20)
+            for (ax, az), (cx, cz) in cotes: tige_carree(m, bois, (ax, y + .18, az + .08), (ax, y + 1.0, cz - .08), .07); tige_carree(m, bois, (ax, y + 1.0, az + .08), (ax, y + .18, cz - .08), .07)
+    bourrelet(m, -l / 2, l / 2, y + 1.08, b, .085, graine)
+    for (ax, az), (cx, cz) in cotes: bourrelet(m, az, cz, y + 1.08, ax, .07, graine + ax, "z")
+    glacons(m, -l / 2, l / 2, y - .33, b, int(l * 1.6), int(graine * 9))
+    return b
+
+
+def guirlande_ampoules(m, x0, x1, y, z, creux=.28):
+    q = 24; pts = [(x0 + (x1 - x0) * i / q, y - creux * abs(math.sin(math.pi * 2 * i / q)), z) for i in range(q + 1)]; m.tuyau("Puce", pts, .008)
+    for i in range(1, q, 2): px, py, pz = pts[i]; m.cyl("Puce", (px, py - .03, pz), .014, .04, "y", 10); m.cyl("Lanterne", (px, py - .085, pz), .028, .07, "y", 14, r2=.018)
+
+
+def bain_nordique(m, x, y, z, r=.86):
+    """Bain de bois fumant, cerclé de fer."""
+    q = 40
+    for i in range(q): a = 2 * math.pi * i / q; m.boite("BoisMiel", (x + r * math.cos(a), y + .43, z + r * math.sin(a)), (.05, .86, 2 * math.pi * r / q - .006), .008, rot=Matrix.Rotation(a, 3, "Z"))
+    for h in (.18, .66): m.anneau("Fonte", (x, y + h, z), r + .022, r + .034, .05, "y", 64)
+    m.cyl("EauPiscine", (x, y + .72, z), r - .03, .02, "y", 64); m.anneau("BoisVieux", (x, y + .87, z), r - .06, r + .07, .04, "y", 64)
+    for k, h in enumerate((.2, .42)): m.boite("BoisVieux", (x + r + .42 - k * .2, y + h, z), (.24, .05, .7), .01); [m.boite("BoisVieux", (x + r + .42 - k * .2, y + h / 2, z + d), (.2, h, .05), .008) for d in (-.3, .3)]
+
+
 def petit_chalet(m):
-    x, z0, z1, y = 3.41, -2.12, 4.11, 3.18; haut = toit_neige(m, -x, x, z0, z1, y, 33, .85, 1.0, graine=1.3); colombage(m, -x + .08, x - .08, -.05, y, z0)
+    x, z0, z1, y = 4.21, -2.12, 5.91, 6.08; haut = toit_neige(m, -x, x, z0, z1, y, 35, .95, 1.25, graine=1.3, arriere=1.95); colombage(m, -x + .08, x - .08, -.05, y, z0)
     for s in (-1, 1): fumee = 0; m.boite("PierreGrise", (s * (x + .02), .32, 1.0), (.12, .84, z1 - z0 + .1), .02); bourrelet(m, z0, z1, .74, s * (x + .06), .07, 2.0 + s, "z")
     m.boite("BoisMiel", (0, y + .95, z0 - .03), (.9, .9, .05), .01); m.boite("VitreSoir", (0, y + .95, z0 - .06), (.72, .72, .02), 0); [m.boite("BoisVieux", (0, y + .95, z0 - .075), d, .004) for d in ((.74, .05, .03), (.05, .74, .03))]
-    fumee_cheminee(m, -1.9, 2.4, y + .4, haut + .85)
+    # Madriers croisés aux angles, bandeau de l'étage, volets
+    for s in (-1, 1):
+        for zz in (z0, z1):
+            for i in range(20): m.boite("BoisVieux", (s * (x + .02), .16 + i * .3, zz + (.05 if zz < 0 else -.05)), (.3 if i % 2 else .16, .24, .16 if i % 2 else .3), .03)
+    m.boite("BoisVieux", (0, 3.28, z0 - .04), (2 * x - .1, .26, .1), .015); [m.boite("BoisMiel", (-x + .3 + i * .3, 3.28, z0 - .1), (.1, .1, .03), .01) for i in range(27)]
+    for u, w, h0, h1 in ((-1.9, 1.7, 3.6, 5.1), (1.4, 1.5, 3.95, 5.1), (-1.75, 1.6, .95, 2.2)):
+        for s in (-1, 1): m.boite("VoletCarmin", (u + s * (w / 2 + .22), (h0 + h1) / 2, z0 - .03), (.38, h1 - h0, .045), .008); [m.boite("BoisVieux", (u + s * (w / 2 + .22), q, z0 - .06), (.34, .07, .02), .004) for q in (h0 + .2, h1 - .2)]
+        m.boite("BoisVieux", (u, h0 - .16, z0 - .14), (w, .2, .24), .015); surface(m, "Neige", lambda a, b, u=u, w=w, h0=h0: (u + (a - .5) * w * .96, h0 - .06 + .09 * (1 - abs(a * 2 - 1) ** 4) * (1 - abs(b * 2 - 1) ** 2), z0 - .25 + b * .22), 14, 6, 0, False, (0, 1, 0))
+    b = balcon_vallee(m, 8.0, 3.0, z1 - .05, 2.1, graine=2.2); chaise_alpage(m, -3.1, 3.0, z1 + 1.05); chaise_alpage(m, -2.2, 3.0, z1 + 1.05); guirlande_ampoules(m, -3.9, 3.9, 5.75, b)
+    fumee_cheminee(m, 3.7, 3.4, 5.6, haut + .5)
     # Bûches contre le mur est, luge à côté de la porte
     g = random.Random(3)
-    for i in range(9):
-        for j in range(5): m.cyl("Ecorce", (x + .33, .12 + j * .155, .1 + i * .165 + (j % 2) * .08), .074, .42 * g.uniform(.9, 1.05), "x", 12); m.cyl("BoisMiel", (x + .33 + .213, .12 + j * .155, .1 + i * .165 + (j % 2) * .08), .066, .012, "x", 12)
-    bourrelet(m, .0, 1.7, .84, x + .33, .2, 5.0, "z")
+    for i in range(16):
+        for j in range(8): m.cyl("Ecorce", (x + .33, .12 + j * .155, .1 + i * .165 + (j % 2) * .08), .074, .42 * g.uniform(.9, 1.05), "x", 12); m.cyl("BoisMiel", (x + .33 + .213, .12 + j * .155, .1 + i * .165 + (j % 2) * .08), .066, .012, "x", 12)
+    bourrelet(m, .0, 2.8, 1.3, x + .33, .2, 5.0, "z")
 
 
 def grand_chalet(m):
-    x, z0, z1, y = 4.81, -2.12, 6.31, 3.88; haut = toit_neige(m, -x, x, z0, z1, y, 30, 1.05, 1.7, graine=2.7, epais=.28); colombage(m, -x + .1, x - .1, -.05, y, z0)
-    for s in (-1, 1): m.boite("PierreGrise", (s * (x + .03), .55, (z0 + z1) / 2), (.16, 1.3, z1 - z0 + .12), .02); bourrelet(m, z0, z1, 1.19, s * (x + .08), .08, 4.0 + s, "z")
-    balcon(m, -3.4, 3.4, y + .12, z0, 1.15, graine=3.0)
-    for u in (-1.5, 1.5): m.boite("VitreSoir", (u, y + 1.12, z0 - .02), (1.25, 1.75 if abs(u) < 1 else 1.55, .03), 0); [m.boite("BoisMiel", (u + d, y + 1.12, z0 - .045), (.07, 1.62, .06), .006) for d in (-.62, 0, .62)]; [m.boite("BoisMiel", (u, y + 1.12 + d, z0 - .045), (1.3, .07, .06), .006) for d in (-.78, .78)]
-    fumee_cheminee(m, 2.7, 4.2, y + .4, haut + .8); fumee_cheminee(m, -3.0, 1.2, y + .2, haut + .3)
-    for s in (-1, 1):   # contreforts de pierre, lanternes
-        m.boite("PierreGrise", (s * (x - .12), 1.1, z0 - .16), (.5, 2.3, .4), .03); bourrelet(m, s * (x - .12) - .25, s * (x - .12) + .25, 2.25, z0 - .16, .16, s)
+    """Grosse maison de maître : pierre en bas, crépi et colombages en haut, verrière sur deux étages, grand balcon et bain nordique."""
+    x, z0, z1, y = 5.41, -2.12, 7.51, 7.28; haut = toit_neige(m, -x, x, z0, z1, y, 27, 1.1, 1.9, graine=2.7, epais=.3, arriere=2.3); colombage(m, -x + .1, x - .1, 3.2, y, z0)
+    for s in (-1, 1):
+        m.boite("PierreGrise", (s * (x + .04), 1.55, (z0 + z1) / 2), (.2, 3.3, z1 - z0 + .16), .02); bourrelet(m, z0, z1, 3.2, s * (x + .1), .08, 4.0 + s, "z")
+        for i in range(6): zz = z0 + .2 + i * (z1 - z0 - .4) / 5; m.boite("BoisVieux", (s * (x + .02), 5.25, zz), (.1, 4.0, .2), .012)
+        for i in range(5): a = z0 + .3 + i * (z1 - z0 - .4) / 5; c = a + (z1 - z0 - .4) / 5 - .2; tige_carree(m, "BoisVieux", (s * (x + .02), 3.4 if i % 2 else 7.0, a), (s * (x + .02), 7.0 if i % 2 else 3.4, c), .1, .16)
+        m.boite("PierreGrise", (s * (x - .1), 1.65, z0 - .14), (.6, 3.4, .4), .03); bourrelet(m, s * (x - .1) - .3, s * (x - .1) + .3, 3.34, z0 - .14, .18, s)
+    # Colombages de la façade, entre les ouvertures
+    m.boite("BoisVieux", (0, 3.3, z0 - .05), (2 * x, .34, .14), .015); m.boite("BoisVieux", (0, 6.6, z0 - .03), (2 * x - .2, .2, .1), .01)
+    for u in (-4.2, -.4, 1.45, 3.95): m.boite("BoisVieux", (u, 5.0, z0 - .03), (.18, 3.3, .1), .01)
+    tige_carree(m, "BoisVieux", (-.3, 3.5, z0 - .02), (1.35, 6.5, z0 - .02), .08, .16); tige_carree(m, "BoisVieux", (-.3, 6.5, z0 - .02), (1.35, 3.5, z0 - .02), .08, .16)
+    for s in (-1, 1): m.boite("VoletSapin", (2.7 + s * 1.13, 5.2, z0 - .1), (.24, 1.6, .05), .008)
+    m.boite("VitreSoir", (0, y + 1.0, z0 - .06), (1.5, 1.0, .03), 0); [m.boite("BoisMiel", (d, y + 1.0, z0 - .085), (.07, 1.04, .05), .006) for d in (-.75, 0, .75)]; [m.boite("BoisMiel", (0, y + 1.0 + d, z0 - .085), (1.56, .07, .05), .006) for d in (-.5, .5)]
+    b = balcon_vallee(m, 10.4, 3.4, z1 - .05, 2.6, garde="croix", graine=3.4, lame="BoisVieux"); bain_nordique(m, -2.9, 3.4, z1 + 1.2); guirlande_ampoules(m, -5.1, 5.1, 6.75, b, .36)
+    fumee_cheminee(m, 4.85, 4.45, 6.9, haut + .6); fumee_cheminee(m, -3.0, 1.2, y + .2, haut + .3)
+    for i in range(3): m.boite("PierreGrise", (-x - .5, .35 + i * .0, 1.0 + i * 1.3), (.7, .7, 1.1), .05); sapinet(m, -x - .5, .7, 1.0 + i * 1.3)
+
+
+def sapinet(m, x, y, z):
+    for k in range(4): m.cyl("VoletSapin", (x, y + .18 + k * .22, z), .3 - k * .065, .3, "y", 18, r2=.03)
+    m.cyl("Neige", (x, y + 1.02, z), .06, .12, "y", 12, r2=.005)
 
 
 def refuge(m):
-    x, z0, z1, y = 5.91, -2.12, 7.51, 6.88; haut = toit_neige(m, -x, x, z0, z1, y, 24, .95, 1.3, "NoirMetal", "BoisVieux", .3, 6.1)
+    x, z0, z1, y = 6.41, -2.12, 8.71, 6.88; haut = toit_neige(m, -x, x, z0, z1, y, 22, .6, 1.5, "NoirMetal", "BoisVieux", .3, 6.1, arriere=2.2)
+    b = balcon_vallee(m, 12.0, 3.3, z1 - .05, 2.4, "NoirMetal", "verre", 5.3, "BoisVieux"); [chaise_alpage(m, -3.2 + i * 1.0, 3.3, z1 + 1.15, 1, "NoirMetal", "BandeJaune") for i in range(2)]
+    m.cyl("NoirMetal", (-4.6, 3.55, z1 + 1.1), .34, .5, "y", 40, r2=.4); m.cyl("Lanterne", (-4.6, 3.79, z1 + 1.1), .3, .04, "y", 32); [tige_ronde(m, "Ecorce", (-4.6 - .2 * math.cos(a), 3.8, z1 + 1.1 - .2 * math.sin(a)), (-4.6 + .05 * math.cos(a), 4.02, z1 + 1.1 + .05 * math.sin(a)), .035) for a in (0, 2.1, 4.2)]
     for s in (-1, 1):
         m.boite("PierreGrise", (s * (x + .04), 1.55, (z0 + z1) / 2), (.18, 3.3, z1 - z0 + .14), .02); bourrelet(m, z0, z1, 3.19, s * (x + .09), .09, 7.0 + s, "z"); m.boite("PierreGrise", (s * (x - .2), 1.6, z0 - .14), (.7, 3.3, .36), .03); bourrelet(m, s * (x - .2) - .34, s * (x - .2) + .34, 3.24, z0 - .14, .16, s)
         for i in range(4): z = .3 + i * 1.9; m.boite("NoirMetal", (s * (x + .1), 5.0, z), (.12, 3.6, .16), .01)
@@ -135,7 +222,10 @@ def refuge(m):
 
 
 def observatoire(m):
-    x, z0, z1, y = 6.51, -2.12, 8.31, 6.88; zm = (z0 + z1) / 2; p = z1 - z0; m.boite("BardageSombre", (0, y + .02, zm), (2 * x + .1, .1, p + .1), .01)
+    for etage, g in ((0, 3.1), (3.3, 7.7)):
+        b = balcon_vallee(m, 12.6, etage, 9.26, 2.2, "BardageSombre", "verre", g, "BardageSombre"); m.boite("LedCyan", (0, etage - .2, b + .075), (12.5, .03, .01), 0)
+        for i in range(2): chaise_alpage(m, -3.1 + i, etage, 10.3, 1, "Alu", "Nuit")
+    x, z0, z1, y = 6.81, -2.12, 9.31, 6.88; zm = (z0 + z1) / 2; p = z1 - z0; m.boite("BardageSombre", (0, y + .02, zm), (2 * x + .1, .1, p + .1), .01)
     for s in (-1, 1): m.boite("BardageSombre", (s * x, y + .28, zm), (.18, .7, p + .18), .02); m.boite("BardageSombre", (0, y + .28, zm + s * p / 2), (2 * x + .18, .7, .18), .02); bourrelet(m, z0, z1, y + .62, s * x, .13, 3.0 + s, "z"); bourrelet(m, -x, x, y + .62, zm + s * p / 2, .13, 8.0 + s)
     surface(m, "Neige", lambda u, v: ((u * 2 - 1) * x, y + .1 + .22 * (.8 + .4 * bosse(u * 9, v * 8)), zm + (v * 2 - 1) * p / 2), 34, 26, 0, False, (0, 1, 0))
     # Coupole : tambour, calotte à nervures, trappe ouverte et télescope

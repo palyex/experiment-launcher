@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using AIIndustry.Core;
@@ -95,6 +96,25 @@ namespace AIIndustry.Tests
                 Assert.IsTrue(_alice.Energy.Due.Cents <= 0);
                 Reload();
             }
+        }
+
+        /// <summary>La 0.25 a changé le plan des chalets : un PC d'une ancienne partie ne doit pas finir dans l'escalier.</summary>
+        [Test]
+        public void Les_PC_dune_ancienne_partie_retrouvent_une_place_dans_le_chalet_agrandi([Values(0, PlayerSave.CurrentPlan)] int plan)
+        {
+            PlayerSave save = Rich(Premises.SmallChalet, 9);
+            save.plan = plan;
+            AddComputer(save, "atelier");
+            save.hardware.computers[0].running = true;
+            save.hardware.computers[0].at = new PlacementSave { x = 0.5, z = -0.75 };
+            Start(save);
+            Computer computer = _alice.Hardware.Computers[0] as Computer;
+            Assert.IsTrue(computer.Build.IsRunning, "Il tourne toujours.");
+            Assert.AreEqual(plan == PlayerSave.CurrentPlan, Math.Abs(computer.Placement.Z + 0.75) < 1e-6, "Seule une ancienne partie est rangée.");
+            Placement place = computer.Placement;
+            Reload();
+            Assert.AreEqual(place.X, _alice.Hardware.Computers[0].Placement.X, 1e-6, "Et une seule fois.");
+            Assert.AreEqual(place.Z, _alice.Hardware.Computers[0].Placement.Z, 1e-6);
         }
 
         [Test]
