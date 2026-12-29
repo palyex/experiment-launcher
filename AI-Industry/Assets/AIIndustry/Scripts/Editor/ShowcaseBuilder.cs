@@ -157,7 +157,9 @@ namespace AIIndustry.Editor
         private static bool IsStanding(Transform interior, float yaw, float x, float reach, float floor)
         {
             Vector3 eye = interior.TransformPoint(Quaternion.Euler(0f, yaw, 0f) * new Vector3(x, 0f, reach - 0.85f) + Vector3.up * (floor + 0.5f));
-            return Physics.Raycast(eye, Vector3.down, out RaycastHit hit, 0.7f) && Mathf.Abs(hit.distance - 0.5f) < 0.06f;
+            // Tous les logements sont construits au même endroit : on ne regarde que celui-ci.
+            float ground = Physics.RaycastAll(eye, Vector3.down, 0.7f).Where(hit => hit.transform.IsChildOf(interior)).Select(hit => hit.distance).DefaultIfEmpty(0f).Min();
+            return Mathf.Abs(ground - 0.5f) < 0.06f;
         }
 
         /// <summary>Tout ce que l'on voit dans le logement, triangle par triangle, dans son repère.</summary>

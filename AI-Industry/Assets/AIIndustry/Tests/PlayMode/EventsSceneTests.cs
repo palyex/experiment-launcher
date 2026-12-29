@@ -83,7 +83,7 @@ namespace AIIndustry.Tests
             Assert.AreEqual(0f, storm.Force);
             Game.Gateway.Send(new DebugWeatherCommand(Weather.Storm));
             yield return Until(() => storm.Force > 0.99f, "La trombe se forme.", 25f);
-            float highest = 0f, nearest = float.MaxValue;
+            float highest = float.MinValue, nearest = float.MaxValue;
             for (float end = Time.time + 110f; Time.time < end;)
             {
                 Vector3 at = storm.Place;

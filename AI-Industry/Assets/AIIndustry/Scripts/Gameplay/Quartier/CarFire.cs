@@ -37,6 +37,7 @@ namespace AIIndustry.Gameplay
         internal void Light(Transform car, Vector3 place)
         {
             (_car, _place) = (car, place);
+            transform.position = car.TransformPoint(place);
             Strength = 0.02f;
             _shown = 0f;
         }
