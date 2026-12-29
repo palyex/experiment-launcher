@@ -13,7 +13,7 @@ namespace AIIndustry.Gameplay
         public enum Step { Quiet, Watching, Crashing, Burning, Rescue, Checking, Leaving, Clearing }
 
         private const float FirstSoonest = 150f, FirstLatest = 320f, Soonest = 420f, Latest = 900f, Near = 24f, Far = 130f, Patience = 45f, CallSeconds = 13f, SpraySeconds = 16f, CheckSeconds = 5f, Told = 110f,
-            HomeGap = 24f, FireDistance = 4.6f, StopBefore = 12.5f, LongestDrive = 260f, Unseen = 42f;
+            HomeGap = 24f, FireDistance = 4.6f, StopBefore = 12.5f, LongestDrive = 260f, Unseen = 42f, EngineUnseen = 120f;
 
         private static readonly RaycastHit[] s_hits = new RaycastHit[8];
 
@@ -67,6 +67,7 @@ namespace AIIndustry.Gameplay
                     if (TryCrash()) Go(Step.Crashing);
                     break;
                 case Step.Crashing:
+                    if (_wrecks.Count > 1 && !_wrecks[0].HasHit && !_wrecks[1].HasHit) Collide();
                     if (_time > 1.6f) Ignite();
                     break;
                 case Step.Burning:
@@ -86,6 +87,8 @@ namespace AIIndustry.Gameplay
                     Leave();
                     break;
                 case Step.Clearing:
+                    // Il disparaît au loin comme il est venu : jamais sous les yeux du joueur.
+                    if (engine.IsOut && Vector3.Distance(engine.transform.position, _town.PlayerPosition) > EngineUnseen) engine.Hide();
                     if (engine.IsOut) return;
                     fire.Clear();
                     _wait = Random.Range(Soonest, Latest);
@@ -128,6 +131,16 @@ namespace AIIndustry.Gameplay
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Les pneus freineraient les voitures avant qu'elles se touchent : elles gardent leur élan jusqu'au choc.</summary>
+        private void Collide()
+        {
+            Vector3 between = _wrecks[1].transform.position - _wrecks[0].transform.position;
+            between.y = 0f;
+            Vector3 way = between.normalized;
+            _wrecks[0].Slide(way * 7.5f);
+            _wrecks[1].Slide(way * -6.5f);
         }
 
         /// <summary>L'endroit convient : ligne droite, sol plat de chaque côté, personne autour, et loin de l'entrée d'une base.</summary>
@@ -192,7 +205,7 @@ namespace AIIndustry.Gameplay
             stop = Mathf.Max(6f, stop - StopBefore + 7f);
             // Une très longue route : il part de plus près, mais jamais sous les yeux du joueur.
             float from = Mathf.Max(0f, stop - LongestDrive);
-            while (from > 0f && (best.At(from) - Flat(_town.PlayerPosition)).magnitude < 120f) from = Mathf.Max(0f, from - 20f);
+            while (from > 0f && (best.At(from) - Flat(_town.PlayerPosition)).magnitude < EngineUnseen) from = Mathf.Max(0f, from - 20f);
             engine.Leave(best, from, stop);
             _isOnFoot = false;
             Go(Step.Rescue);

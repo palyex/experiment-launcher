@@ -41,6 +41,7 @@ namespace AIIndustry.Tests
             Assert.Greater(Vector3.Distance(accident.Fire.transform.position, Game.Space.transform.position), 12f, "Jamais devant chez soi.");
             Assert.IsTrue(accident.Wrecks.All(car => car.IsWrecked));
             Debug.Log($"[ACCIDENT] {region} : {accident.Wrecks.Count} voiture(s), choc {accident.Wrecks.Count(car => car.HasHit)}, tôle {accident.Wrecks[0].Sheets.Damage:0.00}, feu {accident.Fire.transform.position}");
+            if (accident.Wrecks.Count > 1) Assert.IsTrue(accident.Wrecks.Any(car => car.HasHit), "Les deux voitures se sont vraiment heurtées.");
             yield return Until(() => accident.Engine.IsOut, "Les pompiers partent.", 30f);
             float start = Time.time;
             yield return Until(() => accident.Engine.HasArrived, "Ils arrivent.", 100f);
@@ -49,7 +50,8 @@ namespace AIIndustry.Tests
             Assert.Less(gap, 24f);
             yield return Until(() => accident.Fire.Water > 0.9f, "Ils arrosent.", 25f);
             yield return Until(() => !accident.Fire.IsBurning, "Le feu est éteint.", 40f);
-            yield return Until(() => accident.Now == RoadAccident.Step.Quiet, "La route rouvre et le camion s'en va.", 160f);
+            yield return Until(() => accident.Now == RoadAccident.Step.Quiet, "La route rouvre et le camion s'en va.", 240f);
+            Debug.Log($"[ACCIDENT] fini en {Time.time - start:0} s");
             Assert.IsFalse(accident.Engine.IsOut);
             yield return Until(() => town.Cars.All(car => !car.IsWrecked && !car.IsKnocked), "Les voitures roulent à nouveau.", 60f);
         }

@@ -104,6 +104,9 @@ namespace AIIndustry.Gameplay
             (IsWrecked, HasHit) = (true, false);
         }
 
+        /// <summary>Elle glisse à cette vitesse, sans que ses pneus la retiennent.</summary>
+        internal void Slide(Vector3 velocity) => _solid.linearVelocity = new Vector3(velocity.x, _solid.linearVelocity.y, velocity.z);
+
         /// <summary>La route est dégagée : elle reprend son trajet.</summary>
         internal void Release() => IsWrecked = false;
 
