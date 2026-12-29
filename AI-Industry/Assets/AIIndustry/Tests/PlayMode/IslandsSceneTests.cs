@@ -171,7 +171,7 @@ namespace AIIndustry.Tests
             yield return Frames(6);
             Assert.AreEqual("tortues", mini.AtCustomer);
             Assert.AreEqual(InstallStep.Connect, room.Step);
-            Assert.AreEqual("Câbles branchés : 0 sur 3", Text("livraison-etat"));
+            yield return Until(() => Has("livraison", "livraison--visible") && Text("livraison-etat") == "Câbles branchés : 0 sur 3", "Le bandeau ne parle pas des câbles.");
             foreach (InstallCable cable in room.Cables)
             {
                 yield return new WaitForSeconds(0.4f);
