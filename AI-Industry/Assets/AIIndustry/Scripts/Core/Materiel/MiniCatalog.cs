@@ -44,7 +44,7 @@ namespace AIIndustry.Core
 
             Part("mini-gpu-12", "Oréa Mini 12", ComponentCategory.GraphicsCard, 1150, 2, watts: 90, compute: 105, gigabytes: 12),
             Part("mini-gpu-24", "Oréa Mini 24 Corail", ComponentCategory.GraphicsCard, 3440, 6, watts: 170, compute: 290, gigabytes: 24),
-            Part("mini-gpu-48", "Oréa Mini 48 Lagon", ComponentCategory.GraphicsCard, 8320, 9, tier: Premises.Garage, watts: 280, compute: 640, gigabytes: 48),
+            Part("mini-gpu-48", "Oréa Mini 48 Lagon", ComponentCategory.GraphicsCard, 10990, 9, tier: Premises.Garage, watts: 280, compute: 640, gigabytes: 48),
             Part("mini-gpu-128", "Oréa Mini 128 Or", ComponentCategory.GraphicsCard, 28000, 14, tier: Premises.Warehouse, watts: 480, compute: 1500, gigabytes: 128)
         };
 
