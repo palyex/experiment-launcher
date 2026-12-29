@@ -44,7 +44,8 @@ namespace AIIndustry.Gameplay
                     view = Instantiate(computer.Build.IsServer ? serverPrefab : prefab, transform, false);
                     view.SoundEmitted += (sound, position, pitch) => SoundEmitted?.Invoke(sound, position, pitch);
                     _views.Add(computer.Id, view);
-                    view.Attach(Context, computer, _ready);
+                    // Livré déjà monté, un PC est en place d'un coup : rien ne vole jusqu'à lui, et ses câbles pendent déjà au mur.
+                    view.Attach(Context, computer, _ready && computer.Build.Installed(ComponentCategory.Motherboard) == null);
                 }
                 view.SetFanLevel(1f / Mathf.Sqrt(Mathf.Max(1, running)));
             }

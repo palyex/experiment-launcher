@@ -279,5 +279,24 @@ namespace AIIndustry.Tests
             yield return null;
             Assert.AreEqual(ProductKit.Minis[0].ProductIds.Count, Root.Q<ScrollView>("panier").contentContainer.childCount);
         }
+
+        /// <summary>Un PC exclusif arrive branché contre le mur : aucun de ses câbles ne doit grimper au plafond.</summary>
+        [UnityTest]
+        public IEnumerator Les_cables_des_PC_exclusifs_restent_en_bas([Values("palyex", "jojolebg35120")] string edition)
+        {
+            yield return Open();
+            Send(new ReceiveEditionCommand(edition, 3));
+            yield return new WaitForSeconds(1.5f);
+            MachineView machine = Game.Space.Machines.All.Last();
+            float floor = Game.Space.transform.position.y;
+            foreach (ComponentCategory cord in new[] { ComponentCategory.PowerCord, ComponentCategory.NetworkCable })
+            {
+                string plugged = Profile.Hardware.Computers.Last().Build.PluggedInto(cord);
+                Assert.IsNotNull(plugged, cord.ToString());
+                Assert.Less(machine.Cord(cord).Points.Max(point => point.y) - floor, 1f, $"{cord} vers {plugged} : {string.Join(" ", machine.Cord(cord).Points.Select(point => machine.transform.InverseTransformPoint(point).ToString("0.00")))}");
+            }
+            foreach (Renderer part in machine.GetComponentsInChildren<Renderer>())
+                if (!(part is ParticleSystemRenderer)) Assert.Less(part.bounds.max.y - floor, 1.2f, part.name);
+        }
     }
 }
