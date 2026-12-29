@@ -186,6 +186,9 @@ namespace AIIndustry.Tests
 
             // Un PC monté calcule tout seul : il n'a pas de bureau, seulement une fiche.
             yield return UseObject(Machine, NearSpot);
+            Assert.IsFalse(Computer.IsRunning, "On l'éteint sans passer par sa fiche.");
+            Assert.AreEqual("Examiner", Machine.SecondaryText);
+            yield return Tap(Keys.fKey);
             Assert.IsFalse(Has("bureau", "bureau--visible"));
             Assert.IsTrue(Has("fiche-pc", "fiche-pc--visible"));
         }
@@ -394,7 +397,7 @@ namespace AIIndustry.Tests
             yield return Frames(200);
             yield return StandAndLookAt(NearSpot, Machine.GetComponentInChildren<Collider>().bounds.center);
             Assert.AreSame(Machine, Game.Player.Interactor.Target);
-            yield return Tap(Keys.eKey);
+            yield return Tap(Keys.fKey);
             Assert.IsTrue(Has("fiche-pc", "fiche-pc--visible"));
             Assert.AreEqual("En marche", Text("fiche-etat"));
             Click(Root.Q<Button>("fiche-Memory"));
