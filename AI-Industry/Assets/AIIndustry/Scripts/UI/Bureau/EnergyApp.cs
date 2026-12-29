@@ -25,6 +25,8 @@ namespace AIIndustry.UI
         private Label _computer;
         private VisualElement _roomGauge;
         private VisualElement _computerGauge;
+        private VisualElement _stripGauge;
+        private Label _strip;
         private VisualElement _devices;
         private VisualElement _upgrades;
         private Label _job;
@@ -56,6 +58,7 @@ namespace AIIndustry.UI
             left.Text("Températures", "etiquette");
             _roomGauge = Thermometer(left, "Pièce", out _room);
             _computerGauge = Thermometer(left, "PC le plus chaud", out _computer);
+            _stripGauge = Thermometer(left, "Multiprise", out _strip);
             left.Text(RegionCatalog.Of(Profile.Progress.Premises).IsCold ? "Le froid de la montagne refroidit vos machines. Ni ventilateur ni climatiseur ici." : $"Au-dessus de {EnergyCatalog.SlowTemperature} °C un PC ralentit. À {EnergyCatalog.StopTemperature} °C il s'arrête tout seul. Une porte ouverte, un ventilateur ou un climatiseur le soulagent.", "note");
 
             VisualElement right = body.Box("energie__droite");
@@ -89,6 +92,11 @@ namespace AIIndustry.UI
 
             Fill(_roomGauge, _room, energy.RoomTemperature, HottestRoom, energy.RoomTemperature > WarmRoom, false);
             Fill(_computerGauge, _computer, energy.ComputerTemperature, EnergyCatalog.StopTemperature, energy.ComputerTemperature > EnergyCatalog.SlowTemperature - 10, energy.ComputerTemperature > EnergyCatalog.SlowTemperature);
+            string[] strips = Profile.Hardware.Items.Where(item => item.StripId != null && item.WallSocket != null).Select(item => item.StripId).ToArray();
+            _stripGauge.parent.style.display = strips.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (strips.Length == 0) return;
+            double strip = energy.RoomTemperature + strips.Max(energy.StripHeat);
+            Fill(_stripGauge, _strip, strip, EnergyCatalog.StopTemperature, strip > EnergyCatalog.HotStrip - 12, strip > EnergyCatalog.HotStrip);
         }
 
         private static void Fill(VisualElement gauge, Label label, double temperature, double max, bool warm, bool hot)
@@ -162,7 +170,7 @@ namespace AIIndustry.UI
                 VisualElement work = _upgrades.Box("electricien").Named("energie-electricien");
                 work.Icon("plug", "electricien__ico");
                 VisualElement texts = work.Box("electricien__textes");
-                texts.Text(energy.Job == ElectricianJob.Power ? "L'électricien augmente la puissance" : "L'électricien pose une prise", "electricien__titre");
+                texts.Text(energy.Job == ElectricianJob.Power ? "L'électricien augmente la puissance" : $"L'électricien pose une prise {Where(energy.JobStorey)}", "electricien__titre");
                 _job = texts.Text("", "electricien__detail");
             }
 
@@ -172,11 +180,18 @@ namespace AIIndustry.UI
                 isHighest ? $"{EnergyTexts.Watts(energy.Capacity)} disponibles." : $"L'électricien remplace celle de {EnergyTexts.Watts(energy.Capacity)}.",
                 isHighest ? (Money?)null : site.PlanPrices[next], energy.CanUpgrade(), () => Context.Send(new CallElectricianCommand(ElectricianJob.Power)));
             picture.Icon("zap", "amelioration__ico");
-            bool isFull = energy.ExtraSockets >= energy.MaxExtraSockets;
-            picture = Upgrade("prise", isFull ? "Toutes les prises sont posées" : "Une prise de plus",
-                isFull ? "Il ne reste plus de place au mur." : energy.MaxExtraSockets - energy.ExtraSockets == 1 ? "Un PC de plus. C'est la dernière possible ici." : $"Un PC de plus. {energy.MaxExtraSockets - energy.ExtraSockets} places possibles.",
-                isFull ? (Money?)null : energy.SocketPrice, energy.CanAddSocket(), () => Context.Send(new CallElectricianCommand(ElectricianJob.Socket)));
-            picture.Icon("plug", "amelioration__ico");
+            // Une ligne par étage : c'est le joueur qui choisit où la prise est posée.
+            SpaceLayout layout = Context.Game.Space.Layout;
+            int[] storeys = Enumerable.Range(0, 3).Where(storey => layout.ExtraRanks(storey).Any()).ToArray();
+            foreach (int item in storeys)
+            {
+                int storey = item, left = energy.SocketsLeft(storey);
+                string place = storeys.Length > 1 ? " " + Where(storey) : "";
+                picture = Upgrade(storey == storeys[0] ? "prise" : $"prise-{storey}", left == 0 ? $"Toutes les prises sont posées{place}" : $"Une prise de plus{place}",
+                    left == 0 ? "Il ne reste plus de place au mur." : left == 1 ? "Un PC de plus. C'est la dernière possible ici." : $"Un PC de plus. {left} places possibles.",
+                    left == 0 ? (Money?)null : energy.SocketPrice, energy.CanAddSocket(storey), () => Context.Send(new CallElectricianCommand(ElectricianJob.Socket, storey)));
+                picture.Icon("plug", "amelioration__ico");
+            }
             foreach (Equipment equipment in EnergyCatalog.AllEquipment)
             {
                 Equipment item = equipment;
@@ -186,6 +201,8 @@ namespace AIIndustry.UI
                 picture.style.backgroundImage = Context.Art.Product(EnergyCatalog.DeviceId(item == Equipment.Fan ? item : Equipment.AirConditioner));
             }
         }
+
+        private static string Where(int storey) => storey == 0 ? "au rez-de-chaussée" : storey == 1 ? "à l'étage" : "au second étage";
 
         private VisualElement Upgrade(string id, string name, string detail, Money? price, CommandResult canBuy, Action buy)
         {

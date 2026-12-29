@@ -1,3 +1,4 @@
+using System;
 using AIIndustry.Core;
 using UnityEngine;
 
@@ -9,8 +10,19 @@ namespace AIIndustry.Gameplay
     /// </summary>
     public abstract class ServiceVan : HardwareInteractable
     {
-        [SerializeField] private GameObject body;
-        [SerializeField] private Transform[] wheels = System.Array.Empty<Transform>();
+        /// <summary>Un véhicule possible : sa carrosserie, ses roues et ce qui est écrit dessus.</summary>
+        [Serializable]
+        public struct Shape
+        {
+            public string company;
+            public GameObject body;
+            public Transform[] wheels;
+            public float wheelRadius;
+            public float halfLength;
+        }
+
+        [Tooltip("Véhicules possibles : un seul est montré à chaque passage.")]
+        [SerializeField] private Shape[] shapes = Array.Empty<Shape>();
         [SerializeField] private LoopFader engine;
         [Tooltip("Points de la route, dans le repère du parent : entrée, arrêt, sortie.")]
         [SerializeField] private Vector3 enter;
@@ -19,13 +31,14 @@ namespace AIIndustry.Gameplay
         [SerializeField, Min(0.5f)] private float approachSeconds = 5f;
         [SerializeField, Min(0.1f)] private float waitSeconds = 3f;
         [SerializeField, Min(0.5f)] private float leaveSeconds = 5f;
-        [SerializeField, Min(0.01f)] private float wheelRadius = 0.33f;
 
+        private int _shape;
         private float _wait;
         private float _read, _next; // à plusieurs, le temps avance par pas : on le lisse entre deux
         private float _leaving = 1f; // 1 = partie
 
-        public bool IsVisible => body.activeSelf;
+        public bool IsVisible { get; private set; }
+        public Shape Current => shapes[_shape];
         public override string ActionText => "Regarder";
 
         /// <summary>Secondes avant l'arrivée, ou float.MaxValue si personne n'est attendu.</summary>
@@ -34,7 +47,17 @@ namespace AIIndustry.Gameplay
 
         public override void Interact(IGameGateway gateway) => Context.Notifications.Post(Message);
 
-        private void Awake() => Show(false);
+        /// <summary>Appelé par l'éditeur.</summary>
+        public void Define(Shape[] models) => shapes = models;
+
+        /// <summary>Véhicule de ce passage.</summary>
+        protected virtual int Choose(int count, int last) => 0;
+
+        private void Awake()
+        {
+            foreach (Shape shape in shapes) shape.body.SetActive(false);
+            Show(false);
+        }
 
         private void Update()
         {
@@ -57,7 +80,7 @@ namespace AIIndustry.Gameplay
             }
 
             if (next > approachSeconds) return;
-            if (!body.activeSelf)
+            if (!IsVisible)
             {
                 transform.localPosition = enter;
                 Show(true);
@@ -73,12 +96,15 @@ namespace AIIndustry.Gameplay
         {
             float moved = (position - transform.localPosition).magnitude;
             transform.localPosition = position;
-            foreach (Transform wheel in wheels) wheel.Rotate(moved / wheelRadius * Mathf.Rad2Deg, 0f, 0f, Space.Self);
+            foreach (Transform wheel in Current.wheels) wheel.Rotate(moved / Current.wheelRadius * Mathf.Rad2Deg, 0f, 0f, Space.Self);
         }
 
         private void Show(bool visible)
         {
-            body.SetActive(visible);
+            Current.body.SetActive(false);
+            if (visible) _shape = Choose(shapes.Length, _shape);
+            Current.body.SetActive(visible);
+            IsVisible = visible;
             engine.SetActive(visible);
         }
     }

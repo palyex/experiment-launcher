@@ -129,7 +129,7 @@ namespace AIIndustry.Editor
         }
 
         /// <summary>Les carrosseries se déforment en jeu : il faut pouvoir relire leurs points.</summary>
-        private static bool IsDented(string path) => path.Contains("/vehicule-") || path.EndsWith("/rue-voiture.fbx") || path.EndsWith("/rue-deneigeuse.fbx");
+        private static bool IsDented(string path) => path.Contains("/vehicule-") || new[] { "voiture", "deneigeuse", "pickup", "quad", "camion-caisse", "camion-benne", "camion-bache" }.Any(name => path.EndsWith($"/rue-{name}.fbx"));
 
         private static GameObject Import(string path)
         {

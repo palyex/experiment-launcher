@@ -446,10 +446,14 @@ namespace AIIndustry.Editor
             }
             Transform ferry = Model("ferry", port, new Vector3(IslandsPlan.Ferry, RoadTop + 0.02f, RoadZ), 90f);
             GameObject hull = ferry.gameObject;
-            Collider(hull, new Vector3(9f, 0.3f, 24f), new Vector3(0f, -0.18f, 11.6f));
+            Transform ramp = ferry.Find("Piece_Rampe");
+            Collider(ramp.gameObject, new Vector3(5.6f, 0.2f, 3.7f), new Vector3(0f, -0.03f, -1.7f));
+            Collider(hull, new Vector3(9f, 0.3f, 21f), new Vector3(0f, -0.18f, 13.7f));
+            foreach (float side in new[] { 1f, -1f }) Collider(hull, new Vector3(2.6f, 2.8f, 0.3f), new Vector3(side * 4.2f, 1.3f, 3.3f));
             foreach (float side in new[] { 1f, -1f }) Collider(hull, new Vector3(0.4f, 7f, 34f), new Vector3(side * 5.2f, 1.5f, 20f));
-            Collider(hull, new Vector3(10f, 8f, 0.4f), new Vector3(0f, 2f, 24f));
-            hull.AddComponent<TunnelView>().Set("leadsTo", Core.Region.Town);
+            Collider(hull, new Vector3(10f, 8f, 0.4f), new Vector3(0f, 2f, 19.6f)); // le rideau de lanières
+            hull.AddComponent<TunnelView>().Set("leadsTo", Core.Region.Town).Set("entrance", 8.5f).Set("depth", 19f);
+            hull.AddComponent<FerryView>().Set("ramp", ramp);
             _outside.LightAtNight(PointLight(hull, "Cale", new Vector3(0f, 4.4f, 9f), new Color(1f, 0.88f, 0.7f), 9f, 16f, false));
             foreach (float side in new[] { 1f, -1f })
             {

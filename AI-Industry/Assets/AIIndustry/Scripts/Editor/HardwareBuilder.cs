@@ -173,6 +173,10 @@ namespace AIIndustry.Editor
             PowerStripView view = root.AddComponent<PowerStripView>().Set("displayName", "Multiprise").Set("kind", SocketKind.Power).Set("plugPoint", root.transform)
                 .Set("marker", ring).Set("reachable", _reachable).Set("tooFar", _tooFar).Set("models", _models).Set("body", root.AddComponent<BoxCollider>())
                 .Set("cord", WallCord(root, "Cable_Mural", "fiche-appareil", "fiche-secteur", 0.0042f)).Set("darkSleeve", _products.Material("CableNoir")).Set("lightSleeve", _products.Material("CableBlanc"));
+            // Chargée, elle rougeoie et l'air fume au-dessus.
+            ParticleSystem haze = AccidentBuilder.Column(root, "Fumee", 40, 1.6f, 2.8f, 0.12f, 0.26f, 0.02f, 0.05f, 10f, -0.01f, new Color(0.8f, 0.8f, 0.82f, 0.2f), _art.SnowDust("Neige_Poudre"), 4f);
+            haze.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+            view.Set("haze", haze).Set("glow", PointLight(root, "Chaleur", new Vector3(0f, 0.12f, 0f), new Color(1f, 0.32f, 0.1f), 0f, 1.1f, false));
             foreach (Renderer part in root.transform.Find("Cable_Mural").GetComponentsInChildren<Renderer>(true)) part.enabled &= !IsChildOf(part.transform, "fiche-appareil"); // de ce côté, le câble sort de la coque
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, ArtLibrary.Root + "/Prefabs/MultiprisePosee.prefab");
             Object.DestroyImmediate(root);

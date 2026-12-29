@@ -98,10 +98,10 @@ namespace AIIndustry.Editor
             GameObject services = Group(occupied, "Services", toFront);
             BuildDeliveryZone(Group(services, "Livraisons", new Vector3(1.05f + plan.Shift, Ground + 0.005f, -3.9f)));
             BuildTrash(Group(services, "Bac_A_Cartons", new Vector3(0.62f + plan.Shift, Ground + 0.005f, -2.52f)));
-            BuildVan<DeliveryVan>(Group(services, "Camionnette"), "Camionnette de livraison", "fourgon", 1.2f + plan.Shift);
-            BuildVan<ElectricianVan>(Group(services, "Camionnette_Electricien"), "Camionnette de l'électricien", "fourgon-electricien", 6.6f + plan.Shift);
+            BuildVan<DeliveryVan>(Group(services, "Camionnette"), "Camion de livraison", 1.2f + plan.Shift, ("Flash Colis", "livreur-1", 2.65f, 0.38f), ("Cargo 24", "livreur-2", 2.65f, 0.38f), ("Colis Verts", "livreur-3", 2.35f, 0.4f), ("Pixel Express", "livreur-4", 2.65f, 0.38f), ("Vroum", "livreur-5", 1.05f, 0.29f));
+            BuildVan<ElectricianVan>(Group(services, "Camionnette_Electricien"), "Camion de l'électricien", 6.6f + plan.Shift, ("Volt & Fils", "fourgon-electricien", 2.65f, 0.38f));
             services.transform.Find("Camionnette_Electricien").GetComponent<ElectricianVan>().Set("waitSeconds", 11f); // le temps qu'il revienne à pied
-            BuildVan<CarpenterVan>(Group(services, "Camionnette_Menuisier"), "Camionnette du menuisier", "fourgon-menuisier", 12f + plan.Shift);
+            BuildVan<CarpenterVan>(Group(services, "Camionnette_Menuisier"), "Camion du menuisier", 12f + plan.Shift, ("Émile Bois", "fourgon-menuisier", 2.65f, 0.38f));
         }
 
         /// <summary>Socle et statue du joueur, cachés tant qu'il ne l'a pas gagnée.</summary>
@@ -397,17 +397,29 @@ namespace AIIndustry.Editor
             trash.AddComponent<TrashView>().Set("displayName", "Bac à cartons").Set("lid", hinge.transform).Set("mouth", mouth.transform).Set("carton", _hardware.Carton);
         }
 
-        /// <summary>Camionnette tournée vers +Z local, qui roule vers l'ouest sur la voie proche des terrains nord.</summary>
-        private void BuildVan<T>(GameObject van, string label, string model, float stop) where T : ServiceVan
+        /// <summary>Camion tourné vers +Z local, qui roule vers l'ouest sur la voie proche des terrains nord.</summary>
+        private void BuildVan<T>(GameObject van, string label, float stop, params (string Company, string Model, float HalfLength, float WheelRadius)[] models) where T : ServiceVan
         {
             van.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
-            GameObject body = Group(van, "Vehicule");
-            Transform shape = Model(model, body, Vector3.zero);
-            Collider(body, new Vector3(1.95f, 1.95f, 4.95f), new Vector3(0f, 1.25f, 0f));
-            var wheels = new List<Object>();
-            foreach (Transform part in shape)
-                if (part.name.StartsWith("Rotor_")) wheels.Add(part);
-            Light beam = Group(body, "Phares", new Vector3(0f, 0.8f, 2.5f)).AddComponent<Light>();
+            ServiceVan.Shape[] shapes = models.Select(model =>
+            {
+                GameObject body = Group(van, "Vehicule_" + model.Model);
+                Transform shape = Model(model.Model, body, Vector3.zero);
+                bool isQuad = model.HalfLength < 1.5f;
+                Collider(body, isQuad ? new Vector3(1.2f, 1.1f, 2.1f) : new Vector3(2.06f, model.HalfLength > 2.5f ? 2.2f : 1.4f, model.HalfLength * 2f), new Vector3(0f, isQuad ? 0.85f : model.HalfLength > 2.5f ? 1.45f : 1.05f, 0f));
+                if (isQuad) TownBuilder.BuildRider(body, _avatar, 35120);
+                BuildBeam(body, model.HalfLength);
+                return new ServiceVan.Shape { company = model.Company, body = body, wheels = shape.Cast<Transform>().Where(part => part.name.StartsWith("Rotor_")).ToArray(), wheelRadius = model.WheelRadius, halfLength = model.HalfLength };
+            }).ToArray();
+
+            LoopFader engine = Loop(van, "Moteur", "BoucleMoteur", 0.55f, 1.2f, 0.85f, 3f, 45f);
+            var road = new Vector3(0f, RoadTop, -11.95f);
+            van.AddComponent<T>().Set("displayName", label).Set("engine", engine).Set("enter", road + Vector3.right * 48f).Set("stop", road + Vector3.right * stop).Set("leave", road + Vector3.left * 48f).Define(shapes);
+        }
+
+        private void BuildBeam(GameObject body, float halfLength)
+        {
+            Light beam = Group(body, "Phares", new Vector3(0f, 0.8f, halfLength + 0.05f)).AddComponent<Light>();
             beam.transform.localRotation = Quaternion.Euler(9f, 0f, 0f);
             beam.type = LightType.Spot;
             beam.spotAngle = 74f;
@@ -416,11 +428,6 @@ namespace AIIndustry.Editor
             beam.intensity = 30f;
             beam.color = new Color(1f, 0.93f, 0.8f);
             _nightLights.Add(beam);
-
-            LoopFader engine = Loop(van, "Moteur", "BoucleMoteur", 0.55f, 1.2f, 0.85f, 3f, 45f);
-            var road = new Vector3(0f, RoadTop, -11.95f);
-            van.AddComponent<T>().Set("displayName", label).Set("body", body).Set("engine", engine).Set("wheels", wheels.ToArray())
-                .Set("enter", road + Vector3.right * 48f).Set("stop", road + Vector3.right * stop).Set("leave", road + Vector3.left * 48f);
         }
 
         // ---------- Quartier ----------

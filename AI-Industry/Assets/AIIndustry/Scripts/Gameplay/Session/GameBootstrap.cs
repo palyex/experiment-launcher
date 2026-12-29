@@ -269,13 +269,24 @@ namespace AIIndustry.Gameplay
             if (_shared != null) Game.Gateway.Send(new LetGoCommand()); // ce que l'on tenait chez un ami y reste
             VehicleDriver driver = Game.Player.Driver;
             if (vehicles.IsBorrowing) Game.Gateway.Send(new LeaveVehicleCommand()); // le véhicule d'un ami reste dans sa région
-            Leave(tunnel.LeadsTo, driver.Vehicle != null && driver.Vehicle.IsMine && !driver.IsPassenger, false);
+            bool drives = driver.Vehicle != null && driver.Vehicle.IsMine && !driver.IsPassenger;
+            if (tunnel.TryGetComponent(out FerryView ferry)) StartCoroutine(Embark(ferry, tunnel.LeadsTo, drives));
+            else Leave(tunnel.LeadsTo, drives, false);
+        }
+
+        private bool _isAboard;
+
+        private IEnumerator Embark(FerryView ferry, Region region, bool drives)
+        {
+            _isAboard = true;
+            yield return ferry.Sail(Game);
+            if (!_isMoving) Leave(region, drives, false); // sinon le décor change déjà, à cause d'autre chose
         }
 
         /// <summary>Voyage rapide : à pied, sans chercher de tunnel. De retour dans sa région, on arrive chez soi.</summary>
         private void TravelTo(Region region)
         {
-            if (_isMoving || Game.IsAtTitle || region == Game.Region.Region) return;
+            if (_isMoving || _isAboard || Game.IsAtTitle || region == Game.Region.Region) return;
             if (_shared != null) Game.Gateway.Send(new LetGoCommand());
             if (Game.Player.Driver.IsDriving) Game.Player.Driver.Exit(); // le véhicule rentre sur son parking
             if (vehicles.IsBorrowing) Game.Gateway.Send(new LeaveVehicleCommand());
@@ -404,7 +415,7 @@ namespace AIIndustry.Gameplay
         private void Update()
         {
             if (Game == null) return;
-            if (!_isMoving && !Game.IsAtTitle && Array.Find(Game.Region.Tunnels, item => item.Contains(Game.Player.transform.position)) is TunnelView tunnel) TakeTunnel(tunnel);
+            if (!_isMoving && !_isAboard && !Game.IsAtTitle && Array.Find(Game.Region.Tunnels, item => item.Contains(Game.Player.transform.position)) is TunnelView tunnel) TakeTunnel(tunnel);
             if (Multiplayer.Current == null)
             {
                 if (!_isMoving && !Game.IsAtTitle) _session.Advance(Time.deltaTime);

@@ -34,6 +34,15 @@ namespace AIIndustry.Gameplay
             _verticalSpeed = _climb = 0f;
         }
 
+        /// <summary>Le sol sous ses pieds avance, et lui avec.</summary>
+        internal void Carry(Vector3 moved)
+        {
+            bool wasEnabled = _controller.enabled;
+            _controller.enabled = false;
+            transform.position += moved;
+            _controller.enabled = wasEnabled;
+        }
+
         /// <summary>Le plancher d'un ascenseur monte ou descend sous ses pieds.</summary>
         public void Lift(float rise)
         {

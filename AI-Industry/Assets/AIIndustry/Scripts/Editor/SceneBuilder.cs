@@ -48,7 +48,7 @@ namespace AIIndustry.Editor
         protected static void Finish(GameObject root)
         {
             foreach (Renderer item in root.GetComponentsInChildren<Renderer>())
-                if (item.GetComponentInParent<Interactable>() == null && item.GetComponentInParent<ElevatorView>() == null && item.GetComponentInParent<Breakable>() == null && item.GetComponentInParent<CustomerRoom>() == null)
+                if (item.GetComponentInParent<Interactable>() == null && item.GetComponentInParent<ElevatorView>() == null && item.GetComponentInParent<Breakable>() == null && item.GetComponentInParent<FerryView>() == null && item.GetComponentInParent<CustomerRoom>() == null)
                     GameObjectUtility.SetStaticEditorFlags(item.gameObject, StaticEditorFlags.BatchingStatic);
         }
 

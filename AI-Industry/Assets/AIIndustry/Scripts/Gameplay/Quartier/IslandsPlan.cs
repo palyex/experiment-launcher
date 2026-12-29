@@ -62,10 +62,11 @@ namespace AIIndustry.Gameplay
 
         public static TrafficPlan CreateTraffic()
         {
+            const float hold = Ferry + 23.5f; // derrière le rideau de la cale, où l'on ne les voit plus
             Vector2[] way =
             {
-                new Vector2(Ferry + 12f, RoadZ + Lane), new Vector2(Turn.x + 5.4f, RoadZ + Lane), new Vector2(Turn.x + 3.4f, RoadZ + 4.7f), new Vector2(Turn.x - 4.7f, RoadZ + 4.7f), new Vector2(Turn.x - 4.7f, RoadZ - 4.7f),
-                new Vector2(Turn.x + 3.4f, RoadZ - 4.7f), new Vector2(Turn.x + 5.4f, RoadZ - Lane), new Vector2(Ferry + 12f, RoadZ - Lane)
+                new Vector2(hold, RoadZ + Lane), new Vector2(Turn.x + 5.4f, RoadZ + Lane), new Vector2(Turn.x + 3.4f, RoadZ + 4.7f), new Vector2(Turn.x - 4.7f, RoadZ + 4.7f), new Vector2(Turn.x - 4.7f, RoadZ - 4.7f),
+                new Vector2(Turn.x + 3.4f, RoadZ - 4.7f), new Vector2(Turn.x + 5.4f, RoadZ - Lane), new Vector2(hold, RoadZ - Lane)
             };
             Vector3[] line = TrafficRoute.Round(way, new[] { 0f, 2f, 2.1f, 4.4f, 4.4f, 2.1f, 2f, 0f }).Select(at => new Vector3(at.x, RoadY, at.y)).ToArray();
             return new TrafficPlan(new[] { new TrafficRoute(line, TopSpeed) }, new Rect[0], s_crossings, s_paths);

@@ -58,7 +58,7 @@ namespace AIIndustry.Gameplay
         public override void Refresh()
         {
             _definition ??= Context.Space.Layout.Sockets.First(socket => socket.Id == socketId);
-            gameObject.SetActive(Context.Space.Layout.IsInstalled(_definition, Context.Profile.Energy.ExtraSockets));
+            gameObject.SetActive(SpaceLayout.IsInstalled(_definition, Context.Profile.Energy.HasSocket));
             ShowMarker(IsWanted, IsWanted && IsInReach);
         }
 

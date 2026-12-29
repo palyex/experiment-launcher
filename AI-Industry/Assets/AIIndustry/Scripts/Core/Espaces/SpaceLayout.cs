@@ -124,7 +124,16 @@ namespace AIIndustry.Core
             }
         }
 
-        public bool IsInstalled(SocketDefinition socket, int extraSockets) => socket.ExtraRank <= extraSockets;
+        public static bool IsInstalled(SocketDefinition socket, Func<int, bool> isAdded) => socket.ExtraRank == 0 || isAdded(socket.ExtraRank);
+
+        /// <summary>Rangs des prises que l'électricien peut ajouter à cet étage, dans l'ordre.</summary>
+        public IEnumerable<int> ExtraRanks(int storey)
+        {
+            var ranks = new SortedSet<int>();
+            foreach (SocketDefinition socket in Sockets)
+                if (socket.ExtraRank > 0 && Storey(socket.Y) == storey) ranks.Add(socket.ExtraRank);
+            return ranks;
+        }
 
         /// <summary>Où les déménageurs posent ce PC : une place prévue, sinon une rangée au milieu du local.</summary>
         public Placement ComputerSpot(int index) => index < _computerSpots.Count ? _computerSpots[index] : FreeSpot(index, Upper?.Height ?? 0);

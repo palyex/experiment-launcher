@@ -152,7 +152,7 @@ namespace AIIndustry.Editor
         }
 
         /// <summary>Colonne qui monte en continu ; CarFire règle son débit.</summary>
-        private static ParticleSystem Column(GameObject parent, string name, int most, float shortest, float longest, float slow, float fast, float small, float large, float angle, float gravity, Color color, Material material, float growth)
+        internal static ParticleSystem Column(GameObject parent, string name, int most, float shortest, float longest, float slow, float fast, float small, float large, float angle, float gravity, Color color, Material material, float growth)
         {
             ParticleSystem system = CrashBuilder.System(parent, name, most, shortest, longest, slow, fast, small, large, angle, gravity);
             system.transform.localPosition = new Vector3(0f, 0.15f, 0f);

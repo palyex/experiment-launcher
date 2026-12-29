@@ -181,7 +181,7 @@ namespace AIIndustry.Core
         private readonly List<Computer> _computers = new List<Computer>();
         private readonly List<EmptyBox> _emptyBoxes = new List<EmptyBox>();
         private readonly Dictionary<string, Placement> _devicePlacements = new Dictionary<string, Placement>();
-        private readonly Func<int> _extraSockets;
+        private readonly Func<int, bool> _isAdded;
         private readonly Func<Money, Money> _localPrice;
         /// <summary>Ce qu'une paire de mains tient et qui n'est écrit ni sur une pièce, ni sur un PC.</summary>
         private sealed class HandState
@@ -202,14 +202,14 @@ namespace AIIndustry.Core
         private readonly Func<ProductDefinition, RejectionReason> _checkUnlocked;
 
         /// <param name="checkUnlocked">Dit si le joueur a le niveau et le local demandés par un produit.</param>
-        /// <param name="extraSockets">Nombre de prises que l'électricien a ajoutées.</param>
+        /// <param name="isAdded">Vrai si l'électricien a posé la prise de ce rang.</param>
         /// <param name="localPrice">Prix dans la région du joueur.</param>
-        public PlayerHardware(Wallet wallet, Func<ProductDefinition, RejectionReason> checkUnlocked, SpaceLayout layout, Func<int> extraSockets, Func<Money, Money> localPrice = null)
+        public PlayerHardware(Wallet wallet, Func<ProductDefinition, RejectionReason> checkUnlocked, SpaceLayout layout, Func<int, bool> isAdded, Func<Money, Money> localPrice = null)
         {
             _hands = _ownHands;
             _localPrice = localPrice ?? (price => price);
             _layout = layout;
-            _extraSockets = extraSockets;
+            _isAdded = isAdded;
             _wallet = wallet;
             _checkUnlocked = checkUnlocked;
         }
@@ -376,7 +376,7 @@ namespace AIIndustry.Core
 
         public IReadOnlyComputer FindComputer(int computerId) => Get(computerId);
 
-        public bool IsFree(SocketDefinition socket) => _layout.IsInstalled(socket, _extraSockets())
+        public bool IsFree(SocketDefinition socket) => SpaceLayout.IsInstalled(socket, _isAdded)
             && (socket.Kind == SocketKind.Network || UsedOutlets(socket.Id) < socket.Outlets && (FindStrip(socket.Id) is not HardwareItem strip || strip.WallSocket != null));
 
         // ---------- Multiprises ----------

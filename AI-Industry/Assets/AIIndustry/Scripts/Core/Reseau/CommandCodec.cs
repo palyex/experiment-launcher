@@ -69,7 +69,11 @@ namespace AIIndustry.Core
             }, reader => new RemoveComponentCommand(reader.ReadInt32(), Choice<ComponentCategory>(reader)));
             Add((writer, command) => writer.Write(command.ComputerId), reader => new ConnectCableCommand(reader.ReadInt32()));
             Add((writer, command) => writer.Write(command.ComputerId), reader => new ToggleComputerCommand(reader.ReadInt32()));
-            Add((writer, command) => writer.Write((int)command.Job), reader => new CallElectricianCommand(Choice<ElectricianJob>(reader)));
+            Add((writer, command) =>
+            {
+                writer.Write((int)command.Job);
+                writer.Write(command.Storey);
+            }, reader => new CallElectricianCommand(Choice<ElectricianJob>(reader), reader.ReadInt32()));
             Add((writer, command) => writer.Write((int)command.Equipment), reader => new BuyEquipmentCommand(Choice<Equipment>(reader)));
             Add((writer, command) =>
             {

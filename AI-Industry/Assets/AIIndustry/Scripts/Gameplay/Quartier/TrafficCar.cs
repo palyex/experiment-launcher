@@ -20,6 +20,9 @@ namespace AIIndustry.Gameplay
         [Tooltip("Tôles qui s'enfoncent quand on lui rentre dedans.")]
         [SerializeField] private DentedBody sheets;
 
+        [Tooltip("Faux si quelqu'un est assis dehors, sur un quad : il ne prend jamais feu.")]
+        [SerializeField] private bool canBurn = true;
+
         private const float KnockedSeconds = 3f, LongestKnock = 9f, ReturnSeconds = 2f;
 
         private Rigidbody _solid;
@@ -32,6 +35,10 @@ namespace AIIndustry.Gameplay
         private float _spin, _clear, _look, _blocked, _dive, _lean;
 
         public float HalfLength => halfLength;
+        public bool CanBurn => canBurn;
+
+        /// <summary>Le moteur, là où les flammes sortent, dans son repère.</summary>
+        public Vector3 Bonnet => new Vector3(0f, 0.92f, halfLength - 0.7f);
         public TrafficRoute Route { get; private set; }
         public float Distance { get; private set; }
         public float Speed { get; private set; }

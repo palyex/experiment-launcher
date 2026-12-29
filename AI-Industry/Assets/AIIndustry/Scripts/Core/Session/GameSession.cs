@@ -10,7 +10,7 @@ namespace AIIndustry.Core
     /// </summary>
     public sealed class GameSession
     {
-        private static readonly IReadOnlyPlayerHardware NoHardware = new PlayerHardware(new Wallet(), _ => RejectionReason.UnknownProduct, SpaceLayout.Default, () => 0);
+        private static readonly IReadOnlyPlayerHardware NoHardware = new PlayerHardware(new Wallet(), _ => RejectionReason.UnknownProduct, SpaceLayout.Default, _ => false);
         private readonly Dictionary<PlayerId, PlayerProfile> _players = new Dictionary<PlayerId, PlayerProfile>();
 
         /// <param name="seed">Décide de la suite des temps. Une partie enregistrée garde la sienne.</param>

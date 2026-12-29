@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AIIndustry.Core
 {
@@ -73,7 +74,19 @@ namespace AIIndustry.Core
 
         bool Owns(Equipment equipment);
         CommandResult CanUpgrade();
-        CommandResult CanAddSocket();
+
+        /// <summary>Vrai si l'électricien a déjà posé la prise de ce rang.</summary>
+        bool HasSocket(int rank);
+
+        /// <summary>Prises encore possibles à cet étage : 0 au rez-de-chaussée.</summary>
+        int SocketsLeft(int storey);
+
+        /// <summary>Étage de la prise en cours de pose.</summary>
+        int JobStorey { get; }
+
+        /// <summary>Degrés de plus que la pièce pour cette multiprise : elle chauffe avec le nombre d'appareils allumés dessus.</summary>
+        double StripHeat(string stripId);
+        CommandResult CanAddSocket(int storey);
         CommandResult CanBuy(Equipment equipment);
     }
 
@@ -90,6 +103,7 @@ namespace AIIndustry.Core
         private SpaceLayout _layout;
         private readonly Func<bool> _isTraining;
         private readonly HashSet<Equipment> _equipment = new HashSet<Equipment>();
+        private readonly SortedSet<int> _sockets = new SortedSet<int>();
         private double _overload;
         private double _dueCents;
         private double _sinceBill;
@@ -140,7 +154,10 @@ namespace AIIndustry.Core
 
         public ElectricianJob Job { get; private set; }
         public double JobSecondsLeft { get; private set; }
-        public int ExtraSockets { get; private set; }
+        public int JobStorey { get; private set; }
+        public int ExtraSockets => _sockets.Count;
+        public bool HasSocket(int rank) => _sockets.Contains(rank);
+        public int SocketsLeft(int storey) => _layout.ExtraRanks(storey).Count(rank => !HasSocket(rank));
         public int MaxExtraSockets => _layout.MaxExtraSockets;
         public Money SocketPrice => Money.FromCents(Site.SocketPrice.Cents * (ExtraSockets + 1));
         private PremisesDefinition Site => PremisesCatalog.Get(_progress.Premises);
@@ -157,9 +174,9 @@ namespace AIIndustry.Core
             return Job != ElectricianJob.None ? Rejected(RejectionReason.ElectricianBusy) : CanPay(Site.PlanPrices[Plan + 1]);
         }
 
-        public CommandResult CanAddSocket()
+        public CommandResult CanAddSocket(int storey)
         {
-            if (ExtraSockets >= MaxExtraSockets) return Rejected(RejectionReason.NoRoomForSocket);
+            if (SocketsLeft(storey) == 0) return Rejected(RejectionReason.NoRoomForSocket);
             return Job != ElectricianJob.None ? Rejected(RejectionReason.ElectricianBusy) : CanPay(SocketPrice);
         }
 
@@ -170,13 +187,14 @@ namespace AIIndustry.Core
         }
 
         /// <summary>Fait venir l'électricien, payé d'avance. Les travaux sont finis quelques secondes plus tard.</summary>
-        public CommandResult CallElectrician(ElectricianJob job)
+        public CommandResult CallElectrician(ElectricianJob job, int storey)
         {
             if (job != ElectricianJob.Power && job != ElectricianJob.Socket) return Rejected(RejectionReason.UnknownProduct);
-            CommandResult result = job == ElectricianJob.Power ? CanUpgrade() : CanAddSocket();
+            CommandResult result = job == ElectricianJob.Power ? CanUpgrade() : CanAddSocket(storey);
             if (result.IsAccepted) result = _wallet.Debit(job == ElectricianJob.Power ? Site.PlanPrices[Plan + 1] : SocketPrice, TransactionReason.PowerPlan);
             if (!result.IsAccepted) return result;
             Job = job;
+            JobStorey = job == ElectricianJob.Socket ? storey : 0;
             JobSecondsLeft = EnergyCatalog.ElectricianSeconds;
             Changed?.Invoke(EnergyChange.ElectricianCalled);
             return result;
@@ -216,8 +234,14 @@ namespace AIIndustry.Core
             ElectricianJob done = Job;
             Job = ElectricianJob.None;
             if (done == ElectricianJob.Power) Plan++;
-            else ExtraSockets++;
+            else AddSocket(JobStorey);
             Changed?.Invoke(done == ElectricianJob.Power ? EnergyChange.Upgraded : EnergyChange.SocketAdded);
+        }
+
+        private void AddSocket(int storey)
+        {
+            foreach (int rank in _layout.ExtraRanks(storey))
+                if (_sockets.Add(rank)) return;
         }
 
         /// <summary>Nouveau local, nouvelle installation : tout ce qui était fixé aux murs reste dans l'ancien.</summary>
@@ -225,7 +249,8 @@ namespace AIIndustry.Core
         {
             _layout = layout;
             _equipment.Clear();
-            Plan = ExtraSockets = 0;
+            _sockets.Clear();
+            Plan = 0;
             Job = ElectricianJob.None;
             JobSecondsLeft = _overload = 0;
             RoomTemperature = Site.OutsideTemperature;
@@ -276,7 +301,7 @@ namespace AIIndustry.Core
 
         private void AdvanceHeat(Computer computer, double seconds)
         {
-            computer.Temperature = Approach(computer.Temperature, RoomTemperature + Heat(computer.Build), seconds / EnergyCatalog.ComputerSeconds);
+            computer.Temperature = Approach(computer.Temperature, RoomTemperature + Heat(computer.Build) + EnergyCatalog.StripShare * StripHeat(computer.Build.PluggedInto(ComponentCategory.PowerCord)), seconds / EnergyCatalog.ComputerSeconds);
             bool running = computer.Build.IsRunning;
             if (running && computer.Temperature >= EnergyCatalog.StopTemperature)
             {
@@ -294,6 +319,14 @@ namespace AIIndustry.Core
                 computer.IsSlowed = false;
                 Changed?.Invoke(EnergyChange.Recovered);
             }
+        }
+
+        public double StripHeat(string stripId)
+        {
+            IReadOnlyHardwareItem strip = stripId == null ? null : _hardware.Items.FirstOrDefault(item => item.StripId == stripId);
+            if (strip == null || strip.WallSocket == null) return 0;
+            int running = _hardware.All.Count(computer => computer.Build.IsRunning && computer.Build.PluggedInto(ComponentCategory.PowerCord) == stripId);
+            return EnergyCatalog.FullStripHeat * running / strip.Product.Outlets * (_isTraining() ? 1 : 0.5);
         }
 
         /// <summary>Degrés de plus que la pièce : un refroidisseur généreux et une carte sobre gardent le PC au frais.</summary>
@@ -322,17 +355,21 @@ namespace AIIndustry.Core
         {
             plan = Plan, fan = Owns(Equipment.Fan), airConditioner = Owns(Equipment.AirConditioner),
             secondAirConditioner = Owns(Equipment.SecondAirConditioner), thirdAirConditioner = Owns(Equipment.ThirdAirConditioner),
-            extraSockets = ExtraSockets, job = (int)Job, jobSeconds = JobSecondsLeft, room = RoomTemperature, dueCents = _dueCents, sinceBill = _sinceBill
+            extraSockets = ExtraSockets, sockets = _sockets.ToList(), jobStorey = JobStorey, job = (int)Job, jobSeconds = JobSecondsLeft, room = RoomTemperature, dueCents = _dueCents, sinceBill = _sinceBill
         };
 
         internal void Restore(EnergySave save)
         {
             if (save == null) return;
             Plan = Math.Max(0, Math.Min(Site.Capacities.Count - 1, save.plan));
-            ExtraSockets = Math.Max(0, Math.Min(MaxExtraSockets, save.extraSockets));
+            bool isOld = save.sockets == null || save.sockets.Count == 0;
+            foreach (int rank in isOld ? Enumerable.Range(1, Math.Max(0, Math.Min(MaxExtraSockets, save.extraSockets))) : save.sockets)
+                if (rank > 0 && rank <= MaxExtraSockets) _sockets.Add(rank);
+            // Travaux commencés avant de pouvoir choisir l'étage : la prise va là où il reste de la place.
+            JobStorey = SocketsLeft(save.jobStorey) > 0 ? save.jobStorey : Enumerable.Range(0, 3).FirstOrDefault(storey => SocketsLeft(storey) > 0);
             foreach ((Equipment equipment, bool isOwned) in new[] { (Equipment.Fan, save.fan), (Equipment.AirConditioner, save.airConditioner), (Equipment.SecondAirConditioner, save.secondAirConditioner), (Equipment.ThirdAirConditioner, save.thirdAirConditioner) })
                 if (isOwned && EnergyCatalog.IsAvailable(_progress.Premises, equipment)) _equipment.Add(equipment);
-            bool isPossible = save.job == (int)ElectricianJob.Power && Plan + 1 < Site.Capacities.Count || save.job == (int)ElectricianJob.Socket && ExtraSockets < MaxExtraSockets;
+            bool isPossible = save.job == (int)ElectricianJob.Power && Plan + 1 < Site.Capacities.Count || save.job == (int)ElectricianJob.Socket && SocketsLeft(JobStorey) > 0;
             Job = isPossible ? (ElectricianJob)save.job : ElectricianJob.None;
             JobSecondsLeft = isPossible ? Clamp(save.jobSeconds, 0, EnergyCatalog.ElectricianSeconds) : 0;
             RoomTemperature = Clamp(save.room, Site.OutsideTemperature, EnergyCatalog.StopTemperature);

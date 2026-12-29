@@ -338,6 +338,10 @@ namespace AIIndustry.Core
         public bool secondAirConditioner;
         public bool thirdAirConditioner;
         public int extraSockets;
+
+        /// <summary>Rangs des prises ajoutées. Vide avant la 0.24 : elles étaient alors posées dans l'ordre.</summary>
+        public List<int> sockets = new List<int>();
+        public int jobStorey;
         /// <summary>Travaux en cours : 0 aucun, 1 puissance, 2 prise.</summary>
         public int job;
         public double jobSeconds;

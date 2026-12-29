@@ -11,9 +11,14 @@ namespace AIIndustry.Gameplay
     {
         /// <summary>Demi-largeur du passage, trottoirs compris, et profondeur jusqu'au fond.</summary>
         public const float HalfWidth = 4.8f, Depth = 5f;
-        private const float Entrance = -0.4f, ArrivalAt = -7.5f, Lane = 1.5f, Walk = 3.9f;
+        private const float ArrivalAt = -7.5f, Lane = 1.5f, Walk = 3.9f;
 
         [SerializeField] private Region leadsTo;
+
+        [Tooltip("Où commence le voyage, en mètres depuis l'entrée. À bord d'un ferry, il faut être monté tout entier.")]
+        [SerializeField] private float entrance = -0.4f;
+        [Tooltip("Fond du passage.")]
+        [SerializeField] private float depth = Depth;
 
         public Region LeadsTo => leadsTo;
 
@@ -25,7 +30,7 @@ namespace AIIndustry.Gameplay
         {
             get
             {
-                var inside = new Bounds(transform.TransformPoint(new Vector3(-HalfWidth, -0.5f, Entrance + 0.3f)), Vector3.zero);
+                var inside = new Bounds(transform.TransformPoint(new Vector3(-HalfWidth, -0.5f, Mathf.Min(entrance, 6.6f) + 0.3f)), Vector3.zero);
                 inside.Encapsulate(transform.TransformPoint(new Vector3(HalfWidth, 6f, 40f)));
                 return inside;
             }
@@ -34,7 +39,7 @@ namespace AIIndustry.Gameplay
         public bool Contains(Vector3 point)
         {
             Vector3 local = transform.InverseTransformPoint(point);
-            return Mathf.Abs(local.x) < HalfWidth + 0.5f && local.z > Entrance && local.z < Depth + 1f && local.y > -1f && local.y < 6f;
+            return Mathf.Abs(local.x) < HalfWidth + 0.5f && local.z > entrance && local.z < depth + 1f && local.y > -1f && local.y < 6f;
         }
 
         /// <summary>Là où l'on ressort : sur la voie de droite en véhicule, sur le trottoir à pied. Toujours hors du tunnel, sinon on y rentrerait aussitôt.</summary>

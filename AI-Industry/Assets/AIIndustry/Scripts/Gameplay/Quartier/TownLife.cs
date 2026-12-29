@@ -211,14 +211,20 @@ namespace AIIndustry.Gameplay
             for (int i = -1; i <= 1; i++) Add(vehicle.position + vehicle.forward * (i * (halfLength - radius)), radius, isPlayer, car);
         }
 
+        private Vector3? _closed;
+
+        /// <summary>La route s'arrête là : plus aucune voiture ne passe.</summary>
+        internal void Close(Vector3 at) => _closed = at;
+
         private void Look()
         {
             _obstacles.Clear();
+            if (_closed.HasValue) Add(_closed.Value, 2.6f, false);
             if (!_game.IsAtTitle && _game.Player.Driver.Vehicle == null) Add(PlayerPosition, 0.35f, true);
             foreach (VehicleView vehicle in _game.Vehicles.All)
                 if (vehicle.gameObject.activeSelf) AddLong(vehicle.transform, vehicle.Box.size.z / 2f, vehicle.Box.size.x / 2f, true);
             foreach (ServiceVan van in _vans)
-                if (van != null && van.IsVisible) AddLong(van.transform, 2.5f, 0.98f, false);
+                if (van != null && van.IsVisible) AddLong(van.transform, van.Current.halfLength, 0.98f, false);
             foreach (TrafficCar car in cars)
                 if (!car.IsAway) AddLong(car.transform, car.HalfLength, 0.9f, false, car);
             if (accident != null && accident.Engine.IsOut)

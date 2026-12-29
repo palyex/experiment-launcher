@@ -66,7 +66,7 @@ namespace AIIndustry.Core
             Wallet = new Wallet();
             Space = new PlayerSpace(site.Devices);
             Progress = new PlayerProgress { Premises = site.Premises };
-            Hardware = new PlayerHardware(Wallet, CheckUnlocked, site.Layout, () => Energy.ExtraSockets, Progress.Local);
+            Hardware = new PlayerHardware(Wallet, CheckUnlocked, site.Layout, rank => Energy.HasSocket(rank), Progress.Local);
             Lab = new AiLab(Wallet, Progress, () => ExactCompute, () => AiMemory, () => Clients.TrainingShare * Bonus.TrainingFactor, () => RegionCatalog.Of(Progress.Premises).IncomeFactor);
             Orders = new PlayerOrders(Wallet, Progress, Hardware, CheckUnlocked, (uint)id.GetHashCode() * 5087u + 362436069u);
             Staff = new PlayerStaff(Wallet, Progress, Orders);

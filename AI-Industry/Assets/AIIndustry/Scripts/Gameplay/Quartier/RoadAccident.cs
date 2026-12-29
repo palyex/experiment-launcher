@@ -146,7 +146,7 @@ namespace AIIndustry.Gameplay
         /// <summary>L'endroit convient : ligne droite, sol plat de chaque côté, personne autour, et loin de l'entrée d'une base.</summary>
         private bool CanCrash(TrafficCar car)
         {
-            if (car.IsAway || car.IsKnocked || car.Speed < 4.5f || car.Distance < 45f || car.Distance > car.Route.Length - 45f || Mathf.Abs(car.Route.Curvature(car.Distance)) > 0.012f) return false;
+            if (!car.CanBurn || car.IsAway || car.IsKnocked || car.Speed < 4.5f || car.Distance < 45f || car.Distance > car.Route.Length - 45f || Mathf.Abs(car.Route.Curvature(car.Distance)) > 0.012f) return false;
             Vector3 at = car.transform.position;
             float away = Vector3.Distance(at, _town.PlayerPosition);
             if (away < Near || away > Far) return false;
@@ -178,7 +178,7 @@ namespace AIIndustry.Gameplay
 
         private void Ignite()
         {
-            fire.Light(_wrecks[0].transform, new Vector3(0f, 0.92f, 1.35f));
+            fire.Light(_wrecks[0].transform, _wrecks[0].Bonnet);
             if (Vector3.Distance(_wrecks[0].transform.position, _town.PlayerPosition) < Told) _game.Notifications.Post("Accident sur la route ! Un moteur prend feu, les pompiers sont prévenus.");
             Go(Step.Burning);
         }

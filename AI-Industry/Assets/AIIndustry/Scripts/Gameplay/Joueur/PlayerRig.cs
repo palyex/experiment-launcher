@@ -44,6 +44,13 @@ namespace AIIndustry.Gameplay
             input.SetGameplayEnabled(true);
         }
 
+        /// <summary>Ce qui le porte s'est déplacé : un bateau, avec le véhicule où il est assis.</summary>
+        internal void Carry(Vector3 moved)
+        {
+            if (driver.IsDriving) driver.Ride.transform.position += moved;
+            motor.Carry(moved);
+        }
+
         private void Awake() => SetLocalComponents(false);
 
         private void SetLocalComponents(bool active)

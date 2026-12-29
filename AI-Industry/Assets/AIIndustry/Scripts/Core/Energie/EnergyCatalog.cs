@@ -54,6 +54,12 @@ namespace AIIndustry.Core
         /// <summary>Au-delà, le PC ralentit ; à la seconde limite, il s'arrête pour se protéger.</summary>
         public const double SlowTemperature = 85, StopTemperature = 100, SlowestSpeed = 0.5;
 
+        /// <summary>Degrés que prend une multiprise pleine pendant un entraînement, et part qui remonte dans les PC branchés dessus.</summary>
+        public const double FullStripHeat = 52, StripShare = 0.25;
+
+        /// <summary>À partir d'ici, une multiprise est brûlante. Elle ne casse jamais, mais ses PC chauffent davantage.</summary>
+        public const double HotStrip = 60;
+
         public static readonly IReadOnlyList<Equipment> AllEquipment = new[] { Equipment.Fan, Equipment.AirConditioner, Equipment.SecondAirConditioner, Equipment.ThirdAirConditioner };
 
         /// <summary>Vitesse d'un PC à cette température, de SlowestSpeed à 1.</summary>

@@ -358,7 +358,7 @@ def ferry(m):
         for s in (-1, 1): surface(m, mat, lambda u, v: (s * larg(u) * (k0 + (k1 - k0) * v), y0 + (y1 - y0) * v + .9 * max(0, u - .6) ** 2 * v * 4, z0 + L * u), 44, 6, .08)
     coque(eau - 1.0, .1, "CoqueFerryBleue", .84, 1); coque(.1, 2.6, "CoqueFerry"); coque(-.02, .16, "PhareRouge", 1.012, 1.012)
     surface(m, "Fonte", lambda u, v: ((v * 2 - 1) * larg(u) * .98, -.04, z0 + L * u), 40, 6)
-    m.boite("Fonte", (0, -.1, z0 - 1.7), (5.6, .12, 3.7), .02); [m.boite("BandeFerry", (s * 2.6, -.03, z0 - 1.7), (.14, .02, 3.6), 0) for s in (-1, 1)]; [m.boite("Zinc", (0, -.035, z0 - 3.3 + i * .32), (5.0, .02, .05), 0) for i in range(11)]
+    k = len(m.formes); m.boite("Fonte", (0, -.1, z0 - 1.7), (5.6, .12, 3.7), .02); [m.boite("BandeFerry", (s * 2.6, -.03, z0 - 1.7), (.14, .02, 3.6), 0) for s in (-1, 1)]; [m.boite("Zinc", (0, -.035, z0 - 3.3 + i * .32), (5.0, .02, .05), 0) for i in range(11)]; f = m.formes[k:]; del m.formes[k:]; m.pieces["Rampe"] = ((0, -.1, z0), f)   # elle se lève au départ
     for s in (-1, 1): m.boite("CoqueFerry", (s * 4.2, 1.3, z0 + .1), (2.6, 2.8, .3), .04); m.boite("BandeFerry", (s * 2.98, 1.3, z0 - .07), (.2, 2.7, .04), .01); m.cyl("Fonte", (s * 2.8, 2.3, z0 - .3), .06, .9, "x", 12); m.tuyau("Fonte", [(s * 2.75, 2.4, z0 - .1), (s * 2.7, 0, z0 - 3.3)], .025)
     # Pont supérieur, salon et passerelle
     haut = 5.2; surface(m, "CoqueFerry", lambda u, v: ((v * 2 - 1) * larg(u * .8) * .99, haut, z0 + 4 + (L - 8) * u), 30, 6, .16)
@@ -374,8 +374,11 @@ def ferry(m):
     m.cyl("CoqueFerry", (0, 12.2, 22.2), .09, 3.6, "y", 14); m.boite("CoqueFerry", (0, 12.6, 22.2), (2.0, .1, .22), .03); m.cyl("Fonte", (0, 13.1, 22.0), .12, .1, "y", 16); m.boite("Alu", (0, 13.25, 22.0), (1.7, .16, .12), .04)
     m.boite("CoqueFerryBleue", (0, 3.7, z0 + .3), (7.0, .7, .3), .05); m.texte("Etiquette", "FERRY DES ÎLES", (0, 3.7, z0 + .14), .5)
     for s in (-1, 1): m.boite("LampeSodium" if "LampeSodium" in C.MATERIAUX else "Lanterne", (s * 2.4, 4.9, z0 + 6), (1.4, .06, .2), .02)
-    # Fond de la cale : une cloison ferme la vue
-    m.boite("Puce", (0, 2.4, z0 + 24), (l * .86, 5.2, .1), 0)
+    # Tableau arrière sous la rampe, et rideau de lanières au milieu de la cale : derrière, on ne voit plus rien.
+    m.boite("CoqueFerryBleue", (0, (eau - 1) / 2, z0 + .06), (l * .93, 1.0 - eau - .02, .12), .02)
+    m.boite("CoqueFerry", (0, 4.4, z0 + 16.4), (l * .97, 1.5, .3), .03); [m.boite("CoqueFerry", (s * 4.25, 1.85, z0 + 16.4), (2.5, 3.7, .3), .03) for s in (-1, 1)]; [m.boite("BandeFerry", (s * 3.04, 1.85, z0 + 16.22), (.12, 3.6, .05), .01) for s in (-1, 1)]
+    m.boite("Puce", (0, 1.82, z0 + 16.5), (6.0, 3.68, .02), 0)
+    for i in range(24): m.boite("PlastiqueNoir" if "PlastiqueNoir" in C.MATERIAUX else "Noir", (-2.88 + i * .25, 1.84, z0 + 16.34 + .03 * (i % 2)), (.27, 3.62, .012), .003)
 
 
 def rambarde_fer(m, pts, h=1.0):

@@ -21,7 +21,7 @@ namespace AIIndustry.Editor
         {
             var root = new GameObject("Vie_Du_Quartier");
             GameObject street = Group(root, "Voitures"), walkers = Group(root, "Passants");
-            Object[] cars = s_paints.Select((paint, i) => (Object)BuildCar(street, i, paint)).ToArray();
+            Object[] cars = BuildCars(street, s_paints.Length, avatar);
             Object[] people = Enumerable.Range(0, People).Select(i => (Object)BuildPasserby(walkers, i, avatar)).ToArray();
             return root.AddComponent<TownLife>().Set("cars", cars).Set("people", people).Set("gates", gates.ToArray()).Set("accident", new AccidentBuilder(_art, _products).Build(root, avatar));
         }
@@ -32,7 +32,7 @@ namespace AIIndustry.Editor
             var root = new GameObject("Vie_Du_Village");
             GameObject street = Group(root, "Voitures"), ploughs = Group(root, "Deneigeuses"), walkers = Group(root, "Passants");
             Object[] people = Enumerable.Range(0, Villagers).Select(i => (Object)BuildPasserby(walkers, i, avatar)).ToArray();
-            Object[] cars = s_paints.Take(9).Select((paint, i) => (Object)BuildCar(street, i, paint)).ToArray();
+            Object[] cars = BuildCars(street, 9, avatar);
             int[][] rounds = { new[] { 0, 1 }, new[] { 2 }, new[] { 3, 1, 0 } };
             return root.AddComponent<TownLife>().Set("accident", new AccidentBuilder(_art, _products).Build(root, avatar)).Set("cars", cars).Set("people", people).Set("road", road).Set("snow", snow).Set("ploughs", rounds.Select((round, i) => (Object)BuildPlough(ploughs, i, round)).ToArray());
         }
@@ -43,7 +43,7 @@ namespace AIIndustry.Editor
             var root = new GameObject("Vie_Des_Iles");
             GameObject street = Group(root, "Voitures"), walkers = Group(root, "Passants");
             Object[] people = Enumerable.Range(0, Villagers).Select(i => (Object)BuildPasserby(walkers, i, avatar)).ToArray();
-            Object[] cars = s_paints.Take(5).Select((paint, i) => (Object)BuildCar(street, i, paint)).ToArray();
+            Object[] cars = BuildCars(street, 5, avatar);
             return root.AddComponent<TownLife>().Set("region", Core.Region.Islands).Set("cars", cars).Set("people", people).Set("accident", new AccidentBuilder(_art, _products).Build(root, avatar));
         }
 
@@ -104,6 +104,50 @@ namespace AIIndustry.Editor
             renderer.sharedMaterial = _art.SnowDust("Neige_Poudre");
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             return spray;
+        }
+
+        /// <summary>Un modèle de la rue. Hauteur : celle de la boîte, au-dessus de la garde au sol.</summary>
+        private readonly struct Kind
+        {
+            public Kind(string model, float width, float height, float clearance, float halfLength, float wheelRadius)
+            {
+                (Model, Width, Height, Clearance, HalfLength, WheelRadius) = (model, width, height, clearance, halfLength, wheelRadius);
+            }
+
+            public string Model { get; }
+            public float Width { get; }
+            public float Height { get; }
+            public float Clearance { get; }
+            public float HalfLength { get; }
+            public float WheelRadius { get; }
+        }
+
+        private static readonly Kind s_car = new Kind("voiture", 1.8f, 1.14f, 0.32f, 2.05f, 0.325f), s_pickup = new Kind("pickup", 1.9f, 1.4f, 0.4f, 2.35f, 0.4f), s_quad = new Kind("quad", 1.2f, 0.9f, 0.32f, 1.05f, 0.29f),
+            s_box = new Kind("camion-caisse", 2.1f, 2.3f, 0.4f, 2.65f, 0.38f), s_tipper = new Kind("camion-benne", 2.1f, 1.9f, 0.4f, 2.65f, 0.38f), s_curtain = new Kind("camion-bache", 2.1f, 2.3f, 0.4f, 2.65f, 0.38f);
+
+        /// <summary>Dans l'ordre : les premières suffisent à varier, même aux îles où il n'y en a que cinq.</summary>
+        private static readonly Kind[] s_kinds = { s_car, s_quad, s_box, s_pickup, s_car, s_tipper, s_car, s_quad, s_pickup, s_curtain, s_car, s_quad };
+
+        private Object[] BuildCars(GameObject street, int count, AvatarView avatar) => Enumerable.Range(0, count).Select(i =>
+        {
+            Kind kind = s_kinds[i];
+            TrafficCar car = BuildCar(street, i, s_paints[i], "rue-" + kind.Model);
+            car.Set("halfLength", kind.HalfLength).Set("wheelRadius", kind.WheelRadius).Set("canBurn", kind.Model != "quad");
+            Object.DestroyImmediate(car.GetComponent<BoxCollider>());
+            Collider(car.gameObject, new Vector3(kind.Width, kind.Height, kind.HalfLength * 2f), new Vector3(0f, kind.Clearance + kind.Height / 2f, 0f));
+            Transform body = car.transform.Find("Carrosserie");
+            body.Find("Phares").localPosition = new Vector3(0f, 0.7f, kind.HalfLength + 0.05f);
+            if (kind.Model == "quad") BuildRider(body.gameObject, avatar, 40 + i);
+            return (Object)car;
+        }).ToArray();
+
+        /// <summary>Quelqu'un sur la selle d'un quad.</summary>
+        internal static void BuildRider(GameObject body, AvatarView avatar, int seed)
+        {
+            GameObject seat = Group(body, "Pilote", new Vector3(0f, 0.36f, -0.22f));
+            var look = (AvatarView)PrefabUtility.InstantiatePrefab(avatar, seat.transform);
+            Transform left = Group(seat, "Main_Gauche", new Vector3(-0.36f, 0.685f, 0.445f)).transform, right = Group(seat, "Main_Droite", new Vector3(0.36f, 0.685f, 0.445f)).transform;
+            seat.AddComponent<QuadRider>().Set("avatar", look).Set("leftHand", left).Set("rightHand", right).Set("seed", seed);
         }
 
         private TrafficCar BuildCar(GameObject street, int index, string paint, string shape = "rue-voiture", string name = "Voiture_")
