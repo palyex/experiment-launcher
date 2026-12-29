@@ -9,12 +9,12 @@ namespace AIIndustry.Editor
     internal sealed class MarinaBuilder : IslandsInteriorBuilder
     {
         private const float RoomX = 1.5f, Storey = 3.3f, Edge = -1.1f, StairsX = -4.7f, StairsStart = -3.4f, StairsEnd = 1.1f;
-        private static readonly Opening s_bay = new Opening(4.75f, 1.6f, 0f, 2.5f);
-        private static readonly Opening[] Front = { new Opening(-2f, 4f, 4f, 5.7f), new Opening(3.3f, 2.6f, 4f, 5.7f) }, Back = { s_bay, new Opening(-2.4f, 4.2f, 4.25f, 5.9f), new Opening(2.4f, 4.2f, 4.25f, 5.9f) };
+        private static readonly Opening s_bay = new Opening(4.75f, 1.6f, 0f, 2.5f), s_balcony = new Opening(2.9f, 3f, Storey, Storey + 2.5f);
+        private static readonly Opening[] Front = { new Opening(-2f, 4f, 4f, 5.7f), new Opening(3.3f, 2.6f, 4f, 5.7f) }, Back = { s_bay, new Opening(-2.4f, 4.2f, 4.25f, 5.9f), s_balcony };
 
         public MarinaBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside) : base(art, products, hardware, outside, new BuildingPlan
         {
-            Premises = Premises.Marina, Name = "Marina", FileName = "Marina", HalfX = 5.7f, HalfZ = 4.7f, Height = 6.6f, Storey = Storey, RoomX = RoomX, Style = FacadeStyle.Marina, Gate = new Opening(-2f, 4f, 0f, 3.2f), FrontWindows = Front, Bay = s_bay, Back = Back
+            Premises = Premises.Marina, Name = "Marina", FileName = "Marina", HalfX = 5.7f, HalfZ = 4.7f, Height = 6.6f, Storey = Storey, RoomX = RoomX, Style = FacadeStyle.Marina, Gate = new Opening(-2f, 4f, 0f, 3.2f), FrontWindows = Front, Bay = s_bay, Back = Back, Balconies = new[] { new Balcony(Storey, 11.7f, 2.2f) }
         }) { }
 
         protected override void Furnish(GameObject room, GameObject corner)
@@ -24,7 +24,8 @@ namespace AIIndustry.Editor
             BuildShell(structure, slab, SoundId.PasDur, walls, walls, Bamboo);
             BuildSkirting(structure, 0.9f, 0.02f, _art.Lit("Soubassement_Marina", new Color32(34, 104, 128, 255), 0.4f));
             BuildBay(structure, "Marina");
-            for (int i = 1; i < Back.Length; i++) BuildGlazing(structure, "Fenetre_Lagon_Marina_" + i, Back[i], HalfZ + 0.08f, 4, Teak);
+            BuildBay(structure, "Marina_Etage", s_balcony, EnergyCatalog.UpperBayId, "la baie du balcon");
+            BuildGlazing(structure, "Fenetre_Lagon_Marina_1", Back[1], HalfZ + 0.08f, 4, Teak);
             for (int i = 0; i < Front.Length; i++) BuildGlazing(structure, "Fenetre_Rue_Marina_" + (i + 1), Front[i], -HalfZ - 0.08f, i == 0 ? 4 : 3, Teak);
             BuildJoists(structure, "Marina", Height, 1.5f);
             new UpperFloorBuilder(_art).Build(room, new UpperFloorBuilder.Shape
@@ -41,14 +42,15 @@ namespace AIIndustry.Editor
             new ForkliftBuilder(_art, _products).Build(room, new Vector3(2.6f, 0f, 0.35f), -90f);
 
             const float outlet = Storey + 0.4f, box = Storey + 0.66f;
-            float[] north = { -4.4f, -2.7f, -1f, 0.7f, 2.4f };
+            float[] north = { -4.4f, -3f, -1.6f, 0.4f };
             for (int i = 0; i < north.Length; i++) PcSocket(sockets, "nord-" + (i + 1), new Vector3(north[i], outlet, HalfZ), 0f);
-            PcSocket(sockets, "ouest-1", new Vector3(-HalfX, outlet, 2.8f), -90f);
+            PcSocket(sockets, "nord-5", new Vector3(-HalfX, outlet, 2.1f), -90f); // déplacées pour laisser passer vers le balcon
+            PcSocket(sockets, "ouest-1", new Vector3(-HalfX, outlet, 3.4f), -90f);
             PcSocket(sockets, "est-1", new Vector3(HalfX, outlet, 2.8f), 90f);
             PcSocket(sockets, "est-2", new Vector3(HalfX, outlet, 1.2f), 90f);
-            PcSocket(sockets, "nord-6", new Vector3(4.1f, outlet, HalfZ), 0f, 2);
+            PcSocket(sockets, "nord-6", new Vector3(HalfX, outlet, 3.9f), 90f, 2);
             PcSocket(sockets, "est-3", new Vector3(HalfX, outlet, -0.3f), 90f, 4);
-            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Nord", new Vector3(-0.15f, box, HalfZ)), "box-nord", 0.65f);
+            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Nord", new Vector3(-0.6f, box, HalfZ)), "box-nord", 0.65f);
             _hardware.BuildInternetBox(Group(sockets, "Repeteur_Est", new Vector3(HalfX, box, 2f), 90f), "box-est", 0.65f);
 
             const float high = 5.2f, low = 2.76f;
@@ -75,13 +77,13 @@ namespace AIIndustry.Editor
     internal sealed class LagoonPalaceBuilder : IslandsInteriorBuilder
     {
         private const float Storey = 3.3f, Top = 6.6f, RoomX = 1.7f, LiftX = 5.5f, LiftZ = -0.5f, Edge = -1.5f, StairsX = -5.3f, StairsStart = -3.7f, StairsEnd = 0.8f;
-        private static readonly Opening s_bay = new Opening(5.4f, 1.3f, 0f, 2.5f);
+        private static readonly Opening s_bay = new Opening(5.4f, 1.3f, 0f, 2.5f), s_balcony = new Opening(3.6f, 3.6f, Storey, Storey + 2.6f), s_terrace = new Opening(3f, 4.2f, Top, Top + 2.7f);
         private static readonly Opening[] Front = { new Opening(-2f, 7f, 0.12f, 3f), new Opening(-2f, 7f, 3.6f, 6f), new Opening(-2f, 7f, 6.9f, 9.3f), new Opening(4.1f, 3.2f, 3.6f, 6f), new Opening(4.1f, 3.2f, 6.9f, 9.3f) },
-            Back = { s_bay, new Opening(-3f, 5.2f, 4.25f, 6f), new Opening(3f, 5.2f, 4.25f, 6f), new Opening(-3f, 5.2f, 7.1f, 9.3f), new Opening(3f, 5.2f, 7.1f, 9.3f) };
+            Back = { s_bay, new Opening(-3f, 5.2f, 4.25f, 6f), new Opening(-3f, 5.2f, 7.1f, 9.3f), s_balcony, s_terrace };
 
         public LagoonPalaceBuilder(ArtLibrary art, ProductBuilder products, HardwareBuilder hardware, OutsideBuilder outside) : base(art, products, hardware, outside, new BuildingPlan
         {
-            Premises = Premises.LagoonPalace, Name = "Palais du Lagon", FileName = "PalaisDuLagon", HalfX = 6.3f, HalfZ = 5.1f, Height = 9.9f, Storey = Storey, TopStorey = Top, RoomX = RoomX, Style = FacadeStyle.LagoonPalace, FrontWindows = Front, Bay = s_bay, Back = Back
+            Premises = Premises.LagoonPalace, Name = "Palais du Lagon", FileName = "PalaisDuLagon", HalfX = 6.3f, HalfZ = 5.1f, Height = 9.9f, Storey = Storey, TopStorey = Top, RoomX = RoomX, Style = FacadeStyle.LagoonPalace, FrontWindows = Front, Bay = s_bay, Back = Back, Balconies = new[] { new Balcony(Storey, 12.7f, 2.2f), new Balcony(Top, 12.7f, 2.2f) }
         }) { }
 
         protected override void Furnish(GameObject room, GameObject corner)
@@ -92,7 +94,9 @@ namespace AIIndustry.Editor
             BuildSkirting(structure, 0.12f, 0.016f, Teak);
             BuildBay(structure, "Palais");
             for (int i = 0; i < Front.Length; i++) BuildGlazing(structure, "Facade_Palais_" + (i + 1), Front[i], -HalfZ - 0.08f, i < 3 ? 5 : 2, _white);
-            for (int i = 1; i < Back.Length; i++) BuildGlazing(structure, "Fenetre_Lagon_Palais_" + i, Back[i], HalfZ + 0.08f, 4, _white);
+            for (int i = 1; i <= 2; i++) BuildGlazing(structure, "Fenetre_Lagon_Palais_" + i, Back[i], HalfZ + 0.08f, 4, _white);
+            BuildBay(structure, "Palais_Etage", s_balcony, EnergyCatalog.UpperBayId, "la baie du balcon");
+            BuildBay(structure, "Palais_Second", s_terrace, EnergyCatalog.TopBayId, "la baie de la suite");
             BuildJoists(structure, "Palais", Height, 1.5f);
 
             var floors = new UpperFloorBuilder(_art);
@@ -114,13 +118,13 @@ namespace AIIndustry.Editor
             new ForkliftBuilder(_art, _products).Build(room, new Vector3(1.6f, 0f, 0.3f), -90f);
 
             const float outlet = Storey + 0.3f, box = Storey + 0.62f;
-            for (int i = 0; i < 6; i++) PcSocket(sockets, "nord-" + (i + 1), new Vector3(-4.9f + i * 1.6f, outlet, HalfZ), 0f);
+            for (int i = 0; i < 6; i++) PcSocket(sockets, "nord-" + (i + 1), new Vector3(-5.3f + i * 1.24f, outlet, HalfZ), 0f);
             for (int i = 0; i < 3; i++) PcSocket(sockets, "est-" + (i + 1), new Vector3(HalfX, outlet, 3.6f - i * 1.2f), 90f);
             PcSocket(sockets, "ouest-1", new Vector3(-HalfX, outlet, 3.6f), -90f);
             PcSocket(sockets, "ouest-2", new Vector3(-HalfX, outlet, 2.3f), -90f);
             BuildIsland(Group(room, "Borne_Centre", new Vector3(2.6f, Storey, 1.4f)), "borne-centre", 1, 3, 4, 6);
             BuildIsland(Group(room, "Borne_Sud", new Vector3(1.6f, Storey, -0.7f)), "borne-sud", 7, 8, 9, 10);
-            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Nord", new Vector3(-0.9f, box, HalfZ)), "box-nord", 0.65f);
+            _hardware.BuildInternetBox(Group(sockets, "Repeteur_Nord", new Vector3(-0.96f, box, HalfZ)), "box-nord", 0.65f);
             _hardware.BuildInternetBox(Group(sockets, "Repeteur_Est", new Vector3(HalfX, box, 1.8f), 90f), "box-est", 0.65f);
             PcSocket(sockets, "chambre-1", new Vector3(-HalfX, Top + 0.3f, 2.6f), -90f);
             PcSocket(sockets, "chambre-2", new Vector3(-HalfX, Top + 0.3f, 1.2f), -90f);

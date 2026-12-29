@@ -58,7 +58,12 @@ namespace AIIndustry.Gameplay
         Sonnette,
         Perceuse,
         /// <summary>Étincelle électrique.</summary>
-        Arc
+        Arc,
+        /// <summary>Baie vitrée qui coulisse sur son rail.</summary>
+        BaieOuvre,
+        BaieFerme,
+        /// <summary>Pneus bloqués, juste avant un accident.</summary>
+        Derapage
     }
 
     /// <summary>Associe chaque son à un ou plusieurs enregistrements ; plusieurs évitent l'effet de répétition.</summary>

@@ -75,7 +75,7 @@ namespace AIIndustry.UI
             _balance.text = _profile.Wallet.Balance.ToString();
             _level.text = _profile.Progress.Level.ToString();
             _hour.text = WorldTexts.Hour(world);
-            _weather.text = WorldTexts.Name(world.Weather, IsCold);
+            _weather.text = WorldTexts.Name(world.Weather, IsCold, WorldTexts.HasSea(_profile));
             foreach (KeyValuePair<Weather, Button> entry in _skies) entry.Value.EnableInClassList("admin__geste--actif", entry.Key == world.Weather);
         }
 

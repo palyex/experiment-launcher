@@ -36,9 +36,42 @@ namespace AIIndustry.Editor
             }
             for (int i = 0; i < 4; i++) GardenTorch(garden, new Vector3(i % 2 == 0 ? 1.3f : -1.3f, Ground, from + 1.4f + i * (IslandsPlan.PierFrom - 8f - from) / 4f));
             Palm(garden, new Vector3(-5.6f, Ground, back + 7.4f), 2, seed + 40f, 1f);
-            Palm(garden, new Vector3(5.7f, Ground, back + 9.6f), 3, seed + 130f, 1.1f);
+            Palm(garden, new Vector3(5.7f, Ground, back + (plan.Style == FacadeStyle.LargeVilla ? 13.4f : 9.6f)), 3, seed + 130f, 1.1f);
+            float pool = back + TerraceDepth(plan) + 0.4f; // les marches donnent sur la terrasse
+            if (plan.Style == FacadeStyle.SmallVilla) BuildPool(garden, "piscine-1", new Vector3(3.5f, Ground, pool + 2f), new Vector2(3.2f, 4f));
+            if (plan.Style == FacadeStyle.LargeVilla) BuildPool(garden, "piscine-2", new Vector3(3.6f, Ground, pool + 3.4f), new Vector2(3.6f, 6.8f));
+            if (plan.Style == FacadeStyle.LagoonPalace) BuildPool(garden, "piscine-3", new Vector3(3.7f, Ground, pool + 3f), new Vector2(3.8f, 6f));
             foreach (float side in new[] { 1f, -1f })
                 for (int i = 0; i < 3; i++) HideFarAway(Model(i == 1 ? "bananier-2" : "hibiscus", garden, new Vector3(side * 5.9f, Ground, back + 1.6f + i * 2.1f), i * 60f + seed, 0.9f), 0.01f);
+        }
+
+        /// <summary>Rend praticable un balcon dessiné avec le toit : sol, garde-corps, lumière du soir et abri de la pluie dessous.</summary>
+        private void BuildBalcony(GameObject house, BuildingPlan plan, Balcony balcony, float back)
+        {
+            GameObject target = Group(house, "Balcon_" + Mathf.RoundToInt(balcony.Floor), new Vector3(0f, balcony.Floor, back));
+            Collider(target, new Vector3(balcony.Width, 0.24f, balcony.Depth), new Vector3(0f, -0.12f, balcony.Depth / 2f));
+            Surface(target, SoundId.PasBois);
+            Collider(target, new Vector3(balcony.Width, 1.05f, 0.08f), new Vector3(0f, 0.525f, balcony.Depth - 0.08f));
+            foreach (float side in new[] { 1f, -1f }) Collider(target, new Vector3(0.08f, 1.05f, balcony.Depth), new Vector3(side * (balcony.Width / 2f - 0.06f), 0.525f, balcony.Depth / 2f));
+            _nightLights.Add(PointLight(target, "Lumiere", new Vector3(0f, 2.3f, balcony.Depth * 0.5f), new Color(1f, 0.74f, 0.44f), 4f, 7f, false));
+            Shelter(plan, new Vector3(-balcony.Width / 2f, balcony.Floor < plan.Storey + 0.1f ? -1f : plan.Storey, back), new Vector3(balcony.Width / 2f, balcony.Floor - 0.3f, back + balcony.Depth));
+        }
+
+        /// <summary>Piscine hors sol, bordée de pierre : on y entre par ses marches et l'on patauge.</summary>
+        private void BuildPool(GameObject garden, string model, Vector3 middle, Vector2 size)
+        {
+            GameObject pool = Group(garden, "Piscine", middle);
+            Model(model, pool, Vector3.zero);
+            const float rim = 0.3f, top = 0.38f;
+            Collider(pool, new Vector3(size.x, 0.1f, size.y), new Vector3(0f, -0.03f, 0f));
+            foreach (float side in new[] { 1f, -1f })
+            {
+                Collider(pool, new Vector3(rim, top, size.y), new Vector3(side * (size.x - rim) / 2f, top / 2f, 0f));
+                Collider(pool, new Vector3(size.x, top, rim), new Vector3(0f, top / 2f, side * (size.y - rim) / 2f));
+                Collider(pool, new Vector3(1.4f, 0.19f, 0.34f), new Vector3(0f, 0.095f, -size.y / 2f - (side > 0f ? 0.17f : -rim - 0.17f))); // une marche dehors, une dans l'eau
+            }
+            Surface(pool, SoundId.PasDur);
+            _nightLights.Add(PointLight(pool, "Lumiere", new Vector3(0f, 0.7f, 0f), new Color(0.36f, 0.86f, 0.92f), 5f, size.y, false));
         }
 
         private static float TerraceDepth(BuildingPlan plan) => plan.Style == FacadeStyle.LargeVilla ? 5.2f : plan.Style == FacadeStyle.SmallVilla ? 3.2f : 2.6f;
@@ -61,13 +94,10 @@ namespace AIIndustry.Editor
             table.SetLocalPositionAndRotation(new Vector3(away * (plan.HalfX - 1.4f), 0f, Mathf.Min(1.6f, depth / 2f)), Quaternion.Euler(0f, 35f, 0f));
             Collider(table.gameObject, new Vector3(0.84f, 0.76f, 0.84f), new Vector3(0f, 0.38f, 0f));
             _nightLights.Add(PointLight(terrace, "Lumiere", new Vector3(0f, 2.4f, depth * 0.55f), new Color(1f, 0.74f, 0.44f), 5f, 9f, false));
-            if (plan.Style == FacadeStyle.SmallVilla || plan.Style == FacadeStyle.LargeVilla)
-            {
-                float middle = BuildingPlan.FrontWall + plan.HalfZ * 2f + BuildingPlan.Wall;
-                Shelter(plan, new Vector3(-plan.HalfX, -1f, middle), new Vector3(plan.HalfX, 2.8f, middle + depth));
-                foreach (float x in plan.Style == FacadeStyle.SmallVilla ? new[] { -3.4f, 3.4f } : new[] { -3.4f, 0f, 3.4f })
-                    Collider(terrace, new Vector3(0.22f, 3f, 0.22f), new Vector3(x, 1.5f, depth - 0.35f));
-            }
+            if (plan.Style != FacadeStyle.SmallVilla && plan.Style != FacadeStyle.LargeVilla) return;
+            // Les poteaux du balcon et du grand toit
+            float half = plan.Balconies[0].Width / 2f - 0.2f, edge = plan.Balconies[0].Depth - 0.2f;
+            foreach (float side in new[] { 1f, -1f }) Collider(terrace, new Vector3(0.24f, 6f, 0.24f), new Vector3(side * half, 3f, edge));
         }
 
         private void GardenTorch(GameObject parent, Vector3 foot)

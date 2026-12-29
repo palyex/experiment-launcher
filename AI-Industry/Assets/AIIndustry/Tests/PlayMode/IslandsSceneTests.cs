@@ -263,6 +263,35 @@ namespace AIIndustry.Tests
             Assert.Greater(Mine.transform.position.y, -0.5f, "La voiture se gare dans la rue, pas dans l'eau.");
         }
 
+        /// <summary>Baie fermée, on bute dessus ; ouverte, on sort sur le balcon, et son garde-corps retient.</summary>
+        [UnityTest]
+        public IEnumerator On_sort_sur_le_balcon_par_la_baie([Values(Premises.SmallVilla, Premises.LargeVilla, Premises.Marina, Premises.LagoonPalace)] Premises premises)
+        {
+            yield return Open(premises);
+            foreach (string id in premises == Premises.LagoonPalace ? new[] { EnergyCatalog.UpperBayId, EnergyCatalog.TopBayId } : new[] { EnergyCatalog.UpperBayId })
+            {
+                Transform bay = Device(id).transform, home = Game.Space.transform;
+                Vector3 inside = bay.position - home.forward * 0.7f, outside = home.forward;
+                Assert.IsTrue(Device(id).State.IsOn, "La baie est ouverte à l'arrivée.");
+                Send(new ToggleDeviceCommand(Profile.Id, id));
+                yield return new WaitForSeconds(1.4f);
+                yield return StandAndLookAt(inside, inside + outside * 3f + Vector3.up * 1.6f);
+                Assert.AreEqual(id, Object.FindFirstObjectByType<PlayerInteractor>().Target?.GetComponentInParent<DeviceView>()?.DeviceId, "On vise la vitre pour l'ouvrir.");
+                Press(Keys.wKey);
+                yield return new WaitForSeconds(1.5f);
+                Release(Keys.wKey);
+                Assert.Less(Vector3.Dot(Player.position - bay.position, outside), 0.2f, $"{id} : fermée, on ne passe pas.");
+                Send(new ToggleDeviceCommand(Profile.Id, id));
+                yield return new WaitForSeconds(1.4f);
+                Press(Keys.wKey);
+                yield return new WaitForSeconds(2.5f);
+                Release(Keys.wKey);
+                float reach = Vector3.Dot(Player.position - bay.position, outside);
+                Assert.That(reach, Is.InRange(1f, 2.6f), $"{id} : ouverte, on sort jusqu'au garde-corps.");
+                Assert.AreEqual(bay.position.y, Player.position.y, 0.15f, "On est toujours à l'étage.");
+            }
+        }
+
         [UnityTest]
         public IEnumerator La_boutique_vend_les_mini_PC()
         {

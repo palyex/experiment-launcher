@@ -65,12 +65,16 @@ namespace AIIndustry.Editor
             BuildBuoys(Group(root, "Balises"));
             BuildSeagulls(Group(root, "Mouettes"));
             BuildSmoke(Group(root, "Fumee_Du_Volcan"));
+            _storm = new StormBuilder(_art).Build(root);
             return root;
         }
+
+        private SeaStorm _storm;
 
         /// <summary>Coiffe les deux magasins de chaume et place les repères de la carte.</summary>
         public void Dress(RegionView region)
         {
+            region.Set("storm", _storm);
             foreach (GameObject shop in new[] { region.Shop.gameObject, region.PetShop.gameObject }) Model("boutique", shop, new Vector3(0f, 0f, 0f));
             var places = new List<RegionView.Place>
             {

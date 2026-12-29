@@ -73,7 +73,8 @@ namespace AIIndustry.Gameplay
             if (IsSwimming) _verticalSpeed = Mathf.Lerp(_verticalSpeed, (sunk - SwimDepth) * 5f, 1f - Mathf.Exp(-7f * Time.deltaTime));
             else _verticalSpeed -= config.Gravity * Time.deltaTime;
 
-            CollisionFlags hits = _controller.Move((_horizontalVelocity + Vector3.up * _verticalSpeed) * Time.deltaTime);
+            Vector3 drift = IsSwimming && SeaStorm.TryPull(transform.position, out Vector3 pull) ? pull * 0.6f : Vector3.zero;
+            CollisionFlags hits = _controller.Move((_horizontalVelocity + drift + Vector3.up * _verticalSpeed) * Time.deltaTime);
             if ((hits & CollisionFlags.Above) != 0 && _verticalSpeed > 0f) _verticalSpeed = 0f;
         }
 

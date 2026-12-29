@@ -112,11 +112,11 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
-        public IEnumerator Le_PC_principal_et_le_lit_sont_a_letage([Values(Premises.Warehouse, Premises.DataCenter, Premises.Refuge, Premises.Observatory)] Premises premises)
+        public IEnumerator Le_PC_principal_et_le_lit_sont_a_letage([Values(Premises.Warehouse, Premises.DataCenter, Premises.Refuge, Premises.Observatory, Premises.SmallVilla, Premises.LargeVilla, Premises.Marina, Premises.LagoonPalace)] Premises premises)
         {
             yield return LiveIn(premises);
             float ground = Game.Space.transform.position.y;
-            double home = premises == Premises.Observatory ? Game.Space.Layout.Top.Height : Game.Space.Layout.Upper.Height;
+            double home = Game.Space.Layout.Top != null ? Game.Space.Layout.Top.Height : Game.Space.Layout.Upper.Height;
             Assert.AreEqual((float)home, Player.position.y - ground, 0.2f, "On se réveille à l'étage.");
             Assert.Greater(Device("ordinateur").transform.position.y - ground, (float)home);
         }

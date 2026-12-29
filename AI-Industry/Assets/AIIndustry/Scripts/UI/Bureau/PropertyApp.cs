@@ -165,8 +165,8 @@ namespace AIIndustry.UI
                 case Premises.LargeChalet: return "Une grande cheminée de pierre, une charpente apparente et de la place pour une vraie rangée de PC.";
                 case Premises.Refuge: return "Le quai et les serveurs en bas, vos PC à l'étage. Le chariot élévateur connaît déjà le chemin.";
                 case Premises.Observatory: return "Trois étages et un ascenseur : huit serveurs en bas, un atelier et son équipe au premier, votre chambre sous une coupole étoilée.";
-                case Premises.SmallVilla: return "Trois murs clairs, une grande baie ouverte sur le lagon et votre ponton privé. Le bateau attend devant.";
-                case Premises.LargeVilla: return "Une vraie rangée de PC, un aquarium vivant et une terrasse les pieds dans l'eau.";
+                case Premises.SmallVilla: return "Un séjour ouvert sur la terrasse et la piscine. En haut, votre chambre et son balcon sur le lagon : la baie vitrée coulisse.";
+                case Premises.LargeVilla: return "Un séjour haut de deux étages, une piscine à débordement et, en haut, l'aquarium, la suite et son grand balcon.";
                 case Premises.Marina: return "Les serveurs et leur quai en bas, vos PC à l'étage, et une place au ponton pour le plus gros des bateaux.";
                 case Premises.LagoonPalace: return "Trois étages et un ascenseur : huit serveurs en bas, un atelier et son équipe au premier, votre chambre face à l'océan.";
                 default: return "Là où tout commence : un lit, un bureau, un vieil ordinateur et trop peu de prises.";

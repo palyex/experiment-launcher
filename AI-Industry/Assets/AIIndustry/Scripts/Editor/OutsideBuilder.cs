@@ -180,6 +180,7 @@ namespace AIIndustry.Editor
             bool isShifted = plan.Storey > 0f && !plan.IsSnowy && !plan.IsTropical; // les toits de la ville sont dessinés pour des bâtiments sans étage
             Model(roof, house, new Vector3(0f, isShifted ? plan.Height - (plan.Style == FacadeStyle.Steel ? 4.2f : 3.6f) : plan.TopStorey > 0f && plan.IsSnowy ? plan.TopStorey - plan.Storey : 0f, 0f)); // ceux de la montagne, pour un seul étage
             Shelter(plan, new Vector3(-halfX - 0.3f, -1f, front - 0.3f), new Vector3(halfX + 0.3f, top + 0.1f, back + 0.3f));
+            foreach (Balcony balcony in plan.Balconies) BuildBalcony(house, plan, balcony, back);
             if (plan.Style == FacadeStyle.Plaster)
             {
                 // L'aile de la maison, où l'on n'entre pas

@@ -66,6 +66,13 @@ Ils ont été raccourcis, nettoyés et mis au même niveau.
 | cordless_screwdriver_03 | FranciscoSL | https://freesound.org/people/FranciscoSL/sounds/734353/ |
 | drill - 3 short | AlaskaRobotics | https://freesound.org/people/AlaskaRobotics/sounds/551505/ |
 | Electric Arc Sparks | Wakerone | https://freesound.org/people/Wakerone/sounds/393822/ |
+| Sliding glass door open and close, big & smooth | goblinjack | https://freesound.org/people/goblinjack/sounds/376407/ |
+| Chrysler LHS tire squeal 02 (04-25-2009).wav | audible-edge | https://freesound.org/people/audible-edge/sounds/71737/ |
+| Parisian fire truck siren | Mxsmanic | https://freesound.org/people/Mxsmanic/sounds/139324/ |
+| Fire Burning Loop | midimagician | https://freesound.org/people/midimagician/sounds/249418/ |
+| S21-27 Fire hose.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/675571/ |
+| wind_howl2_mono.wav | swiftoid | https://freesound.org/people/swiftoid/sounds/117610/ |
+| Waves Crashing Against Wall/Break Water 2 | Ali_6868 | https://freesound.org/people/Ali_6868/sounds/384360/ |
 
 Aucun son n'est fabriqué : ni note, ni coup grave, ni écho calculés. Les sons du montage, de la progression et de l'interface sortent de `Outils/monter_sons.py`, qui ne fait que découper ces enregistrements, régler leur niveau et, pour quelques gestes, en enchaîner deux.
 `Carillon` et `Termine` sont joués au vibraphone, `Niveau` à la harpe, `Reussite` sur une sonnette de comptoir, `Refus` en frappant sur du bois.

@@ -23,6 +23,21 @@ namespace AIIndustry.Editor
         public float Right => Center + Width / 2f;
     }
 
+    /// <summary>Balcon sur la mer, au milieu du mur nord, de plain-pied avec un étage. On y sort par une baie.</summary>
+    internal readonly struct Balcony
+    {
+        public Balcony(float floor, float width, float depth)
+        {
+            Floor = floor;
+            Width = width;
+            Depth = depth;
+        }
+
+        public float Floor { get; }
+        public float Width { get; }
+        public float Depth { get; }
+    }
+
     internal enum FacadeStyle { Plaster, Brick, Steel, Glass, SmallChalet, LargeChalet, Refuge, Observatory, SmallVilla, LargeVilla, Marina, LagoonPalace }
 
     /// <summary>Dimensions et ouvertures d'un bâtiment, communes à l'intérieur et à l'extérieur.</summary>
@@ -61,6 +76,7 @@ namespace AIIndustry.Editor
         public bool IsTropical => Style >= FacadeStyle.SmallVilla;
         /// <summary>Aux îles : baie du mur nord, toujours ouverte sur la terrasse. Elle fait aussi partie de « Back ».</summary>
         public Opening? Bay;
+        public Balcony[] Balconies = System.Array.Empty<Balcony>();
         public Opening? Gate;
         public Opening[] FrontWindows = System.Array.Empty<Opening>(), Back = System.Array.Empty<Opening>();
 

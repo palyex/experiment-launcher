@@ -216,6 +216,15 @@ namespace AIIndustry.Editor
             return material;
         }
 
+        /// <summary>Trombe d'eau : une paroi d'embruns qui tourne sur elle-même.</summary>
+        public Material Spout(string name, float density, float spin)
+        {
+            Material material = LoadOrCreate(name, "AI Industry/Trombe");
+            material.SetFloat("_Densite", density);
+            material.SetFloat("_Tour", spin);
+            return material;
+        }
+
         /// <summary>Faisceau qui signale un lieu.</summary>
         public Material Beacon(string name, Color color)
         {

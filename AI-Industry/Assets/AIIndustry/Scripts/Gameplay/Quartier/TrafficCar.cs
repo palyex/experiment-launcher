@@ -46,6 +46,12 @@ namespace AIIndustry.Gameplay
         public bool IsFlying => _knocked >= 0f && _knocked < 0.45f;
         public DentedBody Sheets => sheets;
 
+        /// <summary>Accidentée : elle reste sur place jusqu'à la fin de l'intervention des pompiers.</summary>
+        public bool IsWrecked { get; private set; }
+
+        /// <summary>Accidentée, elle a touché quelque chose.</summary>
+        public bool HasHit { get; private set; }
+
         public void Initialize(TownLife town)
         {
             _town = town;
@@ -64,6 +70,16 @@ namespace AIIndustry.Gameplay
         {
             if (IsAway || _solid == null) return;
             if (sheets != null) sheets.Dent(point, velocity, strength);
+            Loosen();
+            _solid.linearVelocity = velocity + Vector3.up * Mathf.Min(2.4f, strength * 0.12f);
+            Vector3 arm = point - transform.TransformPoint(_solid.centerOfMass);
+            _solid.angularVelocity = Vector3.ClampMagnitude(new Vector3(0f, Vector3.Cross(arm, velocity).y * 0.36f, 0f) + Vector3.Cross(Vector3.up, velocity) * Mathf.Lerp(0.05f, 0.16f, Mathf.InverseLerp(9f, 22f, strength)), 6f);
+            _solid.angularDamping = Mathf.Lerp(1.4f, 0.5f, Mathf.InverseLerp(9f, 22f, strength)); // un gros choc la fait partir en tonneau
+        }
+
+        /// <summary>Le moteur physique prend la voiture en main.</summary>
+        private void Loosen()
+        {
             _knocked = 0f;
             _return = -1f;
             Speed = 0f;
@@ -73,10 +89,33 @@ namespace AIIndustry.Gameplay
             _solid.linearDamping = 0.5f;
             _solid.angularDamping = 1.4f;
             _solid.centerOfMass = new Vector3(0f, 0.42f, 0f);
-            _solid.linearVelocity = velocity + Vector3.up * Mathf.Min(2.4f, strength * 0.12f);
-            Vector3 arm = point - transform.TransformPoint(_solid.centerOfMass);
-            _solid.angularVelocity = Vector3.ClampMagnitude(new Vector3(0f, Vector3.Cross(arm, velocity).y * 0.36f, 0f) + Vector3.Cross(Vector3.up, velocity) * Mathf.Lerp(0.05f, 0.16f, Mathf.InverseLerp(9f, 22f, strength)), 6f);
-            _solid.angularDamping = Mathf.Lerp(1.4f, 0.5f, Mathf.InverseLerp(9f, 22f, strength)); // un gros choc la fait partir en tonneau
+        }
+
+        /// <summary>Son conducteur perd le contrôle : elle quitte son trajet et glisse. Elle ne repart qu'après <see cref="Release"/>.</summary>
+        /// <param name="turn">Vitesse à laquelle elle pivote, en radians par seconde.</param>
+        internal void LoseControl(Vector3 velocity, float turn)
+        {
+            if (IsAway || _solid == null) return;
+            Loosen();
+            _solid.linearDamping = 0.1f;
+            _solid.linearVelocity = velocity;
+            _solid.angularVelocity = new Vector3(0f, turn, 0f);
+            body.localRotation = Quaternion.identity;
+            (IsWrecked, HasHit) = (true, false);
+        }
+
+        /// <summary>La route est dégagée : elle reprend son trajet.</summary>
+        internal void Release() => IsWrecked = false;
+
+        /// <summary>Elle quitte la rue sans qu'on la voie et repartira de l'entrée, réparée.</summary>
+        internal void Retire()
+        {
+            IsWrecked = false;
+            _knocked = _return = -1f;
+            _solid.isKinematic = true;
+            _solid.useGravity = false;
+            Distance = Route.Length;
+            GoAway();
         }
 
         /// <summary>Elle retombe ou finit dans un mur : la tôle s'enfonce encore.</summary>
@@ -85,6 +124,11 @@ namespace AIIndustry.Gameplay
             if (_knocked < 0.05f || _return >= 0f || collision.contactCount == 0) return;
             ContactPoint contact = collision.GetContact(0);
             float strength = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal));
+            if (IsWrecked && !HasHit && contact.normal.y < 0.5f)
+            {
+                HasHit = true;
+                strength = Mathf.Max(strength, 13.5f); // le premier choc d'un accident se voit et s'entend toujours
+            }
             if (strength < 4f) return;
             if (sheets != null) sheets.Dent(contact.point, contact.normal, strength);
             VehicleView.ReportCrash(contact.point, contact.normal, strength * 0.7f, transform);
@@ -97,6 +141,12 @@ namespace AIIndustry.Gameplay
             {
                 _knocked += seconds;
                 foreach (Transform wheel in wheels) wheel.localRotation *= Quaternion.Euler(Vector3.Dot(_solid.linearVelocity, transform.forward) * seconds / wheelRadius * Mathf.Rad2Deg, 0f, 0f);
+                if (IsWrecked)
+                {
+                    beam.enabled = _town.IsNight && !HasHit;
+                    engine.mute = HasHit;
+                    return;
+                }
                 bool isLost = transform.position.y < Route.Height(Distance) - 4f;
                 if (!isLost && (_knocked < KnockedSeconds || _knocked < LongestKnock && _solid.linearVelocity.sqrMagnitude > 0.05f)) return;
                 if (!_town.IsClear(Route.At(Distance), HalfLength + 1.4f, this)) return; // quelqu'un est à sa place : elle attend
@@ -111,6 +161,7 @@ namespace AIIndustry.Gameplay
             {
                 _knocked = _return = -1f;
                 _look = 0f;
+                engine.mute = false;
                 return;
             }
             float share = Mathf.SmoothStep(0f, 1f, _return);
@@ -126,6 +177,7 @@ namespace AIIndustry.Gameplay
             Speed = route.Limit(distance);
             IsAway = false;
             _knocked = _return = -1f;
+            IsWrecked = false;
             if (sheets != null) sheets.Repair(); // au fond du tunnel, c'est une autre voiture qui repart
             engine.mute = false;
             _clear = float.MaxValue;

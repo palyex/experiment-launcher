@@ -189,24 +189,41 @@ def boutique(m):
 # ---------- Villas ----------
 # Même repère que les locaux du jeu : sol à y = 0, mur de façade à z = -1,9, x au milieu.
 
+def lanternes(m, xs, y, z):
+    for x in xs: m.cyl("Corde", (x, y, z), .008, .6, "y", 6); m.cyl("Bambou", (x, y - .43, z), .19, .26, "y", 20, r2=.1); m.boite("Lanterne", (x, y - .54, z), (.11, .05, .11), .02)
+
+
 def toit_petite_villa(m):
-    """Grand chaume qui descend jusque sur la terrasse, porté par quatre poteaux."""
-    chaume(m, -3.75, 3.75, -2.2, 7.5, 3.15, 2.7, .7, .3, 5, 11, "z")
-    for x in (-3.4, 3.4):
-        for z in (4.75, 7.4): poteau(m, x, -.1, 3.3, z, .1, "BoisIroko")
-        m.cyl("BoisIroko", (x, 3.28, 6.1), .07, 3.0, "z", 12)
-    m.cyl("BoisIroko", (0, 3.28, 7.4), .08, 7.2, "x", 12); [m.tuyau("BoisIroko", [(s * 3.4, 2.7, 7.4), (s * 2.8, 3.24, 7.4)], .045) for s in (-1, 1)]
-    for x in (-1.6, 0, 1.6): m.cyl("Corde", (x, 3.0, 6.2), .008, .5, "y", 6); m.cyl("Bambou", (x, 2.62, 6.2), .17, .24, "y", 18, r2=.09); m.boite("Lanterne", (x, 2.52, 6.2), (.1, .05, .1), .02)
-    hamac(m, (-3.25, 1.5, 4.9), (-3.25, 1.5, 7.3))
+    """Grand chaume pointu qui descend sur le balcon de l'étage, porté par deux poteaux qui partent du jardin."""
+    dos = 5.46; chaume(m, -3.95, 3.95, -2.1, dos + 1.9, 6.35, 3.1, .7, .3, 6, 11, "z"); balcon(m, 7.9, dos, dos + 2.0, 3.2, "BoisIroko")
+    for x in (-3.75, 3.75): poteau(m, x, -.1, 6.5, dos + 1.8, .11, "BoisIroko"); m.cyl("BoisIroko", (x, 6.45, dos + .9), .07, 2.0, "z", 12); m.tuyau("BoisIroko", [(x, 5.8, dos + 1.8), (x * .84, 6.42, dos + 1.8)], .045)
+    m.cyl("BoisIroko", (0, 6.45, dos + 1.8), .08, 7.7, "x", 12); lanternes(m, (-1.9, 1.85), 6.2, dos + 1.0); hamac(m, (-3.55, 4.7, dos + .15), (-3.55, 4.7, dos + 1.75))
+    for x in (-3.75, 0, 3.75): m.boite("BoisIroko", (x, 3.0, dos + 1.0), (.14, .2, 2.0), .02)
+    for i in range(9): m.boite("BoisIroko", (-3.95 + i * .11, 4.75, -2.17), (.05, 2.5, .08), .01)   # claustra côté rue
 
 
 def toit_grande_villa(m):
-    """Deux toits de chaume : la maison, puis le pavillon de la terrasse."""
-    chaume(m, -4.95, 4.95, -2.2, 6.55, 3.65, 2.9, .75, .42, 5, 12); chaume(m, -3.6, 3.6, 7.7, 11.3, 2.75, 1.7, .6, .45, 3, 13)
-    for x in (-3.4, 0, 3.4):
-        for z in (7.9, 11.1): poteau(m, x, -.1, 2.95, z, .09, "BoisIroko") if x or z > 9 else None
-    for z in (7.9, 11.1): m.cyl("BoisIroko", (0, 2.9, z), .07, 7.0, "x", 12)
-    for x in (-1.8, 1.8): m.cyl("Corde", (x, 2.75, 9.5), .008, .6, "y", 6); m.cyl("Bambou", (x, 2.32, 9.5), .22, .28, "y", 20, r2=.1); m.boite("Lanterne", (x, 2.2, 9.5), (.12, .05, .12), .02)
+    """Deux chaumes qui se croisent : celui de la maison et celui de la suite, qui avance au-dessus du balcon."""
+    dos = 6.46; chaume(m, -4.95, 4.95, -2.05, dos, 6.95, 3.0, .75, .42, 6, 12); chaume(m, .1, 4.95, 2.4, dos + 2.5, 6.9, 2.5, .55, .5, 5, 13, "z"); balcon(m, 10.2, dos, dos + 2.6, 3.4)
+    for x in (-4.9, .1, 4.9): poteau(m, x, -.1, 3.2 if x < 0 else 7.05, dos + 2.4, .12, "BoisIroko")
+    m.cyl("BoisIroko", (2.5, 7.0, dos + 2.4), .08, 5.0, "x", 12); [m.cyl("BoisIroko", (x, 7.0, dos + 1.2), .07, 2.5, "z", 12) for x in (.1, 4.9)]; lanternes(m, (1.2, 3.8), 6.7, dos + 1.4)
+    # Pare-soleil de bois à l'ouest du balcon, et mur de pierre de corail à l'angle de la rue
+    for i in range(11): m.boite("BoisIroko", (-4.8 + i * .42, 6.62, dos + .75), (.07, .16, 1.5), .012)
+    m.boite("BoisIroko", (-2.7, 6.52, dos + 1.42), (4.5, .12, .1), .015); [poteau(m, x, 3.4, 6.5, dos + 1.42, .055, "BoisIroko") for x in (-4.85, -.6)]
+    m.boite("PierreCorail", (-4.65, 3.4, -2.16), (.62, 7.0, .14), .03, 3)
+
+
+def piscine(m, l=3.2, p=4.0, bord="PierreCorail", fond="Mosaique", cascade=False):
+    """Bassin hors sol : margelle, marches, eau claire et éclairage. Entrée vers -Z. cascade : l'eau déborde du côté de la mer."""
+    b, h = .3, .38
+    for s in (-1, 1): m.boite(bord, (s * (l - b) / 2, h / 2 - .06, 0), (b, h + .08, p - 2 * b), .03, 3)
+    m.boite(bord, (0, h / 2 - .06, (b - p) / 2), (l, h + .08, b), .03, 3); m.boite(bord, (0, h / 2 - (.08 if cascade else .06), (p - b) / 2), (l - 2 * b if cascade else l, h + (.02 if cascade else .08), b), .03, 3)
+    if cascade: [m.boite(bord, (s * (l - b) / 2, h / 2 - .06, (p - b) / 2), (b, h + .08, b), .03, 3) for s in (-1, 1)]
+    m.boite(fond, (0, .0, 0), (l - 2 * b + .02, .04, p - 2 * b + .02), .004); m.boite("EauPiscine", (0, .3, b / 2 if cascade else 0), (l - 2 * b, .01, p - 2 * b + (b if cascade else 0)), .002)
+    for s in (-1, 1): m.boite(bord, (0, .065, -p / 2 + (b + .17 if s > 0 else -.17)), (1.4, .25, .34), .025, 3)
+    for z in (-p * .28, p * .28): [m.cyl("BandeauLumiere", (s * (l / 2 - b - .006), .18, z), .06, .02, "x", 18) for s in (-1, 1)]
+    if cascade: m.boite("EauPiscine", (0, .16, p / 2 + .008), (l - 2 * b, .29, .01), .002); m.boite(bord, (0, .03, p / 2 + .22), (l, .14, .42), .03, 3); m.boite("EauPiscine", (0, .104, p / 2 + .2), (l - .3, .008, .26), .002)
+    for s in (-1, 1): m.tuyau("Alu", [(s * .62, .1, -p / 2 + b + .3), (s * .62, .95, -p / 2 + b + .1), (s * .62, .98, -p / 2 + .08), (s * .62, .38, -p / 2 + .04)], .02)
 
 
 def garde_verre(m, a, b, y, h=.95):
@@ -246,7 +263,7 @@ def toit_marina(m):
     # enseigne et bouée au-dessus du portail
     m.boite("BoisIroko", (-2.0, 3.62, -2.2), (3.6, .52, .06), .02); m.texte("Etiquette", "MARINA DU LAGON", (-2.0, 3.6, -2.235), .27, "-z", .012)
     m.anneau("ToileCorail", (4.85, 3.3, -2.17), .26, .42, .1, "z", 36)
-    balcon(m, 11.7, 7.7, 9.3, 3.3, "PlanchesBlanches"); [poteau(m, sx, -.1, 3.1, 9.1, .1, "BoisIroko") for sx in (-5.6, -1.9, 1.9, 5.6)]
+    balcon(m, 11.7, 7.66, 9.86, 3.3, "PlanchesBlanches"); [poteau(m, sx, -.1, 3.1, 9.66, .1, "BoisIroko") for sx in (-5.6, -1.9, 1.9, 5.6)]
 
 
 def toit_palais(m):
@@ -264,8 +281,8 @@ def toit_palais(m):
     for px, pz in ((-6.3, -1.9), (-6.3, 7.9), (1.9, -1.9), (2.0, 7.9), (6.3, -1.9)):
         m.boite("EnduitBlanc", (px, y + .55, pz), (.9, .7, .9), .06, 3); m.boite("Coco", (px, y + .89, pz), (.76, .02, .76), .002)
         feuilles(m, "PlantePalme", [(V(px, y + .9, pz), i * 2.4 + g.random(), 1.2 - i * .075, g.uniform(1.3, 1.8), .62, 1.1, g.uniform(-.2, .2), .85) for i in range(14)], 7)
-    for yy in (3.3, 6.6): balcon(m, 12.7, 8.5, 10.2, yy)
-    for px in (-6.1, 6.1): m.boite("EnduitBlanc", (px, 4.95, 9.95), (.34, 10.1, .34), .03)
+    for yy in (3.3, 6.6): balcon(m, 12.7, 8.46, 10.66, yy)
+    for px in (-6.1, 6.1): m.boite("EnduitBlanc", (px, 4.95, 10.4), (.34, 10.1, .34), .03)
     # marquise et bandeau lumineux sur la rue
     for yy in (3.3, 6.6): m.boite("EnduitBlanc", (0, yy, -2.45), (12.9, .26, .75), .04); m.boite("BandeauLumiere", (0, yy - .142, -2.6), (12.4, .02, .05), .002)
     m.texte("Alu", "PALAIS DU LAGON", (-2.0, 3.27, -2.835), .2, "-z", .02)
@@ -467,11 +484,11 @@ OBJETS = {f"rue-{n}": v for n, v in {
     "bungalow-1": (bungalow, F()), "bungalow-2": (bungalow, F(l=8.6, p=6.8, murs="EnduitCorail", volets="PlanchesBlanches", graine=2, toit=2.6)), "bungalow-3": (bungalow, F(l=6.6, p=5.8, murs="EnduitLagon", volets="VoletTurquoise", graine=3, toit=2.1)), "bungalow-4": (bungalow, F(l=7.8, p=6.4, murs="EnduitCitron", volets="ToileCorail", graine=4, toit=2.4)),
     "visite-1": (bungalow, F(visite=True)), "visite-2": (bungalow, F(visite=True, l=8.6, p=6.8, murs="EnduitCorail", volets="PlanchesBlanches", graine=2, toit=2.6)), "visite-3": (bungalow, F(visite=True, l=6.6, p=5.8, murs="EnduitLagon", volets="VoletTurquoise", graine=3, toit=2.1)), "visite-4": (bungalow, F(visite=True, l=7.8, p=6.4, murs="EnduitCitron", volets="ToileCorail", graine=4, toit=2.4)),
     "bungalow-eau": (bungalow, F(l=6.4, p=5.6, murs="Bambou", volets="BoisIroko", pilotis=.02, profond=4.0, graine=5, toit=2.5)), "paillote": (paillote, F()), "paillote-bar": (paillote, F(l=7.6, p=5.2, nom="LE COCO BAR", graine=2)), "paillote-abri": (paillote, F(l=4.2, p=3.6, h=2.4, bar=False, graine=3)),
-    "ponton": (ponton, F()), "echelle-ponton": (taquet, F()), "balise-rouge": (balise, F()), "balise-verte": (balise, F(couleur="PlastiqueVert")), "phare": (phare, F()), "ferry": (ferry, F()), "quai": (quai, F()), "boutique": (boutique, F()), "toit-petite-villa": (toit_petite_villa, F()), "toit-grande-villa": (toit_grande_villa, F()), "toit-marina": (toit_marina, F()), "toit-palais": (toit_palais, F()),
+    "ponton": (ponton, F()), "echelle-ponton": (taquet, F()), "balise-rouge": (balise, F()), "balise-verte": (balise, F(couleur="PlastiqueVert")), "phare": (phare, F()), "ferry": (ferry, F()), "quai": (quai, F()), "boutique": (boutique, F()), "toit-petite-villa": (toit_petite_villa, F()), "piscine-1": (piscine, F()), "piscine-2": (piscine, F(l=3.6, p=6.8, bord="EnduitBlanc", cascade=True)), "piscine-3": (piscine, F(l=3.8, p=6.0, bord="EnduitBlanc")), "toit-grande-villa": (toit_grande_villa, F()), "toit-marina": (toit_marina, F()), "toit-palais": (toit_palais, F()),
     "parasol-1": (parasol, F()), "parasol-2": (parasol, F(a="ToileTurquoise")), "parasol-3": (parasol, F(a="ToileJaune")), "surf": (cabane_surf, F()), "torche": (torche, F()), "secours": (poste_secours, F()), "feu-camp": (feu_de_camp, F()), "totem": (totem, F()), "casiers": (caisse_filets, F()), "mouette": (mouette, F())}.items()}
 C.MATERIAUX.update({"PlastiqueVert": ((36, 140, 84), 0, .5, 0), "Vitrine_Verre": ((210, 228, 236), 0, .04, 0)})
 OBJETS["deco-aquarium"] = (aquarium, F())
-C.MATERIAUX.update({"EauBassin": ((58, 190, 198), 0, .05, 0), "EauAquarium": ((70, 176, 204), 0, .03, 0), "FondAquarium": ((16, 70, 118), 0, .5, 1.2), "SableClair": ((240, 226, 196), 0, .95, 0), "BandeauLumiere": ((255, 226, 178), 0, .4, 5)})
+C.MATERIAUX.update({"EauBassin": ((58, 190, 198), 0, .05, 0), "EauPiscine": ((64, 204, 212), 0, .04, 0), "Mosaique": ((36, 158, 176), 0, .3, 0), "EauAquarium": ((70, 176, 204), 0, .03, 0), "FondAquarium": ((16, 70, 118), 0, .5, 1.2), "SableClair": ((240, 226, 196), 0, .95, 0), "BandeauLumiere": ((255, 226, 178), 0, .4, 5)})
 C.COMPOSANTS.update(OBJETS); C.VUES.update({f: (.75, -1.0, .3) for f, _ in OBJETS.values()})
 
 if __name__ == "__main__":

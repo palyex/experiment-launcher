@@ -90,7 +90,18 @@ namespace AIIndustry.Gameplay
         private void Wear(AvatarItem item, Transform holder, Transform left = null, Transform right = null, Material original = null, Material chosen = null, bool isUnderHat = false)
         {
             ProductModel source = library.Find(item.Id)?.model;
-            if (source == null) return;
+            if (source != null) Put(source, holder, left, right, original, chosen, isUnderHat);
+        }
+
+        /// <summary>Tenue de travail qui ne se vend pas au magasin, portée par-dessus le reste.</summary>
+        public void WearUniform(ProductModel coat, ProductModel hat)
+        {
+            Put(coat, transform, leftArm, rightArm, null, null, false);
+            Put(hat, skull, null, null, null, null, false);
+        }
+
+        private void Put(ProductModel source, Transform holder, Transform left, Transform right, Material original, Material chosen, bool isUnderHat)
+        {
             ProductModel model = Instantiate(source, holder);
             foreach (Renderer part in model.GetComponentsInChildren<Renderer>())
             {

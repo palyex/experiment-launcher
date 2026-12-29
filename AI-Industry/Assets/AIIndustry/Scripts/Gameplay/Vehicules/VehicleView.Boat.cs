@@ -62,6 +62,7 @@ namespace AIIndustry.Gameplay
                 position = PushOut(position + (forward * _speed + rotation * Vector3.right * _slip) * (seconds / steps), rotation);
                 lost += Mathf.Abs(_speed) * seconds / steps - Mathf.Abs(Vector3.Dot(position - start, forward));
             }
+            if (SeaStorm.TryPull(position, out Vector3 current)) position = PushOut(position + current * (seconds / weight), rotation);
             // Au large, le courant ramène vers les îles.
             Vector2 away = new Vector2(position.x, position.z) - SeaView.Middle;
             if (away.magnitude > SeaView.Limit)

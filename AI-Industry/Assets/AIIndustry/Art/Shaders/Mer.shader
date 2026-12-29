@@ -40,15 +40,25 @@ Shader "AI Industry/Mer"
             TEXTURE2D(_Ripples); SAMPLER(sampler_Ripples);
             TEXTURE2D(_Foam); SAMPLER(sampler_Foam);
             float _MerTemps, _QuartierVent;
+            float4 _MerRaz; // raz-de-marée : sens (x, z), position de la crête, hauteur
 
             struct Attributes { float4 position : POSITION; };
-            struct Varyings { float4 position : SV_POSITION; float3 world : TEXCOORD0; half3 slope : TEXCOORD1; };
+            struct Varyings { float4 position : SV_POSITION; float3 world : TEXCOORD0; half3 slope : TEXCOORD1; }; // slope.z : écume de la crête
 
             // Hauteur, et pente en x et z
             float3 Wave(float2 at, float2 way, float size, float tall, float speed)
             {
                 float k = 6.2831853 / size, phase = (dot(at, way) - speed * _MerTemps) * k;
                 return float3(tall * sin(phase), way * (tall * k * cos(phase)));
+            }
+
+            // Mêmes nombres que SeaView.SurgeAt. Hauteur, puis distance devant la crête.
+            float2 Surge(float2 at)
+            {
+                float2 from = at - float2(20, -13.4);
+                float ahead = dot(from, _MerRaz.xy) - _MerRaz.z, wide = ahead > 0 ? 8 : 34;
+                float shape = exp(-ahead * ahead / (wide * wide)) - 0.22 * exp(-(ahead - 30) * (ahead - 30) / 200);
+                return float2(_MerRaz.w * shape * lerp(0.45, 1, smoothstep(0.95, 1.7, length(from / float2(100, 58)))), ahead);
             }
 
             Varyings Vertex(Attributes v)
@@ -59,6 +69,13 @@ Shader "AI Industry/Mer"
                 float calm = saturate(1 - distance(o.world.xz, _WorldSpaceCameraPos.xz) / 420); // au loin la grille est trop large pour elles
                 o.world.y += w.x * calm;
                 o.slope = half3(w.yz * calm, 0);
+                if (_MerRaz.w > 0)
+                {
+                    float2 surge = Surge(o.world.xz);
+                    o.slope.xy += (half2)(_MerRaz.xy * (Surge(o.world.xz + _MerRaz.xy).x - surge.x));
+                    o.slope.z = saturate(_MerRaz.w) * (surge.y > 0 ? exp(-surge.y * surge.y / 16) : exp(-surge.y * surge.y / 160));
+                    o.world.y += surge.x;
+                }
                 o.position = TransformWorldToHClip(o.world);
                 return o;
             }
@@ -124,6 +141,7 @@ Shader "AI Industry/Mer"
                 half edge = saturate(1 - depth / reach), lines = saturate(sin(depth * 9 - t * 1.5 + large * 6) * 1.6 - 0.9) * saturate(1 - depth / 1.1);
                 half foam = smoothstep(0.35, 0.75, edge * 1.1 + grain * 0.75 - 0.25) + lines * smoothstep(0.42, 0.72, grain) * 0.75;
                 foam += smoothstep(0.7, 0.88, grain * 0.6 + large * 0.55) * saturate(_QuartierVent - 0.42) * 1.5 * saturate(depth / 3);
+                foam += i.slope.z * smoothstep(0.28, 0.62, grain * 0.7 + large * 0.4 + i.slope.z * 0.25) * 1.2;
                 foam = saturate(foam) * saturate(1.15 - away / 420);
                 color = lerp(color, (day * 0.62 + 0.03) * half3(0.96, 0.99, 1), foam * 0.92);
 

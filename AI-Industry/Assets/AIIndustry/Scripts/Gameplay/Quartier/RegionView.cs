@@ -34,8 +34,11 @@ namespace AIIndustry.Gameplay
         [Tooltip("Plus bas, on est tombé à l'eau : le joueur est ramené sur la route.")]
         [SerializeField] private float lowest = -1.5f;
         [SerializeField] private Place[] places = Array.Empty<Place>();
+        [Tooltip("Trombe d'eau des orages. Vide loin de la mer.")]
+        [SerializeField] private SeaStorm storm;
 
         public Region Region => region;
+        public SeaStorm Storm => storm;
         public GameObject[] FreeHouses => freeHouses;
         public ClothesShop Shop => shop;
         public PetShop PetShop => petShop;

@@ -48,8 +48,12 @@ namespace AIIndustry.Core
                 "boitier-compact", "alimentation-400", "carte-mere-a4", "processeur-4", "refroidisseur-s", "memoire-ddr4-8", "stockage-256", "graphique-4"),
             new ProductKit("atelier", "Kit Atelier", "De quoi entraîner des IA moyennes.",
                 "boitier-standard", "alimentation-650", "carte-mere-b5", "processeur-10", "refroidisseur-l", "memoire-ddr5-32", "stockage-1000", "graphique-8"),
+            new ProductKit("panda", "Kit Panda", "Tout doux dehors, vif dedans.",
+                "boitier-panda", "alimentation-800", "carte-mere-b5-panda", "processeur-12", "refroidisseur-panda", "memoire-ddr5-32-panda", "stockage-1500", "graphique-11", "cables-roses"),
             new ProductKit("titan", "Kit Titan", "Les grandes IA à la maison.",
                 "boitier-titan", "alimentation-1000", "carte-mere-b5-ultra", "processeur-16", "refroidisseur-xl", "memoire-ddr5-64", "stockage-2000", "graphique-24"),
+            new ProductKit("arcade", "Kit Arcade", "Une borne de jeu qui entraîne des IA.",
+                "boitier-arcade", "alimentation-1100", "carte-mere-b5-arcade", "processeur-18", "watercooling-arcade", "memoire-ddr5-72", "stockage-2500", "graphique-18", "cables-violets"),
             new ProductKit("neige", "Kit Neige", "Tout en blanc, refroidi à l'eau.",
                 "boitier-aquarium-neige", "alimentation-850", "carte-mere-b5-ultra", "processeur-16", "watercooling-240-neige", "memoire-ddr5-48-neige", "stockage-2000", "graphique-28", "cables-blancs"),
             new ProductKit("nova", "Kit Nova", "Bleu nuit, avec un écran sur la carte graphique.",
@@ -63,7 +67,13 @@ namespace AIIndustry.Core
             new ProductKit("glacier", "Kit Glacier", "Taillé dans la glace, avec une aurore sur la carte graphique.",
                 "boitier-glacier", "alimentation-1200", "carte-mere-b5-boreale", "processeur-28", "watercooling-glacier", "memoire-ddr5-128-givre", "stockage-6000", "graphique-56", "cables-sapin"),
             new ProductKit("aurore", "Kit Aurore", "Ce que la montagne fait de plus beau.",
-                "boitier-aurore", "alimentation-2800", "carte-mere-c6-sommet", "processeur-pro-128", "watercooling-sommet", "memoire-ddr5-512", "stockage-32000", "graphique-pro-256", "cables-aurore")
+                "boitier-aurore", "alimentation-2800", "carte-mere-c6-sommet", "processeur-pro-128", "watercooling-sommet", "memoire-ddr5-512", "stockage-32000", "graphique-pro-256", "cables-aurore"),
+            new ProductKit("bambou", "Kit Bambou", "L'ambiance des îles, sans se ruiner.",
+                "boitier-bambou", "alimentation-850", "carte-mere-b5-ultra", "processeur-18", "refroidisseur-alize", "memoire-ddr5-72", "stockage-2500", "graphique-18", "cables-lagon"),
+            new ProductKit("lagon", "Kit Lagon", "Un récif vivant dans votre salon.",
+                "boitier-recif", "alimentation-1800", "carte-mere-b5-lagon", "processeur-36", "watercooling-lagon", "memoire-ddr5-160", "stockage-12000", "graphique-72", "cables-lagon"),
+            new ProductKit("volcan", "Kit Volcan", "Plus rien ne va plus vite. Attention, c'est chaud.",
+                "boitier-volcan", "alimentation-3200", "carte-mere-c6-volcan", "processeur-pro-160", "watercooling-volcan", "memoire-ddr5-768", "stockage-64000", "graphique-pro-384", "cables-lave")
         };
 
         public string Id { get; }

@@ -50,7 +50,7 @@ namespace AIIndustry.Editor
             return root.AddComponent<CrashEffects>().Set("sparks", sparks).Set("glass", glass).Set("scraps", scraps).Set("dust", dust).Set("smoke", smoke).Set("flash", flash);
         }
 
-        private static ParticleSystem System(GameObject root, string name, int most, float shortest, float longest, float slow, float fast, float small, float large, float angle, float gravity)
+        internal static ParticleSystem System(GameObject root, string name, int most, float shortest, float longest, float slow, float fast, float small, float large, float angle, float gravity)
         {
             var system = Group(root, name).AddComponent<ParticleSystem>();
             system.Stop();
@@ -72,7 +72,7 @@ namespace AIIndustry.Editor
             return system;
         }
 
-        private static ParticleSystemRenderer Look(ParticleSystem system, Material material, Mesh mesh)
+        internal static ParticleSystemRenderer Look(ParticleSystem system, Material material, Mesh mesh)
         {
             var renderer = system.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = material;
@@ -108,7 +108,7 @@ namespace AIIndustry.Editor
             collision.radiusScale = 0.4f;
         }
 
-        private static void Fade(ParticleSystem system, float growth)
+        internal static void Fade(ParticleSystem system, float growth)
         {
             ParticleSystem.MainModule main = system.main;
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, 6.28f);

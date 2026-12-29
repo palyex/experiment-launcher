@@ -95,3 +95,13 @@ ecrire("Sonnette", extrait(442280, .02, 2.6, 1.4), .6)          # ding, dong
 ecrire("Perceuse_1", extrait(734353, 5.85, 2.2, .3), .6, 90)    # visseuse
 ecrire("Perceuse_2", extrait(551505, .07, 1.2, .2), .6, 90)
 ecrire("Arc_1", extrait(393822, 11.7, .4, .08), .5, 200); ecrire("Arc_2", extrait(393822, 14.92, .33, .08), .5, 200)
+# ---- Villas ----
+ecrire("BaieOuvre", extrait(376407, 2.82, 1.6, .3), .6, 60)     # baie vitrée qui coulisse
+ecrire("BaieFerme", extrait(376407, 5.85, 1.75, .4), .6, 60)    # ... et qui se verrouille
+# ---- Accidents, pompiers et trombe d'eau ----
+ecrire("Derapage_1", extrait(71737, 4.08, .85, .3), .7, 150); ecrire("Derapage_2", extrait(71737, 5.84, .6, .25), .7, 150)    # pneus bloqués
+ecrire("BoucleSirene", boucle(139324, .467, 1.533, .02), .7, 90, 0)     # deux-tons
+ecrire("BoucleIncendie", boucle(249418, 3, 11, 1.5), .8, 40, 0)
+ecrire("BoucleLance", boucle(675571, 6, 14, 1.5), .6, 90, 0)            # lance à eau
+ecrire("BoucleTrombe", boucle(117610, 8, 24, 3), .85, 40, 0)            # vent qui hurle
+ecrire("BoucleRaz", boucle(384360, 6, 22, 3), .85, 30, 0)               # grosses vagues

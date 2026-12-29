@@ -47,6 +47,7 @@ namespace AIIndustry.Editor
                     : entry.emission > 0f ? art.Emissive(name, color, entry.emission * 0.45f)
                     : entry.nom == "MasqueEau" ? art.WaterMask(name)
                     : entry.nom == "Vitrine_Verre" ? art.Transparent(name, new Color32(196, 216, 228, 16), 0.97f, true)
+                    : entry.nom == "EauPiscine" ? art.Transparent(name, new Color32(64, 206, 214, 118), 0.97f, true)
                     : entry.nom == "Verre" ? art.Transparent(name, new Color32(120, 140, 156, 46), 0.94f, true)
                     : entry.nom == "VerreAuto" ? art.Transparent(name, new Color32(20, 28, 36, 150), 0.96f, true)
                     : entry.nom == "VerrePhare" ? art.Transparent(name, new Color32(206, 220, 232, 34), 0.95f, true)

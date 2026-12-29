@@ -242,6 +242,7 @@ namespace AIIndustry.Gameplay
             pets.Initialize(Game, shared);
             ambience.Initialize(Game, sky);
             towns[(int)here].Initialize(Game, sky);
+            if (region.Storm != null) region.Storm.Initialize(Game, sky);
             foreach (CustomerView customer in Game.Customers) customer.Initialize(gateway, profile, notifications, () => shared != null ? shared.Game.Players : (IEnumerable<PlayerId>)Array.Empty<PlayerId>(), soundPlayer);
             foreach (CustomerView customer in Game.Customers)
                 if (customer.Room != null && customer.Room.HasDoor) sky.AdoptShop(customer.Room.Inside);

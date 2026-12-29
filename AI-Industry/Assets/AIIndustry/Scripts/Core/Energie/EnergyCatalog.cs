@@ -26,10 +26,10 @@ namespace AIIndustry.Core
     public static class EnergyCatalog
     {
         /// <summary>Appareils du local que les règles connaissent par leur nom.</summary>
-        public const string BreakerId = "disjoncteur", DoorId = "porte", GateId = "portail";
+        public const string BreakerId = "disjoncteur", DoorId = "porte", GateId = "portail", BayId = "baie", UpperBayId = "baie-etage", TopBayId = "baie-second";
 
         /// <summary>Vrai pour ce qui s'ouvre et se ferme : les visiteurs peuvent s'en servir.</summary>
-        public static bool IsDoor(string deviceId) => deviceId == DoorId || deviceId == GateId;
+        public static bool IsDoor(string deviceId) => deviceId == DoorId || deviceId == GateId || deviceId == BayId || deviceId == UpperBayId || deviceId == TopBayId;
 
         /// <summary>Le disjoncteur tolère une surcharge quelques secondes : le temps d'éteindre quelque chose.</summary>
         public const double OverloadSeconds = 6;

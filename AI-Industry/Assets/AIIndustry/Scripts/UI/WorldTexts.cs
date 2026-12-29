@@ -8,6 +8,7 @@ namespace AIIndustry.UI
     internal static class WorldTexts
     {
         public static bool IsCold(IReadOnlyPlayerProfile profile) => RegionCatalog.Of(profile.Progress.Premises).IsCold;
+        public static bool HasSea(IReadOnlyPlayerProfile profile) => RegionCatalog.Of(profile.Progress.Premises).HasSea;
         public static double Temperature(IReadOnlyWorld world, Region region) => world.Temperature + (RegionCatalog.Get(region).IsCold ? -23 : RegionCatalog.Get(region).Temperature - EnergyCatalog.OutsideTemperature);
 
         public static string Hour(IReadOnlyWorld world)
@@ -16,14 +17,14 @@ namespace AIIndustry.UI
             return $"{minutes / 60:00}:{minutes % 60:00}";
         }
 
-        public static string Name(Weather weather, bool isCold)
+        public static string Name(Weather weather, bool isCold, bool hasSea = false)
         {
             switch (weather)
             {
                 case Weather.Cloudy: return "Nuageux";
                 case Weather.Overcast: return "Couvert";
                 case Weather.Rain: return isCold ? "Neige" : "Pluie";
-                case Weather.Storm: return isCold ? "Tempête de neige" : "Orage";
+                case Weather.Storm: return isCold ? "Tempête de neige" : hasSea ? "Trombe d'eau" : "Orage";
                 case Weather.Fog: return "Brouillard";
                 default: return "Dégagé";
             }

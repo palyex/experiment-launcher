@@ -23,7 +23,7 @@ namespace AIIndustry.Editor
             GameObject street = Group(root, "Voitures"), walkers = Group(root, "Passants");
             Object[] cars = s_paints.Select((paint, i) => (Object)BuildCar(street, i, paint)).ToArray();
             Object[] people = Enumerable.Range(0, People).Select(i => (Object)BuildPasserby(walkers, i, avatar)).ToArray();
-            return root.AddComponent<TownLife>().Set("cars", cars).Set("people", people).Set("gates", gates.ToArray());
+            return root.AddComponent<TownLife>().Set("cars", cars).Set("people", people).Set("gates", gates.ToArray()).Set("accident", new AccidentBuilder(_art, _products).Build(root, avatar));
         }
 
         /// <summary>À la montagne : voitures du village et déneigeuses.</summary>
@@ -34,7 +34,7 @@ namespace AIIndustry.Editor
             Object[] people = Enumerable.Range(0, Villagers).Select(i => (Object)BuildPasserby(walkers, i, avatar)).ToArray();
             Object[] cars = s_paints.Take(9).Select((paint, i) => (Object)BuildCar(street, i, paint)).ToArray();
             int[][] rounds = { new[] { 0, 1 }, new[] { 2 }, new[] { 3, 1, 0 } };
-            return root.AddComponent<TownLife>().Set("cars", cars).Set("people", people).Set("road", road).Set("snow", snow).Set("ploughs", rounds.Select((round, i) => (Object)BuildPlough(ploughs, i, round)).ToArray());
+            return root.AddComponent<TownLife>().Set("accident", new AccidentBuilder(_art, _products).Build(root, avatar)).Set("cars", cars).Set("people", people).Set("road", road).Set("snow", snow).Set("ploughs", rounds.Select((round, i) => (Object)BuildPlough(ploughs, i, round)).ToArray());
         }
 
         /// <summary>Aux îles : quelques voitures sur la rue du port et des promeneurs jusque sur la plage.</summary>
@@ -44,7 +44,7 @@ namespace AIIndustry.Editor
             GameObject street = Group(root, "Voitures"), walkers = Group(root, "Passants");
             Object[] people = Enumerable.Range(0, Villagers).Select(i => (Object)BuildPasserby(walkers, i, avatar)).ToArray();
             Object[] cars = s_paints.Take(5).Select((paint, i) => (Object)BuildCar(street, i, paint)).ToArray();
-            return root.AddComponent<TownLife>().Set("region", Core.Region.Islands).Set("cars", cars).Set("people", people);
+            return root.AddComponent<TownLife>().Set("region", Core.Region.Islands).Set("cars", cars).Set("people", people).Set("accident", new AccidentBuilder(_art, _products).Build(root, avatar));
         }
 
         private SnowPlough BuildPlough(GameObject street, int index, int[] rounds)
