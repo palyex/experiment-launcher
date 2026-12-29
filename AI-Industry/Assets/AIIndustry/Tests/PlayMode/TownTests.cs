@@ -14,7 +14,8 @@ namespace AIIndustry.Tests
 
         private TownLife Town => Object.FindFirstObjectByType<TownLife>();
 
-        [UnityTest]
+        // Une minute et demie de circulation, image par image : c'est long sans carte graphique.
+        [UnityTest, Timeout(420000)]
         public IEnumerator Les_voitures_circulent_sans_se_rentrer_dedans_et_les_passants_se_promenent()
         {
             Vector3[] people = Town.People.Select(person => person.transform.position).ToArray();
