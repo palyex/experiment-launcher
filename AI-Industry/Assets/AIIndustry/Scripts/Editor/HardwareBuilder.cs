@@ -90,11 +90,11 @@ namespace AIIndustry.Editor
 
             MachineView view = machine.AddComponent<MachineView>().Set("displayName", "votre PC").Set("isServer", isServer)
                 .Set("place", place.transform).Set("film", BuildFilm(chassis)).Set("coolerScreen", _screen).Set("chassis", chassis.transform)
-                .Set("slots", slots.Values.ToArray()).Set("cables", cables).Set("assemblyCamera", BuildCamera(place, isServer)).Set("sparkle", BuildSparkle(machine))
+                .Set("slots", slots.Values.ToArray()).Set("charm", Group(chassis, "Anneau_Charm").AddComponent<CharmHook>().Set("models", _models)).Set("cables", cables).Set("assemblyCamera", BuildCamera(place, isServer)).Set("sparkle", BuildSparkle(machine))
                 .Set("powerCord", WallCord(machine, "Cordon_Secteur", "fiche-appareil", "fiche-secteur", 0.0038f)).Set("powerSleeve", _products.Material("CableNoir"))
                 .Set("networkCord", WallCord(machine, "Cordon_Internet", "fiche-reseau", "fiche-reseau", 0.0029f)).Set("networkSleeve", _products.Material("CableBleu"))
                 .Set("fan", Loop(chassis, "Souffle", "BoucleVentilateur", isServer ? 0.13f : 0.11f, 2.5f, 0.5f, 0.5f, isServer ? 6f : 5f));
-            SetSleeves(view, ("", "Noir"), ("cables-jojo", "CableRouge"), ("cordon-jojo", "CableRouge"), ("reseau-jojo", "CableRouge"), ("cables-blancs", "Blanc"), ("cables-corail", "Corail"), ("cables-bleus", "Bleu"), ("cables-or", "Or"), ("cables-noirs", "Noir"), ("cables-violets", "Violet"), ("cables-menthe", "Menthe"), ("cables-roses", "Rose"), ("cables-sapin", "Sapin"), ("cables-aurore", "Polaire"),
+            SetSleeves(view, ("", "Noir"), ("cables-jojo", "CableRouge"), ("cordon-jojo", "CableRouge"), ("reseau-jojo", "CableRouge"), ("cables-palyex", "CablePalyex"), ("cordon-palyex", "CablePalyex"), ("reseau-palyex", "CablePalyex"), ("cables-blancs", "Blanc"), ("cables-corail", "Corail"), ("cables-bleus", "Bleu"), ("cables-or", "Or"), ("cables-noirs", "Noir"), ("cables-violets", "Violet"), ("cables-menthe", "Menthe"), ("cables-roses", "Rose"), ("cables-sapin", "Sapin"), ("cables-aurore", "Polaire"),
                 ("cordon-corail-3", "CableCorail"), ("cordon-blanc-5", "CableBlanc"), ("reseau-blanc-5", "CableBlanc"), ("reseau-violet-10", "CableViolet"),
                 ("cordon-violet-8", "CableViolet"), ("reseau-corail-5", "CableCorail"), ("reseau-blanc-20", "CableBlanc"));
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(machine, ArtLibrary.Root + $"/Prefabs/{name}.prefab");
@@ -293,6 +293,18 @@ namespace AIIndustry.Editor
                 Box(root, "Mur_Y_" + side, new Vector3(half * 2f, 0.1f, half * 2f), new Vector3(0f, side * half, 0f), wall, 0f);
                 Box(root, "Mur_Z_" + side, new Vector3(half * 2f, half * 2f, 0.1f), new Vector3(0f, 0f, side * half), wall, 0f);
             }
+            AddLights(root, 1f);
+            var camera = Group(root, "Camera").AddComponent<Camera>();
+            camera.enabled = false;
+            camera.fieldOfView = 26f;
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+            PartStudio studio = root.AddComponent<PartStudio>().Set("library", _models).Set("view", camera).Set("turntable", Group(root, "Plateau").transform).Set("screen", _screen);
+            root.SetActive(false);
+            return studio;
+        }
+
+        private void AddLights(GameObject root, float strength)
+        {
             foreach ((Vector3 from, Color color, float power) in new[] { (new Vector3(-1.6f, 2f, -2.2f), new Color(1f, 0.95f, 0.88f), 62f), (new Vector3(2.2f, 0.7f, -1.8f), new Color(0.78f, 0.87f, 1f), 34f), (new Vector3(0.6f, 1.8f, 2.4f), new Color(0.62f, 0.78f, 1f), 58f) })
             {
                 Light light = Group(root, "Projecteur", from).AddComponent<Light>();
@@ -301,15 +313,29 @@ namespace AIIndustry.Editor
                 light.spotAngle = 60f;
                 light.innerSpotAngle = 30f;
                 light.range = 7f;
-                light.intensity = power;
+                light.intensity = power * strength;
                 light.color = color;
                 light.shadows = LightShadows.None;
             }
+        }
+
+        /// <summary>Studio de la boutique : fond uni de la couleur de la page. Ses murs ne se voient pas, ils cachent le soleil.</summary>
+        public ShopStudio BuildShopStudio()
+        {
+            var root = new GameObject("Studio_Boutique");
+            root.transform.position = new Vector3(40f, -60f, 24f);
+            const float half = 6f;
+            foreach (float side in new[] { -1f, 1f })
+                foreach ((Vector3 size, Vector3 at) in new[] { (new Vector3(0.1f, 12f, 12f), Vector3.right), (new Vector3(12f, 0.1f, 12f), Vector3.up), (new Vector3(12f, 12f, 0.1f), Vector3.forward) })
+                    Box(root, "Cache", size, at * (side * half), _black, 0f).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            AddLights(root, 1.15f);
             var camera = Group(root, "Camera").AddComponent<Camera>();
             camera.enabled = false;
-            camera.fieldOfView = 26f;
-            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
-            PartStudio studio = root.AddComponent<PartStudio>().Set("library", _models).Set("view", camera).Set("turntable", Group(root, "Plateau").transform).Set("screen", _screen);
+            camera.fieldOfView = 24f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.allowHDR = false;
+            ShopStudio studio = root.AddComponent<ShopStudio>().Set("library", _models).Set("view", camera).Set("screen", _screen)
+                .Set("stageTable", Group(root, "Scene").transform).Set("shelfTable", Group(root, "Rayon").transform);
             root.SetActive(false);
             return studio;
         }

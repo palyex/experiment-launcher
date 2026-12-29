@@ -108,6 +108,68 @@ namespace AIIndustry.Tests
         }
 
         [UnityTest]
+        public IEnumerator Les_modeles_tournent_en_3D_dans_la_boutique()
+        {
+            OpenDesktop();
+            Click(Root.Q<Button>("icone-boutique"));
+            yield return Frames(4);
+            ShopStudio studio = Game.ShopStudio;
+            StringAssert.StartsWith("kit-", studio.StageId, "Un PC monté tourne dans la vitrine.");
+            Assert.IsNotNull(Root.Q("boutique-scene").resolvedStyle.backgroundImage.renderTexture);
+
+            Click(Root.Q<Button>("categorie-GraphicsCard"));
+            yield return Frames(4);
+            Assert.IsNull(studio.StageId, "Un rayon n'a pas de scène.");
+            Button card = Root.Q<Button>("article-graphique-4");
+            using (PointerEnterEvent enter = PointerEnterEvent.GetPooled())
+            {
+                enter.target = card;
+                card.SendEvent(enter);
+            }
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual("graphique-4", studio.ShelfId, "La carte survolée tourne.");
+            using (PointerLeaveEvent leave = PointerLeaveEvent.GetPooled())
+            {
+                leave.target = card;
+                card.SendEvent(leave);
+            }
+            yield return Frames(2);
+            Assert.IsNull(studio.ShelfId);
+
+            Click(card);
+            yield return Frames(4);
+            Assert.AreEqual("graphique-4", studio.StageId);
+            Click(Root.Q<Button>("scene-pres"));
+            Click(Root.Q<Button>("scene-pres"));
+            Assert.Less(studio.Zoom, 0.6f, "On s'approche.");
+            Click(Root.Q<Button>("scene-centre"));
+            Assert.AreEqual(1f, studio.Zoom, 0.001f);
+            Click(Root.Q<Button>("fermer-boutique"));
+            yield return Frames(2);
+            Assert.IsFalse(studio.gameObject.activeSelf, "Rien ne tourne quand la boutique est fermée.");
+        }
+
+        [UnityTest]
+        public IEnumerator La_boutique_propose_ce_quil_manque_au_PC()
+        {
+            OpenDesktop();
+            Click(Root.Q<Button>("icone-boutique"));
+            Assert.IsNull(Root.Q("boutique-manque"), "Pas encore de PC en chantier.");
+            Game.Gateway.Send(new OrderCommand(new[] { "boitier-recup" }));
+            yield return new WaitForSeconds((float)PlayerHardware.DeliverySeconds + 1f);
+            Game.Gateway.Send(new PickUpParcelsCommand());
+            Game.Gateway.Send(new PlaceHeldCommand(new Placement(0.6, 0, 0.4, 0)));
+            Game.Gateway.Send(new OpenBoxCommand(Profile.Hardware.Items[0].Id));
+            Game.Gateway.Send(new PlaceHeldCommand(new Placement(0.6, 0, 0.4, 0)));
+            Assert.AreEqual(1, Profile.Hardware.Computers.Count);
+            yield return Frames(4);
+            Assert.IsNotNull(Root.Q("boutique-manque"));
+            Assert.IsNotNull(Root.Q("article-carte-mere-a3"), "La carte mère qui va dans ce boîtier.");
+            Assert.IsTrue(Root.Q("categorie-Case").ClassListContains("rayon--complet"));
+            Assert.IsTrue(Root.Q("categorie-Processor").ClassListContains("rayon--manque"));
+        }
+
+        [UnityTest]
         public IEnumerator Un_panier_trop_cher_ne_part_pas()
         {
             OpenDesktop();
@@ -115,7 +177,7 @@ namespace AIIndustry.Tests
             Click(Root.Q<Button>("categorie-GraphicsCard"));
             for (int i = 0; i < 4; i++) Click(Root.Q<Button>("acheter-graphique-4"));
             Assert.IsFalse(Root.Q<Button>("panier-commander").enabledSelf);
-            Assert.IsNotEmpty(Root.Q<Label>(className: "panier__manque").text);
+            StringAssert.StartsWith("Il manque", Root.Q<Label>(className: "caisse__manque--alerte").text);
             yield break;
         }
 

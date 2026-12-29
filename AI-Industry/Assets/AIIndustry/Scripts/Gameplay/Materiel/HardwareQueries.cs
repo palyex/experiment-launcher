@@ -16,7 +16,7 @@ namespace AIIndustry.Gameplay
                 .OrderBy(item => (hardware.Current?.Build.CheckFit(item.Product) ?? RejectionReason.None) == RejectionReason.None ? 0 : 1)
                 .ThenByDescending(item => item.Product.Price.Cents).ToArray();
 
-        /// <summary>Une machine démarre sans carte graphique (selon le processeur) et sans gaines de couleur.</summary>
-        public static bool IsOptional(ComponentCategory category) => category == ComponentCategory.GraphicsCard || category == ComponentCategory.Cables;
+        /// <summary>Une machine démarre sans carte graphique (selon le processeur) sans gaines de couleur et sans charm.</summary>
+        public static bool IsOptional(ComponentCategory category) => category == ComponentCategory.GraphicsCard || category == ComponentCategory.Cables || category == ComponentCategory.Charm;
     }
 }

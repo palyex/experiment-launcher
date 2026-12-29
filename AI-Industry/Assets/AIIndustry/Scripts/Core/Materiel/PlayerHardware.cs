@@ -817,7 +817,7 @@ namespace AIIndustry.Core
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
                 if (sold.Build.Installed(category) is HardwareItem item)
                 {
-                    if (ComputerBuild.IsCord(category)) item.Place = ItemPlace.Stored; // ses câbles restent au joueur
+                    if (ComputerBuild.StaysWithOwner(category)) item.Place = ItemPlace.Stored;
                     else _items.Remove(item);
                 }
             _computers.Remove(sold);
@@ -837,7 +837,7 @@ namespace AIIndustry.Core
                 foreach (ProductDefinition part in edition.Parts.Where(part => part.Category == category)) computer.Build.Install(Add(part, ItemPlace.Stored));
             while (computer.Build.ConnectNextCable().IsAccepted) { }
             PlugAll(computer);
-            return Done(HardwareChange.EditionDelivered, null);
+            return Done(HardwareChange.EditionDelivered, computer.Build.Part(ComponentCategory.Case));
         }
 
         internal void Reset(SpaceLayout layout)

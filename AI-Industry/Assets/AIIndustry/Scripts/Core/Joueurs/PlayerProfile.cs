@@ -262,7 +262,8 @@ namespace AIIndustry.Core
             avatar = Avatar.CreateSave(),
             garage = Garage.CreateSave(),
             bonus = Bonus.CreateSave(),
-            jojo = Editions.JojoNumber,
+            jojo = Editions.NumberOf(EditionCatalog.Jojo),
+            editions = Editions.CreateSave(),
             admin = IsAdmin,
             pets = Pets.CreateSave()
         };
@@ -285,7 +286,7 @@ namespace AIIndustry.Core
             Garage.Restore(save.garage);
             Bonus.Restore(save.bonus);
             IsAdmin = save.admin;
-            Editions.Restore(save.jojo); // après le matériel : l'exemplaire revient s'il manque
+            Editions.Restore(save.jojo, save.editions); // après le matériel : l'exemplaire revient s'il manque
             Pets.Restore(save.pets);
             StopWithoutPower();
         }

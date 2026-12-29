@@ -41,7 +41,7 @@ namespace AIIndustry.Tests
             _world = "{\"ok\":true,\"number\":3}";
             Click(Root.Q<Button>("edition-prendre"));
             yield return Frames(10);
-            Assert.AreEqual(3, Profile.Editions.JojoNumber);
+            Assert.AreEqual(3, Profile.Editions.NumberOf(EditionCatalog.Jojo));
             Assert.AreEqual(before, Profile.Wallet.Balance);
             IReadOnlyComputer red = Profile.Hardware.Computers.Single(pc => pc.Build.Installed(ComponentCategory.Case).Product == EditionCatalog.Jojo.Part(ComponentCategory.Case));
             Assert.IsEmpty(red.Build.FindFaults(), "Il est prêt à démarrer.");
@@ -64,7 +64,7 @@ namespace AIIndustry.Tests
             Click(Root.Q<Button>("boutique-edition"));
             yield return Frames(3);
             Assert.IsNotNull(Root.Q<Button>("edition-reessayer"));
-            Assert.AreEqual(0, Profile.Editions.JojoNumber);
+            Assert.AreEqual(0, Profile.Editions.NumberOf(EditionCatalog.Jojo));
         }
 
         [UnityTest]

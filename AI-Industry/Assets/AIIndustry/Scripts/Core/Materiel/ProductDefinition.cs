@@ -17,7 +17,9 @@ namespace AIIndustry.Core
         /// <summary>Câble internet, du PC à la box.</summary>
         NetworkCable,
         /// <summary>Multiprise : elle se pose au sol, se branche au mur et sert plusieurs PC. Ne se monte pas dans un PC.</summary>
-        PowerStrip
+        PowerStrip,
+        /// <summary>Petit porte-clés accroché en haut d'un PC. Purement décoratif.</summary>
+        Charm
     }
 
     /// <summary>Taille d'une carte mère : une grande ne rentre pas dans un boîtier compact.</summary>

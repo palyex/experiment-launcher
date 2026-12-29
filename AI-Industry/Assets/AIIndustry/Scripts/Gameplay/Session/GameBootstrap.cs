@@ -13,11 +13,12 @@ namespace AIIndustry.Gameplay
     {
         public LocalGame(IGameGateway gateway, PlayerRig player, PlayerSpaceView space, IReadOnlyList<PlayerSpaceView> spaces,
             LocalPreferences preferences, NotificationChannel notifications, ScreenChannel screens, SoundPlayer sounds,
-            FriendsView friends, HomesView homes, VehiclesView vehicles, VehicleStudio studio, PartStudio partStudio, RegionView region)
+            FriendsView friends, HomesView homes, VehiclesView vehicles, VehicleStudio studio, PartStudio partStudio, ShopStudio shopStudio, RegionView region)
         {
             Vehicles = vehicles;
             Studio = studio;
             PartStudio = partStudio;
+            ShopStudio = shopStudio;
             Region = region;
             Friends = friends;
             Homes = homes;
@@ -56,6 +57,7 @@ namespace AIIndustry.Gameplay
         public VehiclesView Vehicles { get; }
         public VehicleStudio Studio { get; }
         public PartStudio PartStudio { get; }
+        public ShopStudio ShopStudio { get; }
 
         /// <summary>Carte où se trouve le joueur : celle où il habite, ou l'autre s'il a pris le tunnel.</summary>
         public RegionView Region { get; }
@@ -97,6 +99,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private CrashEffects crashes;
         [SerializeField] private VehicleStudio studio;
         [SerializeField] private PartStudio partStudio;
+        [SerializeField] private ShopStudio shopStudio;
         [Tooltip("Les cartes du jeu. Seule celle où se trouve le joueur est montrée.")]
         [SerializeField] private RegionView[] regions = Array.Empty<RegionView>();
         [Tooltip("Animaux qui suivent les joueurs.")]
@@ -209,7 +212,7 @@ namespace AIIndustry.Gameplay
             player.InitializeLocal(gateway, preferences, space, soundPlayer, notifications, id => homes.Find(id));
             if (space.Forklift != null) space.Forklift.Give(player.Driver);
 
-            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null, vehicles, studio, partStudio, region);
+            Game = new LocalGame(gateway, player, space, spaces, preferences, notifications, screens, soundPlayer, shared != null ? friends : null, shared != null ? homes : null, vehicles, studio, partStudio, shopStudio, region);
             Game.Customers = FindObjectsByType<CustomerView>(FindObjectsSortMode.None);
             Entry = new OnlineEntry(this);
             if (shared == null && StartsAtTitle)

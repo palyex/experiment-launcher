@@ -38,6 +38,7 @@ namespace AIIndustry.Gameplay
         [SerializeField] private Transform chassis;
         [Tooltip("Dans l'ordre du montage : une pièce qui en porte d'autres vient avant elles.")]
         [SerializeField] private PartSlot[] slots = Array.Empty<PartSlot>();
+        [SerializeField] private CharmHook charm;
         [SerializeField] private LoopFader fan;
         [SerializeField] private AssemblyCamera assemblyCamera;
         [SerializeField] private AssemblySparkle sparkle;
@@ -73,6 +74,7 @@ namespace AIIndustry.Gameplay
         public const string PlaceName = "Place_PC";
 
         public AssemblyCamera Camera => assemblyCamera;
+        public CharmHook Charm => charm;
         public ProtectiveFilm Film => film;
 
         /// <summary>Écran du watercooling monté, ou null.</summary>
@@ -138,7 +140,7 @@ namespace AIIndustry.Gameplay
         {
             get
             {
-                if (Hardware.Hands == HandsContent.Part) return ComputerBuild.IsCord(Hardware.Held.Product.Category) ? "Fixer" : "Monter";
+                if (Hardware.Hands == HandsContent.Part) return Hardware.Held.Product.Category == ComponentCategory.Charm ? "Accrocher" : ComputerBuild.IsCord(Hardware.Held.Product.Category) ? "Fixer" : "Monter";
                 if (Computer.IsRunning) return "Examiner";
                 if (Computer.NextCable != null) return "Brancher";
                 if (Computer.NextPlug != null) return "Prendre";
@@ -182,7 +184,7 @@ namespace AIIndustry.Gameplay
             Place();
             ProductDefinition held = Hardware.Held?.Product;
             _isComplete = Computer.FindFaults().All(fault => fault == RejectionReason.MissingPowerCord || fault == RejectionReason.MissingNetworkCable || fault == RejectionReason.CordUnplugged);
-            _isChanging = held != null && !ComputerBuild.IsCord(held.Category) && Computer.CanInstall(held).IsAccepted;
+            _isChanging = held != null && !ComputerBuild.StaysWithOwner(held.Category) && Computer.CanInstall(held).IsAccepted;
             for (int i = 0; i < slots.Length; i++)
             {
                 PartSlot slot = slots[i];
@@ -191,6 +193,7 @@ namespace AIIndustry.Gameplay
                 slot.Preview(part == null && held != null && held.Category == slot.Category && Computer.CanInstall(held).IsAccepted ? held : null);
                 if (slot.Model != null) slot.Model.SetRunning(IsRunning, _ready ? 0.5f + i * LightStep : 0f);
             }
+            ShowCharm();
             ShowScreen();
             WatchPanel();
             UpdateClosed(!_ready);
@@ -270,6 +273,16 @@ namespace AIIndustry.Gameplay
             Emit(SoundId.Termine, chassis.position);
         }
 
+        private void ShowCharm()
+        {
+            ProductDefinition hung = Computer.Installed(ComponentCategory.Charm)?.Product;
+            bool isNew = _ready && hung != null && charm.Model?.ProductId != hung.Id;
+            charm.Show(hung, Slot(ComponentCategory.Case).Model, isNew);
+            if (!isNew) return;
+            sparkle.Tick(charm.transform.position, -chassis.forward);
+            Emit(SoundId.Fiche, charm.transform.position);
+        }
+
         /// <summary>L'écran est accroché au modèle du watercooling : il s'en va avec lui. Il s'allume aussi quand on examine le PC.</summary>
         private void ShowScreen()
         {
@@ -323,6 +336,7 @@ namespace AIIndustry.Gameplay
         private void OnDestroy()
         {
             if (place == null) return;
+            if (charm != null) charm.Show(null, null, false); // il reste au joueur
             CustomerRoom room = gameObject.scene.isLoaded ? CustomerRoom.Of(Data?.AtCustomer) : null;
             if (room == null || !room.Keep(this, place)) Destroy(place.gameObject);
         }

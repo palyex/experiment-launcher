@@ -186,8 +186,9 @@ namespace AIIndustry.UI
             bool unplugged = ComputerBuild.IsCord(_shown) && computer.PluggedInto(_shown) == null;
             texts.Text(unplugged ? "Débranché du mur" : HardwareTexts.Specs(product), "fiche__detail");
             ComponentCategory category = _shown;
-            if (!computer.IsRunning && category != ComponentCategory.Case)
-                _about.IconButton("wrench", "Démonter", "bouton bouton--sombre", () => _gateway.Send(new RemoveComponentCommand(_machine.Data.Id, category))).Named($"retirer-{category}");
+            bool isCharm = category == ComponentCategory.Charm;
+            if ((!computer.IsRunning || isCharm) && category != ComponentCategory.Case)
+                _about.IconButton(isCharm ? "unlink" : "wrench", isCharm ? "Décrocher" : "Démonter", "bouton bouton--sombre", () => _gateway.Send(new RemoveComponentCommand(_machine.Data.Id, category))).Named($"retirer-{category}");
         }
 
         /// <summary>Réglage de l'écran du watercooling. Il change tout de suite, sur la pièce qui tourne et dans le PC.</summary>
@@ -277,6 +278,7 @@ namespace AIIndustry.UI
                 case ComponentCategory.PowerCord:
                 case ComponentCategory.PowerStrip: return "plug";
                 case ComponentCategory.NetworkCable: return "ethernet-port";
+                case ComponentCategory.Charm: return "key-round";
                 default: return "cable";
             }
         }

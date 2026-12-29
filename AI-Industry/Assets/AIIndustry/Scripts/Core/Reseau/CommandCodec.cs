@@ -169,7 +169,11 @@ namespace AIIndustry.Core
                 writer.Write(command.Guest.Value);
                 writer.Write((byte)command.Rights);
             }, reader => new SetAccessCommand(new PlayerId(reader.ReadUInt64()), (AccessRight)reader.ReadByte()));
-            Add((writer, command) => writer.Write(command.Number), reader => new ReceiveEditionCommand(reader.ReadInt32()));
+            Add((writer, command) =>
+            {
+                writer.Write(command.Edition);
+                writer.Write(command.Number);
+            }, reader => new ReceiveEditionCommand(Text(reader), reader.ReadInt32()));
             Add<UnlockAdminCommand>((_, __) => { }, _ => new UnlockAdminCommand());
             Add((writer, command) =>
             {

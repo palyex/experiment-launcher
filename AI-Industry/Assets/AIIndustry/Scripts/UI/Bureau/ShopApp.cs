@@ -8,101 +8,98 @@ using UnityEngine.UIElements;
 
 namespace AIIndustry.UI
 {
-    /// <summary>Boutique en ligne « Vis &amp; Puces » : accueil avec kits, rayons, fiche produit, panier et suivi des colis.</summary>
+    /// <summary>
+    /// Magasin en ligne « Vis &amp; Puces ». À gauche les rayons, rangés comme on monte un PC, avec une coche sur ce que l'on a déjà.
+    /// Au milieu la vitrine 3D, les étagères et la fiche des pièces. En bas la caisse.
+    /// </summary>
     internal sealed class ShopApp : DesktopApp
     {
-        private readonly List<ProductDefinition> _cart = new List<ProductDefinition>();
+        private const string HomeAisle = "accueil", ServerAisle = "serveurs", MiniAisle = "minis", LimitedAisle = "edition";
+        private const int KitChoices = 6, NextShown = ShopShelves.PerShelf;
+
+        private static readonly ComponentCategory[] InsidePc =
+        {
+            ComponentCategory.Case, ComponentCategory.PowerSupply, ComponentCategory.Motherboard, ComponentCategory.Processor,
+            ComponentCategory.Cooler, ComponentCategory.Memory, ComponentCategory.Storage, ComponentCategory.GraphicsCard
+        };
+        private static readonly ComponentCategory[] Wires = { ComponentCategory.PowerCord, ComponentCategory.NetworkCable, ComponentCategory.PowerStrip, ComponentCategory.Cables };
+
         private readonly Dictionary<string, Button> _aisles = new Dictionary<string, Button>();
-        private EditionPage _edition;
-        private bool _isOnEdition;
+        private readonly Dictionary<string, EditionPage> _editions = new Dictionary<string, EditionPage>();
+        private ShopAdvisor _advisor;
+        private ShopShelves _shelves;
+        private ShopCart _cart;
         private TextField _search;
         private ScrollView _page;
-        private Label _balance;
-        private Label _wallet;
-        private Label _cartCount;
-        private VisualElement _cartItems;
-        private VisualElement _cartFooter;
-        private VisualElement _deliveries;
-        private Label _deliveryText;
-        private VisualElement _deliveryGauge;
+        private Label _balance, _wallet, _deliveryText;
+        private VisualElement _deliveries, _deliveryGauge, _buyers;
         private Action _show;
-        private Label _shortage;
-        private Button _order;
-        private VisualElement _buyers;
+        private string _aisle, _shownEdition, _shownKit, _state;
         private PlayerId? _friend; // ami pour qui l'on commande, ou null pour soi
-        private Filter _filter;
         private bool _isBestFirst; // rayons triés du plus puissant au moins puissant, au lieu du moins cher au plus cher
-        private string _state;
-
-        private const string ServerAisle = "serveurs", MiniAisle = "minis";
-
-        private enum Filter
-        {
-            All,
-            Unlocked,
-            Compatible
-        }
 
         public override string Id => "boutique";
         public override string Title => "Vis & Puces";
-        public override Vector2 Size => new Vector2(1560f, 900f);
+        public override Vector2 Size => new Vector2(1640f, 920f);
+
+        private ShopStudio Studio => Context.Game.ShopStudio;
 
         protected override void Build(VisualElement body)
         {
             _aisles.Clear();
+            _editions.Clear();
             _state = null;
+            _advisor = new ShopAdvisor(() => Buyer);
+            _shelves = new ShopShelves(Context, _advisor, () => Buyer, Look, product => _cart.Add(product));
             body.AddToClassList("boutique");
+
             VisualElement header = body.Box("boutique__entete");
-            Button brand = header.Button("", "boutique__marque", () => Open("accueil", ShowHome));
+            Button brand = header.Button("", "boutique__marque", () => Open(HomeAisle, ShowHome));
             brand.Box("boutique__logo app--boutique").pickingMode = PickingMode.Ignore;
             brand.Text("Vis & Puces", "boutique__nom");
             VisualElement field = header.Box("recherche");
             field.Icon("search", "recherche__ico");
             _search = new TextField { name = "boutique-recherche" };
-            _search.textEdition.placeholder = "Rechercher une pièce";
+            _search.textEdition.placeholder = "Un nom, une marque, un support";
             _search.RegisterValueChangedCallback(change =>
             {
                 if (change.newValue.Trim().Length > 0) Open(null, ShowResults);
-                else Open("accueil", ShowHome);
+                else Open(HomeAisle, ShowHome);
             });
             field.Add(_search);
+            _deliveries = header.Box("boutique__livraison");
+            _deliveries.Icon("truck", "boutique__livraison-ico");
+            VisualElement coming = _deliveries.Box("boutique__livraison-mots");
+            _deliveryText = coming.Text("", "boutique__livraison-texte").Named("boutique-livraisons");
+            _deliveryGauge = coming.Gauge("jauge--fine");
             VisualElement wallet = header.Box("boutique__solde");
             _wallet = wallet.Text("", "boutique__solde-titre");
             _balance = wallet.Text("", "boutique__solde-valeur").Named("boutique-solde");
 
             VisualElement columns = body.Box("boutique__colonnes");
             ScrollView aisles = columns.Scroll("boutique__rayons");
-            Aisle(aisles, "accueil", "house", "Accueil", ShowHome);
-            _edition = new EditionPage(Context, () =>
-            {
-                if (_isOnEdition) _show();
-            });
-            Aisle(aisles, "edition", "star", "Série limitée", ShowEdition);
-            _aisles["edition"].AddToClassList("rayon--edition");
-            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
-                Aisle(aisles, category.ToString(), ComputerSheetView.CategoryIcon(category), HardwareTexts.Name(category), () => ShowAisle(category));
-
-            Aisle(aisles, ComponentCategory.PowerStrip.ToString(), ComputerSheetView.CategoryIcon(ComponentCategory.PowerStrip), "Multiprises", () => ShowAisle(ComponentCategory.PowerStrip));
-            Aisle(aisles, ServerAisle, "server", "Serveurs", ShowServers);
+            Aisle(aisles, HomeAisle, "house", "Accueil", ShowHome);
+            aisles.Text("Dans le PC", "rayons__groupe");
+            foreach (ComponentCategory category in InsidePc) Aisle(aisles, category);
+            aisles.Text("Câbles", "rayons__groupe");
+            foreach (ComponentCategory category in Wires) Aisle(aisles, category);
+            aisles.Text("Autres machines", "rayons__groupe");
             Aisle(aisles, MiniAisle, "package", "Mini PC", ShowMinis);
+            Aisle(aisles, ServerAisle, "server", "Serveurs", ShowServers);
+            aisles.Text("Pour le style", "rayons__groupe");
+            Aisle(aisles, ComponentCategory.Charm.ToString(), ComputerSheetView.CategoryIcon(ComponentCategory.Charm), "Charms", ShowCharms);
+            Aisle(aisles, LimitedAisle, "star", "Séries limitées", ShowEdition);
+            foreach (EditionDefinition edition in EditionCatalog.All)
+                _editions.Add(edition.Id, new EditionPage(Context, edition, () =>
+                {
+                    if (_aisle == LimitedAisle && _shownEdition == edition.Id) _show();
+                }));
+            _shownEdition ??= EditionCatalog.All[EditionCatalog.All.Count - 1].Id;
 
             _page = columns.Scroll("boutique__page").Named("boutique-page");
-
-            VisualElement cart = columns.Box("panier");
-            VisualElement title = cart.Box("panier__entete");
-            title.Icon("shopping-cart", "panier__ico");
-            title.Text("Panier", "panier__titre");
-            _cartCount = title.Text("", "panier__nombre");
-            _buyers = cart.Box("panier__pour");
-            _cartItems = cart.Scroll("panier__liste").Named("panier");
-            _cartFooter = cart.Box("panier__pied");
-            _deliveries = cart.Box("panier__livraison");
-            VisualElement line = _deliveries.Box("panier__livraison-ligne");
-            line.Icon("truck", "panier__ico");
-            _deliveryText = line.Text("", "panier__livraison-texte").Named("boutique-livraisons");
-            _deliveryGauge = _deliveries.Gauge("jauge--fine");
-
-            Open("accueil", ShowHome);
+            _buyers = body.Box("caisse__pour");
+            _cart = new ShopCart(body, Context, () => Buyer, Look, Order);
+            Open(HomeAisle, ShowHome);
         }
 
         public override void Refresh()
@@ -110,13 +107,17 @@ namespace AIIndustry.UI
             ShowBuyers();
             _wallet.text = _friend.HasValue ? "Argent de " + FriendTexts.NameOf(_friend.Value) : "Votre solde";
             _balance.text = Buyer.Wallet.Balance.ToString();
-            ShowCart();
+            _cart.Show();
+            ShowProgress();
 
             // La page n'est refaite que si le matériel ou le niveau change : une page refaite pendant un clic le perdrait.
-            string state = Buyer.Id.Value + "/" + Buyer.Progress.Level + "/" + Profile.Editions.JojoNumber + "/" + string.Join(",", Buyer.Hardware.Items.Select(item => item.Product.Id + item.Place));
+            string state = Buyer.Id.Value + "/" + Buyer.Progress.Level + "/" + string.Join(",", EditionCatalog.All.Select(edition => Profile.Editions.NumberOf(edition))) + "/" + string.Join(",", Buyer.Hardware.Items.Select(item => item.Product.Id + item.Place));
             if (state == _state) return;
+            bool isFirst = _state == null;
             _state = state;
+            if (isFirst) return; // la page vient d'être faite
             Vector2 scroll = _page.scrollOffset;
+            _shelves.Forget();
             _show();
             _page.schedule.Execute(() => _page.scrollOffset = scroll);
         }
@@ -124,11 +125,12 @@ namespace AIIndustry.UI
         public override void RefreshMoney()
         {
             _balance.text = Buyer.Wallet.Balance.ToString();
-            if (_cart.Count > 0) ShowPayment();
+            _cart.ShowPayment();
         }
 
         public override void Tick()
         {
+            _page.Q<ShopStage>()?.Show(); // la caméra s'éteint quand la fenêtre est cachée
             if (_friend.HasValue) RefreshMoney(); // son argent bouge sans que l'on soit prévenu
             IReadOnlyHardwareItem[] coming = Buyer.Hardware.Items.Where(item => item.Place == ItemPlace.InTransit).ToArray();
             int waiting = Buyer.Hardware.Items.Count(item => item.Place == ItemPlace.Parcel);
@@ -140,143 +142,290 @@ namespace AIIndustry.UI
             _deliveryGauge.Fill(1 - left / PlayerHardware.DeliverySeconds);
         }
 
+        public override void Hide()
+        {
+            _shelves.Forget();
+            Studio.Hide();
+        }
+
         private static string Count(int parcels) => parcels == 1 ? "1 colis" : $"{parcels} colis";
 
-        // ---------- Pages ----------
+        // ---------- Rayons ----------
 
-        private void Aisle(VisualElement parent, string id, string icon, string name, Action show) =>
-            _aisles.Add(id, parent.IconButton(icon, name, "rayon", () => Open(id, show)).Named($"categorie-{id}"));
+        private void Aisle(VisualElement parent, ComponentCategory category) =>
+            Aisle(parent, category.ToString(), ComputerSheetView.CategoryIcon(category), category == ComponentCategory.PowerStrip ? "Multiprises" : HardwareTexts.Name(category), () => ShowAisle(category));
+
+        private void Aisle(VisualElement parent, string id, string icon, string name, Action show)
+        {
+            Button aisle = parent.IconButton(icon, name, "rayon", () => Open(id, show)).Named($"categorie-{id}");
+            aisle.Icon("check", "rayon__coche");
+            _aisles.Add(id, aisle);
+        }
+
+        /// <summary>Coche les rayons dont la pièce est déjà dans le PC, et marque d'un point ceux où il manque quelque chose.</summary>
+        private void ShowProgress()
+        {
+            IReadOnlyComputerBuild build = _advisor.Machine?.Build;
+            ComponentCategory[] missing = _advisor.Missing();
+            foreach (ComponentCategory category in InsidePc.Concat(Wires))
+            {
+                Button aisle = _aisles[category.ToString()];
+                aisle.EnableInClassList("rayon--complet", build != null && build.Installed(category) != null);
+                aisle.EnableInClassList("rayon--manque", missing.Contains(category));
+            }
+        }
 
         private void Open(string aisle, Action show)
         {
             _show = show;
-            _isOnEdition = aisle == "edition";
-            if (_isOnEdition) _edition.Look();
+            _aisle = aisle;
+            if (aisle == LimitedAisle) _editions[_shownEdition].Look();
             foreach (KeyValuePair<string, Button> entry in _aisles) entry.Value.EnableInClassList("rayon--actif", entry.Key == aisle);
+            _shelves.Forget();
             show();
+            if (_page.Q<ShopStage>() == null) Studio.ClearStage();
             _page.scrollOffset = Vector2.zero;
         }
+
+        private void OpenEdition(string id)
+        {
+            _shownEdition = id;
+            Open(LimitedAisle, ShowEdition);
+        }
+
+        private void Look(ProductDefinition product) => Open(AisleOf(product), () => ShowProduct(product));
+
+        private static string AisleOf(ProductDefinition product) => product.IsServer ? ServerAisle : product.IsMini ? MiniAisle : product.Category.ToString();
+
+        // ---------- Accueil ----------
 
         private void ShowHome()
         {
             _page.Clear();
-            ProductKit[] kits = ProductKit.All.Where(kit => LockText(kit) == null).ToArray();
-            ProductKit best = !Buyer.Hardware.HasBuiltComputer ? kits[0] : kits.LastOrDefault(kit => Local(kit.Price) <= Buyer.Wallet.Balance) ?? kits[0];
+            ShowWindow();
+            ShowMissing();
 
-            VisualElement banner = _page.Box("vitrine");
-            VisualElement texts = banner.Box("vitrine__textes");
-            texts.Text(best.Name, "vitrine__titre");
-            texts.Text($"{best.Pitch} {best.ProductIds.Count} pièces compatibles, prêtes à monter.", "vitrine__detail");
-            VisualElement line = texts.Box("vitrine__ligne");
-            line.Button($"Ajouter le kit, {Local(best.Price)}", "bouton bouton--clair bouton--grand", () => AddKit(best)).Named("vitrine-ajouter");
-            ProductDefinition[] stars = best.Products.Where(product => product.Category == ComponentCategory.Case || product.Category == ComponentCategory.GraphicsCard || product.Category == ComponentCategory.Motherboard)
-                .OrderBy(product => product.Category == ComponentCategory.Case ? 1 : 0).ToArray();
-            VisualElement photos = banner.Box("vitrine__photos");
-            foreach (ProductDefinition product in stars) photos.Photo(Context.Art, product, "vitrine__photo");
+            VisualElement posters = _page.Box("affiches");
+            foreach (EditionDefinition edition in EditionCatalog.All.Reverse()) ShowPoster(posters, edition);
 
-            Button limited = _page.Button("", "affiche", () => Open("edition", ShowEdition)).Named("boutique-edition");
-            VisualElement words = limited.Box("affiche__mots");
-            words.Text("PC jojolebg35120", "affiche__titre");
-            words.Text("Géant, tout rouge, 50 exemplaires dans le monde. Les 5 premiers sont gratuits.", "affiche__detail");
-            limited.Photo(Context.Art, EditionCatalog.Jojo.Part(ComponentCategory.Case), "affiche__photo");
-            foreach (VisualElement child in limited.Children()) child.pickingMode = PickingMode.Ignore;
-
-            _page.Text("Kits complets", "boutique__section");
+            Section("PC complets, à monter vous-même");
             ShowKits(ProductKit.All);
 
-            _page.Text("À votre portée", "boutique__section");
-            ShowGrid(ProductCatalog.All.Where(product => Buyer.CheckUnlocked(product) == RejectionReason.None)
-                .OrderByDescending(product => product.RequiredLevel).ThenByDescending(product => product.Compute).ThenByDescending(product => product.Price.Cents).Take(8));
+            Section("Charms", "Un petit porte-clés qui se balance en haut du PC. On en change quand on veut.");
+            _shelves.Show(_page, Charms().Where(product => _advisor.LockText(product) == null).Reverse().Take(ShopShelves.PerShelf), true);
 
             // Ce que les prochains niveaux débloqueront ici : un but à atteindre.
-            ProductDefinition[] next = ProductCatalog.All.Where(product => Buyer.CheckUnlocked(product) == RejectionReason.LevelTooLow)
-                .OrderBy(product => product.RequiredLevel).ThenByDescending(product => product.Price.Cents).Take(4).ToArray();
+            ProductDefinition[] next = ProductCatalog.All.Where(product => product.Category != ComponentCategory.Charm && Buyer.CheckUnlocked(product) == RejectionReason.LevelTooLow)
+                .OrderBy(product => product.RequiredLevel).ThenByDescending(product => product.Price.Cents).Take(NextShown).ToArray();
             if (next.Length == 0) return;
-            _page.Text("Bientôt débloqués", "boutique__section").Named("boutique-bientot");
-            ShowGrid(next);
+            Section("Bientôt débloqués").Named("boutique-bientot");
+            _shelves.Show(_page, next);
+        }
+
+        /// <summary>La vitrine : un PC complet et monté qui tourne. Les petites photos en changent.</summary>
+        private void ShowWindow()
+        {
+            ProductKit[] kits = ProductKit.All.Where(kit => _advisor.LockText(kit) == null).ToArray();
+            ProductKit shown = kits.FirstOrDefault(kit => kit.Id == _shownKit)
+                ?? (!Buyer.Hardware.HasBuiltComputer ? kits[0] : kits.LastOrDefault(kit => Local(kit.Price) <= Buyer.Wallet.Balance) ?? kits[0]);
+            VisualElement window = _page.Box("vitrine");
+            var stage = new ShopStage(Context, "vitrine__scene", false);
+            window.Add(stage);
+            stage.Show("kit-" + shown.Id, shown.Products);
+            VisualElement texts = window.Box("vitrine__textes");
+            texts.pickingMode = PickingMode.Ignore;
+            texts.Text(shown.Name, "vitrine__titre");
+            texts.Text($"{shown.Pitch} {shown.ProductIds.Count} pièces qui vont ensemble.", "vitrine__detail");
+            texts.Text(Local(shown.Price).ToString(), "vitrine__prix");
+            VisualElement line = texts.Box("vitrine__ligne");
+            line.IconButton("shopping-cart", "Prendre tout le kit", "bouton bouton--boutique bouton--grand", () => _cart.AddKit(shown)).Named("vitrine-ajouter");
+            line.Button("Voir les pièces", "bouton bouton--discret bouton--grand vitrine__pieces", () => OpenKit(shown)).Named("vitrine-voir");
+            if (kits.Length < 2) return;
+            VisualElement choices = window.Box("vitrine__choix");
+            foreach (ProductKit kit in kits.Skip(Math.Max(0, kits.Length - KitChoices)))
+            {
+                Button choice = choices.Button("", "vitrine__vignette", () =>
+                {
+                    _shownKit = kit.Id;
+                    Vector2 scroll = _page.scrollOffset;
+                    ShowHome();
+                    _page.schedule.Execute(() => _page.scrollOffset = scroll);
+                }).Named($"vitrine-choix-{kit.Id}");
+                choice.tooltip = kit.Name;
+                choice.EnableInClassList("vitrine__vignette--choisie", kit == shown);
+                choice.Photo(Context.Art, CaseOf(kit), "vitrine__vignette-photo");
+            }
+        }
+
+        /// <summary>Un PC est en chantier : on montre directement une pièce qui convient pour chaque trou.</summary>
+        private void ShowMissing()
+        {
+            ComponentCategory[] missing = _advisor.Missing();
+            if (missing.Length == 0) return;
+            Money budget = Money.FromEuros(Math.Max(1, Buyer.Wallet.Balance.Cents / 100 / missing.Length));
+            ProductDefinition[] advised = missing.Select(category => _advisor.Suggest(category, budget)).Where(product => product != null).ToArray();
+            if (advised.Length == 0) return;
+            string name = HardwareTexts.Name(Buyer.Hardware, _advisor.Machine);
+            Section($"Il manque à {(name.StartsWith("Votre") ? "votre" + name.Substring(5) : name)}", "Des pièces qui vont avec, dans vos moyens.").Named("boutique-manque");
+            _shelves.Show(_page, advised);
+        }
+
+        private void ShowPoster(VisualElement parent, EditionDefinition edition)
+        {
+            Button poster = parent.Button("", "affiche edition--" + edition.Id, () => OpenEdition(edition.Id)).Named(edition == EditionCatalog.Jojo ? "boutique-edition" : "boutique-edition-" + edition.Id);
+            VisualElement words = poster.Box("affiche__mots");
+            words.Text(edition.Name, "affiche__titre");
+            words.Text(EditionTexts.Teaser(edition), "affiche__detail");
+            poster.Photo(Context.Art, edition.Part(ComponentCategory.Case), "affiche__photo");
+            foreach (VisualElement child in poster.Children()) child.pickingMode = PickingMode.Ignore;
+        }
+
+        // ---------- Étagères ----------
+
+        private Label Section(string title, string detail = null)
+        {
+            VisualElement line = _page.Box("boutique__section");
+            Label label = line.Text(title, "boutique__section-titre");
+            if (detail != null) line.Text(detail, "boutique__section-detail");
+            return label;
+        }
+
+        private VisualElement PageTitle(string title, string detail)
+        {
+            VisualElement line = _page.Box("boutique__titre-page");
+            line.Text(title, "boutique__grand-titre");
+            line.Text(detail, "boutique__sous-titre");
+            return line;
         }
 
         private void ShowEdition()
         {
             _page.Clear();
-            _edition.Show(_page);
+            if (EditionCatalog.All.Count > 1)
+            {
+                VisualElement tabs = _page.Box("filtres edition__onglets");
+                foreach (EditionDefinition edition in EditionCatalog.All.Reverse())
+                    tabs.Button(EditionTexts.Title(edition), "filtre", () => OpenEdition(edition.Id)).Named("edition-onglet-" + edition.Id).EnableInClassList("filtre--actif", edition.Id == _shownEdition);
+            }
+            _editions[_shownEdition].Show(_page);
         }
+
+        private static ProductDefinition CaseOf(ProductKit kit) => kit.Products.First(product => product.Category == ComponentCategory.Case);
 
         private void ShowKits(IEnumerable<ProductKit> kits)
         {
             VisualElement row = _page.Box("kits");
             foreach (ProductKit kit in kits)
             {
-                string locked = LockText(kit);
-                VisualElement card = row.Box("kit");
+                string locked = _advisor.LockText(kit);
+                Button card = row.Button("", "kit", () => OpenKit(kit)).Named($"voir-kit-{kit.Id}");
                 card.EnableInClassList("kit--verrouille", locked != null);
-                card.Photo(Context.Art, kit.Products.First(product => product.Category == ComponentCategory.Case), "kit__photo");
-                card.Text(kit.Name, "kit__nom");
-                card.Text(kit.Pitch, "kit__detail");
-                card.Text($"{HardwareTexts.Compute(kit.Products.Sum(product => product.Compute))}, {kit.ProductIds.Count} pièces", "kit__detail");
-                VisualElement foot = card.Box("kit__pied");
+                card.Photo(Context.Art, CaseOf(kit), "kit__photo");
+                VisualElement words = card.Box("kit__mots");
+                words.pickingMode = PickingMode.Ignore;
+                words.Text(kit.Name, "kit__nom");
+                words.Text(HardwareTexts.Compute(kit.Products.Sum(product => product.Compute)), "kit__detail");
+                VisualElement foot = words.Box("kit__pied");
+                foot.pickingMode = PickingMode.Ignore;
                 foot.Text(Local(kit.Price).ToString(), "prix");
-                if (locked != null) Lock(foot, locked);
-                else foot.IconButton("plus", null, "rond", () => AddKit(kit)).Named($"kit-{kit.Id}");
+                if (locked != null) ShopShelves.Lock(foot, locked);
+                else foot.IconButton("plus", null, "rond", () => _cart.AddKit(kit)).Named($"kit-{kit.Id}");
             }
+        }
+
+        private void OpenKit(ProductKit kit) => Open(ProductKit.Servers.Contains(kit) ? ServerAisle : ProductKit.Minis.Contains(kit) ? MiniAisle : HomeAisle, () => ShowKit(kit));
+
+        /// <summary>Un kit de près : la machine montée, puis chacune de ses pièces.</summary>
+        private void ShowKit(ProductKit kit)
+        {
+            _page.Clear();
+            string aisle = _aisle;
+            Back(aisle == ServerAisle ? "Serveurs" : aisle == MiniAisle ? "Mini PC" : "Accueil", () => Open(aisle, aisle == ServerAisle ? ShowServers : aisle == MiniAisle ? (Action)ShowMinis : ShowHome));
+            VisualElement sheet = _page.Box("produit");
+            var stage = new ShopStage(Context, "produit__scene", true);
+            sheet.Add(stage);
+            if (aisle == ServerAisle) stage.Show(CaseOf(kit), Buyer);
+            else stage.Show("kit-" + kit.Id, kit.Products);
+            VisualElement texts = sheet.Box("produit__textes");
+            texts.Text(kit.Name, "produit__nom");
+            texts.Text(kit.Pitch, "produit__accroche");
+            texts.Text(Local(kit.Price).ToString(), "produit__prix");
+            Detail(texts, "Puissance de calcul", HardwareTexts.Compute(kit.Products.Sum(product => product.Compute)));
+int memory = kit.Products.Where(product => product.Category == ComponentCategory.GraphicsCard).Sum(product => product.Gigabytes);
+            if (memory > 0) Detail(texts, "Mémoire IA", $"{memory}\u00A0Go");
+            Detail(texts, "Pièces", kit.ProductIds.Count.ToString());
+            string locked = _advisor.LockText(kit);
+            Verdict(texts, locked != null ? $"{locked} demandé" : "Toutes les pièces vont ensemble", locked != null ? "lock" : "check", locked != null);
+            if (locked == null) texts.IconButton("shopping-cart", "Prendre tout le kit", "bouton bouton--boutique bouton--grand", () => _cart.AddKit(kit)).Named("produit-ajouter");
+            Section("Ce qu'il contient");
+            _shelves.Show(_page, kit.Products);
         }
 
         /// <summary>Tout ce qui va dans une baie, dans l'ordre du montage.</summary>
         private void ShowServers()
         {
             _page.Clear();
-            VisualElement title = _page.Box("boutique__titre-page");
-            title.Text("Serveurs", "boutique__grand-titre");
-            title.Text(PremisesCatalog.Get(Buyer.Progress.Premises).HasServers ? "La baie arrive sur votre quai, les pièces devant chez vous." : "Il faut un quai et un chariot élévateur : emménagez dans l'entrepôt.", "boutique__sous-titre");
-            _page.Text("Serveurs complets", "boutique__section");
+            PageTitle("Serveurs", PremisesCatalog.Get(Buyer.Progress.Premises).HasServers ? "La baie arrive sur votre quai, les pièces devant chez vous." : "Il faut un quai et un chariot élévateur : emménagez dans l'entrepôt.");
             ShowKits(ProductKit.Servers);
-            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
-            {
-                ProductDefinition[] parts = ProductCatalog.All.Where(product => product.IsServer && product.Category == category).OrderBy(product => product.Price.Cents).ToArray();
-                if (parts.Length == 0) continue;
-                _page.Text(HardwareTexts.Name(category, true), "boutique__section");
-                ShowGrid(parts);
-            }
+            ShowByCategory(product => product.IsServer, true);
         }
 
         /// <summary>Les mini PC ont leurs propres pièces, qui ne vont pas dans un grand boîtier : elles restent ensemble.</summary>
         private void ShowMinis()
         {
             _page.Clear();
-            VisualElement title = _page.Box("boutique__titre-page");
-            title.Text("Mini PC", "boutique__grand-titre");
-            title.Text(RegionCatalog.Of(Buyer.Progress.Premises).HasSea ? "Trois fois plus petits qu'un PC, faciles à transporter, et leurs pièces ne vont qu'entre elles." : "Trois fois plus petits qu'un PC. Ils se vendent seulement aux îles.", "boutique__sous-titre");
-            _page.Text("Mini PC complets", "boutique__section");
+            PageTitle("Mini PC", RegionCatalog.Of(Buyer.Progress.Premises).HasSea ? "Trois fois plus petits qu'un PC, faciles à transporter, et leurs pièces ne vont qu'entre elles." : "Trois fois plus petits qu'un PC. Ils se vendent seulement aux îles.");
             ShowKits(ProductKit.Minis);
+            ShowByCategory(product => product.IsMini, false);
+        }
+
+        private void ShowByCategory(Func<ProductDefinition, bool> isHere, bool isServer)
+        {
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
             {
-                ProductDefinition[] parts = ProductCatalog.All.Where(product => product.IsMini && product.Category == category).OrderBy(product => product.Price.Cents).ToArray();
+                ProductDefinition[] parts = ProductCatalog.All.Where(product => isHere(product) && product.Category == category).OrderBy(product => product.Price.Cents).ToArray();
                 if (parts.Length == 0) continue;
-                _page.Text(HardwareTexts.Name(category), "boutique__section");
-                ShowGrid(parts);
+                Section(HardwareTexts.Name(category, isServer));
+                _shelves.Show(_page, parts);
             }
         }
 
+        private static IEnumerable<ProductDefinition> Charms() => ProductCatalog.All.Where(product => product.Category == ComponentCategory.Charm).OrderBy(product => product.Price.Cents);
+
+        private void ShowCharms()
+        {
+            _page.Clear();
+            PageTitle("Charms", "Prenez-en un en main et visez un PC pour l'accrocher. Il se balance quand vous portez la machine.");
+            _shelves.Show(_page, Charms(), true);
+        }
+
+        /// <summary>Un rayon : d'abord ce qui va avec le PC du joueur, puis le reste, puis ce qui se débloquera.</summary>
         private void ShowAisle(ComponentCategory category)
         {
             _page.Clear();
             ProductDefinition[] products = ProductCatalog.All.Where(product => product.Category == category && !product.IsServer && !product.IsMini).OrderBy(product => product.Price.Cents).ToArray();
-            VisualElement title = _page.Box("boutique__titre-page");
-            title.Text(HardwareTexts.Name(category), "boutique__grand-titre");
-            ProductDefinition[] shown = products.Where(IsShown).ToArray();
-            title.Text(shown.Length == products.Length ? $"{products.Length} modèles" : $"{shown.Length} sur {products.Length} modèles", "boutique__sous-titre");
-            VisualElement filters = title.Box("filtres");
-            AddFilter(filters, Filter.All, "Tout");
-            AddFilter(filters, Filter.Unlocked, "Débloqués");
-            if (category != ComponentCategory.PowerStrip && Buyer.Hardware.CurrentFor(false) != null) AddFilter(filters, Filter.Compatible, "Pour mon PC");
-            if (shown.Length == 0) _page.Text("Rien ne correspond pour l'instant. Choisissez « Tout » pour voir ce qui vous attend.", "boutique__vide");
-            if (products.Any(product => Strength(product) > 0))
+            VisualElement title = PageTitle(category == ComponentCategory.PowerStrip ? "Multiprises" : HardwareTexts.Name(category), $"{products.Length} modèles");
+            if (products.Any(product => ShopAdvisor.Strength(product) > 0))
             {
-                VisualElement orders = title.Box("filtres filtres--tri");
-                AddOrder(orders, false, "Prix");
-                AddOrder(orders, true, "Puissance");
+                VisualElement orders = title.Box("filtres");
+                AddOrder(orders, false, "Par prix");
+                AddOrder(orders, true, "Par puissance");
             }
-            ShowGrid(_isBestFirst ? shown.OrderByDescending(Strength) : shown);
+            if (_isBestFirst) products = products.OrderByDescending(ShopAdvisor.Strength).ToArray();
+            ProductDefinition[] open = products.Where(product => _advisor.LockText(product) == null).ToArray();
+            ProductDefinition[] fitting = open.Where(product => _advisor.ConflictText(product) == null).ToArray();
+            bool hasPc = category != ComponentCategory.PowerStrip && _advisor.Machine != null;
+            ShowGroup(hasPc && fitting.Length < open.Length ? "Vont avec votre PC" : "En rayon", fitting);
+            ShowGroup("Ne vont pas avec votre PC actuel", open.Except(fitting));
+            ShowGroup("À débloquer", products.Except(open));
+        }
+
+        private void ShowGroup(string title, IEnumerable<ProductDefinition> products)
+        {
+            ProductDefinition[] group = products.ToArray();
+            if (group.Length == 0) return;
+            Section(title);
+            _shelves.Show(_page, group);
         }
 
         private void AddOrder(VisualElement parent, bool isBestFirst, string text)
@@ -284,113 +433,87 @@ namespace AIIndustry.UI
             Button button = parent.Button(text, "filtre", () =>
             {
                 _isBestFirst = isBestFirst;
-                _show();
+                Open(_aisle, _show);
             }).Named(isBestFirst ? "tri-puissance" : "tri-prix");
             button.EnableInClassList("filtre--actif", _isBestFirst == isBestFirst);
-        }
-
-        /// <summary>Ce qui fait la force d'une pièce dans son rayon : calcul, watts ou gigaoctets.</summary>
-        private static double Strength(ProductDefinition product) =>
-            product.Compute > 0 ? product.Compute : product.Category == ComponentCategory.Cooler || product.Category == ComponentCategory.PowerSupply ? product.Capacity : product.Gigabytes;
-
-        private bool IsShown(ProductDefinition product) => _filter == Filter.All || LockText(product) == null && (_filter == Filter.Unlocked || ConflictText(product) == null);
-
-        private void AddFilter(VisualElement parent, Filter filter, string text)
-        {
-            Button button = parent.Button(text, "filtre", () =>
-            {
-                _filter = filter;
-                _show();
-            }).Named($"filtre-{filter}");
-            button.EnableInClassList("filtre--actif", _filter == filter);
         }
 
         private void ShowResults()
         {
             _page.Clear();
-            string query = _search.value.Trim();
-            ProductDefinition[] found = ProductCatalog.All.Where(product => Contains(product.Name, query) || Contains(HardwareTexts.Name(product.Category, product.IsServer), query) || product.IsServer && Contains("serveur", query) || Contains(HardwareTexts.Specs(product), query)).ToArray();
-            VisualElement title = _page.Box("boutique__titre-page");
-            title.Text($"Résultats pour « {query} »", "boutique__grand-titre");
-            title.Text(found.Length == 0 ? "Aucune pièce trouvée. Essayez un nom, comme Nivor, ou un support, comme A4." : $"{found.Length} pièces", "boutique__sous-titre");
-            ShowGrid(found);
-        }
-
-        private static bool Contains(string text, string query) => text.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0;
-
-        private void ShowGrid(IEnumerable<ProductDefinition> products)
-        {
-            VisualElement grid = _page.Box("grille");
-            foreach (ProductDefinition product in products)
+            string[] words = _search.value.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            // Chaque mot peut venir du nom, du rayon ou de la fiche : « nivor a4 », « carte rose ».
+            ProductDefinition[] found = ProductCatalog.All.Where(product =>
             {
-                VisualElement card = grid.Button("", "article", () => Open(AisleOf(product), () => ShowProduct(product))).Named($"article-{product.Id}");
-                VisualElement frame = card.Box("article__cadre");
-                frame.pickingMode = PickingMode.Ignore;
-                frame.Photo(Context.Art, product, "article__photo");
-                string locked = LockText(product), conflict = ConflictText(product);
-                card.EnableInClassList("article--verrouille", locked != null);
-                if (locked == null && conflict != null) frame.Text("Incompatible", "article__alerte");
-                if (product.Compute > 0) frame.Text(HardwareTexts.Compute(product.Compute), "article__calcul");
-                int owned = Buyer.Hardware.Items.Count(item => item.Product == product);
-                if (owned > 0) frame.Text(owned == 1 ? "Déjà chez vous" : $"{owned} chez vous", "article__possede");
-                card.Text(product.Name, "article__nom");
-                card.Text(HardwareTexts.Specs(product), "article__fiche");
-                VisualElement foot = card.Box("article__pied");
-                foot.pickingMode = PickingMode.Ignore;
-                foot.Text(Local(product.Price).ToString(), "prix");
-                if (locked != null) Lock(foot, locked);
-                else foot.IconButton("plus", null, "rond", () => Add(product)).Named($"acheter-{product.Id}");
-            }
+                string about = $"{product.Name} {HardwareTexts.Name(product.Category, product.IsServer)} {HardwareTexts.Specs(product)} {(product.IsServer ? "serveur" : product.IsMini ? "mini" : "")}";
+                return words.All(word => Contains(about, word));
+            }).OrderBy(product => _advisor.LockText(product) != null).ToArray();
+            PageTitle($"« {_search.value.Trim()} »", found.Length == 0 ? "Aucune pièce trouvée. Essayez un nom, comme Nivor, ou un support, comme A4." : found.Length == 1 ? "1 pièce" : $"{found.Length} pièces");
+            if (found.Length > 0) _shelves.Show(_page, found);
         }
 
-        private static string AisleOf(ProductDefinition product) => product.IsServer ? ServerAisle : product.Category.ToString();
+        private static bool Contains(string text, string word) => CultureCompare.IndexOf(text, word, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
+        private static readonly System.Globalization.CompareInfo CultureCompare = System.Globalization.CultureInfo.InvariantCulture.CompareInfo;
+
+        // ---------- Fiche ----------
+
+        private void Back(string text, Action back) => _page.IconButton("arrow-left", text, "lien", back).Named("produit-retour");
 
         private void ShowProduct(ProductDefinition product)
         {
             _page.Clear();
-            _page.IconButton("arrow-left", product.IsServer ? "Serveurs" : HardwareTexts.Name(product.Category), "lien", () =>
-            {
-                if (product.IsServer) Open(ServerAisle, ShowServers);
-                else Open(product.Category.ToString(), () => ShowAisle(product.Category));
-            }).Named("produit-retour");
+            if (product.IsServer) Back("Serveurs", () => Open(ServerAisle, ShowServers));
+            else if (product.IsMini) Back("Mini PC", () => Open(MiniAisle, ShowMinis));
+            else if (product.Category == ComponentCategory.Charm) Back("Charms", () => Open(product.Category.ToString(), ShowCharms));
+            else Back(product.Category == ComponentCategory.PowerStrip ? "Multiprises" : HardwareTexts.Name(product.Category), () => Open(product.Category.ToString(), () => ShowAisle(product.Category)));
             VisualElement sheet = _page.Box("produit");
-            sheet.Box("produit__cadre").Photo(Context.Art, product, "produit__photo");
+            var stage = new ShopStage(Context, "produit__scene", true);
+            sheet.Add(stage);
+            stage.Show(product, Buyer);
             VisualElement texts = sheet.Box("produit__textes");
             texts.Text(product.Name, "produit__nom");
             texts.Text(Local(product.Price).ToString(), "produit__prix");
-            foreach ((string label, string value) in Details(product))
-            {
-                VisualElement row = texts.Box("produit__ligne");
-                row.Text(label, "produit__libelle");
-                row.Text(value, "produit__valeur");
-            }
+            foreach ((string label, string value) in Details(product)) Detail(texts, label, value);
             ShowRank(texts, product);
-            string locked = LockText(product), conflict = ConflictText(product);
-            VisualElement verdict = texts.Box("produit__verdict");
-            verdict.EnableInClassList("produit__verdict--alerte", locked != null || conflict != null);
-            verdict.Icon(locked != null ? "lock" : conflict != null ? "triangle-alert" : "check", "produit__verdict-ico");
-            verdict.Text(locked != null ? $"{locked} demandé" : conflict ?? (product.Category == ComponentCategory.PowerStrip ? "Se branche à une prise murale" : product.IsServer ? "Compatible avec votre serveur" : "Compatible avec votre PC"), "produit__verdict-texte").Named("produit-verdict");
-            if (locked == null) texts.IconButton("shopping-cart", "Ajouter au panier", "bouton bouton--boutique bouton--grand", () => Add(product)).Named("produit-ajouter");
+            string locked = _advisor.LockText(product), conflict = _advisor.ConflictText(product);
+            Verdict(texts, locked != null ? $"{locked} demandé" : conflict ?? (product.Category == ComponentCategory.PowerStrip ? "Se branche à une prise murale" : product.Category == ComponentCategory.Charm ? "S'accroche à tous vos PC" : product.IsServer ? "Compatible avec votre serveur" : "Compatible avec votre PC"),
+                locked != null ? "lock" : conflict != null ? "triangle-alert" : "check", locked != null || conflict != null);
+            if (locked == null) texts.IconButton("shopping-cart", "Ajouter au panier", "bouton bouton--boutique bouton--grand", () => _cart.Add(product)).Named("produit-ajouter");
 
-            ProductDefinition[] others = ProductCatalog.All.Where(other => other != product && other.Category == product.Category && other.IsServer == product.IsServer)
-                .OrderBy(other => Math.Abs(other.Price.Cents - product.Price.Cents)).Take(4).OrderBy(other => other.Price.Cents).ToArray();
+            ProductDefinition[] others = ProductCatalog.All.Where(other => other != product && other.Category == product.Category && other.IsServer == product.IsServer && other.IsMini == product.IsMini)
+                .OrderBy(other => Math.Abs(other.Price.Cents - product.Price.Cents)).Take(ShopShelves.PerShelf).OrderBy(other => other.Price.Cents).ToArray();
             if (others.Length == 0) return;
-            _page.Text("Dans la même gamme de prix", "boutique__section");
-            ShowGrid(others);
+            Section("Dans les mêmes prix");
+            _shelves.Show(_page, others, product.Category == ComponentCategory.Charm);
+        }
+
+        private static void Detail(VisualElement parent, string label, string value)
+        {
+            VisualElement row = parent.Box("produit__ligne");
+            row.Text(label, "produit__libelle");
+            row.Text(value, "produit__valeur");
+        }
+
+        private static void Verdict(VisualElement parent, string text, string icon, bool isAlert)
+        {
+            VisualElement verdict = parent.Box("produit__verdict");
+            verdict.EnableInClassList("produit__verdict--alerte", isAlert);
+            verdict.Icon(icon, "produit__verdict-ico");
+            verdict.Text(text, "produit__verdict-texte").Named("produit-verdict");
         }
 
         /// <summary>Situe la pièce entre la plus faible et la plus forte de son rayon, avec un repère sur celle déjà montée.</summary>
         private void ShowRank(VisualElement parent, ProductDefinition product)
         {
-            double best = ProductCatalog.All.Where(other => other.Category == product.Category && other.IsServer == product.IsServer).Max(Strength), own = Strength(product);
+            double best = ProductCatalog.All.Where(other => other.Category == product.Category && other.IsServer == product.IsServer).Max(ShopAdvisor.Strength), own = ShopAdvisor.Strength(product);
             if (own <= 0 || best <= 0) return;
             ProductDefinition mounted = Buyer.Hardware.CurrentFor(product.IsServer)?.Build.Installed(product.Category)?.Product;
             VisualElement rank = parent.Box("rang").Named("produit-rang");
             VisualElement bar = rank.Box("rang__barre");
             bar.Box("rang__plein").style.width = Length.Percent(Part(own, best));
-            if (mounted != null && mounted != product) bar.Box("rang__repere").style.left = Length.Percent(Part(Strength(mounted), best));
+            if (mounted != null && mounted != product) bar.Box("rang__repere").style.left = Length.Percent(Part(ShopAdvisor.Strength(mounted), best));
             string text = mounted == null ? "Comparé à la meilleure pièce du rayon" : mounted == product ? "C'est la pièce montée dans votre machine"
-                : own > Strength(mounted) && Strength(mounted) > 0 ? $"{own / Strength(mounted):0.#} fois votre {mounted.Name}" : own < Strength(mounted) ? $"Moins forte que votre {mounted.Name}" : $"Aussi forte que votre {mounted.Name}";
+                : own > ShopAdvisor.Strength(mounted) && ShopAdvisor.Strength(mounted) > 0 ? $"{own / ShopAdvisor.Strength(mounted):0.#} fois votre {mounted.Name}" : own < ShopAdvisor.Strength(mounted) ? $"Moins forte que votre {mounted.Name}" : $"Aussi forte que votre {mounted.Name}";
             rank.Text(text, "rang__texte");
         }
 
@@ -416,132 +539,19 @@ namespace AIIndustry.UI
             if (!product.IsServer && product.Category == ComponentCategory.Case) yield return ("Carte graphique", $"{product.LengthMm}\u00A0mm au plus");
             if (!product.IsServer && product.Category == ComponentCategory.GraphicsCard) yield return ("Longueur", $"{product.LengthMm}\u00A0mm");
             if (!product.IsServer && product.Category == ComponentCategory.Processor) yield return ("Affichage intégré", product.HasGraphics ? "Oui" : "Non, carte graphique obligatoire");
-            yield return ("Niveau", product.RequiredLevel.ToString());
-        }
-
-        private static void Lock(VisualElement parent, string text)
-        {
-            VisualElement chip = parent.Box("verrou");
-            chip.pickingMode = PickingMode.Ignore;
-            chip.Icon("lock", "verrou__ico");
-            chip.Text(text, "verrou__texte");
-        }
-
-        private string LockText(ProductDefinition product)
-        {
-            switch (Buyer.CheckUnlocked(product))
+            if (product.Category == ComponentCategory.Charm)
             {
-                case RejectionReason.RegionMissing: return RegionTexts.Lock(product.RequiredRegion);
-                case RejectionReason.PremisesMissing: return HardwareTexts.Name(PlaceFor(product.RequiredPremises));
-                case RejectionReason.LevelTooLow: return $"Niveau {product.RequiredLevel}";
-                default: return null;
+                yield return ("Se pose sur", "Tous les PC, même allumés");
+                yield return ("Puissance", "Aucun effet, c'est pour le style");
             }
+            if (product.RequiredLevel > 1) yield return ("Niveau", product.RequiredLevel.ToString());
         }
 
-        /// <summary>Dans la région du joueur, le local assez grand pour ce composant.</summary>
-        private Premises PlaceFor(Premises required) => PremisesCatalog.Equivalent(required, PremisesCatalog.Get(Buyer.Progress.Premises).Region);
-
-        private string LockText(ProductKit kit) => kit.RequiredRegion > PremisesCatalog.Get(Buyer.Progress.Premises).Region ? RegionTexts.Lock(kit.RequiredRegion)
-            : !PremisesCatalog.Reaches(Buyer.Progress.Premises, kit.RequiredPremises) ? HardwareTexts.Name(PlaceFor(kit.RequiredPremises))
-            : Buyer.Progress.Level < kit.RequiredLevel ? $"Niveau {kit.RequiredLevel}" : null;
-
-        /// <summary>Prévient avant l'achat si la pièce ne va pas avec ce qui est déjà monté.</summary>
-        private string ConflictText(ProductDefinition product)
-        {
-            RejectionReason reason = Buyer.Hardware.CurrentFor(product.IsServer)?.Build.CheckFit(product) ?? RejectionReason.None;
-            return reason == RejectionReason.None ? null : (product.IsServer ? "Avec votre serveur, " : "Avec votre PC, ") + RejectionTexts.Conflict(reason);
-        }
-
-        // ---------- Panier ----------
-
-        private void AddKit(ProductKit kit)
-        {
-            // Les câbles déjà choisis restent : un kit n'en contient pas.
-            _cart.RemoveAll(product => !ComputerBuild.IsCord(product.Category));
-            _cart.InsertRange(0, kit.Products);
-            ShowCart();
-        }
-
-        private void Add(ProductDefinition product)
-        {
-            if (_cart.Count >= PlayerHardware.ParcelSlots) Context.Game.Notifications.Post($"Une livraison contient {PlayerHardware.ParcelSlots} colis au plus.");
-            else _cart.Add(product);
-            ShowCart();
-        }
-
-        private void ShowCart()
-        {
-            _cartCount.text = _cart.Count > 0 ? _cart.Count.ToString() : "";
-            _cartCount.Show(_cart.Count > 0);
-            _cartItems.Clear();
-            _cartFooter.Clear();
-            _cartFooter.Show(_cart.Count > 0);
-            if (_cart.Count == 0)
-            {
-                _cartItems.Text("Ajoutez des pièces, ou un kit complet pour aller vite.", "panier__vide");
-                return;
-            }
-            foreach (IGrouping<ProductDefinition, ProductDefinition> same in _cart.GroupBy(item => item))
-            {
-                ProductDefinition product = same.Key;
-                int count = same.Count();
-                VisualElement row = _cartItems.Box("panier__article");
-                row.Photo(Context.Art, product, "panier__photo");
-                VisualElement texts = row.Box("panier__textes");
-                texts.Text(product.Name, "panier__nom");
-                texts.Text((count > 1 ? $"{count} × " : "") + Local(product.Price), "panier__prix");
-                row.IconButton("plus", null, "panier__retirer", () => Add(product)).Named($"panier-plus-{product.Id}");
-                row.IconButton("x", null, "panier__retirer", () =>
-                {
-                    _cart.Remove(product);
-                    ShowCart();
-                }).Named($"panier-moins-{product.Id}");
-            }
-            ProductDefinition[] cords = MissingCords();
-            if (cords.Length > 0)
-            {
-                VisualElement tip = _cartFooter.Box("panier__conseil").Named("panier-cables");
-                string machine = _cart.Any(product => product.IsServer) ? "brancher ce serveur" : "brancher ce PC";
-                tip.Text(cords.Length == 2 ? $"Pour {machine}, il faut aussi un câble d'alimentation et un câble internet."
-                    : $"Pour {machine}, il faut aussi {HardwareTexts.WithArticle(cords[0].Category).Replace("le ", "un ")}.", "panier__conseil-texte");
-                tip.IconButton("plus", $"Ajouter, {cords.Aggregate(Money.Zero, (sum, product) => sum + Local(product.Price))}", "bouton bouton--clair", () =>
-                {
-                    foreach (ProductDefinition cord in cords) Add(cord);
-                }).Named("panier-ajouter-cables");
-            }
-            VisualElement line = _cartFooter.Box("panier__total");
-            line.Text("Total", "panier__total-titre");
-            line.Text(Total.ToString(), "panier__total-valeur").Named("panier-total");
-            _shortage = _cartFooter.Text("", "panier__manque");
-            _order = _cartFooter.IconButton("truck", "Commander", "bouton bouton--boutique bouton--grand", Order).Named("panier-commander");
-            ShowPayment();
-        }
+        // ---------- Caisse ----------
 
         private Money Local(Money price) => Buyer.Progress.Local(price);
-        private Money Total => _cart.Aggregate(Money.Zero, (sum, product) => sum + Local(product.Price));
 
-        private void ShowPayment()
-        {
-            bool canPay = Total <= Buyer.Wallet.Balance;
-            _shortage.text = canPay ? "" : $"Il vous manque {Total - Buyer.Wallet.Balance}.";
-            _shortage.Show(!canPay);
-            _order.SetEnabled(canPay);
-        }
-
-        /// <summary>Le panier contient un boîtier : on rappelle les câbles que le joueur n'a ni commandés ni déjà chez lui.</summary>
-        private ProductDefinition[] MissingCords()
-        {
-            if (_cart.All(product => product.Category != ComponentCategory.Case)) return Array.Empty<ProductDefinition>();
-            return new[] { ComponentCategory.PowerCord, ComponentCategory.NetworkCable }
-                .Where(category => _cart.All(product => product.Category != category) && Buyer.Hardware.Items.All(item => item.Product.Category != category))
-                .Select(category => ProductCatalog.All.Where(product => product.Category == category).OrderBy(product => product.Price.Cents).Skip(1).First()).ToArray(); // la longueur du milieu convient presque partout
-        }
-
-        private void Order()
-        {
-            var order = new OrderCommand(_cart.Select(product => product.Id).ToArray());
-            Context.Send(_friend.HasValue ? new ActForCommand(_friend.Value, order) : (IGameCommand)order);
-        }
+        private void Order(IGameCommand order) => Context.Send(_friend.HasValue ? new ActForCommand(_friend.Value, order) : order);
 
         public override void OnOrdered() => _cart.Clear(); // seulement quand la partie a accepté la commande
 
@@ -553,7 +563,7 @@ namespace AIIndustry.UI
         private PlayerId[] Hosts() => Multiplayer.Current == null ? Array.Empty<PlayerId>() : Multiplayer.Current.Game.Players.Where(id => id != Profile.Id
             && Context.Game.Gateway.TryGetProfile(id, out IReadOnlyPlayerProfile host) && host.Access.Allows(Profile.Id, AccessRight.Buy)).ToArray();
 
-        /// <summary>Au-dessus du panier : « Pour moi », puis chaque ami qui nous confie ses achats.</summary>
+        /// <summary>Au-dessus de la caisse : « Pour moi », puis chaque ami qui nous confie ses achats.</summary>
         private void ShowBuyers()
         {
             PlayerId[] hosts = Hosts();
@@ -566,12 +576,12 @@ namespace AIIndustry.UI
 
         private void AddBuyer(PlayerId? friend, string text, string name)
         {
-            Button button = _buyers.Button(text, "panier__acheteur", () =>
+            Button button = _buyers.Button(text, "caisse__acheteur", () =>
             {
                 _friend = friend;
                 Refresh();
             }).Named("acheter-pour-" + name);
-            button.EnableInClassList("panier__acheteur--choisi", _friend == friend);
+            button.EnableInClassList("caisse__acheteur--choisi", _friend == friend);
         }
     }
 }

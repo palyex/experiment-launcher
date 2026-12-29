@@ -48,7 +48,22 @@ namespace AIIndustry.Core
             new ProductDefinition { Id = "cordon-jojo", Name = "Cordon Rouge", Category = ComponentCategory.PowerCord, LengthMm = 12000 },
             new ProductDefinition { Id = "reseau-jojo", Name = "Réseau Rouge", Category = ComponentCategory.NetworkCable, LengthMm = 20000 });
 
-        public static IReadOnlyList<EditionDefinition> All { get; } = new[] { Jojo };
+        /// <summary>Le PC de la chaîne Palyex. Son charm reste accroché à lui : on ne le trouve nulle part ailleurs.</summary>
+        public static EditionDefinition Palyex { get; } = new EditionDefinition("palyex", "PC Palyex", 30, 3, Money.FromEuros(20000000),
+            new ProductDefinition { Id = "boitier-palyex", Name = "Tour Palyex", Category = ComponentCategory.Case, Format = BoardFormat.Standard, LengthMm = 350, Scale = 1.7f },
+            new ProductDefinition { Id = "alimentation-palyex", Name = "Volta Torii 3500", Category = ComponentCategory.PowerSupply, Capacity = 3500 },
+            new ProductDefinition { Id = "carte-mere-palyex", Name = "Vireo Palyex", Category = ComponentCategory.Motherboard, Format = BoardFormat.Standard, Socket = "C6", MemoryType = "DDR5" },
+            new ProductDefinition { Id = "processeur-palyex", Name = "Nivor Palyex", Category = ComponentCategory.Processor, Socket = "C6", WattsUsed = 330, Compute = 600 },
+            new ProductDefinition { Id = "watercooling-palyex", Name = "Banquise Pétales", Category = ComponentCategory.Cooler, Capacity = 950, HasScreen = true },
+            new ProductDefinition { Id = "memoire-palyex", Name = "Lumen Lanterne 1024", Category = ComponentCategory.Memory, MemoryType = "DDR5", Gigabytes = 1024 },
+            new ProductDefinition { Id = "stockage-palyex", Name = "Galet Violet 64000", Category = ComponentCategory.Storage, Gigabytes = 64000 },
+            new ProductDefinition { Id = "graphique-palyex", Name = "Oréa Katana", Category = ComponentCategory.GraphicsCard, WattsUsed = 800, LengthMm = 340, Gigabytes = 384, Compute = 6400 },
+            new ProductDefinition { Id = "cables-palyex", Name = "Tresse Violette", Category = ComponentCategory.Cables },
+            new ProductDefinition { Id = "cordon-palyex", Name = "Cordon Violet", Category = ComponentCategory.PowerCord, LengthMm = 12000 },
+            new ProductDefinition { Id = "reseau-palyex", Name = "Réseau Violet", Category = ComponentCategory.NetworkCable, LengthMm = 20000 },
+            new ProductDefinition { Id = "charm-palyex", Name = "Charm Palyex", Category = ComponentCategory.Charm });
+
+        public static IReadOnlyList<EditionDefinition> All { get; } = new[] { Palyex, Jojo };
         public static EditionDefinition Find(string id) => All.FirstOrDefault(edition => edition.Id == id);
         internal static IEnumerable<ProductDefinition> Products => All.SelectMany(edition => edition.Parts);
     }

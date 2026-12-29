@@ -139,7 +139,7 @@ namespace AIIndustry.Core
         {
             Money parts = Money.Zero;
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
-                if (!ComputerBuild.IsCord(category) && computer.Build.Installed(category) is IReadOnlyHardwareItem item) parts += _localPrice(item.Product.Price);
+                if (!ComputerBuild.StaysWithOwner(category) && computer.Build.Installed(category) is IReadOnlyHardwareItem item) parts += _localPrice(item.Product.Price);
             return Share(parts, MarketCatalog.PercentOf(asking));
         }
 

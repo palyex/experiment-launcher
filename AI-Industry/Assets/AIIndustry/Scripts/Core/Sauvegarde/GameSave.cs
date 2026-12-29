@@ -28,12 +28,22 @@ namespace AIIndustry.Core
         public BonusSave bonus = new BonusSave();
         /// <summary>Numéro de son PC jojolebg35120, ou 0.</summary>
         public int jojo;
+        /// <summary>Numéros de ses autres PC exclusifs.</summary>
+        public List<EditionSave> editions = new List<EditionSave>();
         public bool admin;
         public PetsSave pets = new PetsSave();
         public OrdersSave orders = new OrdersSave();
         public MarketSave market = new MarketSave();
         public StaffSave staff = new StaffSave();
         public ShowcasesSave showcases = new ShowcasesSave();
+    }
+
+    /// <summary>Exemplaire numéroté d'un PC exclusif.</summary>
+    [Serializable]
+    public sealed class EditionSave
+    {
+        public string id;
+        public int number;
     }
 
     /// <summary>Vitrines du menuisier. Vide dans les parties d'avant la version 0.18.0.</summary>

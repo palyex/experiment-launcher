@@ -37,7 +37,7 @@ MATERIAUX = {
     "Menthe": ((130, 206, 178), 0.0, 0.42, 0), "Givre": ((206, 222, 236), 0.4, 0.24, 0), "LedCyan": ((64, 232, 232), 0.0, 0.4, 5), "LedVerte": ((112, 255, 150), 0.0, 0.4, 5), "LedViolette": ((168, 104, 255), 0.0, 0.4, 5), "LedRouge": ((255, 72, 60), 0.0, 0.4, 5), "LedBlanche": ((236, 242, 255), 0.0, 0.4, 5),
     "Translucide": ((214, 222, 230), 0.0, 0.18, 0), "Ferrite": ((82, 86, 92), 0.35, 0.62, 0), "PisteVerte": ((44, 112, 82), 0.1, 0.34, 0), "PisteNoire": ((44, 49, 60), 0.15, 0.34, 0),
     # PC jojolebg35120 : tout est rouge
-    "RougeLaque": ((202, 10, 20), 0.2, 0.1, 0), "RougeMat": ((148, 8, 16), 0.1, 0.42, 0), "RougeMetal": ((190, 16, 26), 0.85, 0.26, 0), "CircuitRouge": ((96, 8, 14), 0.0, 0.38, 0), "CableRouge": ((206, 14, 24), 0.0, 0.55, 0),
+    "RougeLaque": ((202, 10, 20), 0.2, 0.1, 0), "RougeMat": ((148, 8, 16), 0.1, 0.42, 0), "RougeMetal": ((190, 16, 26), 0.85, 0.26, 0), "CircuitRouge": ((96, 8, 14), 0.0, 0.38, 0), "CircuitViolet": ((46, 18, 88), 0.0, 0.38, 0), "CableRouge": ((206, 14, 24), 0.0, 0.55, 0),
     # Montagne
     "Meleze": ((122, 74, 42), 0.0, 0.5, 0), "Glace": ((150, 204, 232), 0.15, 0.1, 0), "Neige": ((240, 246, 252), 0.0, 0.6, 0), "Sapin": ((26, 88, 64), 0.0, 0.5, 0), "Polaire": ((24, 160, 150), 0.7, 0.25, 0),
     # Extérieur. Une vitre « VitreSoir » s'allume la nuit, comme « Lanterne » et « Phare » (voir NightGlow dans Unity).
@@ -195,9 +195,9 @@ class Modele:
                 for q, p in zip(s.points, ligne): q.co = (*p, 1)
                 self._convertir(cu, mat)
 
-    def texte(self, mat, texte, c, taille, face="-z", relief=0.0002):
+    def texte(self, mat, texte, c, taille, face="-z", relief=0.0002, police=None):
         cu = bpy.data.curves.new("texte", "FONT"); cu.body = texte; cu.size = taille; cu.extrude = relief; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.resolution_u = 2
-        cu.font = bpy.data.fonts.get("Manrope_700Bold") or bpy.data.fonts.load(str(POLICE))
+        cu.font = bpy.data.fonts.load(str(police or POLICE), check_existing=True)
         ob = self._convertir(cu, mat)
         r = {"-z": Matrix.Rotation(math.pi / 2, 4, "X"), "z": Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"), "-y": Matrix.Rotation(math.pi, 4, "X"), "y": Matrix.Identity(4),
              "x": Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"), "-x": Matrix.Rotation(-math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")}[face]
@@ -397,6 +397,7 @@ class Modele:
 
 # ---------- Les composants ----------
 
+VITRES = {}   # décor de vitre, dessiné avec la façade (palyex.py)
 FACADES = {}   # façades dessinées dans d'autres scripts (mini.py)
 
 
@@ -626,6 +627,7 @@ def boitier(m, lx, hy, corps="NoirMetal", cadre="Noir", board=0.305, facade="gri
     if facade == "jojo":   # son nom, en grand, en bas de la vitre
         m.texte("LedRouge", "jojolebg35120", (lx / 2, 0.052, z1 - 0.0050), 0.050, "-z", 0.0005); p.append(m.formes.pop())
         m.texte("LedBlanche", "série limitée à 50 exemplaires", (lx / 2, 0.0185, z1 - 0.0050), 0.0125, "-z", 0.0003); p.append(m.formes.pop())
+    if facade in VITRES: VITRES[facade](m, lx, hy, z1)
     m.points = {"PowerSupply": (0.082, 0.05, 0.02), "Motherboard": (0.012, yb, z0 - t - 0.012), "Bouton": (lx + av * 0.5, hy + 0.0015, mz - 0.05)}
 
 
@@ -1509,7 +1511,7 @@ def photo(nom):
 if __name__ == "__main__":
     action, noms = sys.argv[1], sys.argv[2:] or [n for n in COMPOSANTS if sys.argv[1] != "photos" or not n.startswith("fiche-")]
     if action == "textures":
-        texture_circuit("CircuitVert", (18, 66, 50), (34, 92, 68), 1); texture_circuit("CircuitNoir", (21, 24, 30), (38, 43, 52), 2); texture_circuit("CircuitRouge", (70, 7, 12), (124, 16, 24), 3); texture_brosse()
+        texture_circuit("CircuitVert", (18, 66, 50), (34, 92, 68), 1); texture_circuit("CircuitNoir", (21, 24, 30), (38, 43, 52), 2); texture_circuit("CircuitRouge", (70, 7, 12), (124, 16, 24), 3); texture_circuit("CircuitViolet", (34, 12, 66), (76, 34, 138), 4); texture_brosse()
     elif action == "modeles":
         for n in noms: exporter(n)
         ecrire_materiaux()

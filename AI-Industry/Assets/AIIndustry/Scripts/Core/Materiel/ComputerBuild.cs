@@ -63,7 +63,7 @@ namespace AIIndustry.Core
         {
             ComponentCategory.Case, ComponentCategory.PowerSupply, ComponentCategory.Motherboard, ComponentCategory.Processor,
             ComponentCategory.Memory, ComponentCategory.Storage, ComponentCategory.Cooler, ComponentCategory.GraphicsCard, ComponentCategory.Cables,
-            ComponentCategory.PowerCord, ComponentCategory.NetworkCable
+            ComponentCategory.PowerCord, ComponentCategory.NetworkCable, ComponentCategory.Charm
         };
 
         public static readonly IReadOnlyList<CableKind> AllCables = new[] { CableKind.Motherboard, CableKind.Processor, CableKind.GraphicsCard };
@@ -79,6 +79,12 @@ namespace AIIndustry.Core
         public bool IsServer => Part(ComponentCategory.Case)?.Product.IsServer ?? false;
 
         public static bool IsCord(ComponentCategory category) => category == ComponentCategory.PowerCord || category == ComponentCategory.NetworkCable;
+
+        /// <summary>Ce qui va sur toutes les machines et ne joue ni sur sa puissance, ni sur la compatibilité des pièces.</summary>
+        private static bool FitsAll(ComponentCategory category) => category == ComponentCategory.Cables || category == ComponentCategory.Charm || IsCord(category);
+
+        /// <summary>Ce qui reste au joueur quand son PC part : ses câbles muraux et son charm.</summary>
+        public static bool StaysWithOwner(ComponentCategory category) => category == ComponentCategory.Charm || IsCord(category);
 
         public string PluggedInto(ComponentCategory cable) => _plugs.TryGetValue(cable, out string socket) ? socket : null;
 
@@ -133,6 +139,8 @@ namespace AIIndustry.Core
         public CommandResult CanInstall(ProductDefinition product)
         {
             if (product.Category == ComponentCategory.PowerStrip) return Rejected(RejectionReason.StripIsNotAPart);
+            if (product.Category == ComponentCategory.Charm) // il s'accroche dehors : le PC peut rester allumé
+                return Rejected(Has(ComponentCategory.Charm) ? RejectionReason.SlotTaken : !Has(ComponentCategory.Case) ? RejectionReason.MissingCase : IsServer ? RejectionReason.WrongMachineKind : RejectionReason.None);
             if (IsRunning) return Rejected(RejectionReason.ComputerRunning);
             if (Has(product.Category)) return Rejected(RejectionReason.SlotTaken);
             if (product.Category != ComponentCategory.Case && !Has(ComponentCategory.Case)) return Rejected(RejectionReason.MissingCase);
@@ -163,10 +171,9 @@ namespace AIIndustry.Core
             ProductDefinition Other(ComponentCategory category) => product.Category == category ? product : Part(category)?.Product;
             ProductDefinition box = Other(ComponentCategory.Case), board = Other(ComponentCategory.Motherboard);
             ProductDefinition card = Other(ComponentCategory.GraphicsCard);
-            // Les câbles, eux, vont partout.
-            if (product.Category != ComponentCategory.Cables && !IsCord(product.Category))
+            if (!FitsAll(product.Category))
                 foreach (HardwareItem part in _parts.Values)
-                    if (part.Product.Category != product.Category && part.Product.Category != ComponentCategory.Cables && !IsCord(part.Product.Category) && (part.Product.IsServer != product.IsServer || part.Product.IsMini != product.IsMini)) return RejectionReason.WrongMachineKind;
+                    if (part.Product.Category != product.Category && !FitsAll(part.Product.Category) && (part.Product.IsServer != product.IsServer || part.Product.IsMini != product.IsMini)) return RejectionReason.WrongMachineKind;
             bool Changes(params ComponentCategory[] categories) => System.Array.IndexOf(categories, product.Category) >= 0;
 
             if (Changes(ComponentCategory.Case, ComponentCategory.Motherboard) && box != null && board != null && board.Format > box.Format)
@@ -226,8 +233,9 @@ namespace AIIndustry.Core
         {
             item = Part(category);
             if (item == null) return Rejected(RejectionReason.UnknownItem);
-            if (IsSealed) return Rejected(RejectionReason.SealedEdition);
-            if (IsRunning) return Rejected(RejectionReason.ComputerRunning);
+            bool isOwnCharm = category == ComponentCategory.Charm && item.Product.Edition == null;
+            if (IsSealed && !isOwnCharm) return Rejected(RejectionReason.SealedEdition);
+            if (IsRunning && !isOwnCharm) return Rejected(RejectionReason.ComputerRunning);
 
             bool blocked = category == ComponentCategory.Case && _parts.Count > 1
                 || category == ComponentCategory.Processor && Has(ComponentCategory.Cooler)
@@ -273,7 +281,7 @@ namespace AIIndustry.Core
             : Has(ComponentCategory.Motherboard);
 
         private bool Has(ComponentCategory category) => _parts.ContainsKey(category);
-        private HardwareItem Part(ComponentCategory category) => _parts.TryGetValue(category, out HardwareItem item) ? item : null;
+        internal HardwareItem Part(ComponentCategory category) => _parts.TryGetValue(category, out HardwareItem item) ? item : null;
         private static CommandResult Rejected(RejectionReason reason) => CommandResult.Rejected(reason);
     }
 }

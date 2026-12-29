@@ -116,7 +116,7 @@ namespace AIIndustry.UI
             switch (change.Change)
             {
                 case HardwareChange.Ordered: Show(change.Owner != change.By ? $"Commande passée. Livraison chez {FriendTexts.NameOf(change.Owner)}." : name != null ? $"{name}, commande passée. Livraison devant chez vous." : "Commande passée. Livraison devant chez vous.", "truck", ""); break;
-                case HardwareChange.EditionDelivered: Show("Votre PC jojolebg35120 est chez vous, monté et branché.", "star", "notification--succes"); break;
+                case HardwareChange.EditionDelivered: Show($"Votre {EditionCatalog.Find(change.Item.Product.Edition).Name} est chez vous, monté et branché.", "star", "notification--succes"); break;
                 case HardwareChange.ServerDelivered: Show("Votre baie vous attend sur le quai, au rez-de-chaussée.", "server", "notification--succes"); break;
                 case HardwareChange.Delivered: Show("Un livreur a déposé vos colis sur le parking.", "package", ""); break;
                 case HardwareChange.Returned: Show($"{name} renvoyé et remboursé.", "rotate-ccw", ""); break;

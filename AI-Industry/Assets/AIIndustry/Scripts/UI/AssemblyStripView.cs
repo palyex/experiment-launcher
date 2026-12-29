@@ -22,6 +22,9 @@ namespace AIIndustry.UI
         private readonly Label _gain;
         private readonly IVisualElementScheduledItem _hideGain;
         private readonly Dictionary<ComponentCategory, VisualElement> _cells = new Dictionary<ComponentCategory, VisualElement>();
+        /// <summary>Un charm se met quand on veut : ce n'est pas une étape du montage.</summary>
+        private static readonly ComponentCategory[] Steps = ComputerBuild.BuildOrder.Where(category => category != ComponentCategory.Charm).ToArray();
+
         private IReadOnlyComputer _shown;
         private int _compute;
 
@@ -33,7 +36,7 @@ namespace AIIndustry.UI
             _strip.Clear();
             _title = _strip.Text("", "montage__titre");
             _steps = _strip.Box("montage__pieces");
-            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+            foreach (ComponentCategory category in Steps)
             {
                 VisualElement cell = _steps.Box("montage__case");
                 cell.pickingMode = PickingMode.Ignore;
@@ -68,7 +71,7 @@ namespace AIIndustry.UI
 
             ComponentCategory? next = null;
             int done = 0, needed = 0;
-            foreach (ComponentCategory category in ComputerBuild.BuildOrder)
+            foreach (ComponentCategory category in Steps)
             {
                 bool isIn = IsIn(build, category), isOptional = HardwareQueries.IsOptional(category);
                 if (isIn) done++;

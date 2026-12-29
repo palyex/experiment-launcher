@@ -118,7 +118,7 @@ namespace AIIndustry.Gameplay
                 if (job.Stage == JobStage.Waiting || _computers.ContainsKey(job.Customer.Id)) continue;
                 var computer = new GameObject("PC_" + job.Customer.Id).AddComponent<BenchPc>();
                 computer.transform.SetParent(transform, false);
-                computer.Create(models, KitFor(job.Compute), BenchWidth);
+                computer.Create(models, KitFor(job.Compute).Products.ToArray(), BenchWidth);
                 computer.Show(job.Stage == JobStage.Building ? (float)job.Progress : 1f, false);
                 _computers[job.Customer.Id] = computer;
             }

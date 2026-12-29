@@ -20,11 +20,11 @@ namespace AIIndustry.Gameplay
         public bool IsClosed { get; private set; }
         public Vector3 Size { get; private set; }
 
-        /// <param name="kit">Pièces du PC.</param>
+        /// <param name="products">Pièces du PC.</param>
         /// <param name="width">Largeur de l'établi où étaler les pièces.</param>
-        public void Create(ProductModelLibrary models, ProductKit kit, float width)
+        public void Create(ProductModelLibrary models, IReadOnlyCollection<ProductDefinition> products, float width)
         {
-            _box = models.Create(kit.Products.First(product => product.Category == ComponentCategory.Case), transform);
+            _box = models.Create(products.First(product => product.Category == ComponentCategory.Case), transform);
             Size = _box.Rest(false);
             _box.SetClosed(false, false);
             var placed = new List<ProductModel> { _box };
@@ -32,7 +32,7 @@ namespace AIIndustry.Gameplay
             foreach (ComponentCategory category in ComputerBuild.BuildOrder)
             {
                 if (category == ComponentCategory.Case || ComputerBuild.IsCord(category)) continue;
-                ProductDefinition product = kit.Products.FirstOrDefault(item => item.Category == category);
+                ProductDefinition product = products.FirstOrDefault(item => item.Category == category);
                 if (product == null) continue;
                 Transform goal = placed.Select(model => model.Point(category.ToString())).FirstOrDefault(point => point != null);
                 if (goal == null) continue;
