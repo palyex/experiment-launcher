@@ -141,7 +141,7 @@ namespace AIIndustry.Gameplay
             get
             {
                 if (Hardware.Hands == HandsContent.Part) return Hardware.Held.Product.Category == ComponentCategory.Charm ? "Accrocher" : ComputerBuild.IsCord(Hardware.Held.Product.Category) ? "Fixer" : "Monter";
-                if (Computer.IsRunning) return "Examiner";
+                if (Computer.IsRunning) return "Éteindre";
                 if (Computer.NextCable != null) return "Brancher";
                 if (Computer.NextPlug != null) return "Prendre";
                 return Computer.FindFaults().Count == 0 ? "Démarrer" : "Examiner";
@@ -158,7 +158,7 @@ namespace AIIndustry.Gameplay
         public override void Interact(IGameGateway gateway)
         {
             if (Hardware.Hands == HandsContent.Part) gateway.Send(new InstallHeldCommand(Data.Id));
-            else if (Computer.IsRunning) InteractSecondary(gateway);
+            else if (Computer.IsRunning) gateway.Send(new ToggleComputerCommand(Data.Id));
             else if (Computer.NextCable != null) gateway.Send(new ConnectCableCommand(Data.Id));
             else if (Computer.NextPlug != null) gateway.Send(new TakeCableEndCommand(Data.Id));
             else if (Computer.FindFaults().Count == 0) gateway.Send(new ToggleComputerCommand(Data.Id));

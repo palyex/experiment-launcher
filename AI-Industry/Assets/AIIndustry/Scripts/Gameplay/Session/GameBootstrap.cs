@@ -67,6 +67,9 @@ namespace AIIndustry.Gameplay
 
         /// <summary>Ramène le joueur coincé.</summary>
         public Rescue Rescue { get; internal set; }
+
+        /// <summary>Voyage rapide vers une autre région.</summary>
+        public Action<Region> TravelTo { get; internal set; }
         public ClothesShop Shop => Region.Shop;
 
         /// <summary>L'animalerie.</summary>
@@ -117,6 +120,7 @@ namespace AIIndustry.Gameplay
 
         /// <summary>Trajet en cours par le tunnel, gardé pendant que la scène se recharge. Toute autre raison de recharger ramène chez soi.</summary>
         private static (Region To, Region From, bool Drives)? s_tunnel;
+        private static bool s_isQuick;
 
         /// <summary>Panneau F1 : présent dans l'éditeur et les versions d'essai (OUTILS_DE_TEST), absent de la version finale.</summary>
         private static bool TestToolsEnabled =>
@@ -250,6 +254,7 @@ namespace AIIndustry.Gameplay
             gateway.PremisesChanged += OnPremisesChanged;
             Game.Rescue = gameObject.AddComponent<Rescue>();
             Game.Rescue.Initialize(Game);
+            Game.TravelTo = TravelTo;
             Ready?.Invoke(Game);
             if (arrival.HasValue) Arrive(arrival.Value.Drives, here == home);
             if (s_hasJustMoved) notifications.Post(profile.Hardware.Computers.Count == 0 ? $"Bienvenue {(here == Region.Mountain ? "à la montagne" : here == Region.Islands ? "sous les tropiques" : "chez vous")}. Tout est à reconstruire : commandez votre premier PC dans la boutique."
@@ -262,13 +267,32 @@ namespace AIIndustry.Gameplay
         private void TakeTunnel(TunnelView tunnel)
         {
             if (_shared != null) Game.Gateway.Send(new LetGoCommand()); // ce que l'on tenait chez un ami y reste
-            _autoSave.SaveNow();
-            Destination = tunnel.LeadsTo;
             VehicleDriver driver = Game.Player.Driver;
             if (vehicles.IsBorrowing) Game.Gateway.Send(new LeaveVehicleCommand()); // le véhicule d'un ami reste dans sa région
-            s_tunnel = (tunnel.LeadsTo, Game.Region.Region, driver.Vehicle != null && driver.Vehicle.IsMine && !driver.IsPassenger);
+            Leave(tunnel.LeadsTo, driver.Vehicle != null && driver.Vehicle.IsMine && !driver.IsPassenger, false);
+        }
+
+        /// <summary>Voyage rapide : à pied, sans chercher de tunnel. De retour dans sa région, on arrive chez soi.</summary>
+        private void TravelTo(Region region)
+        {
+            if (_isMoving || Game.IsAtTitle || region == Game.Region.Region) return;
+            if (_shared != null) Game.Gateway.Send(new LetGoCommand());
+            if (Game.Player.Driver.IsDriving) Game.Player.Driver.Exit(); // le véhicule rentre sur son parking
+            if (vehicles.IsBorrowing) Game.Gateway.Send(new LeaveVehicleCommand());
+            Leave(region, false, true);
+        }
+
+        private void Leave(Region region, bool drives, bool isQuick)
+        {
+            _autoSave.SaveNow();
+            Destination = region;
+            IsQuickTravel = s_isQuick = isQuick;
+            s_tunnel = (region, Game.Region.Region, drives);
             Go(Travel.Tunnel, Game.Gateway.LocalPlayer, TravelSeconds);
         }
+
+        /// <summary>Le voyage en cours ne passe par aucun tunnel.</summary>
+        public bool IsQuickTravel { get; private set; }
 
         /// <summary>Région au bout du tunnel que l'on traverse.</summary>
         public Region Destination { get; private set; }
@@ -276,6 +300,11 @@ namespace AIIndustry.Gameplay
         /// <summary>Sort du tunnel, au volant si l'on y est entré ainsi.</summary>
         private void Arrive(bool drives, bool isBack)
         {
+            if (isBack && s_isQuick)
+            {
+                Game.Notifications.Post("Vous voilà de retour chez vous.");
+                return;
+            }
             TunnelView tunnel = Game.Region.Door;
             VehicleView vehicle = drives ? vehicles.Mine : null;
             Game.Player.GetComponent<PlayerMotor>().Teleport(tunnel.Exit(vehicle != null), tunnel.ExitYaw);
@@ -285,8 +314,8 @@ namespace AIIndustry.Gameplay
                 if (!Game.Player.Driver.IsDriving) Game.Gateway.Send(new BoardVehicleCommand(Game.Gateway.LocalPlayer, 0));
             }
             Game.Notifications.Post(isBack ? "Vous voilà de retour dans votre région."
-                : Game.Region.Region == Region.Mountain ? "Vous visitez la montagne. Pour repartir, reprenez le tunnel."
-                : Game.Region.Region == Region.Islands ? "Vous visitez les îles. Le ferry du port vous ramènera en ville."
+                : Game.Region.Region == Region.Mountain ? "Vous visitez la montagne. Pour repartir, reprenez le tunnel ou ouvrez la Carte."
+                : Game.Region.Region == Region.Islands ? "Vous visitez les îles. Pour repartir, prenez le ferry du port ou ouvrez la Carte."
                 : "Vous visitez la ville. La montagne est au bout du tunnel est, les îles au bout du tunnel ouest.");
         }
 

@@ -42,7 +42,7 @@ namespace AIIndustry.UI
                 case Travel.Relay: Show(who, "La partie change d'ordinateur", "Un joueur est parti. On vous reconnecte aux autres.", GameBootstrap.RelaySeconds); break;
                 case Travel.Tunnel:
                     Region region = _bootstrap.Destination;
-                    Show(null, RegionTexts.Name(region), region == Region.Mountain ? "Au bout du tunnel, la neige." : region == Region.Islands ? "Le ferry vous attend au bout du tunnel." : _game.Region.Region == Region.Islands ? "Le ferry vous dépose à l'entrée du quartier." : "Au bout du tunnel, les rues du quartier.", GameBootstrap.TravelSeconds, _art.Landscape(region));
+                    Show(null, RegionTexts.Name(region), _bootstrap.IsQuickTravel ? "Vous y êtes dans un instant." : region == Region.Mountain ? "Au bout du tunnel, la neige." : region == Region.Islands ? "Le ferry vous attend au bout du tunnel." : _game.Region.Region == Region.Islands ? "Le ferry vous dépose à l'entrée du quartier." : "Au bout du tunnel, les rues du quartier.", GameBootstrap.TravelSeconds, _art.Landscape(region));
                     break;
                 case Travel.Title: Show(null, "À bientôt", "Votre partie est enregistrée.", GameBootstrap.TravelSeconds); break;
                 case Travel.GameLeft: Show(null, "Retour en solo", "Vous gardez tout ce que vous avez gagné.", GameBootstrap.TravelSeconds); break;

@@ -19,6 +19,7 @@ namespace AIIndustry.UI
         private VisualElement _me;
         private VisualElement _deliveries;
         private VisualElement _places;
+        private VisualElement _travel;
         private Rect _area;
         /// <summary>Point de la région affiché au milieu, en x et z.</summary>
         private Vector2 _center;
@@ -74,6 +75,7 @@ namespace AIIndustry.UI
             side.Text("Cliquez sur un lieu pour le voir de près.", "carte__aide");
             ScrollView list = side.Scroll("carte__liste");
             _deliveries = list.Box("carte__groupe");
+            _travel = list.Box("carte__groupe");
             _places = list.Box("carte__groupe");
         }
 
@@ -83,11 +85,16 @@ namespace AIIndustry.UI
             _moving.Clear();
             _deliveries.Clear();
             _places.Clear();
+            _travel.Clear();
             LocalGame game = Context.Game;
 
             CustomerView[] waiting = game.Customers.Where(customer => customer.IsWaiting).ToArray();
             _deliveries.Show(waiting.Length > 0);
             if (waiting.Length > 0) _deliveries.Text("À livrer", "etiquette");
+            _travel.Text("Voyage rapide", "etiquette");
+            Region home = RegionCatalog.Of(Profile.Progress.Premises).Region;
+            foreach (RegionDefinition region in RegionCatalog.All.Where(item => item.Region != game.Region.Region))
+                Row(_travel, RegionTexts.Icon(region.Region), "Aller " + RegionTexts.To(region.Region), region.Region == home ? "Vous arrivez chez vous" : "Vous arrivez à pied", "voyage", () => game.TravelTo(region.Region)).Named("voyage-" + region.Region);
             _places.Text("Lieux", "etiquette");
 
             Place(_places, "house", "Chez vous", HardwareTexts.Name(Profile.Progress.Premises), "maison", game.Space.transform);
@@ -148,7 +155,7 @@ namespace AIIndustry.UI
             return marker;
         }
 
-        private static void Row(VisualElement list, string icon, string name, string detail, string kind, System.Action action)
+        private static Button Row(VisualElement list, string icon, string name, string detail, string kind, System.Action action)
         {
             Button row = list.Button("", "endroit repere--" + kind, action);
             VisualElement badge = row.Box("repere__pastille");
@@ -158,6 +165,7 @@ namespace AIIndustry.UI
             texts.pickingMode = PickingMode.Ignore;
             texts.Text(name, "endroit__nom");
             if (!string.IsNullOrEmpty(detail)) texts.Text(detail, "endroit__detail");
+            return row;
         }
 
         // ---------- Vue ----------
